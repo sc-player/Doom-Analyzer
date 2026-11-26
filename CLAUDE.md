@@ -49,4 +49,26 @@ Updating from upstream: in `dsda-doom/`: `git fetch upstream && git merge upstre
 rebuild, re-verify sync (strg04m-00189 must still finish 6:10.17), `git push`, then commit the
 new submodule pointer in this repo. Pinned to the user's recording build (c6fa4c30b) until then.
 
+## Testing
+Plan: `docs/test-plan.html`. Harness not built yet; it is the first `/tdd` feature. Target setup:
+- Runner: Node's built-in `node:test` + `node:assert/strict`. No test dependencies.
+- Commands: `npm test` (unit), `npm run test:integration`, `npm run test:all`,
+  single file: `node --test test/unit/demo.test.mjs`. Coverage: `npm run coverage`.
+- Layout: `test/unit/**/*.test.mjs` mirrors `scripts/lib/` (e.g. `test/unit/wad/dehacked.test.mjs`);
+  `test/integration/*.test.mjs`; builders in `test/helpers/`; small text samples in `test/fixtures/`.
+- Unit tests build demos/WADs in memory with the helpers. They never read the user's demo folder,
+  `data/`, or real WADs; reading the dsda-doom submodule source (`info.c`, `p_mobj.h`) is allowed.
+- Integration tests use real files (dsda-doom exe, STRG.wad, strg04m demos) and must skip with a
+  clear message when a file is missing (`test/helpers/paths.mjs`). Known answers:
+  strg04m-00189 = 6:10.17, K 224/224, I 43/114, S 3/3, UV Max; triage of strg04m = 708 demos.
+- Name tests after behaviour (`parseDemo stops at the end marker`). Bug tests are named
+  `regression: <what broke>`.
+- Parsing stays pure (buffer/text in, data out) so it can be unit-tested; keep I/O thin.
+
+## Development workflow
+- New features: `/tdd` (user-level skill). Interview → feature plan → per AC: test plan → RED →
+  code plan → GREEN → refactor, approval at each step. State in `.tdd/<slug>/state.json`.
+- Bugs: `/regression <bug>`. Failing test first, then fix. Log in `.tdd/regressions.json`.
+- `.tdd/` is committed: it records how each feature was built.
+
 Current focus: STRG MAP04 UV-Max (`demos\strg\strg04\strg04m-*.lmp`, ~865 demos).
