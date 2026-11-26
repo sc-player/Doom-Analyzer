@@ -3,13 +3,13 @@
   "slug": "b01-test-harness",
   "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-26T21:34:27Z",
+  "updated": "2026-11-26T21:47:47Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
   "settings": {
     "commitPerAC": true,
-    "approveEachStep": true
+    "approveEachStep": false
   },
   "backlogId": "B-01",
   "backlogFile": "docs/backlog.html",
@@ -55,6 +55,13 @@
       "size": "S",
       "suggestedPriority": "at B-01 close",
       "status": "accepted"
+    },
+    {
+      "title": "Small CSV/parse edge cases",
+      "why": "From B-01 AC4 planning: single-column CSV row with empty value is dropped; toCsv throws on an invalid Date; levelstat/analysis parsers do not strip a BOM",
+      "size": "S",
+      "suggestedPriority": "low",
+      "status": "absorbed into AC4 (user)"
     }
   ],
   "openQuestions": [
@@ -190,7 +197,7 @@
         "test/unit/demo.test.mjs",
         "scripts/lib/demo.mjs"
       ],
-      "status": "refactored",
+      "status": "done",
       "testPlan": "AC3/test-plan.md",
       "testFiles": [
         "test/unit/demo.test.mjs",
@@ -213,7 +220,8 @@
         "CHANGELOG.md"
       ],
       "greenEvidence": "npm test 83/83; test+helper hashes unchanged; real triage of strg04m: 713 demos 0 errors, the original 708 identical to earlier triage",
-      "refactorEvidence": "no changes needed; npm test 83/83; hashes unchanged"
+      "refactorEvidence": "no changes needed; npm test 83/83; hashes unchanged",
+      "commit": "2e4f814"
     },
     {
       "id": "AC4",
@@ -230,7 +238,34 @@
         "test/unit/demo.test.mjs",
         "scripts/lib/demo.mjs"
       ],
-      "status": "pending"
+      "status": "refactored",
+      "testPlan": "AC4/test-plan.md",
+      "testFiles": [
+        "test/unit/demo.test.mjs",
+        "test/fixtures/levelstat-189.txt",
+        "test/fixtures/levelstat-multi.txt",
+        "test/fixtures/analysis-189.txt"
+      ],
+      "testFileHashes": {
+        "test/unit/demo.test.mjs": "ed0df532dd0fc2f2a3157d610f4db6b2dd12b1d9"
+      },
+      "redEvidence": [
+        "L11 negative kill count: null",
+        "L13 levelstat BOM: null",
+        "W6 header not escaped",
+        "W7 invalid Date throws RangeError",
+        "C9 BOM kept in header",
+        "C10 single-column empty row dropped",
+        "P7 analysis BOM already passes (trim strips U+FEFF) - kept as guard",
+        "suite 120: 114 pass, 6 fail"
+      ],
+      "codePlan": "AC4/code-plan.md",
+      "changedFiles": [
+        "scripts/lib/demo.mjs",
+        "CHANGELOG.md"
+      ],
+      "greenEvidence": "npm test 120/120; test hash unchanged",
+      "refactorEvidence": "stripBom helper + endRow() in parseCsv; npm test 120/120; test hash unchanged"
     },
     {
       "id": "AC17",
@@ -602,6 +637,44 @@
       "at": "2026-11-26T21:34:27Z",
       "event": "AC3 refactored",
       "detail": "no changes"
+    },
+    {
+      "at": "2026-11-26T21:34:27Z",
+      "event": "AC3 done",
+      "detail": "commit 2e4f814"
+    },
+    {
+      "at": "2026-11-26T21:39:07Z",
+      "event": "AC4 test-planned",
+      "detail": "33 tests; 3 bugs: negative kill count in levelstat, toCsv header not escaped, parseCsv keeps BOM; .gitattributes proposed for fixtures"
+    },
+    {
+      "at": "2026-11-26T21:41:59Z",
+      "event": "AC4 test plan approved",
+      "detail": "user: all 6 issues in scope (3 bugs + 3 edge cases)"
+    },
+    {
+      "at": "2026-11-26T21:41:59Z",
+      "event": "settings",
+      "detail": "approveEachStep=false (user: move fast); report once per AC"
+    },
+    {
+      "at": "2026-11-26T21:44:10Z",
+      "event": "AC4 red",
+      "detail": "verified; 6 failing (P7 already correct)"
+    },
+    {
+      "at": "2026-11-26T21:45:08Z",
+      "event": "AC4 code-planned"
+    },
+    {
+      "at": "2026-11-26T21:46:33Z",
+      "event": "AC4 green",
+      "detail": "verified"
+    },
+    {
+      "at": "2026-11-26T21:47:47Z",
+      "event": "AC4 refactored"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",

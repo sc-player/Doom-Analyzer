@@ -8,6 +8,12 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Fixed
+- Levelstat and CSV parsing (B-01 AC4, found by `test/unit/demo.test.mjs`): `scripts/lib/demo.mjs`.
+  (1) `parseLevelstat` returned null for a negative kill count (`K: -1/224`, possible when
+  resurrections are discounted). (2) `parseLevelstat` and `parseCsv` misread text starting with a
+  UTF-8 BOM. (3) `toCsv` did not quote column names containing `,` or `"`. (4) `toCsv` threw a
+  `RangeError` on an invalid Date; it now writes an empty field. (5) `parseCsv` dropped a
+  single-column row whose value was a quoted empty string (`""`).
 - Demo parsing (B-01 AC3, found by the new unit tests in `test/unit/demo.test.mjs`): three bugs in
   `scripts/lib/demo.mjs`. (1) A dsda footer with a negative directory offset threw a `RangeError`
   out of `parseFooter`, and with it out of `parseDemo` and `footerWads`, which aborted a whole

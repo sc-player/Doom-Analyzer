@@ -23,6 +23,9 @@ export function demoNumber(fileName) {
   return m ? Number(m[1]) : null;
 }
 
+// Drop one leading UTF-8 byte order mark (U+FEFF), e.g. from files saved by Windows editors
+const stripBom = text => text.replace(/^\uFEFF/, '');
+
 function mapName(episode, map) {
   return episode > 1 || map < 1 ? `E${episode}M${map}` : `MAP${String(map).padStart(2, '0')}`;
 }
@@ -116,9 +119,10 @@ export function parseCmdline(cmdline) {
 
 // levelstat.txt line → { map, timeTics, time, kills, items, secrets } (last level listed)
 export function parseLevelstat(text) {
+  text = stripBom(text);
   const line = text.split(/\r?\n/).filter(l => l.trim()).at(-1);
   if (!line) return null;
-  const m = /^(\S+) - +(\d+:\d+\.\d+) .*K: *(\d+\/\d+).*I: *(\d+\/\d+).*S: *(\d+\/\d+)/.exec(line);
+  const m = /^(\S+) - +(\d+:\d+\.\d+) .*K: *(-?\d+\/\d+).*I: *(\d+\/\d+).*S: *(\d+\/\d+)/.exec(line);
   if (!m) return null;
   return { map: m[1], time: m[2], timeTics: parseTime(m[2]), kills: m[3], items: m[4], secrets: m[5] };
 }
@@ -136,29 +140,35 @@ export function parseAnalysis(text) {
 // Minimal CSV writer/reader for our own files (quotes fields containing , " or newlines).
 export function toCsv(rows, columns = Object.keys(rows[0] || {})) {
   const esc = v => {
-    const s = v == null ? '' : v instanceof Date ? v.toISOString() : String(v);
+    const s = v == null ? '' : v instanceof Date ? (isNaN(v) ? '' : v.toISOString()) : String(v);
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  return [columns.join(','), ...rows.map(r => columns.map(c => esc(r[c])).join(','))].join('\n') + '\n';
+  return [columns.map(esc).join(','), ...rows.map(r => columns.map(c => esc(r[c])).join(','))].join('\n') + '\n';
 }
 
 export function parseCsv(text) {
+  text = stripBom(text);
   const rows = [];
-  let row = [], field = '', q = false;
+  let row = [], field = '', q = false, sawQuote = false;
+  const endRow = () => {
+    row.push(field); if (sawQuote) row.quoted = true; rows.push(row);
+    row = []; field = ''; sawQuote = false;
+  };
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     if (q) {
       if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
       else if (ch === '"') q = false;
       else field += ch;
-    } else if (ch === '"') q = true;
+    } else if (ch === '"') { q = true; sawQuote = true; }
     else if (ch === ',') { row.push(field); field = ''; }
     else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && text[i + 1] === '\n') i++;
-      row.push(field); rows.push(row); row = []; field = '';
+      endRow();
     } else field += ch;
   }
-  if (field || row.length) { row.push(field); rows.push(row); }
+  if (field || row.length || sawQuote) endRow();
   const [header, ...body] = rows;
-  return body.filter(r => r.length > 1 || r[0]).map(r => Object.fromEntries(header.map((h, i) => [h, r[i] ?? ''])));
+  // a row with a quoted field is data even if it is a single empty value (blank lines are skipped)
+  return body.filter(r => r.length > 1 || r[0] || r.quoted).map(r => Object.fromEntries(header.map((h, i) => [h, r[i] ?? ''])));
 }

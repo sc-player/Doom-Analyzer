@@ -5,6 +5,13 @@ import { parseHeader, parseDemo, parseFooter, parseCmdline } from '../../scripts
 import {
   buildDemo, buildFooter, DEFAULT_PORT, DEFAULT_CMDLINE, DEFAULT_FEATURES,
 } from '../helpers/build-demo.mjs';
+import { readFileSync } from 'node:fs';
+import { parseLevelstat, parseAnalysis, toCsv, parseCsv } from '../../scripts/lib/demo.mjs';
+
+const fixture = name => readFileSync(new URL(`../fixtures/${name}`, import.meta.url), 'latin1');
+const crlf = t => t.replace(/\r?\n/g, '\r\n');
+const lf = t => t.replace(/\r\n/g, '\n');
+const BOM = '﻿';
 
 describe('formatTics', () => {
   test('formatTics formats 12956 tics as 6:10.17', () => {
@@ -486,5 +493,228 @@ describe('parseCmdline', () => {
     assert.deepEqual(parseCmdline(parseDemo(buf).cmdline), {
       iwad: 'DOOM2.WAD', files: ['Sunder 2512.wad', 'b.wad'], deh: ['x y.deh'], complevel: 2,
     });
+  });
+});
+
+const S189 = {
+  map: 'MAP04', time: '6:10.17', timeTics: 12956, kills: '224/224', items: '43/114', secrets: '3/3',
+};
+
+describe('parseLevelstat', () => {
+  test('parseLevelstat reads the strg04m-00189 sample', () => {
+    assert.deepEqual(parseLevelstat(fixture('levelstat-189.txt')), S189);
+  });
+
+  test('parseLevelstat gives the same result for CRLF and LF text', () => {
+    const t = fixture('levelstat-189.txt');
+    assert.deepEqual(parseLevelstat(crlf(t)), S189);
+    assert.deepEqual(parseLevelstat(lf(t)), S189);
+  });
+
+  test('parseLevelstat reads a line without a trailing newline', () => {
+    assert.deepEqual(parseLevelstat('MAP04 - 6:10.17 (6:10)  K: 224/224  I: 43/114  S: 3/3 '), S189);
+  });
+
+  test('parseLevelstat returns the last level of a multi-level file (current behaviour; B-03 will keep every level)', () => {
+    assert.deepEqual(parseLevelstat(fixture('levelstat-multi.txt')), {
+      map: 'MAP03', time: '1:05.71', timeTics: 2300, kills: '7/9', items: '0/2', secrets: '1/1',
+    });
+  });
+
+  test('parseLevelstat reads padded columns from a multi-level file', () => {
+    const first = lf(fixture('levelstat-multi.txt')).split('\n')[0];
+    assert.deepEqual(parseLevelstat(first), {
+      map: 'MAP01', time: '0:41.20', timeTics: 1442, kills: '45/45', items: '12/12', secrets: '2/2',
+    });
+  });
+
+  test('parseLevelstat ignores trailing blank lines', () => {
+    assert.deepEqual(parseLevelstat(crlf(fixture('levelstat-189.txt')) + '\r\n\r\n'), S189);
+  });
+
+  test('parseLevelstat reads level times of an hour or more', () => {
+    const hour = parseLevelstat('MAP01 - 60:00.00 (60:00)  K: 1/1  I: 0/0  S: 0/0 \r\n');
+    assert.equal(hour.time, '60:00.00');
+    assert.equal(hour.timeTics, 126000);
+    const long = parseLevelstat('MAP01 - 125:03.40 (125:03)  K: 1/1  I: 0/0  S: 0/0 \r\n');
+    assert.equal(long.time, '125:03.40');
+    assert.equal(long.timeTics, 262619);
+  });
+
+  test('parseLevelstat takes the totals from a coop line, not the per-player breakdown', () => {
+    assert.deepEqual(
+      parseLevelstat('MAP04 - 6:10.17 (6:10)  K: 224/224 (100+124)  I: 43/114 (20+23)  S: 3/3  (1+2)\r\n'),
+      S189,
+    );
+  });
+
+  test('parseLevelstat keeps the secret-exit suffix in the map name', () => {
+    const r = parseLevelstat('MAP15s - 1:00.00 (1:00)  K: 1/1  I: 0/0  S: 0/0 \r\n');
+    assert.equal(r.map, 'MAP15s');
+    assert.equal(r.timeTics, 2100);
+  });
+
+  test('parseLevelstat reads a kill count above the total', () => {
+    const r = parseLevelstat('MAP01 - 1:00.00 (1:00)  K: 230/224  I: 0/0  S: 0/0 \r\n');
+    assert.equal(r.kills, '230/224');
+  });
+
+  test('parseLevelstat reads a negative kill count (resurrections discounted below zero)', () => {
+    assert.deepEqual(parseLevelstat('MAP01 - 1:00.00 (1:00)  K: -1/224  I: 0/0  S: 0/0 \r\n'), {
+      map: 'MAP01', time: '1:00.00', timeTics: 2100, kills: '-1/224', items: '0/0', secrets: '0/0',
+    });
+  });
+
+  test('parseLevelstat returns null for an empty file, blank lines or an unrecognised line', () => {
+    assert.equal(parseLevelstat(''), null);
+    assert.equal(parseLevelstat('\r\n\r\n'), null);
+    assert.equal(parseLevelstat('hello\r\n'), null);
+  });
+
+  test('parseLevelstat ignores a leading BOM', () => {
+    assert.deepEqual(parseLevelstat(BOM + fixture('levelstat-189.txt')), S189);
+  });
+});
+
+const A189 = {
+  skill: 4, nomonsters: 0, respawn: 0, fast: 0, pacifist: 0, stroller: 0, reality: 0,
+  almost_reality: 0, reborn: 0, '100k': 1, '100s': 1, missed_monsters: 0, missed_secrets: 0,
+  weapon_collector: 0, tyson_weapons: 0, turbo: 0, solo_net: 0, coop_spawns: 0,
+  category: 'UV Max', signature: 1,
+};
+
+describe('parseAnalysis', () => {
+  test('parseAnalysis reads the strg04m-00189 sample', () => {
+    assert.deepEqual(parseAnalysis(fixture('analysis-189.txt')), A189);
+  });
+
+  test('parseAnalysis gives the same result for CRLF and LF text', () => {
+    const t = fixture('analysis-189.txt');
+    const a = parseAnalysis(crlf(t));
+    const b = parseAnalysis(lf(t));
+    assert.deepEqual(a, b);
+    assert.equal(a.category, 'UV Max');
+  });
+
+  test('parseAnalysis keeps spaces inside a value', () => {
+    assert.equal(parseAnalysis('category NM 100S\n').category, 'NM 100S');
+    assert.equal(parseAnalysis('category NoMo 100S\r\n').category, 'NoMo 100S');
+    assert.equal(parseAnalysis('category UV Tyson').category, 'UV Tyson');
+  });
+
+  test('parseAnalysis trims trailing whitespace from a value', () => {
+    assert.deepEqual(parseAnalysis('category UV Max   \r\n'), { category: 'UV Max' });
+  });
+
+  test('parseAnalysis converts integers, including negative ones, and leaves other values as text', () => {
+    assert.deepEqual(parseAnalysis('skill 4\nmissed_monsters -1\nratio 1.5\n'), {
+      skill: 4, missed_monsters: -1, ratio: '1.5',
+    });
+  });
+
+  test('parseAnalysis ignores blank lines and keys without a value', () => {
+    assert.deepEqual(parseAnalysis(''), {});
+    assert.deepEqual(parseAnalysis('\r\ncategory\r\n\r\nskill 4\r\n'), { skill: 4 });
+  });
+
+  test('parseAnalysis ignores a leading BOM', () => {
+    assert.deepEqual(parseAnalysis(BOM + fixture('analysis-189.txt')), A189);
+  });
+});
+
+describe('toCsv', () => {
+  test("toCsv writes a header from the first row's keys and one line per row", () => {
+    assert.equal(toCsv([{ a: 1, b: 'x' }, { a: 2, b: 'y' }]), 'a,b\n1,x\n2,y\n');
+  });
+
+  test('toCsv writes only the given columns, in the given order', () => {
+    assert.equal(toCsv([{ a: 1, b: 2, c: 3 }], ['c', 'a']), 'c,a\n3,1\n');
+  });
+
+  test('toCsv quotes fields containing commas, quotes, LF or CR and doubles inner quotes', () => {
+    assert.equal(
+      toCsv([{ a: 'x,y', b: 'say "hi"', c: 'l1\nl2', d: 'l1\r\nl2', e: 'plain' }]),
+      'a,b,c,d,e\n"x,y","say ""hi""","l1\nl2","l1\r\nl2",plain\n',
+    );
+  });
+
+  test('toCsv writes null and undefined as empty, a Date as ISO text, 0 and false as text', () => {
+    assert.equal(
+      toCsv([{ d: new Date(Date.UTC(2026, 10, 26, 1, 2, 3)), n: null, u: undefined, z: 0, f: false }]),
+      'd,n,u,z,f\n2026-11-26T01:02:03.000Z,,,0,false\n',
+    );
+  });
+
+  test('toCsv with no rows writes just the header line', () => {
+    assert.equal(toCsv([]), '\n');
+    assert.equal(toCsv([], ['a', 'b']), 'a,b\n');
+  });
+
+  test('toCsv quotes column names that contain commas or quotes', () => {
+    const out = toCsv([{ 'a,b': 1, 'say "x"': 2, c: 3 }]);
+    assert.equal(out.split('\n')[0], '"a,b","say ""x""",c');
+    assert.deepEqual(parseCsv(out), [{ 'a,b': '1', 'say "x"': '2', c: '3' }]);
+  });
+
+  test('toCsv writes an invalid Date as an empty field instead of throwing', () => {
+    assert.equal(toCsv([{ d: new Date('x') }]), 'd\n\n');
+  });
+});
+
+describe('parseCsv', () => {
+  test('parseCsv round-trips commas, quotes, newlines, spaces and empty fields written by toCsv', () => {
+    const rows = [
+      { a: 'x,y', b: 'say "hi"', c: 'l1\nl2', d: 'l1\r\nl2', e: ' pad ', f: '' },
+      { a: '1', b: '2', c: '3', d: '4', e: '5', f: '6' },
+    ];
+    assert.deepEqual(parseCsv(toCsv(rows)), rows);
+  });
+
+  test('parseCsv round-trips a footer command line with quoted paths', () => {
+    const rows = [{
+      file: 'strg04m-00189.lmp',
+      cmdline: '-iwad "DOOM2.WAD" -file "STRG.wad" "My Wads/x y.wad" -complevel 2',
+    }];
+    assert.deepEqual(parseCsv(toCsv(rows)), rows);
+  });
+
+  test('parseCsv reads CRLF input the same as LF input', () => {
+    const t = 'a,b\r\n1,2\r\n3,4\r\n';
+    const expected = [{ a: '1', b: '2' }, { a: '3', b: '4' }];
+    assert.deepEqual(parseCsv(t), expected);
+    assert.deepEqual(parseCsv(lf(t)), expected);
+  });
+
+  test('parseCsv keeps a CRLF inside a quoted field of a CRLF file', () => {
+    assert.deepEqual(parseCsv('a,b\r\n"x\r\ny",2\r\n'), [{ a: 'x\r\ny', b: '2' }]);
+  });
+
+  test('parseCsv reads an empty trailing field, fills missing fields and drops extra ones', () => {
+    assert.deepEqual(parseCsv('a,b\n1,\n2\n3,4,5\n'), [
+      { a: '1', b: '' }, { a: '2', b: '' }, { a: '3', b: '4' },
+    ]);
+  });
+
+  test('parseCsv reads a last line without a newline and lone-CR line endings', () => {
+    assert.deepEqual(parseCsv('a,b\n1,2'), [{ a: '1', b: '2' }]);
+    assert.deepEqual(parseCsv('a,b\r1,2\r'), [{ a: '1', b: '2' }]);
+  });
+
+  test('parseCsv skips blank lines and returns no rows for empty or header-only text', () => {
+    assert.deepEqual(parseCsv('a,b\n1,2\n\n3,4\n'), [{ a: '1', b: '2' }, { a: '3', b: '4' }]);
+    assert.deepEqual(parseCsv(''), []);
+    assert.deepEqual(parseCsv('a,b\r\n'), []);
+  });
+
+  test('parseCsv returns every value as text', () => {
+    assert.deepEqual(parseCsv(toCsv([{ n: 12956, f: false }])), [{ n: '12956', f: 'false' }]);
+  });
+
+  test('parseCsv ignores a UTF-8 byte order mark before the header', () => {
+    assert.deepEqual(parseCsv(BOM + 'a,b\r\n1,2\r\n'), [{ a: '1', b: '2' }]);
+  });
+
+  test('parseCsv keeps a single-column row whose value is empty', () => {
+    assert.deepEqual(parseCsv('a\n""\nx\n'), [{ a: '' }, { a: 'x' }]);
   });
 });
