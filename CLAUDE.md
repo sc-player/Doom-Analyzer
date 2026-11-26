@@ -65,6 +65,9 @@ Plan: `docs/test-plan.html`. Harness not built yet; it is the first `/tdd` featu
 - Integration tests use real files (dsda-doom exe, STRG.wad, strg04m demos) and must skip with a
   clear message when a file is missing (`test/helpers/paths.mjs`). Known answers:
   strg04m-00189 = 6:10.17, K 224/224, I 43/114, S 3/3, UV Max; triage of strg04m = 708 demos.
+- Skip demos whose footer names a renamed WAD (`sod.wad`, `MSCP.wad`, `mscp.wad`: the user renamed
+  SODfinal.wad / MSCP_v1a.wad, 229 demos). They're not important; exclude them from tests and
+  analysis instead of aliasing (backlog B-05).
 - Name tests after behaviour (`parseDemo stops at the end marker`). Bug tests are named
   `regression: <what broke>`.
 - Parsing stays pure (buffer/text in, data out) so it can be unit-tested; keep I/O thin.
