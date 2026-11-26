@@ -1,0 +1,158 @@
+<title>WAD Analyzer Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: single reading column; phases as a vertical build list with status chips.
+     Palette borrows the Doom automap: red one-sided walls, yellow height changes, on steel. */
+  :root {
+    --bg: #f5f6f7; --surface: #ffffff; --fg: #1b1f24; --muted: #5d6670; --line: #d9dde2;
+    --wall: #b3261e; --step: #8a6d00; --code-bg: #eceef1; --done: #1f7a3d; --done-bg: #e3f3e8;
+    --todo-bg: #eef0f3;
+    --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --body: "Inter", "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #111418; --surface: #181c21; --fg: #e4e7eb; --muted: #9aa3ad; --line: #2b3138;
+    --wall: #ff6b5e; --step: #e6c34a; --code-bg: #1f242a; --done: #6fd18f; --done-bg: #17301f;
+    --todo-bg: #22272e; color-scheme: dark } }
+  :root[data-theme="dark"] {
+    --bg: #111418; --surface: #181c21; --fg: #e4e7eb; --muted: #9aa3ad; --line: #2b3138;
+    --wall: #ff6b5e; --step: #e6c34a; --code-bg: #1f242a; --done: #6fd18f; --done-bg: #17301f;
+    --todo-bg: #22272e; color-scheme: dark }
+
+  body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body);
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+  main { max-width: 860px; margin: 0 auto; display: grid; gap: 28px; }
+  header { display: grid; gap: 6px; border-bottom: 2px solid var(--wall); padding-bottom: 18px; }
+  .eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  h1 { font: 600 32px/1.15 var(--display); margin: 0; text-wrap: balance; }
+  h2 { font: 600 20px/1.3 var(--display); margin: 0; text-wrap: balance; }
+  h3 { font: 600 16px/1.3 var(--display); margin: 0; }
+  section { display: grid; gap: 12px; min-width: 0; }
+  p { margin: 0; max-width: 68ch; }
+  .lede { color: var(--muted); }
+  code { font: 13px/1.5 var(--mono); background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  .frame { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+  pre.cmd { margin: 0; padding: 14px 18px; font: 13px/1.6 var(--mono); white-space: pre; }
+  pre.cmd .c { color: var(--muted); }
+  ol.phases { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border-left: 2px solid var(--line); }
+  ol.phases > li { display: grid; gap: 8px; padding: 14px 0 14px 20px; position: relative; min-width: 0; }
+  ol.phases > li::before { content: ""; position: absolute; left: -7px; top: 19px; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--bg); border: 2px solid var(--muted); }
+  ol.phases > li.done::before { background: var(--done); border-color: var(--done); }
+  .row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+  .num { font: 500 13px/1 var(--mono); color: var(--wall); }
+  .chip { font: 600 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 4px 7px; border-radius: 3px; background: var(--todo-bg); color: var(--muted); }
+  .done .chip { background: var(--done-bg); color: var(--done); }
+  ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; max-width: 70ch; }
+  .note { font-size: 14px; color: var(--muted); max-width: 70ch; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 600 12px/1.4 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  td.n { font-variant-numeric: tabular-nums; }
+</style>
+
+<main>
+  <header>
+    <span class="eyebrow">doom-run-analyzer · pipeline step 0</span>
+    <h1>WAD analyzer plan</h1>
+    <p class="lede">One-time preparation per map. It turns the WAD into data the per-demo analysis joins against, so a
+      trace's sector and line numbers gain meaning, plus a briefing and map images for you and for Claude.</p>
+  </header>
+
+  <section>
+    <h2>Command</h2>
+    <div class="frame"><pre class="cmd">node scripts/wad/prepare-map.mjs --pwad STRG.wad --map MAP04 [--trace run.csv]
+<span class="c">  → data/strg/strg04/map/      (see the Data layout doc)</span></pre></div>
+    <p>Rebuilt only when the WAD's SHA1 changes. WADs are found in <code>data/&lt;wad&gt;/wads/</code> first, then the
+      dsda-doom <code>wads</code> folder.</p>
+  </section>
+
+  <section>
+    <h2>Phases</h2>
+    <ol class="phases">
+      <li class="done">
+        <div class="row"><span class="num">1</span><h3>Read the map</h3><span class="chip">Done</span></div>
+        <ul>
+          <li>WAD lump directory; map lumps from the PWAD, falling back to the IWAD.</li>
+          <li>Parse VERTEXES, LINEDEFS, SIDEDEFS, SECTORS, THINGS into <code>map.json</code>.</li>
+          <li>Point-in-sector lookups walk the map's BSP nodes, the same way the engine does.</li>
+          <li>Classic Doom format first (STRG). Hexen and UDMF formats later, when a WAD needs them.</li>
+        </ul>
+      </li>
+      <li class="done">
+        <div class="row"><span class="num">2</span><h3>Work out what things mean</h3><span class="chip">Done</span></div>
+        <ul>
+          <li>Thing table read from the dsda-doom submodule's <code>info.c</code>, with the WAD's DEHACKED applied on top
+            (STRG retunes monsters and adds custom ones such as the Spectrocaco).</li>
+          <li>Categories (monster, weapon, ammo, health, armor, key, powerup) and kill/item counting, filtered to UV single-player spawns.</li>
+          <li>Line special table: vanilla types 1–141 with trigger, action and key; Boom generalized types decoded.</li>
+          <li>Links: tagged line → affected sectors, teleporter → destination, keys, secret sectors, exits, player start.</li>
+        </ul>
+      </li>
+      <li>
+        <div class="row"><span class="num">3</span><h3>Derived structure</h3><span class="chip">Next</span></div>
+        <ul>
+          <li><strong>Trigger table:</strong> each trigger line → sectors it changes → monsters it releases or exposes.
+            This explains the monster-only teleport closets (special 126 and similar).</li>
+          <li><strong>Connectivity graph:</strong> sectors linked through two-sided lines, each link marked open, step too high,
+            impassable, door, keyed door, lift or teleport.</li>
+          <li><strong>Regions:</strong> sectors grouped automatically, split at doors, keyed lines and teleports, saved to
+            <code>regions.json</code>. Claude proposes names; you correct them.</li>
+        </ul>
+      </li>
+      <li>
+        <div class="row"><span class="num">4</span><h3>Render</h3><span class="chip">Planned</span></div>
+        <ul>
+          <li>SVG converted to PNG with <code>@resvg/resvg-js</code>, so Claude can look at the same image you do.</li>
+          <li>Layers: walls and height changes, colour-coded specials, monsters by type, keys, secrets, exit, region labels.</li>
+          <li>Per-region close-ups. The same renderer later draws trace paths on top.</li>
+        </ul>
+      </li>
+      <li>
+        <div class="row"><span class="num">5</span><h3>Briefing</h3><span class="chip">Planned</span></div>
+        <ul>
+          <li><code>summary.html</code> for reading and <code>summary.json</code> as Claude's context: regions, how they
+            connect, progression requirements, every trigger and what it releases, monsters per region, secrets.</li>
+        </ul>
+      </li>
+      <li class="done">
+        <div class="row"><span class="num">6</span><h3>Validation</h3><span class="chip">Done</span></div>
+        <ul>
+          <li>Totals against levelstat, and a cross-check against a dsda-doom trace of a real run.</li>
+          <li>Spot-check of the trigger table with you, once phase 3 exists.</li>
+        </ul>
+      </li>
+    </ol>
+    <p class="note">Build order: 1, 2 and 6 first to prove the parsing against known numbers, then 3, 4, 5.</p>
+  </section>
+
+  <section>
+    <h2>STRG MAP04 results</h2>
+    <p>Validated against the trace of <code>strg04m-00189</code> (6:10.17 UV-Max). Every check passes.</p>
+    <div class="frame"><table>
+      <thead><tr><th>Check</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>UV kill total</td><td class="n">224 in map, 224 in trace</td></tr>
+        <tr><td>Counted items / secret sectors</td><td class="n">114 / 3, matching levelstat</td></tr>
+        <tr><td>Traced line activations</td><td class="n">81, all with the same special and tag in the map</td></tr>
+        <tr><td>Kills per monster type</td><td>Match the placed monsters exactly</td></tr>
+        <tr><td>Secret events</td><td class="n">All 3 inside secret sectors</td></tr>
+        <tr><td>Pickups</td><td class="n">229: 202 placed items, 27 monster drops</td></tr>
+        <tr><td>Unknown things / specials / unlocated things</td><td class="n">0 / 0 / 0</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Decisions</h2>
+    <ul>
+      <li>One npm dependency, <code>@resvg/resvg-js</code>, for PNG rendering.</li>
+      <li>Regions: Claude proposes names, you correct them.</li>
+      <li>Git tracks <code>regions.json</code>; other generated map data is ignored.</li>
+      <li>Reports and briefings are HTML, not markdown.</li>
+    </ul>
+  </section>
+</main>
