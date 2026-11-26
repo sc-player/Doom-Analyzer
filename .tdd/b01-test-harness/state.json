@@ -1,9 +1,9 @@
 {
   "feature": "Test harness and unit tests",
   "slug": "b01-test-harness",
-  "status": "paused",
+  "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-26T20:46:12Z",
+  "updated": "2026-11-26T21:34:27Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -34,6 +34,27 @@
       "size": "S",
       "suggestedPriority": "immediately, before AC3",
       "status": "accepted (handled via /regression next)"
+    },
+    {
+      "title": "Parse Boom v200 and LxDoom-signed v203 demo headers",
+      "why": "parseHeader misreads them (v200 has a 256-byte options block; LxDoom v203 has no compat byte); found while planning B-01 AC3",
+      "size": "S",
+      "suggestedPriority": "with B-08",
+      "status": "proposed"
+    },
+    {
+      "title": "Doom 1 episode 1 maps named MAPxx instead of E1Mx",
+      "why": "Header cannot tell E1M4 from MAP04; use the IWAD from the footer (doom.wad) to pick the naming. Affects kditd/tsoh demos",
+      "size": "S",
+      "suggestedPriority": "with B-10",
+      "status": "absorbed into AC17"
+    },
+    {
+      "title": "Rewrite backlog B-10 after AC17",
+      "why": "User decided category comes from the file name and wad/map from the demo file; B-10 currently says category.json instead of the file name",
+      "size": "S",
+      "suggestedPriority": "at B-01 close",
+      "status": "accepted"
     }
   ],
   "openQuestions": [
@@ -169,7 +190,30 @@
         "test/unit/demo.test.mjs",
         "scripts/lib/demo.mjs"
       ],
-      "status": "pending"
+      "status": "refactored",
+      "testPlan": "AC3/test-plan.md",
+      "testFiles": [
+        "test/unit/demo.test.mjs",
+        "test/helpers/build-demo.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/demo.test.mjs": "0de4057f751fac9e7f0d1a1a245e17ef73bdc2f0",
+        "test/helpers/build-demo.mjs": "16255f75ea273fcb56454af4ef0f36139780250c"
+      },
+      "redEvidence": [
+        "parseDemo cut-in-header: -2 !== 0",
+        "parseDemo negative footer dir offset: RangeError ERR_OUT_OF_RANGE",
+        "parseFooter negative dir offset: RangeError (doesNotThrow)",
+        "parseFooter lump before footer: XXXXXXXX !== empty",
+        "suite 83: 79 pass, 4 fail (exactly these)"
+      ],
+      "codePlan": "AC3/code-plan.md",
+      "changedFiles": [
+        "scripts/lib/demo.mjs",
+        "CHANGELOG.md"
+      ],
+      "greenEvidence": "npm test 83/83; test+helper hashes unchanged; real triage of strg04m: 713 demos 0 errors, the original 708 identical to earlier triage",
+      "refactorEvidence": "no changes needed; npm test 83/83; hashes unchanged"
     },
     {
       "id": "AC4",
@@ -185,6 +229,23 @@
         "test/fixtures/",
         "test/unit/demo.test.mjs",
         "scripts/lib/demo.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC17",
+      "title": "Demo identity from file contents",
+      "given": "built demos with dsda footers (and some without), file names that may not match their folder",
+      "when": "the demo is parsed (parseDemo, plus a category helper for the file name)",
+      "then": "map from header, named by the footer IWAD (doom.wad/doom1.wad -> ExMy, Doom 2 / Final Doom -> MAPxx; no footer -> fallback); WAD from footer (last -file PWAD base name, lower case; IWAD if none); category is the only thing from the file name (letters after the map number: strg04m -> m, strg04os -> os, E1M2-0150 -> speed, Valiant28m -> m), validated against DSDA codes else unknown; folder names never used",
+      "tier": "unit",
+      "dependsOn": [
+        "AC3",
+        "AC4"
+      ],
+      "touches": [
+        "scripts/lib/demo.mjs",
+        "test/unit/demo.test.mjs"
       ],
       "status": "pending"
     },
@@ -501,6 +562,46 @@
       "at": "2026-11-26T20:46:12Z",
       "event": "paused",
       "detail": "user-approved detour: /regression for replay config isolation before AC3"
+    },
+    {
+      "at": "2026-11-26T20:55:04Z",
+      "event": "resumed",
+      "detail": "after R1 (8ac8404): default replay exe is now the fork; playDemo isolates -config/-data/-save via replayArgs(); test/unit/dsda.test.mjs exists (AC5/AC6 extend it)"
+    },
+    {
+      "at": "2026-11-26T21:00:31Z",
+      "event": "AC3 test-planned",
+      "detail": "46 new tests; 3 real bugs found (negative footer dir offset crash, negative lump pos misread, header-truncated file gives negative tics); 4 RED tests"
+    },
+    {
+      "at": "2026-11-26T21:05:28Z",
+      "event": "AC3 test plan approved",
+      "detail": "all 3 bugs in scope"
+    },
+    {
+      "at": "2026-11-26T21:05:28Z",
+      "event": "AC17 added",
+      "detail": "user: wad/map from lmp, only category from name; ordered after AC4"
+    },
+    {
+      "at": "2026-11-26T21:09:26Z",
+      "event": "AC3 red",
+      "detail": "verified by orchestrator"
+    },
+    {
+      "at": "2026-11-26T21:20:04Z",
+      "event": "AC3 code-planned",
+      "detail": "parseFooter bounds checks + tics clamp in demo.mjs; changelog Fixed"
+    },
+    {
+      "at": "2026-11-26T21:26:20Z",
+      "event": "AC3 green",
+      "detail": "verified by orchestrator incl. real triage"
+    },
+    {
+      "at": "2026-11-26T21:34:27Z",
+      "event": "AC3 refactored",
+      "detail": "no changes"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",

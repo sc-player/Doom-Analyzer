@@ -8,6 +8,13 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Fixed
+- Demo parsing (B-01 AC3, found by the new unit tests in `test/unit/demo.test.mjs`): three bugs in
+  `scripts/lib/demo.mjs`. (1) A dsda footer with a negative directory offset threw a `RangeError`
+  out of `parseFooter`, and with it out of `parseDemo` and `footerWads`, which aborted a whole
+  `demo.mjs triage` run. (2) A footer lump with a negative position was read from the demo bytes
+  before the footer, so PORTNAME, CMDLINE or FEATURES could come back as garbage. (3) A file cut
+  inside its header reported a negative tic count and time (e.g. `-2`, `-1:59.94`). It now reports
+  0 tics. `parseFooter` now ignores any directory entry or lump outside the footer.
 - R1: replays wrote the user's `dsda-doom.cfg` (and `dsda_doom_data` stats) next to the user's
   exe; parallel replays read half-written configs and reset the user's settings. Playback now uses
   the analyzer's fork (`dsda-doom/` submodule build) by default; the user's exe only via

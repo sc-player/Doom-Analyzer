@@ -79,3 +79,5 @@ This feature is the tests. Unit tier runs on every change; integration tier on d
 - Isolation → env overrides plus mockable directories (sandbox + fake dsda exe).
 - Slow 67-demo check → opt-in `npm run test:slow`.
 - Anything else → nothing further.
+- (During AC3) Identity → the WAD and map come from the demo file (header + footer); only the
+  category comes from the file name. Folder names are ignored. Added as AC17.

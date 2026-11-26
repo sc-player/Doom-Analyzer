@@ -51,17 +51,19 @@ export function parseHeader(buf) {
 }
 
 // dsda-doom appends a small PWAD after the end marker with PORTNAME / CMDLINE / FEATURES lumps.
+// Corrupt offsets are tolerated: entries or lumps outside [start, buf.length) are ignored.
 export function parseFooter(buf, start) {
   const info = { port: '', cmdline: '', features: '' };
-  if (start + 12 > buf.length || buf.toString('latin1', start, start + 4) !== 'PWAD') return info;
+  if (!(start >= 0) || start + 12 > buf.length || buf.toString('latin1', start, start + 4) !== 'PWAD') return info;
   const num = buf.readInt32LE(start + 4);
   const dir = buf.readInt32LE(start + 8);
+  if (dir < 0) return info;
   for (let i = 0; i < num; i++) {
     const e = start + dir + 16 * i;
     if (e + 16 > buf.length) break;
     const pos = buf.readInt32LE(e), size = buf.readInt32LE(e + 4);
+    if (pos < 0 || size < 0 || start + pos + size > buf.length) continue;
     const name = buf.toString('latin1', e + 8, e + 16).replace(/\0.*$/s, '');
-    if (start + pos + size > buf.length) continue;
     const text = buf.toString('latin1', start + pos, start + pos + size).replace(/^[\0\s]+|[\0\s]+$/g, '');
     if (name === 'PORTNAME') info.port = text;
     else if (name === 'CMDLINE') info.cmdline = text;
@@ -91,7 +93,7 @@ export function parseDemo(buf) {
     r.error = 'no end marker (truncated?)';
     p = buf.length;
   }
-  r.tics = Math.floor((p - h.headerSize) / stride);
+  r.tics = Math.max(0, Math.floor((p - h.headerSize) / stride));
   r.time = formatTics(r.tics);
   if (p < buf.length) Object.assign(r, parseFooter(buf, p + 1));
   return r;
