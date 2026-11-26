@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Changed
+- `/tdd` now works from the backlog (`/tdd next`, `/tdd B-xx`): seeds the interview from the item,
+  marks it In progress, closes it into this changelog, proposes follow-ups as new items. Backlog
+  gained an "In progress" status; conventions in `CLAUDE.md`.
 - Backlog B-05 resolved with the user: `sod.wad` and `MSCP.wad` / `mscp.wad` were renamed copies of
   SODfinal.wad and MSCP_v1a.wad. B-05 is now "WAD name sanity checks" (priority 6); those 229 demos
   are skipped in tests and analysis (`CLAUDE.md`, Testing). (`7c4c164`)

@@ -75,6 +75,10 @@ Plan: `docs/test-plan.html`. Harness not built yet; it is the first `/tdd` featu
 ## Development workflow
 - New features: `/tdd` (user-level skill). Interview → feature plan → per AC: test plan → RED →
   code plan → GREEN → refactor, approval at each step. State in `.tdd/<slug>/state.json`.
+  `/tdd next` or `/tdd B-xx` starts from the backlog (`docs/backlog.html`): the item's chip becomes
+  `<span class="chip progress">In progress</span>` with a link to its `.tdd/` folder (republish);
+  when done the item is removed from the backlog and its id cited in `CHANGELOG.md`; follow-ups
+  are proposed as new B-xx items.
 - Bugs: `/regression <bug>`. Failing test first, then fix. Log in `.tdd/regressions.json`.
 - `.tdd/` is committed: it records how each feature was built.
 

@@ -47,6 +47,7 @@
   .chip { font: 600 11px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 4px 7px; border-radius: 3px; background: var(--planned-bg); color: var(--muted); white-space: nowrap; }
   .chip.next { background: var(--next-bg); color: var(--next); }
   .chip.blocked { background: var(--blocked-bg); color: var(--blocked); }
+  .chip.progress { background: var(--next); color: var(--surface); }
   .chip.deferred { background: transparent; border: 1px solid var(--line); color: var(--deferred); }
   .chip.size { background: transparent; border: 1px solid var(--line); }
   .frame { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
@@ -70,6 +71,7 @@
       <a href="https://claude.ai/artifact/AYqQyefW3xtDKbVzB81oYy" target="_blank" rel="noopener">first-look report</a>, the WAD analyzer plan,
       the data layout, and decisions made along the way. Finished items move to <code>CHANGELOG.md</code>.</p>
     <div class="key">
+      <span class="chip progress">In progress</span> being built with <code>/tdd</code>
       <span class="chip next">Next</span> picked up soon
       <span class="chip">Planned</span> agreed, not started
       <span class="chip blocked">Blocked</span> needs your input
