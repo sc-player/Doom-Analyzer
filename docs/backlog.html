@@ -196,9 +196,11 @@
       like the dsda-doom automap you already know, with run data layered on top.</p>
     <ol class="items">
       <li><span class="id">B-26</span><div class="body"><span class="title">Automap-accurate lines (first step)</span>
-        <span class="why">Follow dsda-doom's own automap rules (<code>am_map.c</code>): hide lines flagged "don't draw" (<code>ML_DONTDRAW</code>);
-        draw "secret" lines (<code>ML_SECRET</code>) as plain walls so secret doors don't show; skip two-sided lines with no height change;
-        colour floor changes and ceiling changes separately, plus closed doors, teleporters, keyed doors in their key colour, and exit lines.</span></div>
+        <span class="why">Draw only the lines the automap shows by default (no IDDT cheat), following dsda-doom's own rules
+        (<code>am_map.c</code>): drop lines flagged "don't draw" (<code>ML_DONTDRAW</code>) and two-sided lines with no height change;
+        draw "secret" lines (<code>ML_SECRET</code>) as plain walls so secret doors don't show; colour floor changes and ceiling changes
+        separately, plus closed doors, teleporters, keyed doors in their key colour, and exit lines.
+        The map is drawn as if every line had been seen; "only what this run saw" would need a trace event for newly mapped lines.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
       <li><span class="id">B-28</span><div class="body"><span class="title">Thing layer</span>
         <span class="why">Optional markers for UV spawns: monsters by type, keys, the exit and secret sectors (shaded), so deaths and paths read
