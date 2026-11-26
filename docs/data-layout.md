@@ -48,12 +48,31 @@ data/
 and ignored: demos, WADs, traces, generated JSON, images.
 
 ## Category codes (`<cat>`)
-| code | category | skill | notes |
+Source: https://dsdarchive.com/ ("Demo Categories & Types"). Skill is only stated by DSDA for
+UV/NM categories; for the others it is the conventional UV.
+
+| code | category | skill | rules |
 |------|----------|-------|-------|
-| (none) | UV-Speed | 4 | exit only (assumed, DSDA convention) |
-| `m`  | UV-Max   | 4 | 100% kills + secrets |
-| `o`  | NoMo     | 4 | `-nomonsters`, exit only |
-| `os` | NoMo 100S | 4 | `-nomonsters`, 100% secrets |
+| (none) | UV Speed | 4 | exit as fast as possible |
+| `m`  | UV Max   | 4 | all monsters dead (lost souls excepted) + all secrets |
+| `f`  | UV Fast  | 4 | UV Max with `-fast` |
+| `r`  | UV Respawn | 4 | 100% kills + all secrets with `-respawn` |
+| `t`  | UV Tyson | 4 | all monsters dead (lost souls excepted), weapons 1-2 only (fist, chainsaw, pistol) |
+| `p`  | Pacifist | 4 | exit without hurting monsters, directly or indirectly (no barrels) |
+| `n`  | NM Speed | 5 | exit as fast as possible |
+| `s`  | NM 100S  | 5 | all secrets |
+| `o`  | NoMo     | 4* | `-nomonsters`, exit as fast as possible |
+| `os` | NoMo 100S | 4* | `-nomonsters`, all secrets |
+| `str`| Stroller | 4* | pacifist, `-turbo 50`, no strafing (`-stroller`) |
+| `col`| Collector | 4* | `-nomonsters`, all weapons + keys (legacy, no longer accepted) |
+
+\* skill not stated by DSDA.
+
+**Type modifiers** (combine with a category code): `x` TAS, `c` coop, `reality` no damage taken,
+`cspwn` `-coop_spawns`, `sn` `-solo-net`, `tu` `-turbo`.
+
+dsda-doom's `-analysis` output (category line) reports the category it detects for a demo; use
+it to confirm a run actually met its category's rules.
 
 Map data in `map/` is shared across categories; for NoMo categories the analysis ignores monster
 spawns (the replayed demo header carries the nomonsters flag).
