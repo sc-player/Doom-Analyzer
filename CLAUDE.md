@@ -11,6 +11,7 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 - `docs/` — HTML docs, also published as private artifacts:
   - `docs/data-layout.html` — https://claude.ai/artifact/VnLRz1nCH8B8YCafSzq5sf
   - `docs/wad-analyzer-plan.html` — https://claude.ai/artifact/QvsBDeRsFLvDRMmNNEmKzD
+  - `docs/test-plan.html` — https://claude.ai/artifact/M9jZM3pTDBVRi9jcMKyqzH
   When editing a doc, republish it to the same artifact. CLAUDE.md stays markdown.
 - Reports are self-contained HTML (publishable as private artifacts), not markdown
 

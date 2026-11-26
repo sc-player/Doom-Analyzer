@@ -1,0 +1,200 @@
+<title>Analyzer Test Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: single reading column; test inventory as per-module tables.
+     Palette borrows the Doom automap: red one-sided walls, yellow height changes, on steel. */
+  :root {
+    --bg: #f5f6f7; --surface: #ffffff; --fg: #1b1f24; --muted: #5d6670; --line: #d9dde2;
+    --wall: #b3261e; --step: #8a6d00; --code-bg: #eceef1; --unit: #1f5f9e; --unit-bg: #e4eef8;
+    --int-bg: #f6efd6;
+    --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --body: "Inter", "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #111418; --surface: #181c21; --fg: #e4e7eb; --muted: #9aa3ad; --line: #2b3138;
+    --wall: #ff6b5e; --step: #e6c34a; --code-bg: #1f242a; --unit: #7fb6ee; --unit-bg: #18293b;
+    --int-bg: #33290f; color-scheme: dark } }
+  :root[data-theme="dark"] {
+    --bg: #111418; --surface: #181c21; --fg: #e4e7eb; --muted: #9aa3ad; --line: #2b3138;
+    --wall: #ff6b5e; --step: #e6c34a; --code-bg: #1f242a; --unit: #7fb6ee; --unit-bg: #18293b;
+    --int-bg: #33290f; color-scheme: dark }
+
+  body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body);
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+  main { max-width: 900px; margin: 0 auto; display: grid; gap: 28px; }
+  header { display: grid; gap: 6px; border-bottom: 2px solid var(--wall); padding-bottom: 18px; }
+  .eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  h1 { font: 600 32px/1.15 var(--display); margin: 0; text-wrap: balance; }
+  h2 { font: 600 20px/1.3 var(--display); margin: 0; text-wrap: balance; }
+  h3 { font: 600 15px/1.3 var(--mono); margin: 0; color: var(--fg); }
+  section { display: grid; gap: 12px; min-width: 0; }
+  p { margin: 0; max-width: 70ch; }
+  .lede { color: var(--muted); }
+  code { font: 13px/1.5 var(--mono); background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  .frame { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+  pre.block { margin: 0; padding: 14px 18px; font: 13px/1.6 var(--mono); white-space: pre; }
+  pre.block .c { color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 600 12px/1.4 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { width: 34%; }
+  .mod { display: grid; gap: 8px; }
+  .tier { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .tier > div { display: grid; gap: 6px; align-content: start; padding: 14px 16px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); min-width: 0; }
+  .tag { justify-self: start; font: 600 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 4px 7px; border-radius: 3px; }
+  .tag.u { background: var(--unit-bg); color: var(--unit); }
+  .tag.i { background: var(--int-bg); color: var(--step); }
+  .reg { color: var(--wall); font: 600 11px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+  ul, ol { margin: 0; padding-left: 20px; display: grid; gap: 5px; max-width: 72ch; }
+</style>
+
+<main>
+  <header>
+    <span class="eyebrow">doom-run-analyzer · testing</span>
+    <h1>Test plan</h1>
+    <p class="lede">How the analyzer's parsing and pipeline get unit and integration tests, what each test pins down,
+      and the bugs found during development that must never come back.</p>
+  </header>
+
+  <section>
+    <h2>Approach</h2>
+    <ul>
+      <li><strong>Runner:</strong> Node's built-in <code>node:test</code> and <code>node:assert</code>. No dependencies,
+        nothing to install, and coverage comes from <code>--experimental-test-coverage</code>.</li>
+      <li><strong>Unit tests use synthetic data.</strong> Small demos and WADs are built in memory by test helpers, so the
+        tests run anywhere in under a second and never depend on your demo folder or the 61 MB STRG.wad.</li>
+      <li><strong>Integration tests use the real thing</strong>: dsda-doom, STRG.wad and your strg04m demos. They check the
+        known answers from this project (189 = 6:10.17) and skip cleanly when a file is missing.</li>
+      <li><strong>Parsing stays pure.</strong> Functions that take a buffer or text (most of <code>lib/demo.mjs</code> and
+        <code>lib/wad/</code>) are tested directly; anything that touches files or processes is kept thin.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Two tiers</h2>
+    <div class="tier">
+      <div>
+        <span class="tag u">Unit</span>
+        <code>npm test</code>
+        <p>Synthetic fixtures plus the dsda-doom submodule source. Runs on every change, in well under a second.</p>
+      </div>
+      <div>
+        <span class="tag i">Integration</span>
+        <code>npm run test:integration</code>
+        <p>Runs dsda-doom on real demos and WADs. A few seconds. Skips when the exe, WAD or demo isn't on this machine.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Layout</h2>
+    <div class="frame"><pre class="block">package.json                      <span class="c">"type": "module"; scripts: test, test:integration, test:all, coverage</span>
+test/
+├── helpers/
+│   ├── build-demo.mjs            <span class="c">synthetic .lmp: vanilla / longtics / boom headers, N tics, dsda footer</span>
+│   ├── build-wad.mjs             <span class="c">synthetic WAD: lump directory, tiny maps (rooms, doors, tags, nodes)</span>
+│   └── paths.mjs                 <span class="c">locations of real files + skip helpers for integration tests</span>
+├── fixtures/                     <span class="c">small text samples: levelstat.txt, analysis.txt, sample DEHACKED, trace excerpt</span>
+├── unit/
+│   ├── demo.test.mjs  dsda.test.mjs
+│   └── wad/  wad.test.mjs  engine-info.test.mjs  dehacked.test.mjs  things.test.mjs  linespecials.test.mjs
+└── integration/
+    ├── demo-cli.test.mjs  playback.test.mjs  trace.test.mjs  prepare-map.test.mjs</pre></div>
+  </section>
+
+  <section>
+    <h2>Unit tests</h2>
+
+    <div class="mod">
+      <h3>lib/demo.mjs</h3>
+      <div class="frame"><table>
+        <thead><tr><th>Area</th><th>Cases</th></tr></thead>
+        <tbody>
+          <tr><td>Time formatting</td><td><code>formatTics(12956)</code> = <code>6:10.17</code>; <code>parseTime</code> round-trips; 0 tics, exactly one minute, over ten minutes</td></tr>
+          <tr><td>Demo numbers</td><td><code>strg04m-00189.lmp</code> → 189; names without a number → null</td></tr>
+          <tr><td>Headers</td><td>Vanilla 109, longtics 111 (5-byte tics), Boom 202 / MBF 203 offsets; unsupported version gives an error, not a crash</td></tr>
+          <tr><td>Tic counting</td><td>Counts to the 0x80 marker at a tic boundary; a 0x80 byte <em>inside</em> a tic is not the marker; 2–4 player stride; missing marker reported as truncated</td></tr>
+          <tr><td>Footer</td><td>PORTNAME / CMDLINE / FEATURES read from a built footer; no footer; corrupt directory offsets ignored</td></tr>
+          <tr><td>Command line</td><td>Quoted paths with spaces (<code>"Sunder 2512.wad"</code>), several <code>-file</code> WADs, <code>-deh</code>, <code>-complevel</code></td></tr>
+          <tr><td>levelstat / analysis</td><td>Real sample lines parsed: 6:10.17, K 224/224, I 43/114, S 3/3, category "UV Max"; multi-level levelstat takes the last line</td></tr>
+          <tr><td>CSV</td><td>Round trip with commas, quotes, newlines and CRLF input</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="mod">
+      <h3>lib/dsda.mjs</h3>
+      <div class="frame"><table>
+        <thead><tr><th>Area</th><th>Cases</th></tr></thead>
+        <tbody>
+          <tr><td>WAD lookup</td><td>Case-insensitive match (<code>doom2.wad</code> finds <code>DOOM2.WAD</code>); search order; clear error naming the folders searched</td></tr>
+          <tr><td>Footer WADs</td><td>IWAD, PWADs and DEH pulled from a synthetic demo's footer</td></tr>
+          <tr><td>Worker pool</td><td>Results keep input order; never more than <code>jobs</code> in flight; progress callback fires once per item; empty input</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="mod">
+      <h3>lib/wad/</h3>
+      <div class="frame"><table>
+        <thead><tr><th>Area</th><th>Cases</th></tr></thead>
+        <tbody>
+          <tr><td>WAD reader</td><td>IWAD/PWAD ident, lump directory, last lump with a name wins, non-WAD rejected</td></tr>
+          <tr><td>Map lookup</td><td>PWAD map overrides IWAD; map lumps stop at the next marker; format detection (doom / hexen / udmf)</td></tr>
+          <tr><td>Map parsing</td><td>Two-room synthetic map: vertex, line, side, sector and thing fields; one-sided lines have no back sector</td></tr>
+          <tr><td>Skill filter</td><td>Easy/normal/hard bits for skills 1–5; multiplayer-only things excluded</td></tr>
+          <tr><td>Point in sector</td><td>BSP lookup and ray casting agree on a built map; nested sector (room inside a room) resolves to the inner one</td></tr>
+          <tr><td>Engine info</td><td>From the submodule's <code>info.c</code>: zombieman = 3004, 20 hp, counts as a kill; 145 entries; all 19 kill-counting monsters found</td></tr>
+          <tr><td>DEHACKED</td><td>Thing names, numeric and named <code>Bits</code>, fixed-point width/height, Frame sprite overrides, comments and unknown blocks ignored</td></tr>
+          <tr><td>Thing table</td><td>Keys, weapons, ammo, markers, barrel categories; DEH default label "Trooper" → Zombieman, real rename "Spectrocaco" kept</td></tr>
+          <tr><td>Line specials</td><td>Spot checks (11 = S1 exit, 26 = blue door, 126 = monster-only teleport); Boom generalized decoding; door types don't use tags</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Regression tests</h2>
+    <p>Bugs hit while building the analyzer. Each one gets a test named after it.</p>
+    <div class="frame"><table>
+      <thead><tr><th>Bug</th><th>Test</th></tr></thead>
+      <tbody>
+        <tr><td>Windows line endings in <code>info.c</code> broke comment stripping <span class="reg">regression</span></td><td>Engine-info parser fed CRLF text gives the same table as LF</td></tr>
+        <tr><td>Imp flags line has two <code>//</code> comments, flags parsed as 0 <span class="reg">regression</span></td><td>Imp counts as a kill; positional field parsing on a synthetic entry with trailing comments</td></tr>
+        <tr><td>DeHackEd default labels shown as monster names <span class="reg">regression</span></td><td>"Trooper" / "Sargeant" map to Zombieman / Shotgun guy</td></tr>
+        <tr><td>Player starts reported as unknown things <span class="reg">regression</span></td><td>Types 1–4 categorised as markers</td></tr>
+        <tr><td>Monster drops flagged as unexplained pickups <span class="reg">regression</span></td><td>Clip / shotgun / chaingun pickups away from placed things count as drops</td></tr>
+        <tr><td>Line tag field is <code>id</code> in dsda-doom, not <code>tag</code> <span class="reg">regression</span></td><td>Trace line events carry the map's tag (integration)</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Integration tests</h2>
+    <div class="frame"><table>
+      <thead><tr><th>Test</th><th>Expected</th></tr></thead>
+      <tbody>
+        <tr><td>Triage strg04m</td><td>708 demos, 0 errors; 189 has 13,331 tics (6:20.89)</td></tr>
+        <tr><td>Playback 189 (your build)</td><td>Finished, 6:10.17, K 224/224, I 43/114, S 3/3, UV Max</td></tr>
+        <tr><td>Trace build stays in sync</td><td>189 still 6:10.17; 12,956 tic rows; 579 events; exit on tic 12,955</td></tr>
+        <tr><td>Map prep STRG MAP04</td><td>224 kills, 114 items, 3 secrets; every validation check passes against 189's trace</td></tr>
+        <tr><td>Playback batch (opt-in, slow)</td><td>The 67 longest strg04m demos give the same 22 finished runs and times as the recorded baseline</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Build order</h2>
+    <ol>
+      <li><code>package.json</code>, test helpers (synthetic demo and WAD builders), fixtures.</li>
+      <li>Unit tests for <code>lib/demo.mjs</code> and <code>lib/dsda.mjs</code>.</li>
+      <li>Unit tests for <code>lib/wad/</code>, including the regression tests.</li>
+      <li>Integration tests against the known strg04m results.</li>
+      <li>Coverage run; fill gaps in the parsing code.</li>
+    </ol>
+    <p>New pipeline code (phase 3 onward) comes with its tests in the same commit.</p>
+  </section>
+</main>
