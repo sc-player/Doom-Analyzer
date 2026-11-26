@@ -15,7 +15,7 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 - dsda-doom exe, WADs and demos: `C:\Users\phili\source\repos\dsda-doom\build\Release`
   - WADs: `wads\`
   - Demos: `demos\<wad>\<wad><map>\<wad><map><category>-NNNNN.lmp`
-    (category suffix: `m` = UV-Max, `o`/`os` = other categories; `Success\` holds known finished runs)
+    (category suffix: none = UV-Speed, `m` = UV-Max, `o` = NoMo, `os` = NoMo 100% secrets; `Success\` holds known finished runs)
 - Windows, PowerShell 7. Python is NOT installed; Node is.
 
 ## Pipeline
