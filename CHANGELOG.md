@@ -7,6 +7,14 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 
+### Fixed
+- R1: replays wrote the user's `dsda-doom.cfg` (and `dsda_doom_data` stats) next to the user's
+  exe; parallel replays read half-written configs and reset the user's settings. Playback now uses
+  the analyzer's fork (`dsda-doom/` submodule build) by default; the user's exe only via
+  `DRA_DSDA_EXE`. Every replay gets its own `-config`, `-data` and `-save` inside its temporary
+  work folder (new pure `replayArgs()` in `scripts/lib/dsda.mjs`). Tests: `regression:` cases in
+  `test/unit/config.test.mjs` and `test/unit/dsda.test.mjs`.
+
 ### Changed
 - `/tdd` now works from the backlog (`/tdd next`, `/tdd B-xx`): seeds the interview from the item,
   marks it In progress, closes it into this changelog, proposes follow-ups as new items. Backlog

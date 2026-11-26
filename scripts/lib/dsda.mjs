@@ -1,6 +1,6 @@
 // Running dsda-doom headless: replay a demo, collect levelstat / analysis / trace output.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, copyFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, existsSync, rmSync, copyFileSync } from 'node:fs';
 import { join, resolve, basename, isAbsolute } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -51,6 +51,20 @@ function run(exe, args, cwd, timeoutMs) {
   });
 }
 
+// dsda-doom arguments for one headless replay (iwad/pwads/deh already resolved to paths).
+// Config, data and save all live in the replay's work folder, so a replay never writes next to
+// the exe and parallel replays never share files.
+export function replayArgs({ demo, iwad, pwads = [], deh = [], workDir, trace = false }) {
+  const args = ['-iwad', iwad];
+  if (pwads?.length) args.push('-file', ...pwads);
+  if (deh?.length) args.push('-deh', ...deh);
+  args.push('-config', join(workDir, 'dsda-doom.cfg'), '-data', join(workDir, 'data'),
+    '-save', join(workDir, 'save'));
+  args.push('-fastdemo', demo, '-nodraw', '-nosound', '-nomusic', '-levelstat', '-analysis');
+  if (trace) args.push('-trace', 'trace.csv');
+  return args;
+}
+
 // Replays one demo. opts: { exe, wadDirs, iwad, pwads, traceTo, timeoutMs, keepWorkDir }
 // Returns { file, finished, map, time, timeTics, kills, items, secrets, category, message, trace? }
 export async function playDemo(demoPath, opts = {}) {
@@ -68,11 +82,16 @@ export async function playDemo(demoPath, opts = {}) {
       if (!fw || !fw.iwad) throw new Error('no footer CMDLINE; pass iwad/pwads explicitly');
       iwad = fw.iwad; pwads = pwads || fw.files; deh = fw.deh;
     }
-    const args = ['-iwad', resolveWad(iwad, wadDirs)];
-    if (pwads?.length) args.push('-file', ...pwads.map(w => resolveWad(w, wadDirs)));
-    if (deh.length) args.push('-deh', ...deh.map(w => resolveWad(w, wadDirs)));
-    args.push('-fastdemo', path, '-nodraw', '-nosound', '-nomusic', '-levelstat', '-analysis');
-    if (opts.traceTo) args.push('-trace', 'trace.csv');
+    const args = replayArgs({
+      demo: path,
+      iwad: resolveWad(iwad, wadDirs),
+      pwads: (pwads || []).map(w => resolveWad(w, wadDirs)),
+      deh: (deh || []).map(w => resolveWad(w, wadDirs)),
+      workDir: work,
+      trace: !!opts.traceTo,
+    });
+    mkdirSync(join(work, 'data'), { recursive: true });
+    mkdirSync(join(work, 'save'), { recursive: true });
 
     const res = await run(exe, args, work, opts.timeoutMs || 120000);
     const ls = join(work, 'levelstat.txt');

@@ -1,7 +1,7 @@
 {
   "feature": "Test harness and unit tests",
   "slug": "b01-test-harness",
-  "status": "building",
+  "status": "paused",
   "created": "2026-11-26T19:42:45Z",
   "updated": "2026-11-26T20:46:12Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
@@ -123,7 +123,7 @@
         "scripts/prepare-map.mjs",
         "test/unit/config.test.mjs"
       ],
-      "status": "refactored",
+      "status": "done",
       "testPlan": "AC2/test-plan.md",
       "testFiles": [
         "test/unit/config.test.mjs"
@@ -151,7 +151,8 @@
         "CHANGELOG.md"
       ],
       "greenEvidence": "npm test 35/35; test file hashes unchanged; real replay of strg04m-00189 with default config = 6:10.17 K 224/224 I 43/114 S 3/3 UV Max",
-      "refactorEvidence": "no changes needed; npm test 35/35; test hashes unchanged"
+      "refactorEvidence": "no changes needed; npm test 35/35; test hashes unchanged",
+      "commit": "69f5772"
     },
     {
       "id": "AC3",
@@ -490,6 +491,16 @@
       "at": "2026-11-26T20:46:12Z",
       "event": "AC2 refactored",
       "detail": "no changes"
+    },
+    {
+      "at": "2026-11-26T20:46:12Z",
+      "event": "AC2 done",
+      "detail": "commit 69f5772"
+    },
+    {
+      "at": "2026-11-26T20:46:12Z",
+      "event": "paused",
+      "detail": "user-approved detour: /regression for replay config isolation before AC3"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",

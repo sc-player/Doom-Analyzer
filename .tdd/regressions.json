@@ -1,0 +1,49 @@
+[
+  {
+    "id": "R1",
+    "slug": "replays-wrote-user-config",
+    "title": "Replays wrote the user dsda-doom config",
+    "status": "green",
+    "reported": "2026-11-26T20:48:27Z",
+    "symptom": "After running the analyzer, the user found their dsda-doom settings reset to defaults. dsda-doom.cfg in the user build folder was last written 2026-11-26 13:36 by an analyzer replay; 30 dsda_doom_data stats.txt files rewritten (contents intact: dsda skips stat updates during demo playback).",
+    "rootCause": "playDemo defaults to getConfig().dsdaExe = the user own build (scripts/lib/config.mjs:12) and builds dsda-doom args without -config/-data/-save (scripts/lib/dsda.mjs:71-75). dsda-doom saves dsda-doom.cfg next to the exe and rewrites dsda_doom_data on every exit; with up to 19 parallel replays, processes read a half-written cfg, fell back to defaults and saved them.",
+    "testFile": "test/unit/dsda.test.mjs, test/unit/config.test.mjs",
+    "testName": "regression: replays wrote the user's dsda-doom config; regression: default replay exe was the user's own dsda-doom build",
+    "redEvidence": "37 tests: 29 pass, 8 fail. replayArgs not exported; default dsdaExe is the user exe (2 regression tests + defaults test + 5 config tests sharing the DEFAULTS object, same cause)",
+    "fixFiles": [
+      "scripts/lib/config.mjs",
+      "scripts/lib/dsda.mjs",
+      "CHANGELOG.md",
+      "CLAUDE.md",
+      "docs/backlog.html"
+    ],
+    "greenEvidence": "npm test 37/37; test hashes unchanged; real replay of strg04m-00189 with the fork = 6:10.17 K 224/224 UV Max; user dsda-doom.cfg and fork cfg/data untouched by the replay (timestamps identical before/after)",
+    "commit": null,
+    "log": [
+      {
+        "at": "2026-11-26T20:48:27Z",
+        "event": "reported",
+        "detail": "user: wrote the user dsda-doom config when running tool"
+      },
+      {
+        "at": "2026-11-26T20:48:27Z",
+        "event": "root cause found",
+        "detail": "from code + file timestamps; not reproduced by running the user exe again"
+      },
+      {
+        "at": "2026-11-26T20:51:07Z",
+        "event": "red",
+        "detail": "verified by orchestrator; no dsda-doom launched"
+      },
+      {
+        "at": "2026-11-26T20:53:44Z",
+        "event": "green",
+        "detail": "verified by orchestrator; B-22 note added"
+      }
+    ],
+    "testFileHashes": {
+      "test/unit/config.test.mjs": "ec15a0591ac701023dd9df364f344f861fadda1e",
+      "test/unit/dsda.test.mjs": "c7891c3f67b9cfbe76156f5574f1c962d304c8eb"
+    }
+  }
+]

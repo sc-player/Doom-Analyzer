@@ -36,6 +36,9 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 **Per demo (as each run comes in):**
 1. Static triage (`node scripts/demo.mjs triage <folder> --filter ...`): header + tic count, discard runs too short to finish.
 2. Headless playback (`node scripts/demo.mjs playback <folder> --min-tics N`, parallel `--jobs`): finished? real level time, K/I/S, category.
+   Uses the analyzer's fork (submodule build, below); the user's exe only via `DRA_DSDA_EXE`.
+   Each replay runs with its own `-config`/`-data`/`-save` in a temp work folder: replays must
+   never write the user's dsda-doom folder (or next to any exe).
 3. Trace + analysis: replay with `-trace` (trace build below), join against step-0 map data →
    region splits, trigger order, kill-group timing, comparison vs PB.
 

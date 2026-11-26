@@ -19,10 +19,13 @@ const ENV_NAMES = Object.keys(KEYS);
 
 // Today's locations, pinned here on purpose (this file is not part of the hard-coded-path scan).
 const USER_RELEASE = 'C:\\Users\\phili\\source\\repos\\dsda-doom\\build\\Release';
+const USER_DSDA = 'C:\\Users\\phili\\source\\repos\\dsda-doom';
+const FORK_EXE = join(repo, 'dsda-doom', 'build', 'Release', 'dsda-doom.exe');
 const DEFAULTS = {
   dataDir: join(repo, 'data'),
-  dsdaExe: join(USER_RELEASE, 'dsda-doom.exe'),
-  traceExe: join(repo, 'dsda-doom', 'build', 'Release', 'dsda-doom.exe'),
+  // R1: replays use the analyzer's own fork by default; the user's exe only via DRA_DSDA_EXE.
+  dsdaExe: FORK_EXE,
+  traceExe: FORK_EXE,
   wadDir: join(USER_RELEASE, 'wads'),
   demoDir: join(USER_RELEASE, 'demos'),
 };
@@ -63,6 +66,15 @@ describe('getConfig', () => {
   test("getConfig returns today's paths when no DRA_* variable is set", async () => {
     const { getConfig } = await loadConfig();
     assert.deepEqual(normalized(pick(getConfig())), normalized(DEFAULTS));
+  });
+
+  test("regression: default replay exe was the user's own dsda-doom build", async () => {
+    const { getConfig } = await loadConfig();
+    const cfg = getConfig();
+    assert.equal(normalize(cfg.dsdaExe), normalize(cfg.traceExe), 'default dsdaExe should be the fork (same as traceExe)');
+    assert.equal(normalize(cfg.dsdaExe), normalize(FORK_EXE));
+    assert.ok(!normalize(cfg.dsdaExe).toLowerCase().startsWith(normalize(USER_DSDA + '\\').toLowerCase()),
+      `default dsdaExe must not be under the user's dsda-doom folder: ${cfg.dsdaExe}`);
   });
 
   for (const [envName, key] of Object.entries(KEYS)) {
