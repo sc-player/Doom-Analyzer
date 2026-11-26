@@ -10,10 +10,13 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ### Added
 - `CHANGELOG.md` (this file) and the backlog doc `docs/backlog.html`
   ([artifact](https://claude.ai/artifact/WB9RmtgtKcL1oZQDDh7QXW)).
+- Backlog: "Map visualization" section (B-26 automap-accurate lines, B-27 hide non-playable
+  areas, B-28 thing layer, B-29 death heatmap, B-30 path styling, B-31 interactive viewer; B-13
+  moved here) and an overall priority order for all items.
 - First-look report over the whole demo folder: `data/reports/2026-11-26-first-look.html`
   ([artifact](https://claude.ai/artifact/AYqQyefW3xtDKbVzB81oYy)). Static triage of 59,272 demos,
   2,126 sample replays, all 624 strg04m attempts traced, analysis of why strg04m-00189 is the PB,
-  and a review of the tooling's gaps.
+  and a review of the tooling's gaps. (`681b2e7`)
 - `data/strg/strg04/strg04m/runs/`: the 22 finished strg04m runs, each with `demo.lmp`,
   `trace.csv` and `run.json` (built by one-off scripts in `output/analysis/`).
 

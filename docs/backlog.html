@@ -49,6 +49,14 @@
   .chip.blocked { background: var(--blocked-bg); color: var(--blocked); }
   .chip.deferred { background: transparent; border: 1px solid var(--line); color: var(--deferred); }
   .chip.size { background: transparent; border: 1px solid var(--line); }
+  .frame { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 600 12px/1.4 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; width: 2.5em; }
+  tr:last-child td { border-bottom: 0; }
+  tr.sub td { color: var(--muted); }
+  td .id { margin-right: 6px; }
   @media (max-width: 560px) { ol.items > li { grid-template-columns: 1fr; } .chips { justify-content: start; } }
   a { color: var(--wall); }
   a:focus-visible { outline: 2px solid var(--wall); outline-offset: 2px; }
@@ -69,6 +77,45 @@
       <span class="chip size">S / M / L</span> rough size
     </div>
   </header>
+
+  <section>
+    <h2>Priority order</h2>
+    <p>Correctness first, because some results can be wrong today; then the data files everything else reads; then coverage and
+      cheap visual wins; then regions, which unlock most of the deeper analysis; automation last, once the pieces it runs are solid.</p>
+    <div class="frame"><table>
+      <thead><tr><th class="n">#</th><th>Item</th><th>Theme</th><th>Size</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td><span class="id">B-01</span> Test harness and unit tests</td><td>Foundations</td><td>L</td></tr>
+        <tr><td class="n">2</td><td><span class="id">B-02</span> Pass the whole footer command line to replays</td><td>Replay correctness</td><td>S</td></tr>
+        <tr><td class="n">3</td><td><span class="id">B-06</span> Trace line endings</td><td>Replay correctness</td><td>S</td></tr>
+        <tr><td class="n">4</td><td><span class="id">B-03</span> Multi-level (episode) demos</td><td>Replay correctness</td><td>S</td></tr>
+        <tr><td class="n">5</td><td><span class="id">B-04</span> Replay timeout scaled to demo length</td><td>Replay correctness</td><td>S</td></tr>
+        <tr><td class="n">6</td><td><span class="id">B-07</span> Player death event in the trace</td><td>Replay correctness</td><td>S</td></tr>
+        <tr><td class="n">7</td><td><span class="id">B-10</span> Category from <code>category.json</code></td><td>Coverage</td><td>S</td></tr>
+        <tr><td class="n">8</td><td><span class="id">B-15</span> Category data files</td><td>Run analysis</td><td>M</td></tr>
+        <tr><td class="n">9</td><td><span class="id">B-09</span> Find real PBs</td><td>Coverage</td><td>M</td></tr>
+        <tr><td class="n">10</td><td><span class="id">B-08</span> Parse MBF21 and version 255 headers</td><td>Coverage</td><td>M</td></tr>
+        <tr><td class="n">11</td><td><span class="id">B-26</span> Automap-accurate lines</td><td>Map visualization</td><td>S</td></tr>
+        <tr><td class="n">12</td><td><span class="id">B-28</span> Thing layer</td><td>Map visualization</td><td>S</td></tr>
+        <tr><td class="n">13</td><td><span class="id">B-29</span> Death density heatmap</td><td>Map visualization</td><td>S</td></tr>
+        <tr><td class="n">14</td><td><span class="id">B-12</span> Phase 3: triggers, graph, regions</td><td>Map preparation</td><td>L</td></tr>
+        <tr><td class="n">15</td><td><span class="id">B-27</span> Hide non-playable areas</td><td>Map visualization</td><td>M</td></tr>
+        <tr><td class="n">16</td><td><span class="id">B-16</span> Sector-by-sector run comparison</td><td>Run analysis</td><td>M</td></tr>
+        <tr><td class="n">17</td><td><span class="id">B-17</span> Route detection</td><td>Run analysis</td><td>M</td></tr>
+        <tr><td class="n">18</td><td><span class="id">B-19</span> Death and reset analysis per region</td><td>Run analysis</td><td>S</td></tr>
+        <tr><td class="n">19</td><td><span class="id">B-13</span> PNG renderer</td><td>Map visualization</td><td>M</td></tr>
+        <tr><td class="n">20</td><td><span class="id">B-14</span> Map briefing</td><td>Map preparation</td><td>M</td></tr>
+        <tr><td class="n">21</td><td><span class="id">B-30</span> Path styling and run comparison on the map</td><td>Map visualization</td><td>M</td></tr>
+        <tr><td class="n">22</td><td><span class="id">B-18</span> Per-run reports and comparisons</td><td>Run analysis</td><td>M</td></tr>
+        <tr><td class="n">23</td><td><span class="id">B-31</span> Interactive map viewer</td><td>Map visualization</td><td>L</td></tr>
+        <tr><td class="n">24</td><td><span class="id">B-20</span> Background watcher</td><td>Automation</td><td>L</td></tr>
+        <tr><td class="n">25</td><td><span class="id">B-21</span> Demo organisation</td><td>Automation</td><td>M</td></tr>
+        <tr><td class="n">26</td><td><span class="id">B-22</span> Upstream dsda-doom updates (recurring)</td><td>Automation</td><td>S</td></tr>
+        <tr class="sub"><td class="n">–</td><td><span class="id">B-05</span> WAD aliases — blocked on your answer about MSCP / SOD files</td><td>Replay correctness</td><td>S</td></tr>
+        <tr class="sub"><td class="n">–</td><td><span class="id">B-11 B-23 B-24 B-25</span> deferred</td><td></td><td></td></tr>
+      </tbody>
+    </table></div>
+  </section>
 
   <section>
     <h2>Foundations</h2>
@@ -101,7 +148,7 @@
       <li><span class="id">B-06</span><div class="body"><span class="title">Trace line endings</span>
         <span class="why">The trace is written in Windows text mode (<code>\r\n</code>) and broke the first reader. Open the file in binary mode in
         <code>trace.c</code>, or read traces through one shared parser.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+        <div class="chips"><span class="chip next">Next</span><span class="chip size">S</span></div></li>
       <li><span class="id">B-07</span><div class="body"><span class="title">Player death event in the trace</span>
         <span class="why">Death vs reset is guessed from health on the last tic. A <code>death</code> event (with killer and inflictor) makes it exact
         and separates rocket-splash deaths from monster kills.</span></div>
@@ -115,7 +162,7 @@
       <li><span class="id">B-08</span><div class="body"><span class="title">Parse MBF21 (version 221) and version 255 headers</span>
         <span class="why">62% of the folder is unreadable today, including nearly all of lor and all of Evit2, 1x1, Disarray and NoSp3.
         dsda-doom replays them fine; only our header parser is missing.</span></div>
-        <div class="chips"><span class="chip next">Next</span><span class="chip size">M</span></div></li>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
       <li><span class="id">B-09</span><div class="body"><span class="title">Find real PBs: replay every demo above a minimum length</span>
         <span class="why">The "25 longest per map" sample missed strg04m-00189 because faster finishes are shorter demos. Use a length floor
         per map instead, ideally from a known finish time.</span></div>
@@ -137,12 +184,45 @@
         <span class="why">Which line releases which monsters; how sectors connect; auto-grouped regions you name. Turns "sector 193" into
         "the room where most runs die".</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">L</span></div></li>
-      <li><span class="id">B-13</span><div class="body"><span class="title">Phase 4: map renderer (PNG)</span>
-        <span class="why">SVG to PNG with <code>@resvg/resvg-js</code> so Claude can view maps too; region close-ups; run path overlays.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
       <li><span class="id">B-14</span><div class="body"><span class="title">Phase 5: map briefing</span>
         <span class="why"><code>summary.html</code> for you, <code>summary.json</code> as Claude's context before analysing runs.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Map visualization</h2>
+    <p>The first-look report's map draws every line with a height change, including lines the automap hides. The goal is a map that looks
+      like the dsda-doom automap you already know, with run data layered on top.</p>
+    <ol class="items">
+      <li><span class="id">B-26</span><div class="body"><span class="title">Automap-accurate lines (first step)</span>
+        <span class="why">Follow dsda-doom's own automap rules (<code>am_map.c</code>): hide lines flagged "don't draw" (<code>ML_DONTDRAW</code>);
+        draw "secret" lines (<code>ML_SECRET</code>) as plain walls so secret doors don't show; skip two-sided lines with no height change;
+        colour floor changes and ceiling changes separately, plus closed doors, teleporters, keyed doors in their key colour, and exit lines.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">B-28</span><div class="body"><span class="title">Thing layer</span>
+        <span class="why">Optional markers for UV spawns: monsters by type, keys, the exit and secret sectors (shaded), so deaths and paths read
+        against what was there.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">B-29</span><div class="body"><span class="title">Death density heatmap</span>
+        <span class="why">Bin death positions on a grid and shade by count, instead of hundreds of overlapping circles. Filter by killer or by
+        attempt range to see whether a problem spot is getting better.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">B-27</span><div class="body"><span class="title">Hide or dim non-playable areas</span>
+        <span class="why">Monster closets and control sectors the player can't reach clutter the map. Use the phase 3 connectivity graph
+        (reachable from the player start) or "never entered by any run" to dim them. Depends on B-12.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">B-13</span><div class="body"><span class="title">PNG renderer</span>
+        <span class="why">SVG to PNG with <code>@resvg/resvg-js</code> so Claude can look at maps too; region close-ups for dense areas.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">B-30</span><div class="body"><span class="title">Path styling and run comparison on the map</span>
+        <span class="why">Colour a path by elapsed time or speed, tick marks every 30 s, labels that don't overlap, and a "ghost" view joining two
+        runs' positions at the same moment so the gap is visible where it opens.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">B-31</span><div class="body"><span class="title">Interactive map viewer</span>
+        <span class="why">Pan and zoom, layer toggles, hover details (sector, region, deaths there), and a timeline scrubber that plays two runs
+        side by side. Published as an artifact page.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">L</span></div></li>
     </ol>
   </section>
 
