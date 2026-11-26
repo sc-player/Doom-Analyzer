@@ -1,0 +1,4 @@
+[submodule "dsda-doom"]
+	path = dsda-doom
+	url = https://github.com/sc-player/dsda-doom-trace-analyzer.git
+	branch = run-trace

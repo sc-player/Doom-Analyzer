@@ -1,0 +1,8 @@
+output/
+*.lmp
+node_modules/
+
+# generated map data; only hand-edited region names are tracked
+maps/**
+!maps/**/
+!maps/**/regions.json
