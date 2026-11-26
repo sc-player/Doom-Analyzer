@@ -3,7 +3,7 @@
 Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 
 ## Layout
-- `scripts/` — PowerShell scripts (triage, headless playback, trace analysis)
+- `scripts/` — Node.js (ESM, no build step). Entry points: `demo.mjs` (triage | playback | trace), `prepare-map.mjs`. Shared code in `scripts/lib/` (`demo.mjs` parsing, `dsda.mjs` runner, `wad/`)
 - `.claude/agents/` — subagent definitions for this workflow
 - `.claude/skills/` — skills for this workflow
 - `data/` — all analysis data: `data/<wad>/<wad><map#>/{map,<wad><map#><cat>}/` (see `docs/data-layout.html`)
@@ -20,17 +20,17 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
   - WADs: `wads\`
   - Demos: `demos\<wad>\<wad><map>\<wad><map><category>-NNNNN.lmp`
     (category suffix: none = UV-Speed, `m` = UV-Max, `o` = NoMo, `os` = NoMo 100% secrets; `Success\` holds known finished runs)
-- Windows, PowerShell 7. Python is NOT installed; Node is.
+- Windows. Python is NOT installed; Node 24 is (all tooling is Node).
 
 ## Pipeline
 **Per map (once, before runs; cached in `data/<wad>/<wad><map#>/map/`, redo only if the WAD changes):**
-0. Map prep (Node, `scripts/wad/`): parse geometry/things/line specials, resolve tag → sector
+0. Map prep (`node scripts/prepare-map.mjs`): parse geometry/things/line specials, resolve tag → sector
    effects, find teleport closets + their triggers, keys/secrets/exit, group sectors into regions
    (user names the key ones), render a base map image.
 
 **Per demo (as each run comes in):**
-1. Static triage (`Get-DemoInfo.ps1`): header + tic count, discard runs too short to finish.
-2. Headless playback (`Invoke-DemoPlayback.ps1`): finished? real level time, K/I/S, category.
+1. Static triage (`node scripts/demo.mjs triage <folder> --filter ...`): header + tic count, discard runs too short to finish.
+2. Headless playback (`node scripts/demo.mjs playback <folder> --min-tics N`, parallel `--jobs`): finished? real level time, K/I/S, category.
 3. Trace + analysis: replay with `-trace` (trace build below), join against step-0 map data →
    region splits, trigger order, kill-group timing, comparison vs PB.
 

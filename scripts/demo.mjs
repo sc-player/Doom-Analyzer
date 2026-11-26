@@ -1,0 +1,128 @@
+#!/usr/bin/env node
+// Per-demo pipeline steps 1-3.
+//
+//   node scripts/demo.mjs triage   <folder> [--filter 'strg04m-*.lmp'] [--csv out.csv] [--min-tics N]
+//   node scripts/demo.mjs playback <demo.lmp|folder>... [--filter ...] [--min-tics N] [--jobs 8] [--csv out.csv]
+//   node scripts/demo.mjs trace    <demo.lmp> --out <trace.csv>
+//
+// triage:   static header/tic-count parse (no playback). Tics include intermission, so they are
+//           an upper bound on level time.
+// playback: headless replay with the user's dsda-doom build → finished?, real level time, K/I/S,
+//           category. --min-tics skips demos too short to finish (triage first).
+// trace:    replay with the trace build (dsda-doom submodule) and write the per-tic trace CSV.
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, mkdirSync } from 'node:fs';
+import { join, resolve, basename, dirname } from 'node:path';
+import { cpus } from 'node:os';
+import { parseArgs } from 'node:util';
+
+import { parseDemo, demoNumber, toCsv } from './lib/demo.mjs';
+import { playDemo, mapPool, PATHS } from './lib/dsda.mjs';
+
+const [command, ...rest] = process.argv.slice(2);
+const { values: opt, positionals } = parseArgs({
+  args: rest,
+  allowPositionals: true,
+  options: {
+    filter: { type: 'string', default: '*.lmp' },
+    csv: { type: 'string' },
+    'min-tics': { type: 'string' },
+    jobs: { type: 'string', default: String(Math.max(1, cpus().length - 1)) },
+    out: { type: 'string' },
+    quiet: { type: 'boolean', default: false },
+  },
+});
+
+function globToRegex(glob) {
+  return new RegExp('^' + glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
+}
+
+// Expands folders (with --filter) and files into a sorted list of demo paths.
+function demoPaths(inputs) {
+  const re = globToRegex(opt.filter);
+  const out = [];
+  for (const input of inputs) {
+    const p = resolve(input);
+    if (statSync(p).isDirectory()) {
+      for (const f of readdirSync(p)) if (re.test(f) && statSync(join(p, f)).isFile()) out.push(join(p, f));
+    } else out.push(p);
+  }
+  return out.sort();
+}
+
+function triageOne(path) {
+  const st = statSync(path);
+  return {
+    file: basename(path), number: demoNumber(basename(path)), bytes: st.size,
+    recorded: st.mtime.toISOString(), ...parseDemo(readFileSync(path)), path,
+  };
+}
+
+function writeCsv(rows, columns) {
+  if (!opt.csv || !rows.length) return;
+  mkdirSync(dirname(resolve(opt.csv)), { recursive: true });
+  writeFileSync(opt.csv, toCsv(rows, columns));
+  console.error(`wrote ${rows.length} rows to ${opt.csv}`);
+}
+
+// WAD search path: every data/<wad>/wads folder, then the user's dsda-doom wads folder.
+function wadDirs() {
+  const dirs = [];
+  if (existsSync(PATHS.dataDir)) {
+    for (const w of readdirSync(PATHS.dataDir)) {
+      const d = join(PATHS.dataDir, w, 'wads');
+      if (existsSync(d)) dirs.push(d);
+    }
+  }
+  return [...dirs, PATHS.userWadDir];
+}
+
+const TRIAGE_COLS = ['file', 'number', 'bytes', 'recorded', 'format', 'version', 'skill', 'map', 'players',
+  'tics', 'time', 'port', 'cmdline', 'features', 'error'];
+const PLAYBACK_COLS = ['file', 'finished', 'map', 'time', 'timeTics', 'kills', 'items', 'secrets', 'category', 'message'];
+
+async function main() {
+  if (command === 'triage') {
+    if (!positionals.length) throw new Error('usage: triage <folder>');
+    const rows = demoPaths(positionals).map(triageOne);
+    writeCsv(rows, TRIAGE_COLS);
+    const errors = rows.filter(r => r.error).length;
+    console.log(`${rows.length} demos, ${errors} errors`);
+    if (!opt.quiet) {
+      for (const r of [...rows].sort((a, b) => (b.tics ?? 0) - (a.tics ?? 0)).slice(0, 15)) {
+        console.log(`  ${r.file.padEnd(22)} ${String(r.tics).padStart(6)} tics  ${r.time.padStart(8)}  ${r.error}`);
+      }
+    }
+  } else if (command === 'playback') {
+    if (!positionals.length) throw new Error('usage: playback <demo|folder>...');
+    let paths = demoPaths(positionals);
+    if (opt['min-tics']) {
+      const min = Number(opt['min-tics']);
+      paths = paths.filter(p => (triageOne(p).tics ?? 0) >= min);
+    }
+    const jobs = Number(opt.jobs);
+    const dirs = wadDirs();
+    const t0 = Date.now();
+    const rows = await mapPool(paths, jobs, p => playDemo(p, { wadDirs: dirs }),
+      (done, total) => { if (!opt.quiet) process.stderr.write(`\r  ${done}/${total}`); });
+    if (!opt.quiet) process.stderr.write('\n');
+    writeCsv(rows, PLAYBACK_COLS);
+    const finished = rows.filter(r => r.finished).sort((a, b) => a.timeTics - b.timeTics);
+    console.log(`${rows.length} demos in ${((Date.now() - t0) / 1000).toFixed(1)}s with ${jobs} jobs: ` +
+      `${finished.length} finished, ${rows.filter(r => r.message).length} errors`);
+    for (const r of finished) console.log(`  ${r.file.padEnd(22)} ${r.time.padStart(8)}  K ${r.kills}  I ${r.items}  S ${r.secrets}  ${r.category}`);
+    for (const r of rows.filter(r => r.message)) console.log(`  ! ${r.file}: ${r.message}`);
+  } else if (command === 'trace') {
+    if (positionals.length !== 1 || !opt.out) throw new Error('usage: trace <demo.lmp> --out <trace.csv>');
+    if (!existsSync(PATHS.traceExe)) throw new Error(`trace build not found: ${PATHS.traceExe}`);
+    mkdirSync(dirname(resolve(opt.out)), { recursive: true });
+    const r = await playDemo(positionals[0], { exe: PATHS.traceExe, wadDirs: wadDirs(), traceTo: resolve(opt.out) });
+    console.log(`${r.file}: ${r.finished ? `finished ${r.time}  K ${r.kills}  I ${r.items}  S ${r.secrets}  ${r.category}` : 'did not finish'}`);
+    if (r.trace) console.log(`  trace → ${r.trace}`);
+    if (r.message) { console.log(`  ! ${r.message}`); process.exitCode = 1; }
+  } else {
+    console.error('usage: node scripts/demo.mjs <triage|playback|trace> ...');
+    process.exitCode = 2;
+  }
+}
+
+main().catch(e => { console.error(e.message); process.exitCode = 1; });

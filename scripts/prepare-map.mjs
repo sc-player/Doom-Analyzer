@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Pipeline step 0: one-time map preparation.
 //
-//   node scripts/wad/prepare-map.mjs --iwad DOOM2.WAD --pwad STRG.wad --map MAP04 \
+//   node scripts/prepare-map.mjs --iwad DOOM2.WAD --pwad STRG.wad --map MAP04 \
 //     [--wad-dir <dir>] [--skill 4] [--out data/strg/strg04/map] [--trace trace.csv]
 //
 // Writes map.json (geometry), things.json, lines.json, sectors.json and validation.json.
@@ -11,14 +11,14 @@ import { join, dirname, resolve, basename, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { readWad, findMap, parseDoomMap, buildSectorLocator, spawnsOnSkill, LINE_FLAGS } from './lib/wad.mjs';
-import { readMobjInfo, readSpriteNames } from './lib/engine-info.mjs';
-import { parseDehacked, applyDehacked } from './lib/dehacked.mjs';
-import { buildThingTable } from './lib/things.mjs';
-import { describeSpecial, usesTag } from './lib/linespecials.mjs';
+import { readWad, findMap, parseDoomMap, buildSectorLocator, spawnsOnSkill, LINE_FLAGS } from './lib/wad/wad.mjs';
+import { readMobjInfo, readSpriteNames } from './lib/wad/engine-info.mjs';
+import { parseDehacked, applyDehacked } from './lib/wad/dehacked.mjs';
+import { buildThingTable } from './lib/wad/things.mjs';
+import { describeSpecial, usesTag } from './lib/wad/linespecials.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, '..', '..');
+const repo = resolve(here, '..');
 const SRC = join(repo, 'dsda-doom', 'prboom2', 'src');
 const DEFAULT_WAD_DIR = 'C:\\Users\\phili\\source\\repos\\dsda-doom\\build\\Release\\wads';
 

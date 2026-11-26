@@ -1,0 +1,162 @@
+// Doom .lmp demo parsing (pure functions on buffers/strings — no I/O).
+
+export const TICRATE = 35;
+export const DEMOMARKER = 0x80;
+export const SKILL_NAMES = ['ITYTD', 'HNTR', 'HMP', 'UV', 'NM'];
+
+export function formatTics(tics) {
+  const s = tics / TICRATE;
+  const m = Math.floor(s / 60);
+  return `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}`;
+}
+
+// "6:10.17" → 12956 (rounded to the nearest tic)
+export function parseTime(text) {
+  const m = /^(\d+):(\d+(?:\.\d+)?)$/.exec(text.trim());
+  if (!m) return null;
+  return Math.round((Number(m[1]) * 60 + Number(m[2])) * TICRATE);
+}
+
+// <demo name>-<number>.lmp → number, e.g. "strg04m-00189.lmp" → 189
+export function demoNumber(fileName) {
+  const m = /-(\d+)\.lmp$/i.exec(fileName);
+  return m ? Number(m[1]) : null;
+}
+
+function mapName(episode, map) {
+  return episode > 1 || map < 1 ? `E${episode}M${map}` : `MAP${String(map).padStart(2, '0')}`;
+}
+
+// Header layout per demo version. Returns null for unsupported versions.
+export function parseHeader(buf) {
+  const v = buf[0];
+  if (v >= 104 && v <= 111) {
+    // vanilla 1.4-1.9 (111 = longtics): ver skill ep map dm respawn fast nomo consoleplayer players[4]
+    return {
+      format: v === 111 ? 'longtics' : 'vanilla', version: v, ticSize: v === 111 ? 5 : 4,
+      skill: buf[1], episode: buf[2], map: buf[3], deathmatch: buf[4],
+      respawn: buf[5], fast: buf[6], nomonsters: buf[7], consoleplayer: buf[8],
+      players: [...buf.subarray(9, 13)], headerSize: 13,
+    };
+  }
+  if (v >= 200 && v <= 203) {
+    // boom/mbf: ver sig[6] compat skill ep map dm consoleplayer options[64] players[32]
+    return {
+      format: 'boom/mbf', version: v, ticSize: 4,
+      skill: buf[8], episode: buf[9], map: buf[10], deathmatch: buf[11], consoleplayer: buf[12],
+      players: [...buf.subarray(77, 81)], headerSize: 13 + 64 + 32,
+    };
+  }
+  return null;
+}
+
+// dsda-doom appends a small PWAD after the end marker with PORTNAME / CMDLINE / FEATURES lumps.
+export function parseFooter(buf, start) {
+  const info = { port: '', cmdline: '', features: '' };
+  if (start + 12 > buf.length || buf.toString('latin1', start, start + 4) !== 'PWAD') return info;
+  const num = buf.readInt32LE(start + 4);
+  const dir = buf.readInt32LE(start + 8);
+  for (let i = 0; i < num; i++) {
+    const e = start + dir + 16 * i;
+    if (e + 16 > buf.length) break;
+    const pos = buf.readInt32LE(e), size = buf.readInt32LE(e + 4);
+    const name = buf.toString('latin1', e + 8, e + 16).replace(/\0.*$/s, '');
+    if (start + pos + size > buf.length) continue;
+    const text = buf.toString('latin1', start + pos, start + pos + size).replace(/^[\0\s]+|[\0\s]+$/g, '');
+    if (name === 'PORTNAME') info.port = text;
+    else if (name === 'CMDLINE') info.cmdline = text;
+    else if (name === 'FEATURES') info.features = text.split('\n')[0];
+  }
+  return info;
+}
+
+// Full static parse: header, tic count (up to the end marker), footer.
+export function parseDemo(buf) {
+  const r = {
+    format: '', version: buf[0], skill: '', map: '', players: 0, tics: null, time: '',
+    port: '', cmdline: '', features: '', error: '',
+  };
+  const h = parseHeader(buf);
+  if (!h) return { ...r, error: `unsupported demo version ${buf[0]}` };
+  r.format = h.format;
+  r.skill = SKILL_NAMES[h.skill] ?? String(h.skill);
+  r.map = mapName(h.episode, h.map);
+  r.players = h.players.filter(Boolean).length;
+  if (h.nomonsters !== undefined) r.nomonsters = !!h.nomonsters;
+
+  const stride = h.ticSize * Math.max(1, r.players);
+  let p = h.headerSize;
+  while (p < buf.length && buf[p] !== DEMOMARKER) p += stride;
+  if (p >= buf.length) {
+    r.error = 'no end marker (truncated?)';
+    p = buf.length;
+  }
+  r.tics = Math.floor((p - h.headerSize) / stride);
+  r.time = formatTics(r.tics);
+  if (p < buf.length) Object.assign(r, parseFooter(buf, p + 1));
+  return r;
+}
+
+// Footer CMDLINE → { iwad, files[], deh[], complevel }
+export function parseCmdline(cmdline) {
+  const tokens = [...cmdline.matchAll(/"([^"]*)"|(\S+)/g)].map(m => m[1] ?? m[2]);
+  const res = { iwad: null, files: [], deh: [], complevel: null };
+  let mode = '';
+  for (const t of tokens) {
+    if (t.startsWith('-')) { mode = t; continue; }
+    if (mode === '-iwad') res.iwad = t;
+    else if (mode === '-file') res.files.push(t);
+    else if (mode === '-deh') res.deh.push(t);
+    else if (mode === '-complevel') res.complevel = Number(t);
+  }
+  return res;
+}
+
+// levelstat.txt line → { map, timeTics, time, kills, items, secrets } (last level listed)
+export function parseLevelstat(text) {
+  const line = text.split(/\r?\n/).filter(l => l.trim()).at(-1);
+  if (!line) return null;
+  const m = /^(\S+) - +(\d+:\d+\.\d+) .*K: *(\d+\/\d+).*I: *(\d+\/\d+).*S: *(\d+\/\d+)/.exec(line);
+  if (!m) return null;
+  return { map: m[1], time: m[2], timeTics: parseTime(m[2]), kills: m[3], items: m[4], secrets: m[5] };
+}
+
+// analysis.txt → { key: value } (numbers converted)
+export function parseAnalysis(text) {
+  const out = {};
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^(\S+) (.*)$/.exec(line.trim());
+    if (m) out[m[1]] = /^-?\d+$/.test(m[2]) ? Number(m[2]) : m[2];
+  }
+  return out;
+}
+
+// Minimal CSV writer/reader for our own files (quotes fields containing , " or newlines).
+export function toCsv(rows, columns = Object.keys(rows[0] || {})) {
+  const esc = v => {
+    const s = v == null ? '' : v instanceof Date ? v.toISOString() : String(v);
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return [columns.join(','), ...rows.map(r => columns.map(c => esc(r[c])).join(','))].join('\n') + '\n';
+}
+
+export function parseCsv(text) {
+  const rows = [];
+  let row = [], field = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) {
+      if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
+      else if (ch === '"') q = false;
+      else field += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(field); field = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(field); rows.push(row); row = []; field = '';
+    } else field += ch;
+  }
+  if (field || row.length) { row.push(field); rows.push(row); }
+  const [header, ...body] = rows;
+  return body.filter(r => r.length > 1 || r[0]).map(r => Object.fromEntries(header.map((h, i) => [h, r[i] ?? ''])));
+}
