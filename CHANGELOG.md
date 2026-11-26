@@ -7,6 +7,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 
+### Changed
+- Backlog B-05 resolved with the user: `sod.wad` and `MSCP.wad` / `mscp.wad` were renamed copies of
+  SODfinal.wad and MSCP_v1a.wad. B-05 is now "WAD name sanity checks" (priority 6); those 229 demos
+  are skipped in tests and analysis (`CLAUDE.md`, Testing). (`7c4c164`)
+
 ### Added
 - `CHANGELOG.md` (this file) and the backlog doc `docs/backlog.html`
   ([artifact](https://claude.ai/artifact/WB9RmtgtKcL1oZQDDh7QXW)).
