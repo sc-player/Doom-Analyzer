@@ -3,7 +3,7 @@
   "slug": "b01-test-harness",
   "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-26T21:47:47Z",
+  "updated": "2026-11-26T22:02:15Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -62,6 +62,13 @@
       "size": "S",
       "suggestedPriority": "low",
       "status": "absorbed into AC4 (user)"
+    },
+    {
+      "title": "Movie runs (D2ALL, episode runs)",
+      "why": "30uv = Doom 2 D2ALL UV-Max movie; kditd episode runs. Need total time, per-map splits and a movie flag so they are not compared with single-map runs. Pairs with B-03",
+      "size": "M",
+      "suggestedPriority": "with B-03",
+      "status": "proposed"
     }
   ],
   "openQuestions": [
@@ -238,7 +245,7 @@
         "test/unit/demo.test.mjs",
         "scripts/lib/demo.mjs"
       ],
-      "status": "refactored",
+      "status": "done",
       "testPlan": "AC4/test-plan.md",
       "testFiles": [
         "test/unit/demo.test.mjs",
@@ -265,14 +272,15 @@
         "CHANGELOG.md"
       ],
       "greenEvidence": "npm test 120/120; test hash unchanged",
-      "refactorEvidence": "stripBom helper + endRow() in parseCsv; npm test 120/120; test hash unchanged"
+      "refactorEvidence": "stripBom helper + endRow() in parseCsv; npm test 120/120; test hash unchanged",
+      "commit": "a6d2398"
     },
     {
       "id": "AC17",
       "title": "Demo identity from file contents",
       "given": "built demos with dsda footers (and some without), file names that may not match their folder",
       "when": "the demo is parsed (parseDemo, plus a category helper for the file name)",
-      "then": "map from header, named by the footer IWAD (doom.wad/doom1.wad -> ExMy, Doom 2 / Final Doom -> MAPxx; no footer -> fallback); WAD from footer (last -file PWAD base name, lower case; IWAD if none); category is the only thing from the file name (letters after the map number: strg04m -> m, strg04os -> os, E1M2-0150 -> speed, Valiant28m -> m), validated against DSDA codes else unknown; folder names never used",
+      "then": "map from header, named by the footer IWAD (doom.wad/doom1.wad -> ExMy, Doom 2 / Final Doom -> MAPxx; no footer -> fallback); WAD from footer (first -file PWAD base name, lower case; IWAD if none); category is the only thing from the file name (letters after the map number: strg04m -> m, strg04os -> os, E1M2-0150 -> speed, Valiant28m -> m), validated against DSDA codes else unknown; folder names never used",
       "tier": "unit",
       "dependsOn": [
         "AC3",
@@ -282,7 +290,28 @@
         "scripts/lib/demo.mjs",
         "test/unit/demo.test.mjs"
       ],
-      "status": "pending"
+      "status": "refactored",
+      "testPlan": "AC17/test-plan.md",
+      "testFiles": [
+        "test/unit/demo.test.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/demo.test.mjs": "f5d8772e1571683b056b97318527043bc5fde72e"
+      },
+      "redEvidence": [
+        "Doom 1 rows MAP04 vs E1M4",
+        "wad undefined (4 tests)",
+        "demoCategory not a function (5 tests)",
+        "suite 130: 120 pass, 10 fail"
+      ],
+      "codePlan": "AC17/code-plan.md",
+      "changedFiles": [
+        "scripts/lib/demo.mjs",
+        "scripts/demo.mjs",
+        "CHANGELOG.md"
+      ],
+      "greenEvidence": "npm test 130/130; test hash unchanged; real triage strg04: 870 demos, wad strg 870, map MAP04 870, category m 714 / speed 54 / os 54 / o 48 / ? 0",
+      "refactorEvidence": "one mapName(episode,map,iwad); comment arrows; npm test 130/130; hash unchanged"
     },
     {
       "id": "AC5",
@@ -675,6 +704,40 @@
     {
       "at": "2026-11-26T21:47:47Z",
       "event": "AC4 refactored"
+    },
+    {
+      "at": "2026-11-26T21:47:47Z",
+      "event": "AC4 done",
+      "detail": "commit a6d2398"
+    },
+    {
+      "at": "2026-11-26T21:54:08Z",
+      "event": "AC17 test-planned",
+      "detail": "10 tests; needs user: first vs last -file, 30uv"
+    },
+    {
+      "at": "2026-11-26T21:57:44Z",
+      "event": "AC17 test plan approved",
+      "detail": "first -file; 30uv -> m (D2ALL UV-Max movie)"
+    },
+    {
+      "at": "2026-11-26T21:58:38Z",
+      "event": "AC17 red",
+      "detail": "verified"
+    },
+    {
+      "at": "2026-11-26T21:59:44Z",
+      "event": "AC17 code-planned",
+      "detail": "amended: unknown category written as ? in triage CSV"
+    },
+    {
+      "at": "2026-11-26T22:01:03Z",
+      "event": "AC17 green",
+      "detail": "verified incl. real triage"
+    },
+    {
+      "at": "2026-11-26T22:02:15Z",
+      "event": "AC17 refactored"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",

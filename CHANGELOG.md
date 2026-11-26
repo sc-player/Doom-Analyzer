@@ -7,6 +7,13 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 
+### Added
+- Demo identity from file contents (B-01 AC17): `parseDemo` now returns `wad` (first `-file` PWAD,
+  else the IWAD, base name in lower case; `null` without a footer command line) and names Doom 1
+  maps `ExMy` when the footer IWAD is `doom`/`doom1`/`doomu`. New `demoCategory(fileName)` reads
+  the DSDA category code from the file name (`''` = UV-Speed, `30uv` → `m`). `demo.mjs triage`
+  output gains `category` (`?` = unknown) and `wad` columns.
+
 ### Fixed
 - Levelstat and CSV parsing (B-01 AC4, found by `test/unit/demo.test.mjs`): `scripts/lib/demo.mjs`.
   (1) `parseLevelstat` returned null for a negative kill count (`K: -1/224`, possible when

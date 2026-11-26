@@ -23,11 +23,32 @@ export function demoNumber(fileName) {
   return m ? Number(m[1]) : null;
 }
 
+const CATEGORY_RE = /^(|m|f|r|t|p|n|s|o|os|str|col)(x|c|reality|cspwn|sn|tu)*$/;
+
+// DSDA category code from the letters after the map number; '' = UV-Speed, null = unknown.
+// "strg04m-00189.lmp" → "m", "strg04-0257.lmp" → "", "kditd-01367.lmp" → null.
+// Only the file name is read. "30uv" (D2ALL UV-Max movie) → "m".
+export function demoCategory(fileName) {
+  const stem = fileName.split(/[\\/]/).pop().replace(/\.lmp$/i, '').split('-')[0];
+  if (/^30uv$/i.test(stem)) return 'm';
+  const m = /\d([a-z]*)$/i.exec(stem);
+  if (!m) return null;
+  const s = m[1].toLowerCase();
+  return CATEGORY_RE.test(s) ? s : null;
+}
+
 // Drop one leading UTF-8 byte order mark (U+FEFF), e.g. from files saved by Windows editors
 const stripBom = text => text.replace(/^\uFEFF/, '');
 
-function mapName(episode, map) {
-  return episode > 1 || map < 1 ? `E${episode}M${map}` : `MAP${String(map).padStart(2, '0')}`;
+// "C:\wads\Sunder 2512.WAD" → "sunder 2512" (folder and last extension dropped, lower case)
+const wadBase = p => p.split(/[\\/]/).pop().replace(/\.[^.]*$/, '').toLowerCase();
+const DOOM1_IWADS = new Set(['doom', 'doom1', 'doomu']);
+
+// With a footer IWAD, Doom 1 IWADs name maps ExMy and all others MAPxx; without one, guess from
+// the header (episode > 1 or map 0 → ExMy).
+function mapName(episode, map, iwad = null) {
+  const exmy = iwad ? DOOM1_IWADS.has(wadBase(iwad)) : episode > 1 || map < 1;
+  return exmy ? `E${episode}M${map}` : `MAP${String(map).padStart(2, '0')}`;
 }
 
 // Header layout per demo version. Returns null for unsupported versions.
@@ -79,7 +100,7 @@ export function parseFooter(buf, start) {
 export function parseDemo(buf) {
   const r = {
     format: '', version: buf[0], skill: '', map: '', players: 0, tics: null, time: '',
-    port: '', cmdline: '', features: '', error: '',
+    port: '', cmdline: '', features: '', wad: null, error: '',
   };
   const h = parseHeader(buf);
   if (!h) return { ...r, error: `unsupported demo version ${buf[0]}` };
@@ -99,6 +120,13 @@ export function parseDemo(buf) {
   r.tics = Math.max(0, Math.floor((p - h.headerSize) / stride));
   r.time = formatTics(r.tics);
   if (p < buf.length) Object.assign(r, parseFooter(buf, p + 1));
+  if (r.cmdline) {
+    // Identity from the footer: WAD = first -file PWAD, else the IWAD; Doom 1 IWADs name maps ExMy
+    const { iwad, files } = parseCmdline(r.cmdline);
+    const src = files[0] ?? iwad;
+    if (src) r.wad = wadBase(src);
+    if (iwad) r.map = mapName(h.episode, h.map, iwad);
+  }
   return r;
 }
 

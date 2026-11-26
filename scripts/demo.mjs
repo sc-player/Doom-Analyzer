@@ -15,7 +15,7 @@ import { join, resolve, basename, dirname } from 'node:path';
 import { cpus } from 'node:os';
 import { parseArgs } from 'node:util';
 
-import { parseDemo, demoNumber, toCsv } from './lib/demo.mjs';
+import { parseDemo, demoNumber, demoCategory, toCsv } from './lib/demo.mjs';
 import { playDemo, mapPool } from './lib/dsda.mjs';
 import { getConfig } from './lib/config.mjs';
 
@@ -54,7 +54,8 @@ function triageOne(path) {
   const st = statSync(path);
   return {
     file: basename(path), number: demoNumber(basename(path)), bytes: st.size,
-    recorded: st.mtime.toISOString(), ...parseDemo(readFileSync(path)), path,
+    recorded: st.mtime.toISOString(), ...parseDemo(readFileSync(path)),
+    category: demoCategory(basename(path)) ?? '?', path, // '?' = unknown, '' = UV-Speed
   };
 }
 
@@ -78,7 +79,7 @@ function wadDirs() {
   return [...dirs, wadDir];
 }
 
-const TRIAGE_COLS = ['file', 'number', 'bytes', 'recorded', 'format', 'version', 'skill', 'map', 'players',
+const TRIAGE_COLS = ['file', 'number', 'bytes', 'recorded', 'format', 'version', 'skill', 'map', 'category', 'wad', 'players',
   'tics', 'time', 'port', 'cmdline', 'features', 'error'];
 const PLAYBACK_COLS = ['file', 'finished', 'map', 'time', 'timeTics', 'kills', 'items', 'secrets', 'category', 'message'];
 

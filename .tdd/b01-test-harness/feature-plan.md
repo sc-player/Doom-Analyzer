@@ -283,7 +283,7 @@ Built in order; each depends only on earlier ones.
 ### AC17 — Demo identity from file contents (added 2026-11-26, user request during AC3)
 - **Given** built demos with dsda footers (and some without), and file names that may not match their folder
 - **When** the demo is parsed (`parseDemo`, plus a category helper for the file name)
-- **Then** the map comes from the header and is named by the IWAD in the footer (`doom.wad`/`doom1.wad` → `E1M4` style, Doom 2 / Final Doom IWADs → `MAP04`; no footer → current fallback); the WAD comes from the footer (last `-file` PWAD base name, lower case; the IWAD's when there is none); the category is the only thing read from the file name: the letters right after the map number in the stem (`strg04m-00189` → `m`, `strg04os-…` → `os`, `E1M2-0150` → speed, `Valiant28m-…` → `m`), validated against DSDA codes, otherwise unknown. Folder names are never used.
+- **Then** the map comes from the header and is named by the IWAD in the footer (`doom.wad`/`doom1.wad` → `E1M4` style, Doom 2 / Final Doom IWADs → `MAP04`; no footer → current fallback); the WAD comes from the footer (first `-file` PWAD base name, lower case; the IWAD's when there is none); the category is the only thing read from the file name: the letters right after the map number in the stem (`strg04m-00189` → `m`, `strg04os-…` → `os`, `E1M2-0150` → speed, `Valiant28m-…` → `m`), validated against DSDA codes, otherwise unknown. Folder names are never used.
 - Tier: unit
 - Touches: `scripts/lib/demo.mjs`, `test/unit/demo.test.mjs`
 - Depends on: AC3, AC4

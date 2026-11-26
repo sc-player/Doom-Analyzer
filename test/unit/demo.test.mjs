@@ -7,6 +7,7 @@ import {
 } from '../helpers/build-demo.mjs';
 import { readFileSync } from 'node:fs';
 import { parseLevelstat, parseAnalysis, toCsv, parseCsv } from '../../scripts/lib/demo.mjs';
+import * as demoLib from '../../scripts/lib/demo.mjs';
 
 const fixture = name => readFileSync(new URL(`../fixtures/${name}`, import.meta.url), 'latin1');
 const crlf = t => t.replace(/\r?\n/g, '\r\n');
@@ -493,6 +494,109 @@ describe('parseCmdline', () => {
     assert.deepEqual(parseCmdline(parseDemo(buf).cmdline), {
       iwad: 'DOOM2.WAD', files: ['Sunder 2512.wad', 'b.wad'], deh: ['x y.deh'], complevel: 2,
     });
+  });
+});
+
+describe('parseDemo identity from the footer', () => {
+  const withCmdline = (cmdline, opts = {}) => buildDemo({ tics: 1, ...opts, footer: { cmdline } });
+  const wadOf = (cmdline) => parseDemo(withCmdline(cmdline)).wad;
+
+  test('parseDemo names the map by the footer IWAD', () => {
+    const rows = [
+      ['-iwad "doom.wad" -complevel 3', 1, 4, 'E1M4'],
+      ['-iwad "doom.wad" -complevel 3', 2, 1, 'E2M1'],
+      ['-iwad "doom.wad" -complevel 3', 4, 9, 'E4M9'],
+      ['-iwad "DOOM.WAD"', 1, 1, 'E1M1'],
+      ['-iwad "C:\\Doom WADs\\doom1.wad"', 1, 9, 'E1M9'],
+      ['-iwad "doomu.wad"', 1, 2, 'E1M2'],
+      ['-iwad "doom2.wad" -file "strg.wad"', 1, 4, 'MAP04'],
+      ['-iwad "DOOM2.WAD"', 1, 32, 'MAP32'],
+      ['-iwad "plutonia.wad"', 1, 1, 'MAP01'],
+      ['-iwad "tnt.wad"', 1, 7, 'MAP07'],
+      ['-iwad "freedoom2.wad"', 1, 5, 'MAP05'],
+      ['-file "x.wad"', 1, 4, 'MAP04'],
+      ['-file "x.wad"', 3, 2, 'E3M2'],
+    ];
+    const actual = rows.map(([cmdline, episode, map]) => parseDemo(withCmdline(cmdline, { episode, map })).map);
+    assert.deepEqual(actual, rows.map((r) => r[3]));
+  });
+
+  test('parseDemo reads the WAD from the first -file PWAD in lower case without extension', () => {
+    assert.equal(wadOf('-iwad "doom2.wad" -file "STRG.wad" -complevel 2'), 'strg');
+  });
+
+  test('parseDemo takes the first of several PWADs and drops the folder path', () => {
+    const rows = [
+      ['-iwad "doom2.wad" -file "sunlust.wad" "Evit2_demo.wad"', 'sunlust'],
+      ['-iwad "doom2.wad" -file "btsx_e1a.wad" "btsx_e1b.wad" -deh "btsx_e1.deh"', 'btsx_e1a'],
+      ['-iwad "doom2.wad" -file "C:\\wads\\Sunder 2512.WAD"', 'sunder 2512'],
+      ['-iwad "doom2.wad" -file "wads/MSCP_v1a.wad"', 'mscp_v1a'],
+    ];
+    assert.deepEqual(rows.map(([c]) => wadOf(c)), rows.map((r) => r[1]));
+  });
+
+  test('parseDemo uses the IWAD as the WAD when there is no PWAD', () => {
+    const rows = [
+      ['-iwad "doom.wad" -complevel 3', 'doom'],
+      ['-iwad "DOOM2.WAD" -deh "x.deh"', 'doom2'],
+      ['-iwad "C:\\iwads\\Plutonia.wad"', 'plutonia'],
+    ];
+    assert.deepEqual(rows.map(([c]) => wadOf(c)), rows.map((r) => r[1]));
+  });
+
+  test('parseDemo reports no WAD without a footer command line', () => {
+    assert.strictEqual(parseDemo(buildDemo({ tics: 3 })).wad, null, 'no footer');
+    assert.strictEqual(parseDemo(buildDemo({ tics: 3, footer: { cmdline: null } })).wad, null, 'no CMDLINE lump');
+    assert.strictEqual(parseDemo(buildDemo({ tics: 3, footer: { cmdline: '' } })).wad, null, 'empty CMDLINE');
+    assert.strictEqual(parseDemo(Buffer.from([221, 0, 0, 0])).wad, null, 'unsupported version');
+  });
+});
+
+describe('demoCategory', () => {
+  test('demoCategory reads the category letters after the map number', () => {
+    const rows = [
+      ['strg04m-00189.lmp', 'm'],
+      ['strg04os-0148.lmp', 'os'],
+      ['strg04-0257.lmp', ''],
+      ['E1M2-0150.lmp', ''],
+      ['Valiant28m-00145.lmp', 'm'],
+      ['strg04o-0124.6.lmp', 'o'],
+      ['E1M1-0146-2.lmp', ''],
+      ['E1M1-0034-goal.lmp', ''],
+      ['lor16m.lmp', 'm'],
+      ['Eviternity II14m-00002.lmp', 'm'],
+      ['10X1006m-00002.lmp', 'm'],
+      ['STRG04M-00189.LMP', 'm'],
+      ['30uv-00256.lmp', 'm'], // D2ALL UV-Max movie (decision at approval)
+    ];
+    assert.deepEqual(rows.map(([n]) => demoLib.demoCategory(n)), rows.map((r) => r[1]));
+  });
+
+  test('demoCategory accepts every DSDA category code', () => {
+    for (const code of ['', 'm', 'f', 'r', 't', 'p', 'n', 's', 'o', 'os', 'str', 'col']) {
+      assert.equal(demoLib.demoCategory(`map01${code}-00001.lmp`), code, `code ${JSON.stringify(code)}`);
+    }
+  });
+
+  test('demoCategory accepts type modifiers after the category', () => {
+    for (const s of ['x', 'mx', 'c', 'mc', 'tu', 'ntu', 'sn', 'cspwn', 'reality', 'ox']) {
+      assert.equal(demoLib.demoCategory(`strg04${s}-00001.lmp`), s, `suffix ${s}`);
+    }
+  });
+
+  test('demoCategory returns null for names without a map number or with unknown letters', () => {
+    for (const n of ['kditd-01367.lmp', 'lor-00002.lmp', 'strg04q-00001.lmp', 'strg04mm-00001.lmp']) {
+      assert.strictEqual(demoLib.demoCategory(n), null, n);
+    }
+  });
+
+  test('demoCategory reads only the file name, never the folder', () => {
+    const rows = [
+      ['C:/demos/strg/strg04os/strg04m-00189.lmp', 'm'],
+      ['C:\\demos\\strg04m\\strg04-0257.lmp', ''],
+      ['C:/demos/strg04m/kditd-01367.lmp', null],
+    ];
+    assert.deepEqual(rows.map(([n]) => demoLib.demoCategory(n)), rows.map((r) => r[1]));
   });
 });
 
