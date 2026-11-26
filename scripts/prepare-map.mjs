@@ -16,11 +16,12 @@ import { readMobjInfo, readSpriteNames } from './lib/wad/engine-info.mjs';
 import { parseDehacked, applyDehacked } from './lib/wad/dehacked.mjs';
 import { buildThingTable } from './lib/wad/things.mjs';
 import { describeSpecial, usesTag } from './lib/wad/linespecials.mjs';
+import { getConfig } from './lib/config.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '..');
 const SRC = join(repo, 'dsda-doom', 'prboom2', 'src');
-const DEFAULT_WAD_DIR = 'C:\\Users\\phili\\source\\repos\\dsda-doom\\build\\Release\\wads';
+const config = getConfig();
 
 const { values: args } = parseArgs({
   options: {
@@ -28,7 +29,7 @@ const { values: args } = parseArgs({
     pwad: { type: 'string', multiple: true, default: [] },
     deh: { type: 'string', multiple: true, default: [] },
     map: { type: 'string' },
-    'wad-dir': { type: 'string', default: DEFAULT_WAD_DIR },
+    'wad-dir': { type: 'string', default: config.wadDir },
     skill: { type: 'string', default: '4' },
     out: { type: 'string' },
     trace: { type: 'string' },
@@ -38,7 +39,7 @@ if (!args.map) { console.error('--map is required'); process.exit(2); }
 
 // data/<wad>/<wad><map#>/map — wad = last PWAD's base name (or the IWAD's), lowercase
 const wadKey = basename(args.pwad.at(-1) || args.iwad, extname(args.pwad.at(-1) || args.iwad)).toLowerCase();
-const wadDataDir = join(repo, 'data', wadKey);
+const wadDataDir = join(config.dataDir, wadKey);
 
 function resolveFile(name) {
   if (existsSync(name)) return resolve(name);

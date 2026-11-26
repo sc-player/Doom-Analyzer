@@ -3,7 +3,7 @@
   "slug": "b01-test-harness",
   "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-26T20:23:01Z",
+  "updated": "2026-11-26T20:46:12Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -27,6 +27,13 @@
       "size": "S",
       "suggestedPriority": "low",
       "status": "proposed"
+    },
+    {
+      "title": "Replays must not write the user dsda-doom config/data; replay with the fork only",
+      "why": "Parallel replays with the user exe reset the user dsda-doom.cfg (2026-11-26). Fix via /regression: default replay exe = fork, -config/-data temp per replay",
+      "size": "S",
+      "suggestedPriority": "immediately, before AC3",
+      "status": "accepted (handled via /regression next)"
     }
   ],
   "openQuestions": [
@@ -75,7 +82,7 @@
         "test/unit/demo.test.mjs",
         "scripts/lib/demo.mjs"
       ],
-      "status": "refactored",
+      "status": "done",
       "testPlan": "AC1/test-plan.md",
       "testFiles": [
         "test/unit/harness.test.mjs",
@@ -96,7 +103,8 @@
         "CHANGELOG.md"
       ],
       "greenEvidence": "npm test 21/21; test:integration 0 tests exit 0; test:all 21/21; test file hashes unchanged",
-      "refactorEvidence": "no changes needed; test:all 21/21; test hashes unchanged"
+      "refactorEvidence": "no changes needed; test:all 21/21; test hashes unchanged",
+      "commit": "76d7ad1"
     },
     {
       "id": "AC2",
@@ -115,7 +123,35 @@
         "scripts/prepare-map.mjs",
         "test/unit/config.test.mjs"
       ],
-      "status": "pending"
+      "status": "refactored",
+      "testPlan": "AC2/test-plan.md",
+      "testFiles": [
+        "test/unit/config.test.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/config.test.mjs": "e3a6419b3af11db38a0b4e38e6cf61728959b6fd",
+        "test/unit/harness.test.mjs": "e5421abe10d52ea760e1e8ff7a45ecb3af91d023",
+        "test/unit/demo.test.mjs": "4d4b16c995d06494c9e9eedb2b7562742bd0a3bf"
+      },
+      "redEvidence": [
+        "9 getConfig tests: ERR_MODULE_NOT_FOUND scripts/lib/config.mjs",
+        "scan: 4 hard-coded paths (dsda.mjs:14,15,17; prepare-map.mjs:23)",
+        "playDemo wad dir: looked in user wads dir, not DRA_WAD_DIR",
+        "playDemo exe: guard - dsda.mjs still hard-codes user exe",
+        "demo.mjs trace: stderr does not name DRA_TRACE_EXE",
+        "prepare-map: stderr does not name DRA_DATA_DIR",
+        "full suite 35: 21 pass, 14 fail (exactly the new tests)"
+      ],
+      "codePlan": "AC2/code-plan.md",
+      "changedFiles": [
+        "scripts/lib/config.mjs",
+        "scripts/lib/dsda.mjs",
+        "scripts/demo.mjs",
+        "scripts/prepare-map.mjs",
+        "CHANGELOG.md"
+      ],
+      "greenEvidence": "npm test 35/35; test file hashes unchanged; real replay of strg04m-00189 with default config = 6:10.17 K 224/224 I 43/114 S 3/3 UV Max",
+      "refactorEvidence": "no changes needed; npm test 35/35; test hashes unchanged"
     },
     {
       "id": "AC3",
@@ -423,6 +459,36 @@
     {
       "at": "2026-11-26T20:23:01Z",
       "event": "AC1 refactored",
+      "detail": "no changes"
+    },
+    {
+      "at": "2026-11-26T20:23:24Z",
+      "event": "AC1 done",
+      "detail": "commit 76d7ad1"
+    },
+    {
+      "at": "2026-11-26T20:26:35Z",
+      "event": "AC2 test-planned",
+      "detail": "14 tests in test/unit/config.test.mjs"
+    },
+    {
+      "at": "2026-11-26T20:29:39Z",
+      "event": "AC2 red",
+      "detail": "verified by orchestrator; data/ untouched"
+    },
+    {
+      "at": "2026-11-26T20:31:19Z",
+      "event": "AC2 code-planned",
+      "detail": "config.mjs + dsda/demo/prepare-map consume it; PATHS kept as live getters for output/analysis scripts"
+    },
+    {
+      "at": "2026-11-26T20:36:07Z",
+      "event": "AC2 green",
+      "detail": "verified by orchestrator incl. real 189 replay"
+    },
+    {
+      "at": "2026-11-26T20:46:12Z",
+      "event": "AC2 refactored",
       "detail": "no changes"
     }
   ],

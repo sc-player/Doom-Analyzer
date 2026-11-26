@@ -20,6 +20,14 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   `npm test` (unit tier, `test/unit/**/*.test.mjs`), `npm run test:integration` and
   `npm run test:all`; first unit tests for the time and demo-number helpers
   (`test/unit/demo.test.mjs`) and the harness contract (`test/unit/harness.test.mjs`).
+- Config module `scripts/lib/config.mjs` (B-01, in progress): `getConfig()` returns the data dir,
+  dsda-doom exe, trace exe, wads dir and demos dir, each overridable by an environment variable
+  (`DRA_DATA_DIR`, `DRA_DSDA_EXE`, `DRA_TRACE_EXE`, `DRA_WAD_DIR`, `DRA_DEMO_DIR`; empty = unset),
+  read at call time. `lib/dsda.mjs`, `scripts/demo.mjs` and `scripts/prepare-map.mjs` take their
+  locations from it; no user path is hard-coded outside it. `prepare-map` writes `wad.json` under
+  the configured data dir and its `--wad-dir` default is the configured wads dir. `PATHS` in
+  `lib/dsda.mjs` stays as a live view over the config for the `output/analysis/` scripts.
+  Unit tests: `test/unit/config.test.mjs`.
 - `CHANGELOG.md` (this file) and the backlog doc `docs/backlog.html`
   ([artifact](https://claude.ai/artifact/WB9RmtgtKcL1oZQDDh7QXW)).
 - Backlog: "Map visualization" section (B-26 automap-accurate lines, B-27 hide non-playable

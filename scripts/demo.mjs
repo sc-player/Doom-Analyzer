@@ -16,7 +16,8 @@ import { cpus } from 'node:os';
 import { parseArgs } from 'node:util';
 
 import { parseDemo, demoNumber, toCsv } from './lib/demo.mjs';
-import { playDemo, mapPool, PATHS } from './lib/dsda.mjs';
+import { playDemo, mapPool } from './lib/dsda.mjs';
+import { getConfig } from './lib/config.mjs';
 
 const [command, ...rest] = process.argv.slice(2);
 const { values: opt, positionals } = parseArgs({
@@ -64,16 +65,17 @@ function writeCsv(rows, columns) {
   console.error(`wrote ${rows.length} rows to ${opt.csv}`);
 }
 
-// WAD search path: every data/<wad>/wads folder, then the user's dsda-doom wads folder.
+// WAD search path: every data/<wad>/wads folder, then the configured wads folder.
 function wadDirs() {
+  const { dataDir, wadDir } = getConfig();
   const dirs = [];
-  if (existsSync(PATHS.dataDir)) {
-    for (const w of readdirSync(PATHS.dataDir)) {
-      const d = join(PATHS.dataDir, w, 'wads');
+  if (existsSync(dataDir)) {
+    for (const w of readdirSync(dataDir)) {
+      const d = join(dataDir, w, 'wads');
       if (existsSync(d)) dirs.push(d);
     }
   }
-  return [...dirs, PATHS.userWadDir];
+  return [...dirs, wadDir];
 }
 
 const TRIAGE_COLS = ['file', 'number', 'bytes', 'recorded', 'format', 'version', 'skill', 'map', 'players',
@@ -113,9 +115,10 @@ async function main() {
     for (const r of rows.filter(r => r.message)) console.log(`  ! ${r.file}: ${r.message}`);
   } else if (command === 'trace') {
     if (positionals.length !== 1 || !opt.out) throw new Error('usage: trace <demo.lmp> --out <trace.csv>');
-    if (!existsSync(PATHS.traceExe)) throw new Error(`trace build not found: ${PATHS.traceExe}`);
+    const { traceExe } = getConfig();
+    if (!existsSync(traceExe)) throw new Error(`trace build not found: ${traceExe}`);
     mkdirSync(dirname(resolve(opt.out)), { recursive: true });
-    const r = await playDemo(positionals[0], { exe: PATHS.traceExe, wadDirs: wadDirs(), traceTo: resolve(opt.out) });
+    const r = await playDemo(positionals[0], { exe: traceExe, wadDirs: wadDirs(), traceTo: resolve(opt.out) });
     console.log(`${r.file}: ${r.finished ? `finished ${r.time}  K ${r.kills}  I ${r.items}  S ${r.secrets}  ${r.category}` : 'did not finish'}`);
     if (r.trace) console.log(`  trace → ${r.trace}`);
     if (r.message) { console.log(`  ! ${r.message}`); process.exitCode = 1; }

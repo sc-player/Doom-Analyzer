@@ -1,21 +1,18 @@
 // Running dsda-doom headless: replay a demo, collect levelstat / analysis / trace output.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, copyFileSync } from 'node:fs';
-import { join, resolve, basename, dirname, isAbsolute } from 'node:path';
+import { join, resolve, basename, isAbsolute } from 'node:path';
 import { tmpdir } from 'node:os';
-import { fileURLToPath } from 'node:url';
 
 import { parseCmdline, parseLevelstat, parseAnalysis, parseFooter, parseHeader, DEMOMARKER } from './demo.mjs';
+import { getConfig } from './config.mjs';
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-
+// Deprecated view over getConfig() kept for output/analysis/ one-off scripts.
 export const PATHS = {
-  // the user's own build (what demos are recorded with)
-  userExe: 'C:\\Users\\phili\\source\\repos\\dsda-doom\\build\\Release\\dsda-doom.exe',
-  userWadDir: 'C:\\Users\\phili\\source\\repos\\dsda-doom\\build\\Release\\wads',
-  // the analyzer's trace build (submodule)
-  traceExe: join(repo, 'dsda-doom', 'build', 'Release', 'dsda-doom.exe'),
-  dataDir: join(repo, 'data'),
+  get userExe() { return getConfig().dsdaExe; },
+  get userWadDir() { return getConfig().wadDir; },
+  get traceExe() { return getConfig().traceExe; },
+  get dataDir() { return getConfig().dataDir; },
 };
 
 // Case-insensitive lookup of a WAD by name across directories.
@@ -57,8 +54,9 @@ function run(exe, args, cwd, timeoutMs) {
 // Replays one demo. opts: { exe, wadDirs, iwad, pwads, traceTo, timeoutMs, keepWorkDir }
 // Returns { file, finished, map, time, timeTics, kills, items, secrets, category, message, trace? }
 export async function playDemo(demoPath, opts = {}) {
-  const exe = opts.exe || PATHS.userExe;
-  const wadDirs = opts.wadDirs || [PATHS.userWadDir];
+  const cfg = getConfig();
+  const exe = opts.exe || cfg.dsdaExe;
+  const wadDirs = opts.wadDirs || [cfg.wadDir];
   const path = resolve(demoPath);
   const r = { file: basename(path), finished: false, map: '', time: '', timeTics: null,
     kills: '', items: '', secrets: '', category: '', message: '' };
