@@ -5,7 +5,7 @@ One-time preparation per map. Turns the WAD into data the per-demo analysis join
 
 ```
 node scripts/wad/prepare-map.mjs --iwad DOOM2.WAD --pwad STRG.wad --map MAP04
-  → maps/strg/MAP04/
+  → data/strg/strg04/map/   (layout: docs/data-layout.md)
 ```
 Regenerated only when the WAD hash changes.
 
@@ -30,7 +30,7 @@ Regenerated only when the WAD hash changes.
 4. **Render** — SVG → PNG (`@resvg/resvg-js`). Layers: walls/steps, colour-coded specials,
    monsters by type, keys/secrets/exit, region labels; per-region close-ups. Same renderer later
    overlays trace paths.
-5. **Briefing** — `summary.md`: regions, connections, progression requirements, every trigger and
+5. **Briefing** — `summary.html` + `summary.json`: regions, connections, progression requirements, every trigger and
    what it releases, monsters per region, secrets. Loaded as context before analysing runs.
 6. **Validation** — UV COUNTKILL total = 224, COUNTITEM = 114, secret sectors = 3; every line in
    the strg04m-00189 trace exists with the same special; spot-check triggers with the user.
@@ -40,5 +40,5 @@ Build order: 1, 2, 6 (prove parsing against known numbers) → 3 → 4 → 5.
 ## Decisions
 - One npm dependency (`@resvg/resvg-js`) for PNG rendering — accepted.
 - Regions: Claude proposes names, user corrects.
-- Git: commit `maps/**/regions.json` (hand-edited names); everything else in `maps/` is generated
-  and ignored.
+- Git: see docs/data-layout.md (regions.json tracked; generated data ignored).
+- Reports/briefings are HTML, not markdown.

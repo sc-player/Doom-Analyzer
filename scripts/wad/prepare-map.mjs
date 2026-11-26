@@ -2,7 +2,7 @@
 // Pipeline step 0: one-time map preparation.
 //
 //   node scripts/wad/prepare-map.mjs --iwad DOOM2.WAD --pwad STRG.wad --map MAP04 \
-//     [--wad-dir <dir>] [--skill 4] [--out maps/strg/MAP04] [--trace trace.csv]
+//     [--wad-dir <dir>] [--skill 4] [--out data/strg/strg04/map] [--trace trace.csv]
 //
 // Writes map.json (geometry), things.json, lines.json, sectors.json and validation.json.
 // --trace: a dsda-doom -trace CSV of a run on this map, cross-checked against the map data.
@@ -36,12 +36,18 @@ const { values: args } = parseArgs({
 });
 if (!args.map) { console.error('--map is required'); process.exit(2); }
 
+// data/<wad>/<wad><map#>/map — wad = last PWAD's base name (or the IWAD's), lowercase
+const wadKey = basename(args.pwad.at(-1) || args.iwad, extname(args.pwad.at(-1) || args.iwad)).toLowerCase();
+const wadDataDir = join(repo, 'data', wadKey);
+
 function resolveFile(name) {
   if (existsSync(name)) return resolve(name);
-  const dir = args['wad-dir'];
-  const hit = readdirSync(dir).find(f => f.toLowerCase() === basename(name).toLowerCase());
-  if (!hit) throw new Error(`not found: ${name} (looked in cwd and ${dir})`);
-  return join(dir, hit);
+  for (const dir of [join(wadDataDir, 'wads'), args['wad-dir']]) {
+    if (!existsSync(dir)) continue;
+    const hit = readdirSync(dir).find(f => f.toLowerCase() === basename(name).toLowerCase());
+    if (hit) return join(dir, hit);
+  }
+  throw new Error(`not found: ${name} (looked in cwd, ${join(wadDataDir, 'wads')}, ${args['wad-dir']})`);
 }
 
 const skill = Number(args.skill);
@@ -49,9 +55,18 @@ const wads = [args.iwad, ...args.pwad].map(f => readWad(resolveFile(f)));
 const map = findMap(wads, args.map);
 const geo = parseDoomMap(map);
 const mapName = args.map.toUpperCase();
-const outDir = resolve(args.out || join(repo, 'maps',
-  basename(args.pwad.at(-1) || args.iwad, extname(args.pwad.at(-1) || args.iwad)).toLowerCase(), mapName));
+const mapNum = /^MAP(\d+)$/.test(mapName) ? mapName.slice(3) : mapName.toLowerCase();
+const outDir = resolve(args.out || join(wadDataDir, `${wadKey}${mapNum}`, 'map'));
 mkdirSync(outDir, { recursive: true });
+
+// wad.json: which files make up this WAD set (IWAD by path + SHA1, PWADs copied under wads/)
+mkdirSync(wadDataDir, { recursive: true });
+writeFileSync(join(wadDataDir, 'wad.json'), JSON.stringify({
+  wad: wadKey,
+  iwad: { file: wads[0].file, path: wads[0].path, sha1: wads[0].sha1 },
+  pwads: wads.slice(1).map(w => ({ file: w.file, path: w.path, sha1: w.sha1 })),
+  dehacked: wads.filter(w => w.find('DEHACKED')).map(w => `${w.file}:DEHACKED`),
+}, null, 1));
 
 // ---- thing definitions: engine defaults + DEHACKED (lumps in load order, then --deh files)
 const engine = readMobjInfo(SRC);

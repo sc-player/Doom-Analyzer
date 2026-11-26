@@ -1,8 +1,18 @@
 output/
-*.lmp
 node_modules/
+*.lmp
+*.wad
+*.WAD
 
-# generated map data; only hand-edited region names are tracked
-maps/**
-!maps/**/
-!maps/**/regions.json
+# data/: track only hand-written files and small readable results (see docs/data-layout.md)
+data/**
+!data/**/
+!data/**/regions.json
+!data/**/category.json
+!data/**/index.csv
+!data/**/attempts.csv
+!data/**/progress.csv
+!data/**/splits.csv
+!data/**/pb.json
+!data/**/notes.md
+!data/**/*.html

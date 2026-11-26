@@ -6,7 +6,9 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 - `scripts/` — PowerShell scripts (triage, headless playback, trace analysis)
 - `.claude/agents/` — subagent definitions for this workflow
 - `.claude/skills/` — skills for this workflow
-- `output/` — generated reports, CSVs, traces (not source)
+- `data/` — all analysis data: `data/<wad>/<wad><map#>/{map,<wad><map#><cat>}/` (see `docs/data-layout.md`)
+- `output/` — scratch output (not source)
+- Reports are self-contained HTML (publishable as private artifacts), not markdown
 
 ## Environment
 - dsda-doom source: `C:\Users\phili\source\repos\dsda-doom`
@@ -17,7 +19,7 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 - Windows, PowerShell 7. Python is NOT installed; Node is.
 
 ## Pipeline
-**Per map (once, before runs; cached in `maps/<wad>/<MAP>/`, redo only if the WAD changes):**
+**Per map (once, before runs; cached in `data/<wad>/<wad><map#>/map/`, redo only if the WAD changes):**
 0. Map prep (Node, `scripts/wad/`): parse geometry/things/line specials, resolve tag → sector
    effects, find teleport closets + their triggers, keys/secrets/exit, group sectors into regions
    (user names the key ones), render a base map image.
