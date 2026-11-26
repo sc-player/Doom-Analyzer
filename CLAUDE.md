@@ -12,6 +12,10 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
   - `docs/data-layout.html` — https://claude.ai/artifact/VnLRz1nCH8B8YCafSzq5sf
   - `docs/wad-analyzer-plan.html` — https://claude.ai/artifact/QvsBDeRsFLvDRMmNNEmKzD
   - `docs/test-plan.html` — https://claude.ai/artifact/M9jZM3pTDBVRi9jcMKyqzH
+  - `docs/backlog.html` — https://claude.ai/artifact/WB9RmtgtKcL1oZQDDh7QXW (ids B-01…)
+- `CHANGELOG.md` — every change, newest first (Keep a Changelog groups). Add an entry under
+  `[Unreleased]` in the same commit as the change; when a backlog item is done, remove it from
+  `docs/backlog.html` (republish) and reference its id in the changelog entry.
   When editing a doc, republish it to the same artifact. CLAUDE.md stays markdown.
 - Reports are self-contained HTML (publishable as private artifacts), not markdown
 

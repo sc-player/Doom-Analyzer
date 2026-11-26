@@ -1,0 +1,203 @@
+<title>Run Analyzer Backlog</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: reading column; backlog grouped by theme, each item a row with status/size chips.
+     Palette borrows the Doom automap: red one-sided walls, yellow height changes, on steel. */
+  :root {
+    --bg: #f5f6f7; --surface: #ffffff; --fg: #1b1f24; --muted: #5d6670; --line: #d9dde2;
+    --wall: #b3261e; --step: #8a6d00; --code-bg: #eceef1;
+    --next: #1f5f9e; --next-bg: #e4eef8; --blocked: #9a4a00; --blocked-bg: #fbeedd;
+    --planned-bg: #eef0f3; --deferred: #7a7f87;
+    --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --body: "Inter", "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #111418; --surface: #181c21; --fg: #e4e7eb; --muted: #9aa3ad; --line: #2b3138;
+    --wall: #ff6b5e; --step: #e6c34a; --code-bg: #1f242a;
+    --next: #7fb6ee; --next-bg: #18293b; --blocked: #f0b85a; --blocked-bg: #33270f;
+    --planned-bg: #22272e; --deferred: #8b939c; color-scheme: dark } }
+  :root[data-theme="dark"] {
+    --bg: #111418; --surface: #181c21; --fg: #e4e7eb; --muted: #9aa3ad; --line: #2b3138;
+    --wall: #ff6b5e; --step: #e6c34a; --code-bg: #1f242a;
+    --next: #7fb6ee; --next-bg: #18293b; --blocked: #f0b85a; --blocked-bg: #33270f;
+    --planned-bg: #22272e; --deferred: #8b939c; color-scheme: dark }
+
+  body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body);
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+  main { max-width: 900px; margin: 0 auto; display: grid; gap: 30px; }
+  header { display: grid; gap: 6px; border-bottom: 2px solid var(--wall); padding-bottom: 18px; }
+  .eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  h1 { font: 600 32px/1.15 var(--display); margin: 0; text-wrap: balance; }
+  h2 { font: 600 20px/1.3 var(--display); margin: 0; text-wrap: balance; }
+  section { display: grid; gap: 10px; min-width: 0; }
+  p { margin: 0; max-width: 70ch; }
+  .lede { color: var(--muted); }
+  code { font: 13px/1.5 var(--mono); background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  .key { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--muted); align-items: center; }
+  ol.items { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+  ol.items > li { display: grid; grid-template-columns: 54px 1fr auto; gap: 4px 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); min-width: 0; }
+  ol.items > li:last-child { border-bottom: 0; }
+  .id { font: 500 12px/1.9 var(--mono); color: var(--wall); }
+  .body { display: grid; gap: 3px; min-width: 0; }
+  .title { font-weight: 600; }
+  .why { font-size: 14px; color: var(--muted); max-width: 66ch; }
+  .chips { display: flex; gap: 6px; align-items: start; flex-wrap: wrap; justify-content: end; }
+  .chip { font: 600 11px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 4px 7px; border-radius: 3px; background: var(--planned-bg); color: var(--muted); white-space: nowrap; }
+  .chip.next { background: var(--next-bg); color: var(--next); }
+  .chip.blocked { background: var(--blocked-bg); color: var(--blocked); }
+  .chip.deferred { background: transparent; border: 1px solid var(--line); color: var(--deferred); }
+  .chip.size { background: transparent; border: 1px solid var(--line); }
+  @media (max-width: 560px) { ol.items > li { grid-template-columns: 1fr; } .chips { justify-content: start; } }
+  a { color: var(--wall); }
+  a:focus-visible { outline: 2px solid var(--wall); outline-offset: 2px; }
+</style>
+
+<main>
+  <header>
+    <span class="eyebrow">doom-run-analyzer · planning</span>
+    <h1>Backlog</h1>
+    <p class="lede">Future improvements, grouped by theme and ordered by priority within each group. Sources: the
+      <a href="https://claude.ai/artifact/AYqQyefW3xtDKbVzB81oYy" target="_blank" rel="noopener">first-look report</a>, the WAD analyzer plan,
+      the data layout, and decisions made along the way. Finished items move to <code>CHANGELOG.md</code>.</p>
+    <div class="key">
+      <span class="chip next">Next</span> picked up soon
+      <span class="chip">Planned</span> agreed, not started
+      <span class="chip blocked">Blocked</span> needs your input
+      <span class="chip deferred">Deferred</span> parked on purpose
+      <span class="chip size">S / M / L</span> rough size
+    </div>
+  </header>
+
+  <section>
+    <h2>Foundations</h2>
+    <ol class="items">
+      <li><span class="id">B-01</span><div class="body"><span class="title">Test harness and unit tests</span>
+        <span class="why">First <code>/tdd</code> feature: <code>package.json</code> scripts, synthetic demo/WAD builders, unit tests for
+        <code>scripts/lib/</code>, integration tests against the known strg04m answers. Everything below lands with tests.</span></div>
+        <div class="chips"><span class="chip next">Next</span><span class="chip size">L</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Replay correctness</h2>
+    <p>Results can be wrong today. These come first after the harness.</p>
+    <ol class="items">
+      <li><span class="id">B-02</span><div class="body"><span class="title">Pass the whole footer command line to replays</span>
+        <span class="why">The runner drops <code>-complevel</code> and <code>-set</code>. kditd (complevel 3) and Scythe (<code>-set overrun_*</code>)
+        replays may desync; 3 <code>Success</code> demos didn't finish on replay.</span></div>
+        <div class="chips"><span class="chip next">Next</span><span class="chip size">S</span></div></li>
+      <li><span class="id">B-03</span><div class="body"><span class="title">Multi-level (episode) demos</span>
+        <span class="why">Keep every levelstat line; report the total plus per-map splits. kditd episode runs currently show only the last map.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">B-04</span><div class="body"><span class="title">Replay timeout scaled to demo length</span>
+        <span class="why">A fixed 180 s limit killed 68 long demos (DV, Eviternity 32, nosp2) during a parallel batch.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">B-05</span><div class="body"><span class="title">WAD aliases for renamed files</span>
+        <span class="why">Footers name <code>MSCP.wad</code>, <code>mscp.wad</code> and <code>sod.wad</code>; only <code>MSCP_v1a.wad</code> and
+        <code>SODfinal.wad</code> exist (229 failed replays). Needs you to confirm they're the same files, not other versions.</span></div>
+        <div class="chips"><span class="chip blocked">Blocked</span><span class="chip size">S</span></div></li>
+      <li><span class="id">B-06</span><div class="body"><span class="title">Trace line endings</span>
+        <span class="why">The trace is written in Windows text mode (<code>\r\n</code>) and broke the first reader. Open the file in binary mode in
+        <code>trace.c</code>, or read traces through one shared parser.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">B-07</span><div class="body"><span class="title">Player death event in the trace</span>
+        <span class="why">Death vs reset is guessed from health on the last tic. A <code>death</code> event (with killer and inflictor) makes it exact
+        and separates rocket-splash deaths from monster kills.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Coverage</h2>
+    <ol class="items">
+      <li><span class="id">B-08</span><div class="body"><span class="title">Parse MBF21 (version 221) and version 255 headers</span>
+        <span class="why">62% of the folder is unreadable today, including nearly all of lor and all of Evit2, 1x1, Disarray and NoSp3.
+        dsda-doom replays them fine; only our header parser is missing.</span></div>
+        <div class="chips"><span class="chip next">Next</span><span class="chip size">M</span></div></li>
+      <li><span class="id">B-09</span><div class="body"><span class="title">Find real PBs: replay every demo above a minimum length</span>
+        <span class="why">The "25 longest per map" sample missed strg04m-00189 because faster finishes are shorter demos. Use a length floor
+        per map instead, ideally from a known finish time.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">B-10</span><div class="body"><span class="title">Category from <code>category.json</code>, not the file name</span>
+        <span class="why">5,930 demos have names that don't start with their folder (kditd, MSCP) and some carry hand-edited suffixes like
+        <code>o-0124.6</code>.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">B-11</span><div class="body"><span class="title">Hexen and UDMF map formats</span>
+        <span class="why">The WAD analyzer only reads classic Doom maps. Needed once a WAD you run uses another format.</span></div>
+        <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">M</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Map preparation</h2>
+    <ol class="items">
+      <li><span class="id">B-12</span><div class="body"><span class="title">Phase 3: trigger table, connectivity graph, regions</span>
+        <span class="why">Which line releases which monsters; how sectors connect; auto-grouped regions you name. Turns "sector 193" into
+        "the room where most runs die".</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">L</span></div></li>
+      <li><span class="id">B-13</span><div class="body"><span class="title">Phase 4: map renderer (PNG)</span>
+        <span class="why">SVG to PNG with <code>@resvg/resvg-js</code> so Claude can view maps too; region close-ups; run path overlays.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">B-14</span><div class="body"><span class="title">Phase 5: map briefing</span>
+        <span class="why"><code>summary.html</code> for you, <code>summary.json</code> as Claude's context before analysing runs.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Run analysis</h2>
+    <ol class="items">
+      <li><span class="id">B-15</span><div class="body"><span class="title">Category data files</span>
+        <span class="why"><code>category.json</code>, <code>index.csv</code>, <code>attempts.csv</code>, <code>runs/</code>, <code>pb.json</code>,
+        <code>progress.csv</code> as the data layout describes. The first-look report built these by hand in scratch scripts.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">B-16</span><div class="body"><span class="title">Sector-by-sector run comparison</span>
+        <span class="why">First-entry time per sector against the PB, to pin down where 189 loses 13.5 s to 239 between secret 2 and the blue key.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">B-17</span><div class="body"><span class="title">Route detection</span>
+        <span class="why">Group runs by the order they enter sectors or regions, instead of the secret-1 timing trick used in the report.
+        Sum of best is then computed per route.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">B-18</span><div class="body"><span class="title">Per-run reports and comparisons</span>
+        <span class="why"><code>report.html</code> per finished run and <code>comparisons/&lt;a&gt;-vs-&lt;b&gt;/</code> with splits and a path overlay.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">B-19</span><div class="body"><span class="title">Death and reset analysis per region</span>
+        <span class="why">Heatmap of where attempts end, killers per region, and which fights cost the most attempts.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Automation</h2>
+    <ol class="items">
+      <li><span class="id">B-20</span><div class="body"><span class="title">Background watcher</span>
+        <span class="why">Watch the demo folder while you play: triage, replay, file finished runs, log every attempt, and call Claude only for
+        notable runs (new PB, finish, ahead of PB).</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">L</span></div></li>
+      <li><span class="id">B-21</span><div class="body"><span class="title">Demo organisation</span>
+        <span class="why">Name finished runs <code>&lt;map&gt;&lt;cat&gt;-MMSS.lmp</code> in <code>Success\</code>, flag misfiled demos (134 found in
+        the sample, e.g. <code>Valiant28m</code> files in <code>AAliens28</code>), archive discards instead of deleting.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">B-22</span><div class="body"><span class="title">Upstream dsda-doom updates</span>
+        <span class="why">Periodically merge kraflab/dsda-doom into <code>run-trace</code>, rebuild, re-check that 189 replays at 6:10.17.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Developer setup</h2>
+    <ol class="items">
+      <li><span class="id">B-23</span><div class="body"><span class="title">Version control for <code>~/.claude</code></span>
+        <span class="why">History for the TDD agents and skills. Needs a whitelist <code>.gitignore</code>: that folder also holds credentials and session history.</span></div>
+        <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
+      <li><span class="id">B-24</span><div class="body"><span class="title">Decision log</span>
+        <span class="why">Short records of choices made so far (fork + submodule, Node, HTML reports, replaying with your own build).</span></div>
+        <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
+      <li><span class="id">B-25</span><div class="body"><span class="title">Markdown source for docs</span>
+        <span class="why">Write docs as markdown in the repo and generate the HTML artifact pages from them, for clean diffs and GitHub rendering.</span></div>
+        <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
+    </ol>
+  </section>
+</main>

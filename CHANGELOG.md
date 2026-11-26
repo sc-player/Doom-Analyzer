@@ -1,0 +1,57 @@
+# Changelog
+
+All notable changes to doom-run-analyzer. Newest first. Format based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/): each entry is grouped under
+**Added**, **Changed**, **Fixed** or **Removed**, with the commit where there is one.
+Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are listed here too.
+
+## [Unreleased]
+
+### Added
+- `CHANGELOG.md` (this file) and the backlog doc `docs/backlog.html`
+  ([artifact](https://claude.ai/artifact/WB9RmtgtKcL1oZQDDh7QXW)).
+- First-look report over the whole demo folder: `data/reports/2026-11-26-first-look.html`
+  ([artifact](https://claude.ai/artifact/AYqQyefW3xtDKbVzB81oYy)). Static triage of 59,272 demos,
+  2,126 sample replays, all 624 strg04m attempts traced, analysis of why strg04m-00189 is the PB,
+  and a review of the tooling's gaps.
+- `data/strg/strg04/strg04m/runs/`: the 22 finished strg04m runs, each with `demo.lmp`,
+  `trace.csv` and `run.json` (built by one-off scripts in `output/analysis/`).
+
+## 2026-11-26
+
+### Added
+- Testing conventions and the `/tdd` / `/regression` workflow in `CLAUDE.md`. (`5b62d9e`)
+- Test plan doc `docs/test-plan.html`. (`f2d48e9`)
+- `scripts/demo.mjs` with `triage`, `playback` and `trace` subcommands; shared code in
+  `scripts/lib/demo.mjs` (parsing) and `scripts/lib/dsda.mjs` (headless runner, worker pool).
+  Playback runs demos in parallel: 67 strg04m demos in 15.9 s instead of 98 s. (`3aac86d`)
+- Full DSDA category and type-modifier code table. (`527c52d`, `416befb`, `9310f04`)
+- `data/` layout: `data/<wad>/<wad><map#>/{map,<wad><map#><cat>}/`, PWAD copies in
+  `data/<wad>/wads/`, `wad.json`; documented in `docs/data-layout.html`. (`ae348fd`)
+- WAD analyzer phases 1, 2 and 6 (`scripts/prepare-map.mjs`): WAD/map parsing, BSP
+  point-in-sector, thing table from the submodule's `info.c` with DEHACKED applied, vanilla and
+  Boom line specials, validation against a trace. STRG MAP04 passes every check against
+  strg04m-00189. (`82ba577`)
+- Initial repo: static triage and headless playback scripts, the dsda-doom trace submodule,
+  WAD analyzer plan. (`ca57f0f`)
+- Trace build: `-trace <file.csv>` option in dsda-doom writing one row per tic plus kill,
+  pickup, line cross/use/shoot, damage, secret, key and exit events. Verified in sync on
+  strg04m-00189 (6:10.17). (submodule `506ee5e`)
+
+### Changed
+- Demo scripts ported from PowerShell to Node; WAD code moved to `scripts/lib/wad/`,
+  `prepare-map.mjs` to `scripts/`. Output verified identical to the PowerShell version. (`3aac86d`)
+- Docs converted from markdown to HTML and published as artifacts; `.vs` ignored. (`4e275be`)
+- Map data moved from `maps/` to the `data/` layout. (`ae348fd`)
+
+### Fixed
+- Engine thing parser: Windows line endings in `info.c` broke comment stripping, and the imp's
+  flags line (two `//` comments) parsed as 0. Fields are now read by position. (`82ba577`)
+- Thing names: DeHackEd editor default labels ("Trooper", "Sargeant") no longer replace normal
+  names; player starts are classified as markers. (`82ba577`)
+- Trace validation: monster drops (clip, shotgun, chaingun) are no longer reported as
+  unexplained pickups. (`82ba577`)
+
+### Removed
+- `scripts/Get-DemoInfo.ps1` and `scripts/Invoke-DemoPlayback.ps1`, replaced by
+  `scripts/demo.mjs`. (`3aac86d`)
