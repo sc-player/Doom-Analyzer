@@ -50,8 +50,13 @@ and ignored: demos, WADs, traces, generated JSON, images.
 ## Category codes (`<cat>`)
 | code | category | skill | notes |
 |------|----------|-------|-------|
+| (none) | UV-Speed | 4 | exit only (assumed, DSDA convention) |
 | `m`  | UV-Max   | 4 | 100% kills + secrets |
-| `o`, `os`, (none) | _TBD — ask user_ | | |
+| `o`  | NoMo     | 4 | `-nomonsters`, exit only |
+| `os` | NoMo 100S | 4 | `-nomonsters`, 100% secrets |
+
+Map data in `map/` is shared across categories; for NoMo categories the analysis ignores monster
+spawns (the replayed demo header carries the nomonsters flag).
 
 ## Invalidation
 - `map/` is regenerated when the WAD SHA1 in `map.json` changes.
