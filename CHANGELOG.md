@@ -16,6 +16,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   are skipped in tests and analysis (`CLAUDE.md`, Testing). (`7c4c164`)
 
 ### Added
+- Test harness (B-01, in progress): root `package.json` (ESM, Node >= 24, no dependencies) with
+  `npm test` (unit tier, `test/unit/**/*.test.mjs`), `npm run test:integration` and
+  `npm run test:all`; first unit tests for the time and demo-number helpers
+  (`test/unit/demo.test.mjs`) and the harness contract (`test/unit/harness.test.mjs`).
 - `CHANGELOG.md` (this file) and the backlog doc `docs/backlog.html`
   ([artifact](https://claude.ai/artifact/WB9RmtgtKcL1oZQDDh7QXW)).
 - Backlog: "Map visualization" section (B-26 automap-accurate lines, B-27 hide non-playable

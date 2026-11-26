@@ -1,0 +1,431 @@
+{
+  "feature": "Test harness and unit tests",
+  "slug": "b01-test-harness",
+  "status": "building",
+  "created": "2026-11-26T19:42:45Z",
+  "updated": "2026-11-26T20:23:01Z",
+  "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
+  "testCommand": "npm test",
+  "testSingleCommand": "node --test {file}",
+  "settings": {
+    "commitPerAC": true,
+    "approveEachStep": true
+  },
+  "backlogId": "B-01",
+  "backlogFile": "docs/backlog.html",
+  "followUps": [
+    {
+      "title": "Enforce a coverage threshold",
+      "why": "Coverage is report-only for now (decided in B-01 interview)",
+      "size": "S",
+      "suggestedPriority": "after B-01",
+      "status": "proposed"
+    },
+    {
+      "title": "CI for the unit tier",
+      "why": "No git remote yet; once there is one, run npm test on push",
+      "size": "S",
+      "suggestedPriority": "low",
+      "status": "proposed"
+    }
+  ],
+  "openQuestions": [
+    {
+      "q": "Fake exe launch rule",
+      "proposed": "exe settings ending in .mjs/.js are launched as process.execPath <script> <args>; no command-string parsing",
+      "status": "accepted"
+    },
+    {
+      "q": "Slow-test baseline",
+      "proposed": "copy the 67 rows of output/strg04m-playback.csv into test/fixtures/strg04m-playback-baseline.csv (committed)",
+      "status": "accepted"
+    },
+    {
+      "q": "prepare-map --wad-dir default",
+      "proposed": "default comes from the config wad dir; the flag still overrides",
+      "status": "accepted"
+    },
+    {
+      "q": "Slow test location",
+      "proposed": "test/slow/, run only by npm run test:slow",
+      "status": "accepted"
+    },
+    {
+      "q": "Monster-drop regression",
+      "proposed": "extract trace validation from prepare-map.mjs into a pure lib function (scripts/lib/wad/validate-trace.mjs) and unit-test it directly; CLI output unchanged",
+      "status": "accepted"
+    },
+    {
+      "q": "STRG.wad with sandboxed data dir",
+      "proposed": "STRG.wad is also in the user wads dir; no change needed",
+      "status": "resolved"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC1",
+      "title": "Harness runs: npm test executes unit tests (time and demo-number helpers)",
+      "given": "package.json (type module, engines node>=24, scripts test, test:integration, test:all) and test/unit/demo.test.mjs",
+      "when": "npm test or node --test test/unit/demo.test.mjs runs",
+      "then": "unit tier passes: formatTics(12956)=6:10.17, parseTime round-trips, 0 tics / one minute / over ten minutes; demoNumber('strg04m-00189.lmp')=189, no number -> null; test:integration runs (empty tier passes) and test:all runs both",
+      "tier": "unit",
+      "dependsOn": [],
+      "touches": [
+        "package.json",
+        "test/unit/demo.test.mjs",
+        "scripts/lib/demo.mjs"
+      ],
+      "status": "refactored",
+      "testPlan": "AC1/test-plan.md",
+      "testFiles": [
+        "test/unit/harness.test.mjs",
+        "test/unit/demo.test.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/harness.test.mjs": "e5421abe10d52ea760e1e8ff7a45ecb3af91d023",
+        "test/unit/demo.test.mjs": "4d4b16c995d06494c9e9eedb2b7562742bd0a3bf"
+      },
+      "redEvidence": [
+        "harness.test.mjs: 6/6 fail — package.json missing at repo root (test 1), ENOENT package.json (tests 2-6)",
+        "demo.test.mjs: 15/15 pass (intended: functions exist)",
+        "npm test: npm error code ENOENT"
+      ],
+      "codePlan": "AC1/code-plan.md",
+      "changedFiles": [
+        "package.json",
+        "CHANGELOG.md"
+      ],
+      "greenEvidence": "npm test 21/21; test:integration 0 tests exit 0; test:all 21/21; test file hashes unchanged",
+      "refactorEvidence": "no changes needed; test:all 21/21; test hashes unchanged"
+    },
+    {
+      "id": "AC2",
+      "title": "Config module with environment overrides",
+      "given": "scripts/lib/config.mjs",
+      "when": "read with no DRA_* variables, then with each of DRA_DATA_DIR, DRA_DSDA_EXE, DRA_TRACE_EXE, DRA_WAD_DIR, DRA_DEMO_DIR set",
+      "then": "defaults equal today's paths; each variable overrides only its value; values read at call time; lib/dsda.mjs, scripts/demo.mjs and scripts/prepare-map.mjs take locations from config with no hard-coded user paths left",
+      "tier": "unit",
+      "dependsOn": [
+        "AC1"
+      ],
+      "touches": [
+        "scripts/lib/config.mjs",
+        "scripts/lib/dsda.mjs",
+        "scripts/demo.mjs",
+        "scripts/prepare-map.mjs",
+        "test/unit/config.test.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC3",
+      "title": "Synthetic demo builder and binary demo parsing",
+      "given": "test/helpers/build-demo.mjs building vanilla 109, longtics 111, Boom 202 / MBF 203 demos with N tics, 1-4 players, optional dsda footer",
+      "when": "parseHeader, parseDemo, parseFooter, parseCmdline run on built demos",
+      "then": "header fields right per format; tics count to the 0x80 marker at a tic boundary (0x80 inside a tic ignored, player stride respected); missing marker reported as truncated; unsupported version is an error not a crash; footer PORTNAME/CMDLINE/FEATURES read, no footer and corrupt offsets tolerated; cmdline handles quoted paths with spaces, several -file, -deh, -complevel",
+      "tier": "unit",
+      "dependsOn": [
+        "AC1"
+      ],
+      "touches": [
+        "test/helpers/build-demo.mjs",
+        "test/unit/demo.test.mjs",
+        "scripts/lib/demo.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC4",
+      "title": "levelstat, analysis and CSV text parsing",
+      "given": "small real samples in test/fixtures/ (levelstat, multi-level levelstat, analysis)",
+      "when": "parseLevelstat, parseAnalysis, toCsv, parseCsv run",
+      "then": "189 sample gives 6:10.17, K 224/224, I 43/114, S 3/3, UV Max; multi-level levelstat takes the last line; CSV round-trips commas, quotes, newlines and parses CRLF input",
+      "tier": "unit",
+      "dependsOn": [
+        "AC1"
+      ],
+      "touches": [
+        "test/fixtures/",
+        "test/unit/demo.test.mjs",
+        "scripts/lib/demo.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC5",
+      "title": "Sandbox helper; WAD lookup, footer WADs and worker pool in lib/dsda.mjs",
+      "given": "test/helpers/sandbox.mjs creating a temp data/ wads/ demos/ tree, pointing config at it and removing it afterwards",
+      "when": "resolveWad, footerWads, mapPool run",
+      "then": "resolveWad is case-insensitive, honours search order, error names folders searched; footerWads returns IWAD/PWADs/DEH from a built footer (null without); mapPool keeps order, never exceeds jobs in flight, progress fires once per item, empty input ok; sandbox leaves nothing behind and never touches real data/",
+      "tier": "unit",
+      "dependsOn": [
+        "AC2",
+        "AC3"
+      ],
+      "touches": [
+        "test/helpers/sandbox.mjs",
+        "test/unit/dsda.test.mjs",
+        "scripts/lib/dsda.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC6",
+      "title": "Fake dsda-doom and playDemo",
+      "given": "test/helpers/fake-dsda.mjs and a sandbox with a built demo and stub WADs; exe setting points at the stub (.mjs launched via process.execPath)",
+      "when": "playDemo replays under different stub scenarios",
+      "then": "levelstat+analysis scenario gives finished with time, K/I/S, category; stub received resolved -iwad/-file and -fastdemo flags; traceTo copies the trace, missing trace gives 'no trace written'; non-zero exit gives 'exit <code>: <stderr>'; hanging stub is killed and reported as timeout; demo without footer gives 'no footer CMDLINE'; work dir removed",
+      "tier": "unit",
+      "dependsOn": [
+        "AC5"
+      ],
+      "touches": [
+        "test/helpers/fake-dsda.mjs",
+        "test/helpers/sandbox.mjs",
+        "test/unit/dsda.test.mjs",
+        "scripts/lib/dsda.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC7",
+      "title": "scripts/demo.mjs subcommands against the sandbox",
+      "given": "sandbox with built demos, data/<wad>/wads/ and the fake exe configured via env",
+      "when": "node scripts/demo.mjs triage|playback|trace runs as a child process",
+      "then": "triage prints demo/error count and writes the CSV with triage columns (--filter applied); playback honours --min-tics, searches data/<wad>/wads before the configured wads dir, reports finished runs and errors; trace writes the trace CSV via the configured trace exe and fails clearly when it is missing; unknown subcommand prints usage with exit 2",
+      "tier": "unit",
+      "dependsOn": [
+        "AC6"
+      ],
+      "touches": [
+        "test/unit/demo-cli.test.mjs",
+        "scripts/demo.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC8",
+      "title": "Synthetic WAD builder; WAD reader and map lookup",
+      "given": "test/helpers/build-wad.mjs building IWAD/PWAD buffers with lumps and map markers, and parseWad(buffer, path) split out of readWad",
+      "when": "parseWad / readWad and findMap run on built WADs",
+      "then": "ident and directory read; find returns the last lump with a name; non-WAD rejected; PWAD map overrides IWAD; map lumps stop at next marker; doom/hexen/udmf detected; readWad behaviour incl. sha1 unchanged",
+      "tier": "unit",
+      "dependsOn": [
+        "AC1"
+      ],
+      "touches": [
+        "test/helpers/build-wad.mjs",
+        "test/unit/wad/wad.test.mjs",
+        "scripts/lib/wad/wad.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC9",
+      "title": "Map parsing, skill filter and point-in-sector",
+      "given": "a built two-room Doom-format map (plus nested-room variant) with NODES/SSECTORS/SEGS",
+      "when": "parseDoomMap, spawnsOnSkill, buildSectorLocator run",
+      "then": "vertex/line/side/sector/thing fields right, one-sided lines have no back sector; skill bits map to skills 1-5, multiplayer-only excluded; BSP and ray casting agree; point in a room inside a room resolves to the inner sector",
+      "tier": "unit",
+      "dependsOn": [
+        "AC8"
+      ],
+      "touches": [
+        "test/helpers/build-wad.mjs",
+        "test/unit/wad/wad.test.mjs",
+        "scripts/lib/wad/wad.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC10",
+      "title": "Engine info from the submodule source, with its regressions",
+      "given": "text-taking parse functions in engine-info.mjs and the submodule's info.c / p_mobj.h",
+      "when": "the engine table is built from real source and synthetic snippets",
+      "then": "zombieman = 3004, 20 hp, counts as kill; 145 entries; 19 kill-counting monsters; 'regression: CRLF info.c broke comment stripping'; 'regression: imp flags line with two // comments parsed as 0'",
+      "tier": "unit",
+      "dependsOn": [
+        "AC1"
+      ],
+      "touches": [
+        "test/unit/wad/engine-info.test.mjs",
+        "scripts/lib/wad/engine-info.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC11",
+      "title": "DEHACKED and the thing table, with their regressions",
+      "given": "a sample DEHACKED patch in test/fixtures/ and the engine table from AC10",
+      "when": "parseDehacked, applyDehacked, buildThingTable run",
+      "then": "thing names, numeric and named Bits, fixed-point width/height, Frame sprite overrides apply; comments and unknown blocks ignored; keys/weapons/ammo/markers/barrels categorised; real rename 'Spectrocaco' kept; 'regression: DeHackEd default labels shown as monster names' (Trooper/Sargeant -> Zombieman/Shotgun guy); 'regression: player starts reported as unknown things' (types 1-4 are markers)",
+      "tier": "unit",
+      "dependsOn": [
+        "AC10"
+      ],
+      "touches": [
+        "test/fixtures/",
+        "test/unit/wad/dehacked.test.mjs",
+        "test/unit/wad/things.test.mjs",
+        "scripts/lib/wad/dehacked.mjs",
+        "scripts/lib/wad/things.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC12",
+      "title": "Line specials",
+      "given": "linespecials.mjs",
+      "when": "describeSpecial and usesTag are called",
+      "then": "11 = S1 exit, 26 = blue door, 126 = monster-only teleport; Boom generalized specials decode; door types don't use tags; unknown special has category unknown",
+      "tier": "unit",
+      "dependsOn": [
+        "AC1"
+      ],
+      "touches": [
+        "test/unit/wad/linespecials.test.mjs",
+        "scripts/lib/wad/linespecials.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC13",
+      "title": "prepare-map on a synthetic WAD in the sandbox",
+      "given": "sandbox with built IWAD+PWAD (monster, placed clip, secret sector) in the configured wads dir and a synthetic trace CSV",
+      "when": "node scripts/prepare-map.mjs --iwad --pwad --map MAP01 [--out] --trace runs with DRA_DATA_DIR/DRA_WAD_DIR at the sandbox",
+      "then": "wad.json written under the configured data dir (also with --out), real data/ untouched; map/things/lines/sectors/validation JSON in the output dir; 'regression: monster drops flagged as unexplained pickups' (drops away from placed things pass the pickup check)",
+      "tier": "unit",
+      "dependsOn": [
+        "AC2",
+        "AC5",
+        "AC9",
+        "AC11",
+        "AC12"
+      ],
+      "touches": [
+        "test/unit/prepare-map.test.mjs",
+        "scripts/prepare-map.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC14",
+      "title": "Integration: skip helper, triage and playback of strg04m",
+      "given": "test/helpers/paths.mjs locating the user's exe, WADs, demos from config, data dir sandboxed",
+      "when": "npm run test:integration runs",
+      "then": "missing exe/WAD/demo skips with a message naming it; triage of strg04m = 708 demos, 0 errors, 189 = 13,331 tics (6:20.89); playback of 189 with the user's build = finished 6:10.17, K 224/224, I 43/114, S 3/3, UV Max; demos naming sod.wad/MSCP.wad/mscp.wad excluded",
+      "tier": "integration",
+      "dependsOn": [
+        "AC7"
+      ],
+      "touches": [
+        "test/helpers/paths.mjs",
+        "test/integration/demo-cli.test.mjs",
+        "test/integration/playback.test.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC15",
+      "title": "Integration: trace build sync and STRG MAP04 map prep",
+      "given": "trace build, STRG.wad, DOOM2.WAD, strg04m-00189, data dir sandboxed",
+      "when": "189 is traced and prepare-map --pwad STRG.wad --map MAP04 --trace <trace> runs",
+      "then": "189 finishes 6:10.17 with 12,956 tic rows, 579 events, exit on tic 12,955; map prep reports 224 kills, 114 items, 3 secrets and every validation check passes; 'regression: line tag field is id in dsda-doom, not tag'; skips cleanly when files are missing",
+      "tier": "integration",
+      "dependsOn": [
+        "AC13",
+        "AC14"
+      ],
+      "touches": [
+        "test/integration/trace.test.mjs",
+        "test/integration/prepare-map.test.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC16",
+      "title": "Opt-in slow batch check and coverage report",
+      "given": "a committed baseline of the 67 longest strg04m demos' playback results",
+      "when": "npm run test:slow runs, and separately npm run coverage",
+      "then": "test:slow reproduces the same 22 finished runs and times (skips when files missing) and is not part of test/test:integration/test:all; coverage runs the unit tier with --experimental-test-coverage and prints a report, no threshold",
+      "tier": "integration",
+      "dependsOn": [
+        "AC14"
+      ],
+      "touches": [
+        "package.json",
+        "test/slow/playback-batch.test.mjs",
+        "test/fixtures/"
+      ],
+      "status": "pending"
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-11-26T19:42:45Z",
+      "event": "created",
+      "detail": "from backlog B-01; no test setup exists yet, so harness is AC1"
+    },
+    {
+      "at": "2026-11-26T19:45:08Z",
+      "event": "interview batch 1",
+      "detail": "commit per AC; scope = whole test plan; minimal production changes for testability allowed; coverage report only"
+    },
+    {
+      "at": "2026-11-26T19:47:35Z",
+      "event": "interview batch 2",
+      "detail": "isolation: env overrides plus mockable directories (sandbox + fake dsda exe); slow 67-demo check as opt-in npm run test:slow"
+    },
+    {
+      "at": "2026-11-26T19:47:35Z",
+      "event": "skill updated",
+      "detail": "user added mandatory \"anything else\" interview question to /tdd"
+    },
+    {
+      "at": "2026-11-26T19:55:05Z",
+      "event": "interview confirmed",
+      "detail": "user: go with what we have; interview.md written"
+    },
+    {
+      "at": "2026-11-26T19:59:33Z",
+      "event": "feature plan written",
+      "detail": "16 ACs; 5 open questions with proposed answers, 1 resolved by checking"
+    },
+    {
+      "at": "2026-11-26T20:12:37Z",
+      "event": "plan approved",
+      "detail": "16 ACs as is; proposed answers 1-5 accepted"
+    },
+    {
+      "at": "2026-11-26T20:15:03Z",
+      "event": "AC1 test-planned",
+      "detail": "21 tests in test/unit/harness.test.mjs (6) and test/unit/demo.test.mjs (15); RED = missing package.json"
+    },
+    {
+      "at": "2026-11-26T20:17:47Z",
+      "event": "AC1 test plan approved"
+    },
+    {
+      "at": "2026-11-26T20:18:50Z",
+      "event": "AC1 red",
+      "detail": "verified by orchestrator: 6 harness tests fail on missing package.json; 15 demo tests pass"
+    },
+    {
+      "at": "2026-11-26T20:20:29Z",
+      "event": "AC1 code-planned",
+      "detail": "package.json + CHANGELOG line; dry run in scratch: npm test 21/21"
+    },
+    {
+      "at": "2026-11-26T20:22:20Z",
+      "event": "AC1 green",
+      "detail": "verified by orchestrator"
+    },
+    {
+      "at": "2026-11-26T20:23:01Z",
+      "event": "AC1 refactored",
+      "detail": "no changes"
+    }
+  ],
+  "interviewConfirmed": "2026-11-26T19:55:05Z",
+  "planApproved": "2026-11-26T20:12:37Z"
+}

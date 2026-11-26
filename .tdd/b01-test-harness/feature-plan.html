@@ -1,0 +1,223 @@
+<title>B-01 Test Harness Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: reading column; acceptance criteria as a build sequence. Automap palette on steel. */
+  :root {
+    --bg: #f5f6f7; --surface: #ffffff; --fg: #1b1f24; --muted: #5d6670; --line: #d9dde2;
+    --wall: #b3261e; --code-bg: #eceef1; --unit: #1f5f9e; --unit-bg: #e4eef8; --int: #8a6d00; --int-bg: #f6efd6;
+    --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --body: "Inter", "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #111418; --surface: #181c21; --fg: #e4e7eb; --muted: #9aa3ad; --line: #2b3138;
+    --wall: #ff6b5e; --code-bg: #1f242a; --unit: #7fb6ee; --unit-bg: #18293b; --int: #e6c34a; --int-bg: #33290f; color-scheme: dark } }
+  :root[data-theme="dark"] {
+    --bg: #111418; --surface: #181c21; --fg: #e4e7eb; --muted: #9aa3ad; --line: #2b3138;
+    --wall: #ff6b5e; --code-bg: #1f242a; --unit: #7fb6ee; --unit-bg: #18293b; --int: #e6c34a; --int-bg: #33290f; color-scheme: dark }
+  body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--body);
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+  main { max-width: 900px; margin: 0 auto; display: grid; gap: 28px; }
+  header { display: grid; gap: 6px; border-bottom: 2px solid var(--wall); padding-bottom: 18px; }
+  .eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  h1 { font: 600 30px/1.15 var(--display); margin: 0; text-wrap: balance; }
+  h2 { font: 600 20px/1.3 var(--display); margin: 0; }
+  h3 { font: 600 16px/1.35 var(--display); margin: 0; flex: 1 1 260px; }
+  section { display: grid; gap: 12px; min-width: 0; }
+  p { margin: 0; max-width: 70ch; }
+  .lede { color: var(--muted); }
+  code { font: 12.5px/1.5 var(--mono); background: var(--code-bg); padding: 1px 4px; border-radius: 3px; overflow-wrap: anywhere; }
+  ol.acs { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  ol.acs > li { display: grid; gap: 8px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+  .row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+  .num { font: 600 13px/1 var(--mono); color: var(--wall); min-width: 3.2em; }
+  .chip { font: 600 11px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 4px 7px; border-radius: 3px; background: var(--code-bg); color: var(--muted); }
+  .chip.unit { background: var(--unit-bg); color: var(--unit); }
+  .chip.integration { background: var(--int-bg); color: var(--int); }
+  dl { display: grid; grid-template-columns: 4.5em 1fr; gap: 4px 10px; margin: 0; font-size: 14px; }
+  dt { font: 600 12px/1.7 var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  dd { margin: 0; min-width: 0; }
+  .meta { font-size: 13px; color: var(--muted); }
+  .frame { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 600 12px/1.4 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+</style>
+<main>
+  <header>
+    <span class="eyebrow">doom-run-analyzer · /tdd · B-01 · planning</span>
+    <h1>Test harness and unit tests: feature plan</h1>
+    <p class="lede">16 acceptance criteria, built in order: harness and config, the mocking infrastructure (sandbox,
+      fake dsda-doom), unit tests module by module, integration, then the opt-in slow check and coverage. Approval is needed before building starts.</p>
+  </header>
+  <section>
+    <h2>Proposed answers to the planner's questions</h2>
+    <div class="frame"><table><thead><tr><th>Question</th><th>Proposed</th><th>Status</th></tr></thead><tbody><tr><td>Fake exe launch rule</td><td>exe settings ending in .mjs/.js are launched as process.execPath &lt;script&gt; &lt;args&gt;; no command-string parsing</td><td>proposed</td></tr><tr><td>Slow-test baseline</td><td>copy the 67 rows of output/strg04m-playback.csv into <code>test/fixtures/strg04m-playback-baseline.csv</code> (committed)</td><td>proposed</td></tr><tr><td>prepare-map --wad-dir default</td><td>default comes from the config wad dir; the flag still overrides</td><td>proposed</td></tr><tr><td>Slow test location</td><td><code>test/slow/</code>, run only by <code>npm run test:slow</code></td><td>proposed</td></tr><tr><td>Monster-drop regression</td><td>extract trace validation from prepare-map.mjs into a pure lib function (<code>scripts/lib/wad/validate-trace.mjs</code>) and unit-test it directly; CLI output unchanged</td><td>proposed</td></tr><tr><td>STRG.wad with sandboxed data dir</td><td>STRG.wad is also in the user wads dir; no change needed</td><td>resolved</td></tr></tbody></table></div>
+  </section>
+  <section>
+    <h2>Acceptance criteria</h2>
+    <ol class="acs">
+  <li>
+    <div class="row"><span class="num">AC1</span><h3>Harness runs: npm test executes unit tests (time and demo-number helpers)</h3>
+      <span class="chip unit">unit</span><span class="chip">pending</span></div>
+    <dl>
+      <dt>Given</dt><dd><code>package.json</code> (type module, engines node&gt;=24, scripts test, test:integration, test:all) and <code>test/unit/demo.test.mjs</code></dd>
+      <dt>When</dt><dd><code>npm test</code> or <code>node --test</code> <code>test/unit/demo.test.mjs</code> runs</dd>
+      <dt>Then</dt><dd>unit tier passes: formatTics(12956)=6:10.17, parseTime round-trips, 0 tics / one minute / over ten minutes; demoNumber('strg04m-00189.lmp')=189, no number -&gt; null; test:integration runs (empty tier passes) and test:all runs both</dd>
+    </dl>
+    <p class="meta">Depends on: nothing · Touches: <code>package.json</code> <code>test/unit/demo.test.mjs</code> <code>scripts/lib/demo.mjs</code></p>
+  </li>
+  <li>
+    <div class="row"><span class="num">AC2</span><h3>Config module with environment overrides</h3>
+      <span class="chip unit">unit</span><span class="chip">pending</span></div>
+    <dl>
+      <dt>Given</dt><dd><code>scripts/lib/config.mjs</code></dd>
+      <dt>When</dt><dd>read with no DRA_* variables, then with each of <code>DRA_DATA_DIR</code>, <code>DRA_DSDA_EXE</code>, <code>DRA_TRACE_EXE</code>, <code>DRA_WAD_DIR</code>, <code>DRA_DEMO_DIR</code> set</dd>
+      <dt>Then</dt><dd>defaults equal today's paths; each variable overrides only its value; values read at call time; lib/dsda.mjs, <code>scripts/demo.mjs</code> and <code>scripts/prepare-map.mjs</code> take locations from config with no hard-coded user paths left</dd>
+    </dl>
+    <p class="meta">Depends on: AC1 · Touches: <code>scripts/lib/config.mjs</code> <code>scripts/lib/dsda.mjs</code> <code>scripts/demo.mjs</code> <code>scripts/prepare-map.mjs</code> <code>test/unit/config.test.mjs</code></p>
+  </li>
+  <li>
+    <div class="row"><span class="num">AC3</span><h3>Synthetic demo builder and binary demo parsing</h3>
+      <span class="chip unit">unit</span><span class="chip">pending</span></div>
+    <dl>
+      <dt>Given</dt><dd><code>test/helpers/build-demo.mjs</code> building vanilla 109, longtics 111, Boom 202 / MBF 203 demos with N tics, 1-4 players, optional dsda footer</dd>
+      <dt>When</dt><dd>parseHeader, parseDemo, parseFooter, parseCmdline run on built demos</dd>
+      <dt>Then</dt><dd>header fields right per format; tics count to the 0x80 marker at a tic boundary (0x80 inside a tic ignored, player stride respected); missing marker reported as truncated; unsupported version is an error not a crash; footer PORTNAME/CMDLINE/FEATURES read, no footer and corrupt offsets tolerated; cmdline handles quoted paths with spaces, several -file, -deh, -complevel</dd>
+    </dl>
+    <p class="meta">Depends on: AC1 · Touches: <code>test/helpers/build-demo.mjs</code> <code>test/unit/demo.test.mjs</code> <code>scripts/lib/demo.mjs</code></p>
+  </li>
+  <li>
+    <div class="row"><span class="num">AC4</span><h3>levelstat, analysis and CSV text parsing</h3>
+      <span class="chip unit">unit</span><span class="chip">pending</span></div>
+    <dl>
+      <dt>Given</dt><dd>small real samples in <code>test/fixtures/</code> (levelstat, multi-level levelstat, analysis)</dd>
+      <dt>When</dt><dd>parseLevelstat, parseAnalysis, toCsv, parseCsv run</dd>
+      <dt>Then</dt><dd>189 sample gives 6:10.17, K 224/224, I 43/114, S 3/3, UV Max; multi-level levelstat takes the last line; CSV round-trips commas, quotes, newlines and parses CRLF input</dd>
+    </dl>
+    <p class="meta">Depends on: AC1 · Touches: <code>test/fixtures/</code> <code>test/unit/demo.test.mjs</code> <code>scripts/lib/demo.mjs</code></p>
+  </li>
+  <li>
+    <div class="row"><span class="num">AC5</span><h3>Sandbox helper; WAD lookup, footer WADs and worker pool in lib/dsda.mjs</h3>
+      <span class="chip unit">unit</span><span class="chip">pending</span></div>
+    <dl>
+      <dt>Given</dt><dd><code>test/helpers/sandbox.mjs</code> creating a temp <code>data/</code> wads/ demos/ tree, pointing config at it and removing it afterwards</dd>
+      <dt>When</dt><dd>resolveWad, footerWads, mapPool run</dd>
+      <dt>Then</dt><dd>resolveWad is case-insensitive, honours search order, error names folders searched; footerWads returns IWAD/PWADs/DEH from a built footer (null without); mapPool keeps order, never exceeds jobs in flight, progress fires once per item, empty input ok; sandbox leaves nothing behind and never touches real <code>data/</code></dd>
+    </dl>
+    <p class="meta">Depends on: AC2, AC3 · Touches: <code>test/helpers/sandbox.mjs</code> <code>test/unit/dsda.test.mjs</code> <code>scripts/lib/dsda.mjs</code></p>
+  </li>
+  <li>
+    <div class="row"><span class="num">AC6</span><h3>Fake dsda-doom and playDemo</h3>
+      <span class="chip unit">unit</span><span class="chip">pending</span></div>
+    <dl>
+      <dt>Given</dt><dd><code>test/helpers/fake-dsda.mjs</code> and a sandbox with a built demo and stub WADs; exe setting points at the stub (.mjs launched via process.execPath)</dd>
+      <dt>When</dt><dd>playDemo replays under different stub scenarios</dd>
+      <dt>Then</dt><dd>levelstat+analysis scenario gives finished with time, K/I/S, category; stub received resolved -iwad/-file and -fastdemo flags; traceTo copies the trace, missing trace gives 'no trace written'; non-zero exit gives 'exit &lt;code&gt;: &lt;stderr&gt;'; hanging stub is killed and reported as timeout; demo without footer gives 'no footer CMDLINE'; work dir removed</dd>
+    </dl>
+    <p class="meta">Depends on: AC5 · Touches: <code>test/helpers/fake-dsda.mjs</code> <code>test/helpers/sandbox.mjs</code> <code>test/unit/dsda.test.mjs</code> <code>scripts/lib/dsda.mjs</code></p>
+  </li>
+  <li>
+    <div class="row"><span class="num">AC7</span><h3>scripts/demo.mjs subcommands against the sandbox</h3>
+      <span class="chip unit">unit</span><span class="chip">pending</span></div>
+    <dl>
+      <dt>Given</dt><dd>sandbox with built demos, <code>data/</code>&lt;wad&gt;/wads/ and the fake exe configured via env</dd>
+      <dt>When</dt><dd>node <code>scripts/demo.mjs</code> triage|playback|trace runs as a child process</dd>
+      <dt>Then</dt><dd>triage prints demo/error count and writes the CSV with triage columns (--filter applied); playback honours --min-tics, searches <code>data/</code>&lt;wad&gt;/wads before the configured wads dir, reports finished runs and errors; trace writes the trace CSV via the configured trace exe and fails clearly when it is missing; unknown subcommand prints usage with exit 2</dd>
+    </dl>
+    <p class="meta">Depends on: AC6 · Touches: <code>test/unit/demo-cli.test.mjs</code> <code>scripts/demo.mjs</code></p>
+  </li>
+  <li>
+    <div class="row"><span class="num">AC8</span><h3>Synthetic WAD builder; WAD reader and map lookup</h3>
+      <span class="chip unit">unit</span><span class="chip">pending</span></div>
+    <dl>
+      <dt>Given</dt><dd><code>test/helpers/build-wad.mjs</code> building IWAD/PWAD buffers with lumps and map markers, and parseWad(buffer, path) split out of readWad</dd>
+      <dt>When</dt><dd>parseWad / readWad and findMap run on built WADs</dd>
+      <dt>Then</dt><dd>ident and directory read; find returns the last lump with a name; non-WAD rejected; PWAD map overrides IWAD; map lumps stop at next marker; doom/hexen/udmf detected; readWad behaviour incl. sha1 unchanged</dd>
+    </dl>
+    <p class="meta">Depends on: AC1 · Touches: <code>test/helpers/build-wad.mjs</code> <code>test/unit/wad/wad.test.mjs</code> <code>scripts/lib/wad/wad.mjs</code></p>
+  </li>
+  <li>
+    <div class="row"><span class="num">AC9</span><h3>Map parsing, skill filter and point-in-sector</h3>
+      <span class="chip unit">unit</span><span class="chip">pending</span></div>
+    <dl>
+      <dt>Given</dt><dd>a built two-room Doom-format map (plus nested-room variant) with NODES/SSECTORS/SEGS</dd>
+      <dt>When</dt><dd>parseDoomMap, spawnsOnSkill, buildSectorLocator run</dd>
+      <dt>Then</dt><dd>vertex/line/side/sector/thing fields right, one-sided lines have no back sector; skill bits map to skills 1-5, multiplayer-only excluded; BSP and ray casting agree; point in a room inside a room resolves to the inner sector</dd>
+    </dl>
+    <p class="meta">Depends on: AC8 · Touches: <code>test/helpers/build-wad.mjs</code> <code>test/unit/wad/wad.test.mjs</code> <code>scripts/lib/wad/wad.mjs</code></p>
+  </li>
+  <li>
+    <div class="row"><span class="num">AC10</span><h3>Engine info from the submodule source, with its regressions</h3>
+      <span class="chip unit">unit</span><span class="chip">pending</span></div>
+    <dl>
+      <dt>Given</dt><dd>text-taking parse functions in engine-info.mjs and the submodule's info.c / p_mobj.h</dd>
+      <dt>When</dt><dd>the engine table is built from real source and synthetic snippets</dd>
+      <dt>Then</dt><dd>zombieman = 3004, 20 hp, counts as kill; 145 entries; 19 kill-counting monsters; 'regression: CRLF info.c broke comment stripping'; 'regression: imp flags line with two // comments parsed as 0'</dd>
+    </dl>
+    <p class="meta">Depends on: AC1 · Touches: <code>test/unit/wad/engine-info.test.mjs</code> <code>scripts/lib/wad/engine-info.mjs</code></p>
+  </li>
+  <li>
+    <div class="row"><span class="num">AC11</span><h3>DEHACKED and the thing table, with their regressions</h3>
+      <span class="chip unit">unit</span><span class="chip">pending</span></div>
+    <dl>
+      <dt>Given</dt><dd>a sample DEHACKED patch in <code>test/fixtures/</code> and the engine table from AC10</dd>
+      <dt>When</dt><dd>parseDehacked, applyDehacked, buildThingTable run</dd>
+      <dt>Then</dt><dd>thing names, numeric and named Bits, fixed-point width/height, Frame sprite overrides apply; comments and unknown blocks ignored; keys/weapons/ammo/markers/barrels categorised; real rename 'Spectrocaco' kept; 'regression: DeHackEd default labels shown as monster names' (Trooper/Sargeant -&gt; Zombieman/Shotgun guy); 'regression: player starts reported as unknown things' (types 1-4 are markers)</dd>
+    </dl>
+    <p class="meta">Depends on: AC10 · Touches: <code>test/fixtures/</code> <code>test/unit/wad/dehacked.test.mjs</code> <code>test/unit/wad/things.test.mjs</code> <code>scripts/lib/wad/dehacked.mjs</code> <code>scripts/lib/wad/things.mjs</code></p>
+  </li>
+  <li>
+    <div class="row"><span class="num">AC12</span><h3>Line specials</h3>
+      <span class="chip unit">unit</span><span class="chip">pending</span></div>
+    <dl>
+      <dt>Given</dt><dd>linespecials.mjs</dd>
+      <dt>When</dt><dd>describeSpecial and usesTag are called</dd>
+      <dt>Then</dt><dd>11 = S1 exit, 26 = blue door, 126 = monster-only teleport; Boom generalized specials decode; door types don't use tags; unknown special has category unknown</dd>
+    </dl>
+    <p class="meta">Depends on: AC1 · Touches: <code>test/unit/wad/linespecials.test.mjs</code> <code>scripts/lib/wad/linespecials.mjs</code></p>
+  </li>
+  <li>
+    <div class="row"><span class="num">AC13</span><h3>prepare-map on a synthetic WAD in the sandbox</h3>
+      <span class="chip unit">unit</span><span class="chip">pending</span></div>
+    <dl>
+      <dt>Given</dt><dd>sandbox with built IWAD+PWAD (monster, placed clip, secret sector) in the configured wads dir and a synthetic trace CSV</dd>
+      <dt>When</dt><dd>node <code>scripts/prepare-map.mjs</code> --iwad --pwad --map MAP01 [--out] --trace runs with <code>DRA_DATA_DIR</code>/<code>DRA_WAD_DIR</code> at the sandbox</dd>
+      <dt>Then</dt><dd>wad.json written under the configured data dir (also with --out), real <code>data/</code> untouched; map/things/lines/sectors/validation JSON in the output dir; 'regression: monster drops flagged as unexplained pickups' (drops away from placed things pass the pickup check)</dd>
+    </dl>
+    <p class="meta">Depends on: AC2, AC5, AC9, AC11, AC12 · Touches: <code>test/unit/prepare-map.test.mjs</code> <code>scripts/prepare-map.mjs</code></p>
+  </li>
+  <li>
+    <div class="row"><span class="num">AC14</span><h3>Integration: skip helper, triage and playback of strg04m</h3>
+      <span class="chip integration">integration</span><span class="chip">pending</span></div>
+    <dl>
+      <dt>Given</dt><dd><code>test/helpers/paths.mjs</code> locating the user's exe, WADs, demos from config, data dir sandboxed</dd>
+      <dt>When</dt><dd><code>npm run test:integration</code> runs</dd>
+      <dt>Then</dt><dd>missing exe/WAD/demo skips with a message naming it; triage of strg04m = 708 demos, 0 errors, 189 = 13,331 tics (6:20.89); playback of 189 with the user's build = finished 6:10.17, K 224/224, I 43/114, S 3/3, UV Max; demos naming sod.wad/MSCP.wad/mscp.wad excluded</dd>
+    </dl>
+    <p class="meta">Depends on: AC7 · Touches: <code>test/helpers/paths.mjs</code> <code>test/integration/demo-cli.test.mjs</code> <code>test/integration/playback.test.mjs</code></p>
+  </li>
+  <li>
+    <div class="row"><span class="num">AC15</span><h3>Integration: trace build sync and STRG MAP04 map prep</h3>
+      <span class="chip integration">integration</span><span class="chip">pending</span></div>
+    <dl>
+      <dt>Given</dt><dd>trace build, STRG.wad, DOOM2.WAD, strg04m-00189, data dir sandboxed</dd>
+      <dt>When</dt><dd>189 is traced and prepare-map --pwad STRG.wad --map MAP04 --trace &lt;trace&gt; runs</dd>
+      <dt>Then</dt><dd>189 finishes 6:10.17 with 12,956 tic rows, 579 events, exit on tic 12,955; map prep reports 224 kills, 114 items, 3 secrets and every validation check passes; 'regression: line tag field is id in dsda-doom, not tag'; skips cleanly when files are missing</dd>
+    </dl>
+    <p class="meta">Depends on: AC13, AC14 · Touches: <code>test/integration/trace.test.mjs</code> <code>test/integration/prepare-map.test.mjs</code></p>
+  </li>
+  <li>
+    <div class="row"><span class="num">AC16</span><h3>Opt-in slow batch check and coverage report</h3>
+      <span class="chip integration">integration</span><span class="chip">pending</span></div>
+    <dl>
+      <dt>Given</dt><dd>a committed baseline of the 67 longest strg04m demos' playback results</dd>
+      <dt>When</dt><dd><code>npm run test:slow</code> runs, and separately <code>npm run coverage</code></dd>
+      <dt>Then</dt><dd>test:slow reproduces the same 22 finished runs and times (skips when files missing) and is not part of <code>test/test</code>:integration/test:all; coverage runs the unit tier with --experimental-test-coverage and prints a report, no threshold</dd>
+    </dl>
+    <p class="meta">Depends on: AC14 · Touches: <code>package.json</code> <code>test/slow/playback-batch.test.mjs</code> <code>test/fixtures/</code></p>
+  </li></ol>
+  </section>
+</main>

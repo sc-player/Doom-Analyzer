@@ -1,0 +1,11 @@
+{
+  "name": "doom-run-analyzer",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "test": "node --test \"test/unit/**/*.test.mjs\"",
+    "test:integration": "node --test \"test/integration/**/*.test.mjs\"",
+    "test:all": "node --test \"test/unit/**/*.test.mjs\" \"test/integration/**/*.test.mjs\""
+  }
+}
