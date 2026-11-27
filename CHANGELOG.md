@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Integration trace tests (B-01 AC15): `test/integration/trace.test.mjs` traces strg04m-00189 on the fork
+  (12,956 tic rows, 579 events, exit on tic 12,955), runs STRG MAP04 map prep with that trace (224/114/3,
+  all 9 checks ok), compares the map output with the cached data, and adds the line-tag regression.
 - Integration tests (B-01 AC14): `test/helpers/paths.mjs` (real paths from config, skip with a message
   naming what is missing, renamed-WAD guard, user-folder snapshot); triage of 6 fixed strg04m demos and of
   the live folder; playback of strg04m-00189 on the fork (6:10.17, 224/224, 43/114, 3/3, UV Max) with a check

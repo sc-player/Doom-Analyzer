@@ -72,12 +72,13 @@ export function excludedFooterWad(buf) {
   return w.files.find((f) => EXCLUDED_FOOTER_WADS.includes(basename(f.replace(/\\/g, '/')).toLowerCase())) ?? null;
 }
 
-// Sandbox spec for real runs: the fork exe, the user's WAD and demo dirs, and the sandbox's own data
+// Sandbox spec for real runs: the fork exe (replay and trace), the user's WAD and demo dirs, and the sandbox's own data
 // dir holding a copy of the tracked wads.json. realPaths() is read before the sandbox exists.
 export function realSandboxSpec() {
   const p = realPaths();
   return {
     dsdaExe: p.exe,
+    traceExe: getConfig().traceExe,
     env: { DRA_WAD_DIR: p.wadDir, DRA_DEMO_DIR: p.demoDir },
     data: { 'wads.json': readFileSync(WADS_JSON, 'utf8') },
   };

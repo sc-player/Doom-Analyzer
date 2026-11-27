@@ -3,7 +3,7 @@
   "slug": "b01-test-harness",
   "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-27T18:32:40.602Z",
+  "updated": "2026-11-27T18:39:05.704Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -743,7 +743,17 @@
         "test/integration/trace.test.mjs",
         "test/integration/prepare-map.test.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/integration/trace.test.mjs",
+        "test/helpers/paths.mjs"
+      ],
+      "redEvidence": "before: no AC15 tests; with file but without helper traceExe: before() ERR_INVALID_ARG_TYPE, 7 cancelled; deliberate breaks each fail 1 test",
+      "greenEvidence": "unit 350/350; integration 15/15 (1.9s); user cfg mtime unchanged",
+      "changedFiles": [
+        "CHANGELOG.md"
+      ],
+      "refactor": "n/a (test code only)"
     },
     {
       "id": "AC16",
@@ -1184,6 +1194,14 @@
     {
       "at": "2026-11-27T18:32:40.602Z",
       "event": "AC14 done (first test-implementer stalled with no writes; retried)"
+    },
+    {
+      "at": "2026-11-27T18:36:05.880Z",
+      "event": "AC15 test planned (7 tests)"
+    },
+    {
+      "at": "2026-11-27T18:39:05.704Z",
+      "event": "AC15 done"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",
