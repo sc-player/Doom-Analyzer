@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Engine info tests (B-01 AC10): `engine-info.mjs` now exposes text-taking `parseMobjFlags`, `parseSpriteNames`,
+  `parseMobjInfo` (the `read*` functions are thin file wrappers). Tests pin 145 entries, 19 kill monsters,
+  zombieman 3004/20 hp, and the CRLF and imp-flags-line regressions.
 - WAD identity via a registry (B-01 AC18): new `scripts/lib/wads-registry.mjs` (`GAMEPLAY_LUMPS`,
   `isGameplayWad`, `loadRegistry`, `identifyWad`) and a tracked seed `data/wads.json` mapping
   footer `-file` sets to ids (multi-file sets such as `lor` and `btsx_e1`, aliases for renamed files

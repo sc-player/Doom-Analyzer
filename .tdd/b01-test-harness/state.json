@@ -3,7 +3,7 @@
   "slug": "b01-test-harness",
   "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-27T03:51:58.515Z",
+  "updated": "2026-11-27T03:56:42.780Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -593,7 +593,17 @@
         "test/unit/wad/engine-info.test.mjs",
         "scripts/lib/wad/engine-info.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/wad/engine-info.test.mjs"
+      ],
+      "redEvidence": "277 tests, 267 pass, 10 fail: parseMobjFlags/parseMobjInfo/parseSpriteNames not functions",
+      "greenEvidence": "277/277. Test fix during GREEN: synthetic imp state lines used {A_Look}; real info.c has A_Look (orchestrator corrected the snippet, hash fc88876 -> 9efb80a)",
+      "changedFiles": [
+        "scripts/lib/wad/engine-info.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes (split already minimal)"
     },
     {
       "id": "AC11",
@@ -1083,6 +1093,14 @@
     {
       "at": "2026-11-27T03:51:58.515Z",
       "event": "AC18 refactored and committed"
+    },
+    {
+      "at": "2026-11-27T03:54:05.425Z",
+      "event": "AC10 test planned (10 tests)"
+    },
+    {
+      "at": "2026-11-27T03:56:42.780Z",
+      "event": "AC10 done (code plan + implementation by orchestrator, fast mode)"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",

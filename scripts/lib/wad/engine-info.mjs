@@ -7,13 +7,17 @@ function stripComments(s) {
   return s.replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
-// MF_* flag name → bit value (BigInt) from p_mobj.h
-export function readMobjFlags(srcDir) {
-  const text = readFileSync(join(srcDir, 'p_mobj.h'), 'latin1').replace(/\r/g, '');
+const readSrc = (srcDir, name) => readFileSync(join(srcDir, name), 'latin1');
+const lf = text => text.replace(/\r/g, '');
+
+// MF_* flag name → bit value (BigInt) from p_mobj.h text (LF or CRLF)
+export function parseMobjFlags(text) {
   const flags = {};
-  for (const m of text.matchAll(/^#define\s+(MF_\w+)\s+\(?\s*(0x[0-9a-fA-F]+)ull/gm)) flags[m[1]] = BigInt(m[2]);
+  for (const m of lf(text).matchAll(/^#define\s+(MF_\w+)\s+\(?\s*(0x[0-9a-fA-F]+)ull/gm)) flags[m[1]] = BigInt(m[2]);
   return flags;
 }
+
+export const readMobjFlags = srcDir => parseMobjFlags(readSrc(srcDir, 'p_mobj.h'));
 
 function evalFlags(expr, flags) {
   let v = 0n;
@@ -42,19 +46,20 @@ const MOBJINFO_FIELDS = ['doomednum', 'spawnstate', 'spawnhealth', 'seestate', '
   'missilestate', 'deathstate', 'xdeathstate', 'deathsound', 'speed', 'radius', 'height', 'mass',
   'damage', 'activesound', 'flags', 'raisestate'];
 
-// Sprite names in SPR_ order (index used by DEH "Sprite number").
-export function readSpriteNames(srcDir) {
-  const raw = readFileSync(join(srcDir, 'info.c'), 'latin1').replace(/\r/g, '');
+// Sprite names in SPR_ order (index used by DEH "Sprite number") from info.c text.
+export function parseSpriteNames(infoText) {
+  const raw = lf(infoText);
   const start = raw.indexOf('doom_sprnames[]');
   const body = raw.slice(start, raw.indexOf('};', start));
   return [...body.matchAll(/"([A-Z0-9]{4})"/g)].map(m => m[1]);
 }
 
+export const readSpriteNames = srcDir => parseSpriteNames(readSrc(srcDir, 'info.c'));
+
 // Doom mobjinfo table in engine order: index = MT index (DEH "Thing N" = index + 1).
-export function readMobjInfo(srcDir) {
-  const raw = readFileSync(join(srcDir, 'info.c'), 'latin1').replace(/\r/g, '');
-  const text = stripComments(raw);
-  const flags = readMobjFlags(srcDir);
+// infoText = info.c text (LF or CRLF); flags = parseMobjFlags(p_mobj.h text).
+export function parseMobjInfo(infoText, flags) {
+  const raw = lf(infoText);
   const states = readStates(raw);
   const stateIndex = new Map(states.map((s, i) => [s.name, i]));
 
@@ -94,6 +99,7 @@ export function readMobjInfo(srcDir) {
       sprite: st != null ? states[st].sprite : null,
     });
   }
-  void text;
   return { entries, flags, states };
 }
+
+export const readMobjInfo = srcDir => parseMobjInfo(readSrc(srcDir, 'info.c'), readMobjFlags(srcDir));
