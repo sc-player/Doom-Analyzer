@@ -3,7 +3,7 @@
   "slug": "b01-test-harness",
   "status": "done",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-27T18:47:56.937Z",
+  "updated": "2026-11-27T19:32:33.349Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -19,14 +19,14 @@
       "why": "Coverage is report-only for now (decided in B-01 interview)",
       "size": "S",
       "suggestedPriority": "after B-01",
-      "status": "proposed"
+      "status": "accepted (backlog)"
     },
     {
       "title": "CI for the unit tier",
       "why": "No git remote yet; once there is one, run npm test on push",
       "size": "S",
       "suggestedPriority": "low",
-      "status": "proposed"
+      "status": "accepted (backlog)"
     },
     {
       "title": "Replays must not write the user dsda-doom config/data; replay with the fork only",
@@ -40,7 +40,7 @@
       "why": "parseHeader misreads them (v200 has a 256-byte options block; LxDoom v203 has no compat byte); found while planning B-01 AC3",
       "size": "S",
       "suggestedPriority": "with B-08",
-      "status": "proposed"
+      "status": "accepted (backlog)"
     },
     {
       "title": "Doom 1 episode 1 maps named MAPxx instead of E1Mx",
@@ -68,39 +68,48 @@
       "why": "30uv = Doom 2 D2ALL UV-Max movie; kditd episode runs. Need total time, per-map splits and a movie flag so they are not compared with single-map runs. Pairs with B-03",
       "size": "M",
       "suggestedPriority": "with B-03",
-      "status": "proposed"
+      "status": "accepted (backlog)"
     },
     {
       "title": "Flag demos whose file-name category differs from the category playback reports",
       "why": "Wrong names get recorded; playback (-analysis) reports the category actually met",
       "size": "S",
       "suggestedPriority": "with B-15",
-      "status": "proposed"
+      "status": "accepted (backlog)"
     },
     {
       "title": "Tighten exeCommand test: names ending in mjs/js without a dot",
       "why": "A regex without the escaped dot still passed E1 during B-01 AC6",
       "size": "S",
       "suggestedPriority": "low",
-      "status": "proposed"
+      "status": "accepted (backlog)"
     },
     {
       "title": "Triage ignores --min-tics; validate or document",
       "why": "Found in B-01 AC7; only the header comment was corrected",
       "size": "S",
       "suggestedPriority": "low",
-      "status": "proposed"
+      "status": "accepted (backlog)"
     },
     {
       "title": "Sector lookup edge cases on extended-node maps",
       "why": "From B-01 AC9: self-referencing (deep-water) sectors resolve differently by ray casting than by the engine BSP; out-of-range sidedef/sector indices silently become no side. Only matters for ZNOD/XNOD maps",
       "size": "S",
       "suggestedPriority": "with B-11",
-      "status": "proposed"
+      "status": "accepted (backlog)"
     },
-    "applyDehacked resets dehName/dehModified per call; prepare-map applies DEH sources in turn, so renames from an earlier patch are lost (found in AC11 planning)",
-    "linespecials: Boom 78 (SR change texture), 85 (scroll right) and extended 142-272 are not described (come back unknown); file header claims they are (found in AC12 planning)",
-    "prepare-map --trace with a header-only trace crashes; failed validation checks still exit 0 (found in AC13 planning)"
+    {
+      "title": "applyDehacked resets dehName/dehModified per call; prepare-map applies DEH sources in turn, so renames from an earlier patch are lost (found in AC11 planning)",
+      "status": "accepted (backlog)"
+    },
+    {
+      "title": "linespecials: Boom 78 (SR change texture), 85 (scroll right) and extended 142-272 are not described (come back unknown); file header claims they are (found in AC12 planning)",
+      "status": "accepted (backlog)"
+    },
+    {
+      "title": "prepare-map --trace with a header-only trace crashes; failed validation checks still exit 0 (found in AC13 planning)",
+      "status": "accepted (backlog)"
+    }
   ],
   "openQuestions": [
     {
@@ -1227,6 +1236,10 @@
     {
       "at": "2026-11-27T18:47:56.937Z",
       "event": "Feature done: test:all 367/367; backlog B-01 removed, B-10/B-05 rewritten (artifact v8)"
+    },
+    {
+      "at": "2026-11-27T19:32:33.349Z",
+      "event": "User accepted all follow-ups: B-32..B-40 added, movie runs folded into B-03"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",

@@ -10,7 +10,7 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ### Done
 - **B-01 Test harness and unit tests** (`.tdd/b01-test-harness/`, 18 ACs): unit tier 352 tests (~2 s),
   integration 15 (~2 s), opt-in slow tier, coverage report (98.6% lines). Removed from the backlog; B-10 and
-  B-05 rewritten to match what B-01 delivered.
+  B-05 rewritten to match what B-01 delivered. Follow-ups added as B-32 to B-40; movie runs folded into B-03.
 
 ### Added
 - Opt-in slow tier and coverage (B-01 AC16): `npm run test:slow` replays the 67 baseline strg04m demos on the
