@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // the user's dsda-doom folder: read-only source of WADs and demos (never replayed with, never written)
-const USER_RELEASE = 'C:\\Users\\phili\\source\\repos\\dsda-doom\\build\\Release';
+export const USER_RELEASE = 'C:\\Users\\phili\\source\\repos\\dsda-doom\\build\\Release';
 
 // the analyzer's fork (submodule build): replays use it unless DRA_DSDA_EXE says otherwise
 const FORK_EXE = join(repo, 'dsda-doom', 'build', 'Release', 'dsda-doom.exe');

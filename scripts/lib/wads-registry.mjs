@@ -1,5 +1,16 @@
-// WAD identity from a demo's footer -file list, via the registry in data/wads.json (pure).
+// WAD identity from a demo's footer -file list, via the registry in data/wads.json (pure, apart from the
+// thin readRegistryFile wrapper).
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { wadBase as base } from './demo.mjs';
+
+// <dataDir>/wads.json → registry; a missing file is an empty registry, an invalid one an error naming it.
+export function readRegistryFile(dataDir) {
+  const p = join(dataDir, 'wads.json');
+  if (!existsSync(p)) return loadRegistry({});
+  try { return loadRegistry(readFileSync(p, 'utf8')); }
+  catch (e) { throw new Error(`${p}: ${e.message}`); }
+}
 
 const MAP_MARKER = /^(MAP\d\d|E\dM\d)$/;
 // DSDHACKED is not listed: it has 9 characters and a lump name holds at most 8.

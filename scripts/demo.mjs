@@ -18,7 +18,7 @@ import { parseArgs } from 'node:util';
 import { parseDemo, parseCmdline, demoNumber, demoCategory, toCsv } from './lib/demo.mjs';
 import { playDemo, mapPool, resolveWad } from './lib/dsda.mjs';
 import { readWad } from './lib/wad/wad.mjs';
-import { loadRegistry, identifyWad } from './lib/wads-registry.mjs';
+import { readRegistryFile, identifyWad } from './lib/wads-registry.mjs';
 import { getConfig } from './lib/config.mjs';
 
 const [command, ...rest] = process.argv.slice(2);
@@ -74,14 +74,6 @@ function triageOne(path, ctx) {
   };
 }
 
-// WAD registry: <dataDir>/wads.json; a missing file is an empty registry.
-function loadWadsRegistry() {
-  const p = join(getConfig().dataDir, 'wads.json');
-  if (!existsSync(p)) return loadRegistry({});
-  try { return loadRegistry(readFileSync(p, 'utf8')); }
-  catch (e) { throw new Error(`${p}: ${e.message}`); }
-}
-
 // inspect for identifyWad: the footer name's leaf, looked up in dirs; null if absent or unreadable.
 // Only the leaf is passed, so an absolute footer path is never read directly.
 function wadInspector(dirs) {
@@ -129,7 +121,7 @@ const PLAYBACK_COLS = ['file', 'finished', 'map', 'time', 'timeTics', 'kills', '
 async function main() {
   if (command === 'triage') {
     if (!positionals.length) throw new Error('usage: triage <folder>');
-    const ctx = { registry: loadWadsRegistry(), inspect: wadInspector(wadDirs()) };
+    const ctx = { registry: readRegistryFile(getConfig().dataDir), inspect: wadInspector(wadDirs()) };
     const rows = demoPaths(positionals).map(p => triageOne(p, ctx));
     writeCsv(rows, TRIAGE_COLS);
     const errors = rows.filter(r => r.error).length;

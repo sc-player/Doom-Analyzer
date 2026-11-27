@@ -42,12 +42,14 @@ const stripBom = text => text.replace(/^\uFEFF/, '');
 
 // "C:\wads\Sunder 2512.WAD" → "sunder 2512" (folder and last extension dropped, lower case)
 export const wadBase = p => String(p).split(/[\\/]/).pop().replace(/\.[^.]*$/, '').toLowerCase();
-const DOOM1_IWADS = new Set(['doom', 'doom1', 'doomu']);
+const DOOM1_IWADS = new Set(['doom', 'doom1', 'doomu', 'freedoom1', 'chex', 'chex3', 'hacx1']);
+const DOOM2_IWADS = new Set(['doom2', 'doom2f', 'plutonia', 'tnt', 'freedoom2', 'freedm', 'hacx']);
 
-// With a footer IWAD, Doom 1 IWADs name maps ExMy and all others MAPxx; without one, guess from
-// the header (episode > 1 or map 0 → ExMy).
+// Known Doom 1 style IWADs name maps ExMy, known Doom 2 style IWADs MAPxx; with no or an unknown IWAD,
+// guess from the header (episode > 1 or map 0 → ExMy).
 function mapName(episode, map, iwad = null) {
-  const exmy = iwad ? DOOM1_IWADS.has(wadBase(iwad)) : episode > 1 || map < 1;
+  const b = iwad ? wadBase(iwad) : null;
+  const exmy = DOOM1_IWADS.has(b) || (!DOOM2_IWADS.has(b) && (episode > 1 || map < 1));
   return exmy ? `E${episode}M${map}` : `MAP${String(map).padStart(2, '0')}`;
 }
 

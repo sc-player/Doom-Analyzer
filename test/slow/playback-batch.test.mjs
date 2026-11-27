@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { makeSandbox } from '../helpers/sandbox.mjs';
 import { parseCsv } from '../../scripts/lib/demo.mjs';
 import {
-  realPaths, realSandboxSpec, skipUnless, need, snapshotUserDsda, excludedFooterWad,
+  realPaths, realSandboxSpec, skipUnless, need, snapshotUserDsda, excludedFooterWad, insideUserDsda, userDsdaDirs,
 } from '../helpers/paths.mjs';
 
 // Slow tier (npm run test:slow): replays the 67 strg04m demos named in the baseline CSV in one batch
@@ -30,8 +30,7 @@ function cli(sb, args) {
   return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }
 
-const norm = (p) => (process.platform === 'win32' ? resolve(p).toLowerCase() : resolve(p));
-const usesUserBuild = (p) => norm(p.exe).startsWith(norm(p.userDsdaDir));
+const usesUserBuild = (p) => insideUserDsda(p.exe);
 const summary = (r) => (r ? `${r.finished} ${r.time} K ${r.kills} I ${r.items} S ${r.secrets} ${r.category} ${r.message}` : '(missing)');
 
 describe('slow: batch playback of the 67 baseline strg04m demos with the fork', () => {
@@ -51,7 +50,7 @@ describe('slow: batch playback of the 67 baseline strg04m demos with the fork', 
   before(() => {
     if (usesUserBuild(p)) { refused = `refusing to replay with the user build: ${p.exe}`; return; }
     if (!skipUnless({ skip() {} }, needed)) return;
-    const dirs = [p.userDsdaDir, dirname(p.exe)];
+    const dirs = [...userDsdaDirs(), dirname(p.exe)];
     snapBefore = snapshotUserDsda(dirs);
     sb = makeSandbox(realSandboxSpec());
     const csv = join(sb.root, 'pb.csv');

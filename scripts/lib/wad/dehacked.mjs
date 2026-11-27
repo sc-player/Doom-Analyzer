@@ -33,12 +33,15 @@ export function parseDehacked(text) {
     // only a line starting with # is a comment ("ID # = 3001" is a field)
     if (!line || line.startsWith('#')) continue;
     let m;
-    if ((m = line.match(/^Thing\s+(\d+)\s*(?:\((.*)\))?\s*$/i))) {
+    // headers: the engine reads "%s %i" and ignores the rest (e.g. "Thing 12 (Imp) # faster"); a "key = value"
+    // line is never a header
+    const header = !line.includes('=');
+    if (header && (m = line.match(/^Thing\s+(\d+)\b\s*(?:\(([^)]*)\))?/i))) {
       cur = { kind: 'thing', n: Number(m[1]) };
       things.set(cur.n, { name: m[2] ? m[2].trim() : null, fields: {} });
       continue;
     }
-    if ((m = line.match(/^Frame\s+(\d+)\s*$/i))) {
+    if (header && (m = line.match(/^Frame\s+(\d+)\b/i))) {
       cur = { kind: 'frame', n: Number(m[1]) };
       frames.set(cur.n, frames.get(cur.n) || {});
       continue;

@@ -59,6 +59,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   real exe; tests for `resolveWad`, `footerWads`, `mapPool` (B-01 AC5).
 
 ### Fixed
+- B-01 code review (R2): DEHACKED block headers with a trailing comment (`Thing 12 (Imp) # x`) start their block
+  again; freedoom1/chex IWADs name maps ExMy and unknown IWADs fall back to the header guess; a WAD lump that
+  runs past the end of the file fails only when read; `prepare-map` files data under the registry id (as
+  triage does; fallback first PWAD, was last PWAD); the replay tests' user-build guard and untouched-check
+  use the fixed user folder (no longer derived from `DRA_WAD_DIR`) and also watch files next to an exe.
 - Line specials (B-01 AC12): Boom generalized locked doors now report their key colour (was always
   `locked`); specials 0x8000 and above are unknown, not generalized floors (engine stops at GenEnd).
 - DEHACKED (B-01 AC11): Frame `Sprite number` overrides were never applied (the line was taken for a

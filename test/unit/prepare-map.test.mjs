@@ -201,3 +201,27 @@ describe('scripts/prepare-map.mjs', () => {
     assert.ok(existsSync(join(sb3.paths.data, 'synth', 'wad.json')), 'the runs wrote no wad.json into the sandbox');
   });
 });
+
+// From the B-01 code review: prepare-map keyed data/<wad>/ on the last PWAD while triage used the registry
+// id and parseDemo the first PWAD. It now uses the registry id (fallback: the first PWAD), like triage.
+describe('regression: a multi-PWAD set got a different WAD id in prepare-map than in triage', () => {
+  const EXTRA = buildWad({ lumps: [{ name: 'DEHACKED', data: 'Patch File for DeHackEd v3.0\n' }] });
+  const wads = { ...WADS, 'Extra.wad': EXTRA };
+
+  test('prepare-map files a registered set under its registry id', (t) => {
+    const registry = JSON.stringify({ wads: { myset: { files: ['Synth.wad', 'Extra.wad'] } }, cosmetic: [] });
+    const sb4 = withSandbox(t, { wads, data: { 'wads.json': registry } });
+    const r = prepare(sb4, ['--pwad', 'Extra.wad', '--out', join(sb4.root, 'out')]);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(readJson(join(sb4.paths.data, 'myset', 'wad.json')).wad, 'myset');
+    assert.equal(existsSync(join(sb4.paths.data, 'extra')), false, 'keyed on the last PWAD');
+  });
+
+  test('prepare-map files an unregistered set under its first PWAD, like parseDemo and triage', (t) => {
+    const sb5 = withSandbox(t, { wads });
+    const r = prepare(sb5, ['--pwad', 'Extra.wad', '--out', join(sb5.root, 'out')]);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(readJson(join(sb5.paths.data, 'synth', 'wad.json')).wad, 'synth');
+    assert.equal(existsSync(join(sb5.paths.data, 'extra')), false, 'keyed on the last PWAD');
+  });
+});

@@ -72,3 +72,28 @@ test('realPaths takes the exe, wad and demo dirs from config', (t) => {
   assert.equal(p.strg04Dir, join(sb.paths.demos, 'strg', 'strg04'));
   assert.equal(p.userDsdaDir, dirname(sb.paths.wads));
 });
+
+// From the B-01 code review: the user-build guard and the "untouched" snapshot must not depend on
+// DRA_WAD_DIR, and the snapshot must also see new files written next to an exe.
+test('regression: the user-build guard holds when DRA_WAD_DIR points elsewhere', async (t) => {
+  const { insideUserDsda, userDsdaDirs } = await import('../helpers/paths.mjs');
+  const { USER_RELEASE } = await import('../../scripts/lib/config.mjs');
+  withSandbox(t); // DRA_WAD_DIR now points into the sandbox
+  assert.ok(USER_RELEASE, 'config exports USER_RELEASE');
+  assert.equal(insideUserDsda(join(USER_RELEASE, 'dsda-doom.exe')), true);
+  assert.equal(insideUserDsda(join(USER_RELEASE.toUpperCase(), 'DSDA-DOOM.EXE')), true, 'case-insensitive');
+  assert.equal(insideUserDsda(join(USER_RELEASE + '-other', 'dsda-doom.exe')), false, 'prefix of another folder');
+  assert.ok(userDsdaDirs().includes(USER_RELEASE), 'snapshot always covers the user folder');
+});
+
+test('regression: the untouched snapshot sees a new file written next to the exe', async (t) => {
+  const { snapshotUserDsda } = await import('../helpers/paths.mjs');
+  const { writeFileSync, mkdirSync } = await import('node:fs');
+  const sb = withSandbox(t);
+  const dir = join(sb.root, 'release');
+  mkdirSync(join(dir, 'dsda_doom_data'), { recursive: true });
+  writeFileSync(join(dir, 'dsda-doom.cfg'), 'x');
+  const before = snapshotUserDsda([dir]);
+  writeFileSync(join(dir, 'levelstat.txt'), 'MAP01 - 0:01.00');
+  assert.notDeepEqual(snapshotUserDsda([dir]), before);
+});

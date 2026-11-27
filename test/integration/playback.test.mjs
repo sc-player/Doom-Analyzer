@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { makeSandbox } from '../helpers/sandbox.mjs';
 import { parseCsv } from '../../scripts/lib/demo.mjs';
-import { realPaths, realSandboxSpec, skipUnless, need, snapshotUserDsda } from '../helpers/paths.mjs';
+import { realPaths, realSandboxSpec, skipUnless, need, snapshotUserDsda, insideUserDsda, userDsdaDirs } from '../helpers/paths.mjs';
 
 // Replays strg04m-00189 and -00002 once with the analyzer's fork (getConfig().dsdaExe), WADs and
 // demos read from the user's folder, data dir sandboxed. The user's folder must stay untouched.
@@ -20,8 +20,7 @@ function cli(sb, args) {
   return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }
 
-const norm = (p) => (process.platform === 'win32' ? resolve(p).toLowerCase() : resolve(p));
-const usesUserBuild = (p) => norm(p.exe).startsWith(norm(p.userDsdaDir));
+const usesUserBuild = (p) => insideUserDsda(p.exe);
 
 describe('playback of strg04m with the fork', () => {
   const p = realPaths();
@@ -39,7 +38,7 @@ describe('playback of strg04m with the fork', () => {
   before(() => {
     if (usesUserBuild(p)) { refused = `refusing to replay with the user build: ${p.exe}`; return; }
     if (!skipUnless({ skip() {} }, needed)) return;
-    const dirs = [p.userDsdaDir, dirname(p.exe)];
+    const dirs = [...userDsdaDirs(), dirname(p.exe)];
     snapBefore = snapshotUserDsda(dirs);
     sb = makeSandbox(realSandboxSpec());
     const csv = join(sb.root, 'pb.csv');

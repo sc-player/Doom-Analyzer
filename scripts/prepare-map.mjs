@@ -7,7 +7,7 @@
 // Writes map.json (geometry), things.json, lines.json, sectors.json and validation.json.
 // --trace: a dsda-doom -trace CSV of a run on this map, cross-checked against the map data.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
-import { join, dirname, resolve, basename, extname } from 'node:path';
+import { join, dirname, resolve, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -18,6 +18,7 @@ import { buildThingTable } from './lib/wad/things.mjs';
 import { describeSpecial, usesTag } from './lib/wad/linespecials.mjs';
 import { getConfig } from './lib/config.mjs';
 import { parseTrace, checkTrace } from './lib/trace.mjs';
+import { readRegistryFile, identifyWad } from './lib/wads-registry.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '..');
@@ -38,8 +39,8 @@ const { values: args } = parseArgs({
 });
 if (!args.map) { console.error('--map is required'); process.exit(2); }
 
-// data/<wad>/<wad><map#>/map — wad = last PWAD's base name (or the IWAD's), lowercase
-const wadKey = basename(args.pwad.at(-1) || args.iwad, extname(args.pwad.at(-1) || args.iwad)).toLowerCase();
+// data/<wad>/<wad><map#>/map — wad = the registry id of the PWAD set, as triage names it (fallback: first PWAD, or the IWAD)
+const wadKey = identifyWad({ iwad: args.iwad, pwads: args.pwad }, readRegistryFile(config.dataDir)).id;
 const wadDataDir = join(config.dataDir, wadKey);
 
 function resolveFile(name) {

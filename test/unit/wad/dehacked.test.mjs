@@ -140,3 +140,16 @@ describe('parseDehacked / applyDehacked', () => {
     });
   });
 });
+
+// From the B-01 code review: the engine reads block headers with sscanf("%s %i") and ignores the rest.
+test('regression: a block header with a trailing comment still starts its block', () => {
+  const p = lib.parseDehacked([
+    'Thing 1 (Zombieman)', 'Hit points = 50',
+    'Thing 12 (Imp) # faster', 'Speed = 20',
+    'Frame 3 # new sprite', 'Sprite number = 5',
+  ].join('\n'));
+  assert.equal(p.things.get(1).fields.speed, undefined, 'Speed went to the previous Thing');
+  assert.equal(p.things.get(12).fields.speed, '20');
+  assert.equal(p.things.get(12).name, 'Imp');
+  assert.equal(p.frames.get(3).sprite, 5);
+});

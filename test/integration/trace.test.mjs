@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { makeSandbox } from '../helpers/sandbox.mjs';
 import { parseTrace } from '../../scripts/lib/trace.mjs';
-import { realPaths, realSandboxSpec, skipUnless, need, snapshotUserDsda } from '../helpers/paths.mjs';
+import { realPaths, realSandboxSpec, skipUnless, need, snapshotUserDsda, insideUserDsda, userDsdaDirs } from '../helpers/paths.mjs';
 
 // Traces strg04m-00189 once with the analyzer's fork (getConfig().traceExe, via realSandboxSpec), then
 // prepares STRG MAP04 with that trace. WADs and demos are read from the user's folder; the data dir
@@ -27,7 +27,6 @@ function cli(sb, script, args, timeout) {
   return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }
 
-const norm = (p) => (process.platform === 'win32' ? resolve(p).toLowerCase() : resolve(p));
 const mtimeOrNull = (f) => (existsSync(f) ? statSync(f).mtimeMs : null);
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 const countBy = (xs) => xs.reduce((m, e) => ((m[e.type] = (m[e.type] || 0) + 1), m), {});
@@ -36,7 +35,7 @@ const fmtCounts = (c) => Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, 
 describe('STRG MAP04: trace of strg04m-00189 and map prep', () => {
   const p = realPaths();
   const traceExe = realSandboxSpec().traceExe;
-  const usesUserBuild = () => !!traceExe && norm(traceExe).startsWith(norm(p.userDsdaDir));
+  const usesUserBuild = () => !!traceExe && insideUserDsda(traceExe);
   const p189 = p.demo('strg04m-00189.lmp');
   const needed = need({ exe: traceExe, iwad: p.wad('DOOM2.WAD'), pwad: p.wad('STRG.wad'), demos: [p189] });
   let refused = null; // set when traceExe is the user's build (D7): T1-T6 skip instead of replaying
@@ -50,7 +49,7 @@ describe('STRG MAP04: trace of strg04m-00189 and map prep', () => {
   before(() => {
     if (usesUserBuild()) { refused = `refusing to trace with the user build: ${traceExe}`; return; }
     if (!skipUnless({ skip() {} }, needed)) return;
-    const dirs = [p.userDsdaDir, dirname(traceExe)];
+    const dirs = [...userDsdaDirs(), dirname(traceExe)];
     snapBefore = snapshotUserDsda(dirs);
     repoWadJsonMtime = mtimeOrNull(REPO_WAD_JSON);
     sb = makeSandbox(realSandboxSpec());

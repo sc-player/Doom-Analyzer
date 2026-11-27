@@ -50,5 +50,38 @@
       "test/unit/config.test.mjs": "ec15a0591ac701023dd9df364f344f861fadda1e",
       "test/unit/dsda.test.mjs": "c7891c3f67b9cfbe76156f5574f1c962d304c8eb"
     }
+  },
+  {
+    "id": "R2",
+    "slug": "b01-code-review",
+    "title": "B-01 code review findings (6 fixes)",
+    "status": "done",
+    "reported": "2026-11-27T19:41:46.187Z",
+    "symptom": "Code review of B-01 (76d7ad1~1..HEAD): DEH headers with trailing comments lost; user-build test guard bypassable via DRA_WAD_DIR; freedoom1/chex maps named MAPxx; one bad lump rejected a whole WAD; prepare-map keyed data on the last PWAD; untouched snapshot missed files written next to an exe",
+    "rootCause": "AC11 comment fix anchored header regexes with $; guard derived the user folder from wadDir; mapName trusted only doom/doom1/doomu; parseWad validated eagerly; prepare-map wadKey used args.pwad.at(-1); snapshot covered only cfg and dsda_doom_data",
+    "testFile": "test/unit/{wad/dehacked,demo,wad/wad,paths,prepare-map}.test.mjs",
+    "testName": "regression: (6 tests, see CHANGELOG)",
+    "redEvidence": "8 failing tests across 5 files; AC8 corrupt-lump test changed to fail-on-read (user-approved requirement change)",
+    "fixFiles": [
+      "scripts/lib/wad/dehacked.mjs",
+      "scripts/lib/demo.mjs",
+      "scripts/lib/wad/wad.mjs",
+      "scripts/lib/config.mjs",
+      "scripts/lib/wads-registry.mjs",
+      "scripts/demo.mjs",
+      "scripts/prepare-map.mjs",
+      "test/helpers/paths.mjs",
+      "test/integration/playback.test.mjs",
+      "test/integration/trace.test.mjs",
+      "test/slow/playback-batch.test.mjs"
+    ],
+    "greenEvidence": "unit 360/360, integration 15/15, slow 4/4; test hashes unchanged; user dsda-doom.cfg mtime unchanged",
+    "commit": null,
+    "log": [
+      {
+        "at": "2026-11-27T19:41:46.187Z",
+        "event": "fixed and verified"
+      }
+    ]
   }
 ]

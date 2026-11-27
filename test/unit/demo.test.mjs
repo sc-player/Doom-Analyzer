@@ -833,3 +833,23 @@ describe('parseCsv', () => {
     assert.deepEqual(parseCsv('a\n""\nx\n'), [{ a: '' }, { a: 'x' }]);
   });
 });
+
+// From the B-01 code review: Doom 1 style IWADs other than doom/doom1/doomu name maps ExMy too, and an
+// unknown IWAD falls back to the header guess instead of always MAPxx.
+describe('regression: map names for other Doom 1 style IWADs', () => {
+  const withIwad = (iwad, episode, map) => parseDemo(buildDemo({
+    version: 109, episode, map, tics: 1, footer: { port: 'dsda-doom', cmdline: `-iwad "${iwad}"`, features: '' },
+  })).map;
+  test('freedoom1 and chex name maps ExMy', () => {
+    assert.equal(withIwad('freedoom1.wad', 2, 3), 'E2M3');
+    assert.equal(withIwad('freedoom1.wad', 1, 1), 'E1M1');
+    assert.equal(withIwad('chex.wad', 1, 2), 'E1M2');
+  });
+  test('Doom 2 style IWADs still name maps MAPxx', () => {
+    for (const iwad of ['DOOM2.WAD', 'plutonia.wad', 'tnt.wad', 'freedoom2.wad']) assert.equal(withIwad(iwad, 1, 4), 'MAP04', iwad);
+  });
+  test('an unknown IWAD falls back to the header guess', () => {
+    assert.equal(withIwad('mystery.wad', 2, 3), 'E2M3');
+    assert.equal(withIwad('mystery.wad', 1, 7), 'MAP07');
+  });
+});

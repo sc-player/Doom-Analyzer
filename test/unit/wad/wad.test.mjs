@@ -111,10 +111,16 @@ describe('parseWad', () => {
     assertCorrupt(() => parseWad(buf, P));
   });
 
-  test('regression: parseWad rejects a lump that extends past the end of the file', () => {
-    const buf = buildWad({ lumps: [{ name: 'THINGS', data: 'abcd' }] });
+  // Changed after the B-01 code review: a bad lump fails only when it is read, so one bogus directory entry
+  // doesn't reject a WAD whose other lumps are fine.
+  test('regression: a lump that extends past the end of the file fails when read, not when the WAD loads', () => {
+    const buf = buildWad({ lumps: [{ name: 'THINGS', data: 'abcd' }, { name: 'LINEDEFS', data: 'efgh' }] });
     buf.writeInt32LE(1000, dirEntryOffset(buf, 0) + 4);
-    assertCorrupt(() => parseWad(buf, P), { lumpName: 'THINGS' });
+    const wad = parseWad(buf, P);
+    assert.equal(wad.lumps.length, 2);
+    assert.equal(wad.text(wad.find('LINEDEFS')), 'efgh');
+    assertCorrupt(() => wad.bytes(wad.find('THINGS')), { lumpName: 'THINGS' });
+    assertCorrupt(() => wad.text(wad.find('THINGS')), { lumpName: 'THINGS' });
   });
 
   test('parseWad accepts zero-size markers whatever their offset', () => {

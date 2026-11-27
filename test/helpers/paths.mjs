@@ -2,10 +2,10 @@
 // a sandbox spec for real runs, the renamed-WAD footer check and a read-only mtime snapshot of the
 // user's dsda-doom config/data. The user's folder is only ever read (stat/readdir/readFile).
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { getConfig } from '../../scripts/lib/config.mjs';
+import { getConfig, USER_RELEASE } from '../../scripts/lib/config.mjs';
 import { footerWads } from '../../scripts/lib/dsda.mjs';
 import { withSandbox } from './sandbox.mjs';
 
@@ -88,7 +88,22 @@ export function realSandbox(t) {
   return withSandbox(t, realSandboxSpec());
 }
 
-// path -> mtimeMs over <dir>/dsda-doom.cfg (null if absent) and everything under <dir>/dsda_doom_data.
+// The user's dsda-doom folders: the fixed user Release folder (never derived from DRA_* settings) plus the
+// folder above the configured wad dir, if different.
+export function userDsdaDirs() {
+  const dirs = [USER_RELEASE, dirname(getConfig().wadDir)];
+  return dirs.filter((d, i) => dirs.findIndex((x) => norm(x) === norm(d)) === i);
+}
+
+const norm = (p) => resolve(p).toLowerCase().replace(/[\\/]+$/, '') + sep;
+
+// True if path is inside one of the user's dsda-doom folders (case-insensitive, whole folder names).
+export function insideUserDsda(path) {
+  return userDsdaDirs().some((d) => norm(path).startsWith(norm(d)));
+}
+
+// path -> mtimeMs over each dir's top-level entries (a file written next to an exe shows up), its
+// dsda-doom.cfg (null if absent) and everything under its dsda_doom_data.
 export function snapshotUserDsda(dirs) {
   const snap = {};
   const walk = (dir) => {
@@ -99,6 +114,7 @@ export function snapshotUserDsda(dirs) {
     }
   };
   for (const dir of dirs) {
+    if (existsSync(dir)) for (const e of readdirSync(dir)) snap[join(dir, e)] = statSync(join(dir, e)).mtimeMs;
     const cfg = join(dir, 'dsda-doom.cfg');
     snap[cfg] = existsSync(cfg) ? statSync(cfg).mtimeMs : null;
     const data = join(dir, 'dsda_doom_data');

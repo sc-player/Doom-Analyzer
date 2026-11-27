@@ -19,20 +19,23 @@ export function parseWad(buffer, path) {
     const pos = buffer.readInt32LE(e);
     const size = buffer.readInt32LE(e + 4);
     const name = name8(buffer, e + 8);
-    // zero-size markers may carry any pos
+    // zero-size markers may carry any pos. A lump outside the file is kept (flagged) and only fails when
+    // read, so one bogus entry doesn't reject a WAD whose other lumps are fine.
+    const lump = { index: i, pos, size, name };
     if (size < 0 || (size > 0 && (pos < 0 || pos + size > buffer.length))) {
-      throw new Error(`${path}: corrupt lump ${i} ${name || '(unnamed)'} (pos ${pos}, size ${size}, file is ${buffer.length} bytes)`);
+      lump.corrupt = `${path}: corrupt lump ${i} ${name || '(unnamed)'} (pos ${pos}, size ${size}, file is ${buffer.length} bytes)`;
     }
-    lumps.push({ index: i, pos, size, name });
+    lumps.push(lump);
   }
+  const check = lump => { if (lump.corrupt) throw new Error(lump.corrupt); return lump; };
   return {
     path,
     file: basename(path),
     ident,
     lumps,
     sha1: createHash('sha1').update(buffer).digest('hex'),
-    bytes(lump) { return buffer.subarray(lump.pos, lump.pos + lump.size); },
-    text(lump) { return buffer.toString('latin1', lump.pos, lump.pos + lump.size); },
+    bytes(lump) { check(lump); return buffer.subarray(lump.pos, lump.pos + lump.size); },
+    text(lump) { check(lump); return buffer.toString('latin1', lump.pos, lump.pos + lump.size); },
     // last lump with that name wins, as in the engine
     find(name) {
       for (let i = lumps.length - 1; i >= 0; i--) if (lumps[i].name === name) return lumps[i];
