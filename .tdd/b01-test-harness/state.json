@@ -3,7 +3,7 @@
   "slug": "b01-test-harness",
   "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-27T02:25:26Z",
+  "updated": "2026-11-27T02:36:20Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -89,6 +89,13 @@
       "why": "Found in B-01 AC7; only the header comment was corrected",
       "size": "S",
       "suggestedPriority": "low",
+      "status": "proposed"
+    },
+    {
+      "title": "Sector lookup edge cases on extended-node maps",
+      "why": "From B-01 AC9: self-referencing (deep-water) sectors resolve differently by ray casting than by the engine BSP; out-of-range sidedef/sector indices silently become no side. Only matters for ZNOD/XNOD maps",
+      "size": "S",
+      "suggestedPriority": "with B-11",
       "status": "proposed"
     }
   ],
@@ -465,7 +472,7 @@
         "test/unit/wad/wad.test.mjs",
         "scripts/lib/wad/wad.mjs"
       ],
-      "status": "refactored",
+      "status": "done",
       "testPlan": "AC8/test-plan.md",
       "testFiles": [
         "test/unit/wad/wad.test.mjs",
@@ -486,7 +493,8 @@
         "CHANGELOG.md"
       ],
       "greenEvidence": "npm test 194/194; hashes unchanged; prepare-map STRG MAP04 still 224/114/3 all ok",
-      "refactorEvidence": "no changes needed; 194/194"
+      "refactorEvidence": "no changes needed; 194/194",
+      "commit": "10b6b3d"
     },
     {
       "id": "AC9",
@@ -503,7 +511,29 @@
         "test/unit/wad/wad.test.mjs",
         "scripts/lib/wad/wad.mjs"
       ],
-      "status": "pending"
+      "status": "refactored",
+      "testPlan": "AC9/test-plan.md",
+      "testFiles": [
+        "test/unit/wad/wad.test.mjs",
+        "test/helpers/build-wad.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/wad/wad.test.mjs": "caff40146e74085866ff828a2180dbda2750baa0",
+        "test/helpers/build-wad.mjs": "95d52353d3aae34366bb347d2e3f2e92dac1a49f"
+      },
+      "redEvidence": [
+        "L7 vertical partition (128,64): 1 !== 0",
+        "L8 horizontal partition (64,128): 1 !== 0",
+        "M5 missing lump: bare TypeError reading pos",
+        "suite 211: 208 pass, 3 fail"
+      ],
+      "codePlan": "AC9/code-plan.md",
+      "changedFiles": [
+        "scripts/lib/wad/wad.mjs",
+        "CHANGELOG.md"
+      ],
+      "greenEvidence": "npm test 211/211; hashes unchanged; STRG MAP04: 7 of 867 things changed sector (all exactly on axis-aligned partition lines), validation unchanged 224/114/3",
+      "refactorEvidence": "comment placement only; 211/211"
     },
     {
       "id": "AC18",
@@ -973,6 +1003,35 @@
       "at": "2026-11-27T02:25:26Z",
       "event": "AC8 refactored",
       "detail": "no changes"
+    },
+    {
+      "at": "2026-11-27T02:25:26Z",
+      "event": "AC8 done",
+      "detail": "commit 10b6b3d"
+    },
+    {
+      "at": "2026-11-27T02:29:08Z",
+      "event": "AC9 test-planned",
+      "detail": "18 tests; BSP point-on-partition mismatch vs engine R_CompatiblePointOnSide; missing map lump crash"
+    },
+    {
+      "at": "2026-11-27T02:32:33Z",
+      "event": "AC9 red",
+      "detail": "verified"
+    },
+    {
+      "at": "2026-11-27T02:33:47Z",
+      "event": "AC9 code-planned",
+      "detail": "port R_CompatiblePointOnSide; missing lump error"
+    },
+    {
+      "at": "2026-11-27T02:35:34Z",
+      "event": "AC9 green",
+      "detail": "verified"
+    },
+    {
+      "at": "2026-11-27T02:36:20Z",
+      "event": "AC9 refactored"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",

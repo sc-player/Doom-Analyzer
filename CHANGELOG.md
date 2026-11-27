@@ -8,6 +8,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Map-struct encoders in `test/helpers/build-wad.mjs` (`encodeVertexes`, `encodeLinedefs`,
+  `encodeSidedefs`, `encodeSectors`, `encodeThings`, `encodeSegs`, `encodeSsectors`, `encodeNodes`,
+  `ss`) and map fixtures `twoRoomMap` / `nestedRoomMap`; `parseDoomMap`, `spawnsOnSkill` and
+  `buildSectorLocator` tests in `test/unit/wad/wad.test.mjs` (B-01 AC9).
 - `parseWad(buffer, path)` in `scripts/lib/wad/wad.mjs` (`readWad` is now a thin wrapper);
   synthetic WAD builder `test/helpers/build-wad.mjs` (`buildWad`, `mapLumps`, `DOOM_MAP_LUMPS`,
   `dirEntryOffset`); `parseWad`/`readWad`/`findMap` tests in `test/unit/wad/wad.test.mjs` (B-01 AC8).
@@ -23,6 +27,13 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   real exe; tests for `resolveWad`, `footerWads`, `mapPool` (B-01 AC5).
 
 ### Fixed
+- `buildSectorLocator` (B-01 AC9): the BSP side test is now a port of dsda-doom's
+  `R_CompatiblePointOnSide`, including the `dx == 0`/`dy == 0` special cases and the sign-bit
+  shortcut. Before, a point exactly on an axis-aligned partition (for example a thing on a
+  grid-aligned split) could get the other sector than the engine. STRG MAP04: 7 of 867 things changed
+  sector (all on a sector boundary line; teleport destinations and validation unchanged).
+  `parseDoomMap` now throws `<MAP>: missing <LUMP> lump` instead of a bare TypeError when a
+  required map lump is missing.
 - `readWad`/`parseWad` (B-01 AC8): a truncated header, a directory past EOF, a negative lump
   count, or a lump with negative size or data past EOF now throws `<path>: truncated/corrupt ...`
   (naming the lump). Before, it was a bare `ERR_OUT_OF_RANGE` RangeError, or the WAD was accepted

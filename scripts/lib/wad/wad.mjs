@@ -76,7 +76,11 @@ function name8(buf, ofs) {
 // (line iLineID, sector iSectorID).
 export function parseDoomMap(map) {
   if (map.format !== 'doom') throw new Error(`map format ${map.format} not supported yet`);
-  const b = n => map.wad.bytes(map.lumps[n]);
+  const b = n => {
+    const lump = map.lumps[n];
+    if (!lump) throw new Error(`${map.marker.name}: missing ${n} lump`);
+    return map.wad.bytes(lump);
+  };
 
   const vb = b('VERTEXES');
   const vertices = [];
@@ -150,8 +154,27 @@ export function spawnsOnSkill(thing, skill, { multiplayer = false } = {}) {
   return true;
 }
 
+// 16.16 fixed-point helpers matching the engine's fixed_t arithmetic.
+const FRAC = 65536;
+const toFixed = v => Math.floor(v * FRAC) | 0;          // engine fixed_t (int32)
+const fixedMul = (a, b) => Math.floor((a * b) / FRAC); // (int64)a*b >> 16; |a*b| < 2^47, exact in a double
+
+// BSP side test: literal port of dsda-doom R_CompatiblePointOnSide (r_main.c), the one
+// vanilla-format maps use. x, y in map units (may be fractional); node = {x, y, dx, dy} int16
+// map units from NODES. Returns 0 = front (right child), 1 = back (left child).
+function pointOnSide(x, y, node) {
+  if (!node.dx) return (x <= node.x ? node.dy > 0 : node.dy < 0) ? 1 : 0;
+  if (!node.dy) return (y <= node.y ? node.dx < 0 : node.dx > 0) ? 1 : 0;
+  const fx = (toFixed(x) - node.x * FRAC) | 0;         // x -= node->x (int32 wrap, as in C)
+  const fy = (toFixed(y) - node.y * FRAC) | 0;
+  const fdx = (node.dx * FRAC) | 0, fdy = (node.dy * FRAC) | 0;
+  if ((fdy ^ fdx ^ fx ^ fy) < 0) return (fdy ^ fx) < 0 ? 1 : 0; // sign-bit shortcut
+  return fixedMul(fy, node.dx) >= fixedMul(node.dy, fx) ? 1 : 0; // node->dx>>FRACBITS == int16 dx
+}
+
 // Point-in-sector lookup. Uses the map's BSP (same answer as the engine's
-// R_PointInSubsector) when vanilla NODES are present, else falls back to ray casting.
+// R_PointInSubsector; side test = R_CompatiblePointOnSide) when vanilla NODES are present,
+// else falls back to ray casting.
 export function buildSectorLocator(map, geo) {
   const nodesLump = map.lumps.NODES, ssLump = map.lumps.SSECTORS, segLump = map.lumps.SEGS;
   const nb = nodesLump && map.wad.bytes(nodesLump);
@@ -175,8 +198,7 @@ export function buildSectorLocator(map, geo) {
         const o = n * 28;
         const nx = nb.readInt16LE(o), ny = nb.readInt16LE(o + 2);
         const ndx = nb.readInt16LE(o + 4), ndy = nb.readInt16LE(o + 6);
-        const left = ndy * (x - nx), right = (y - ny) * ndx;
-        const child = nb.readUInt16LE(o + 24 + (right < left ? 0 : 2));
+        const child = nb.readUInt16LE(o + 24 + 2 * pointOnSide(x, y, { x: nx, y: ny, dx: ndx, dy: ndy }));
         if (child & 0x8000) return ssSector[child & 0x7fff];
         n = child;
       }

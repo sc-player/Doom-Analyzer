@@ -6,11 +6,16 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import * as wadLib from '../../../scripts/lib/wad/wad.mjs';
 import { buildWad, mapLumps, dirEntryOffset } from '../../helpers/build-wad.mjs';
+// Namespace import for the map encoders/fixtures: a missing export fails only the tests that use it.
+import * as wadBuild from '../../helpers/build-wad.mjs';
 
 // Namespace import: a missing export fails only the tests that call it.
 const parseWad = (...args) => wadLib.parseWad(...args);
 const readWad = (...args) => wadLib.readWad(...args);
 const findMap = (...args) => wadLib.findMap(...args);
+const parseDoomMap = (...args) => wadLib.parseDoomMap(...args);
+const spawnsOnSkill = (...args) => wadLib.spawnsOnSkill(...args);
+const buildSectorLocator = (...args) => wadLib.buildSectorLocator(...args);
 
 const P = 'x/test.wad';
 
@@ -219,5 +224,176 @@ describe('findMap', () => {
     const m3 = findMap([w], 'MAP03');
     assert.equal(m3.format, 'udmf');
     assert.deepEqual(Object.keys(m3.lumps).sort(), ['ENDMAP', 'TEXTMAP']);
+  });
+});
+
+// ---- Doom-format map parsing, skill filter, point-in-sector (AC9) ----
+
+const loadMap = (lumps) => findMap([parseWad(buildWad({ lumps: mapLumps('MAP01', lumps) }), P)], 'MAP01');
+const locator = (m) => buildSectorLocator(m, parseDoomMap(m));
+
+const DEFAULT_SECTOR = { floor: 0, ceiling: 128, floorTex: 'FLOOR4_8', ceilingTex: 'CEIL3_5', light: 160, special: 0, tag: 0 };
+
+describe('parseDoomMap', () => {
+  test('parseDoomMap reads vertices, sectors and sidedefs', () => {
+    const g = parseDoomMap(loadMap(wadBuild.twoRoomMap()));
+    assert.deepEqual(g.vertices, [
+      { x: 0, y: 0 }, { x: 128, y: 0 }, { x: 256, y: 0 }, { x: 256, y: 128 }, { x: 128, y: 128 }, { x: 0, y: 128 },
+    ]);
+    assert.deepEqual(g.sectors, [
+      { id: 0, ...DEFAULT_SECTOR },
+      { id: 1, floor: -16, ceiling: 96, floorTex: 'NUKAGE1', ceilingTex: 'F_SKY1', light: 255, special: 9, tag: 7 },
+    ]);
+    assert.equal(g.sides.length, 8);
+    assert.deepEqual(g.sides[2], { xOfs: 16, yOfs: -8, upper: 'STARTAN3', lower: 'STEP1', middle: '-', sector: 0 });
+    assert.equal(g.sides[3].sector, 1);
+  });
+
+  test('parseDoomMap resolves a two-sided line to front and back sectors', () => {
+    const g = parseDoomMap(loadMap(wadBuild.twoRoomMap()));
+    assert.deepEqual(g.lines[2],
+      { id: 2, v1: 4, v2: 1, flags: 4, special: 0, tag: 0, right: 2, left: 3, frontSector: 0, backSector: 1 });
+    assert.equal(g.lines[4].special, 97);
+    assert.equal(g.lines[4].tag, 7);
+    assert.equal(g.lines[4].frontSector, 1);
+  });
+
+  test('parseDoomMap gives one-sided lines no back side or back sector', () => {
+    const g = parseDoomMap(loadMap(wadBuild.twoRoomMap()));
+    for (const i of [0, 1, 3, 4, 5, 6]) {
+      assert.equal(g.lines[i].left, null, `line ${i} left`);
+      assert.equal(g.lines[i].backSector, null, `line ${i} backSector`);
+    }
+    assert.equal(g.lines[0].right, 0);
+    assert.equal(g.lines[0].frontSector, 0);
+  });
+
+  test('parseDoomMap reads thing fields, including negative coordinates', () => {
+    const g = parseDoomMap(loadMap(wadBuild.twoRoomMap()));
+    assert.deepEqual(g.things, [
+      { id: 0, x: 64, y: 64, angle: 90, type: 1, flags: 7 },
+      { id: 1, x: 192, y: 64, angle: 180, type: 3001, flags: 4 },
+      { id: 2, x: 192, y: 96, angle: 0, type: 9, flags: 0x17 },
+      { id: 3, x: -32, y: -48, angle: 270, type: 2015, flags: 0x0F },
+    ]);
+  });
+
+  test('regression: parseDoomMap names a missing map lump', () => {
+    const l = wadBuild.twoRoomMap();
+    delete l.SECTORS;
+    const m = loadMap(l);
+    assert.throws(() => parseDoomMap(m), (err) => {
+      assert.ok(err instanceof Error, 'expected an Error');
+      assert.ok(!(err instanceof TypeError), `expected a clear error, got TypeError: ${err.message}`);
+      assert.match(err.message, /MAP01/);
+      assert.match(err.message, /SECTORS/);
+      return true;
+    });
+  });
+});
+
+describe('spawnsOnSkill', () => {
+  const skills = [1, 2, 3, 4, 5];
+  const on = (t, opts) => skills.map(s => spawnsOnSkill(t, s, opts));
+
+  test('spawnsOnSkill maps easy, normal and hard bits to skills 1-5', () => {
+    assert.deepEqual(on({ flags: 1 }), [true, true, false, false, false]);
+    assert.deepEqual(on({ flags: 2 }), [false, false, true, false, false]);
+    assert.deepEqual(on({ flags: 4 }), [false, false, false, true, true]);
+  });
+
+  test('spawnsOnSkill excludes multiplayer-only things in single player', () => {
+    const t = { flags: 0x17 };
+    assert.deepEqual(on(t), [false, false, false, false, false]);
+    assert.deepEqual(on(t, { multiplayer: true }), [true, true, true, true, true]);
+  });
+
+  test('spawnsOnSkill ignores the ambush and not-in-dm/coop bits in single player', () => {
+    assert.deepEqual(on({ flags: 0x07 | 0x08 | 0x20 | 0x40 }), [true, true, true, true, true]);
+  });
+
+  test('spawnsOnSkill uses the flags of things from parseDoomMap', () => {
+    const g = parseDoomMap(loadMap(wadBuild.twoRoomMap()));
+    assert.deepEqual(g.things.map(t => spawnsOnSkill(t, 4)), [true, true, false, true]);
+  });
+});
+
+describe('buildSectorLocator', () => {
+  function assertAgree(bsp, ray, points, expected) {
+    for (const [x, y] of points) {
+      const want = expected(x, y);
+      assert.equal(bsp(x, y), want, `BSP at (${x}, ${y})`);
+      assert.equal(ray(x, y), want, `ray casting at (${x}, ${y})`);
+    }
+  }
+  const grid = (xs, ys) => xs.flatMap(x => ys.map(y => [x, y]));
+  const steps = (from, to) => { const r = []; for (let v = from; v <= to; v += 16) r.push(v); return r; };
+
+  test('buildSectorLocator BSP and ray casting agree across the two-room map', () => {
+    const bsp = locator(loadMap(wadBuild.twoRoomMap()));
+    const ray = locator(loadMap(wadBuild.twoRoomMap({ nodes: false })));
+    const points = [...grid(steps(8, 248), steps(8, 120)), [127.5, 64], [128.5, 64]];
+    assert.equal(points.length, 130);
+    assertAgree(bsp, ray, points, (x) => (x < 128 ? 0 : 1));
+  });
+
+  test('buildSectorLocator BSP and ray casting agree on the horizontally split map', () => {
+    const bsp = locator(loadMap(wadBuild.twoRoomMap({ split: 'horizontal' })));
+    const ray = locator(loadMap(wadBuild.twoRoomMap({ split: 'horizontal', nodes: false })));
+    assertAgree(bsp, ray, grid(steps(8, 120), steps(8, 248)), (x, y) => (y < 128 ? 0 : 1));
+  });
+
+  test('buildSectorLocator resolves a point in a room inside a room to the inner sector', () => {
+    const loc = locator(loadMap(wadBuild.nestedRoomMap()));
+    for (const [x, y] of [[128, 128], [100, 150], [150, 100]]) assert.equal(loc(x, y), 1, `at (${x}, ${y})`);
+  });
+
+  test('buildSectorLocator puts points in the outer ring, beside a self-referencing line, in the outer sector', () => {
+    const loc = locator(loadMap(wadBuild.nestedRoomMap()));
+    for (const [x, y] of [[32, 32], [200, 200], [128, 40], [8, 40], [24, 40]]) {
+      assert.equal(loc(x, y), 0, `at (${x}, ${y})`);
+    }
+  });
+
+  test('buildSectorLocator returns null outside every sector when ray casting', () => {
+    const nested = locator(loadMap(wadBuild.nestedRoomMap()));
+    for (const [x, y] of [[-10, 50], [300, 128], [128, -1]]) assert.equal(nested(x, y), null, `nested at (${x}, ${y})`);
+    const two = locator(loadMap(wadBuild.twoRoomMap({ nodes: false })));
+    assert.equal(two(300, 64), null, 'two-room at (300, 64)');
+  });
+
+  test('buildSectorLocator falls back to ray casting without usable nodes', () => {
+    const fakeNodes = (sig) => {
+      const b = Buffer.alloc(28);
+      b.write(sig, 0, 4, 'latin1');
+      b.writeUInt16LE(wadBuild.ss(0), 24);
+      b.writeUInt16LE(wadBuild.ss(0), 26);
+      return b;
+    };
+    const variants = {
+      'no NODES': (l) => { delete l.NODES; },
+      'empty NODES': (l) => { l.NODES = Buffer.alloc(0); },
+      'ZNOD NODES': (l) => { l.NODES = fakeNodes('ZNOD'); },
+      'XNOD NODES': (l) => { l.NODES = fakeNodes('XNOD'); },
+      'no SSECTORS': (l) => { delete l.SSECTORS; },
+    };
+    for (const [name, mutate] of Object.entries(variants)) {
+      const l = wadBuild.twoRoomMap();
+      mutate(l);
+      const loc = locator(loadMap(l));
+      assert.equal(loc(200, 64), 1, `${name}: (200, 64)`);
+      assert.equal(loc(300, 64), null, `${name}: (300, 64)`);
+    }
+  });
+
+  test('regression: BSP lookup matches the engine for a point on a vertical partition', () => {
+    const loc = locator(loadMap(wadBuild.twoRoomMap()));
+    assert.equal(loc(128, 64), 0, 'at (128, 64)');
+    assert.equal(loc(128, 8), 0, 'at (128, 8)');
+  });
+
+  test('regression: BSP lookup matches the engine for a point on a horizontal partition', () => {
+    const loc = locator(loadMap(wadBuild.twoRoomMap({ split: 'horizontal' })));
+    assert.equal(loc(64, 128), 0, 'at (64, 128)');
   });
 });
