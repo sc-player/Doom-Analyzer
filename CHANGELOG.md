@@ -8,6 +8,7 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Line special tests (B-01 AC12): `linespecials.test.mjs`, checked against the engine source.
 - DEHACKED tests (B-01 AC11): `test/fixtures/sample.deh`, `dehacked.test.mjs`, `things.test.mjs`.
 - Engine info tests (B-01 AC10): `engine-info.mjs` now exposes text-taking `parseMobjFlags`, `parseSpriteNames`,
   `parseMobjInfo` (the `read*` functions are thin file wrappers). Tests pin 145 entries, 19 kill monsters,
@@ -40,6 +41,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   real exe; tests for `resolveWad`, `footerWads`, `mapPool` (B-01 AC5).
 
 ### Fixed
+- Line specials (B-01 AC12): Boom generalized locked doors now report their key colour (was always
+  `locked`); specials 0x8000 and above are unknown, not generalized floors (engine stops at GenEnd).
 - DEHACKED (B-01 AC11): Frame `Sprite number` overrides were never applied (the line was taken for a
   `Sprite` block header); `ID # = N` was dropped (any `#` started a comment; the engine only skips lines
   starting with `#`); values are now read like the engine's `M_StrToInt` (0x hex, leading-0 octal,

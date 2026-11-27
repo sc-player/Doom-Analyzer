@@ -3,7 +3,7 @@
   "slug": "b01-test-harness",
   "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-27T04:04:18.810Z",
+  "updated": "2026-11-27T04:10:11.898Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -98,7 +98,8 @@
       "suggestedPriority": "with B-11",
       "status": "proposed"
     },
-    "applyDehacked resets dehName/dehModified per call; prepare-map applies DEH sources in turn, so renames from an earlier patch are lost (found in AC11 planning)"
+    "applyDehacked resets dehName/dehModified per call; prepare-map applies DEH sources in turn, so renames from an earlier patch are lost (found in AC11 planning)",
+    "linespecials: Boom 78 (SR change texture), 85 (scroll right) and extended 142-272 are not described (come back unknown); file header claims they are (found in AC12 planning)"
   ],
   "openQuestions": [
     {
@@ -652,7 +653,18 @@
         "test/unit/wad/linespecials.test.mjs",
         "scripts/lib/wad/linespecials.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/wad/linespecials.test.mjs",
+        "test/helpers/engine-src.mjs"
+      ],
+      "redEvidence": "327 tests, 323 pass, 4 fail: locked door key locked!==blue/yellow/any; 0x8000 floor!==unknown",
+      "greenEvidence": "327/327, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/wad/linespecials.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
     },
     {
       "id": "AC13",
@@ -1123,6 +1135,14 @@
     {
       "at": "2026-11-27T04:04:18.810Z",
       "event": "AC11 done"
+    },
+    {
+      "at": "2026-11-27T04:08:29.556Z",
+      "event": "AC12 test planned (19 tests; 2 real bugs)"
+    },
+    {
+      "at": "2026-11-27T04:10:11.898Z",
+      "event": "AC12 done"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",

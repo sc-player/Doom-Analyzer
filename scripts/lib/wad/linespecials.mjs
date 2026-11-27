@@ -152,10 +152,14 @@ export function usesTag(def) {
     !['exit'].includes(def.category);
 }
 
+// keykind_e: AnyKey, RCard, BCard, YCard, RSkull, BSkull, YSkull, AllKeys
+const LOCK_KEYS = ['any', 'red', 'blue', 'yellow', 'red', 'blue', 'yellow', 'all'];
+
 export function describeSpecial(special) {
   if (!special) return null;
   if (VANILLA_SPECIALS[special]) return { special, ...VANILLA_SPECIALS[special] };
-  if (special >= 0x2f80) {
+  // Boom generalized range is [GenCrusherBase 0x2f80, GenEnd 0x8000); the engine ignores higher values
+  if (special >= 0x2f80 && special < 0x8000) {
     // Boom generalized: low 3 bits of the type-specific range encode the trigger
     const triggers = ['W1', 'WR', 'S1', 'SR', 'G1', 'GR', 'D1', 'DR'];
     const ranges = [
@@ -163,7 +167,9 @@ export function describeSpecial(special) {
       [0x3400, 'lift'], [0x3000, 'stairs'], [0x2f80, 'crusher'],
     ];
     const [, category] = ranges.find(([base]) => special >= base);
-    const key = special >= 0x3800 && special < 0x3c00 ? 'locked' : undefined;
+    // locked doors: key kind in bits 6-8 (LockedKey 0x01c0, keykind_e in p_spec.h); colour only, since
+    // bit 9 (LockedNKeys) just makes card and skull interchangeable
+    const key = special >= 0x3800 && special < 0x3c00 ? LOCK_KEYS[(special & 0x1c0) >> 6] : undefined;
     return { special, trigger: triggers[special & 7], category, action: `Generalized ${category}`, key };
   }
   return { special, trigger: '?', category: 'unknown', action: `Special ${special} (not in table)` };
