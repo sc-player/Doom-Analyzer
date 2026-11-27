@@ -18,7 +18,7 @@ import { parseArgs } from 'node:util';
 import { parseDemo, parseCmdline, demoNumber, demoCategory, toCsv } from './lib/demo.mjs';
 import { playDemo, mapPool, resolveWad } from './lib/dsda.mjs';
 import { readWad } from './lib/wad/wad.mjs';
-import { readRegistryFile, identifyWad } from './lib/wads-registry.mjs';
+import { readRegistryFile, identifyWad, wadComplevel } from './lib/wads-registry.mjs';
 import { getConfig } from './lib/config.mjs';
 
 const [command, ...rest] = process.argv.slice(2);
@@ -65,7 +65,10 @@ function triageOne(path, ctx) {
   let ident = {};
   if (ctx) {
     const w = identifyWad({ iwad: parseCmdline(d.cmdline).iwad, pwads: d.pwads }, ctx.registry, { inspect: ctx.inspect });
-    ident = { wad: w.id, wadFlag: wadFlag(w) };
+    const notes = [wadFlag(w)];
+    const wadCl = wadComplevel(ctx.registry, w.id);
+    if (d.complevel !== null && wadCl !== null && d.complevel !== wadCl) notes.push(`complevel ${d.complevel} (${w.id}: ${wadCl})`);
+    ident = { wad: w.id, wadFlag: notes.filter(Boolean).join('; '), complevelMismatch: notes.length > 1 };
   }
   return {
     file: basename(path), number: demoNumber(basename(path)), bytes: st.size,
@@ -126,6 +129,7 @@ async function main() {
     writeCsv(rows, TRIAGE_COLS);
     const errors = rows.filter(r => r.error).length;
     console.log(`${rows.length} demos, ${errors} errors`);
+    console.log(`complevel mismatches: ${rows.filter(r => r.complevelMismatch).length}`);
     if (!opt.quiet) {
       for (const r of [...rows].sort((a, b) => (b.tics ?? 0) - (a.tics ?? 0)).slice(0, 15)) {
         console.log(`  ${r.file.padEnd(22)} ${String(r.tics).padStart(6)} tics  ${r.time.padStart(8)}  ${r.error}`);

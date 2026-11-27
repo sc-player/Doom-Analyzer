@@ -2,9 +2,9 @@
   "feature": "Pass the whole footer command line to replays",
   "slug": "b02-footer-cmdline",
   "backlogId": "B-02",
-  "status": "building",
+  "status": "done",
   "created": "2026-11-27T19:57:44.744Z",
-  "updated": "2026-11-27T20:55:40.836Z",
+  "updated": "2026-11-27T21:05:19.195Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -51,22 +51,50 @@
     {
       "id": "AC3",
       "title": "data/wads.json seeded with WAD complevels (footer, else header-implied for Boom/MBF)",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/demo.test.mjs",
+        "test/unit/wads-registry.test.mjs",
+        "test/unit/demo-cli.test.mjs"
+      ],
+      "redEvidence": "388 tests, 373 pass, 15 fail: parseDemo complevel undefined (R1-R10), registry seed missing (S1), triage note/count missing (T1-T4)",
+      "greenEvidence": "unit 388/388, integration 15/15, test hashes unchanged; real triage of all demo folders: 2 mismatches (lor/lor01/lor.lmp, sunlust03.lmp)",
+      "refactor": "no changes"
     },
     {
       "id": "AC4",
       "title": "Triage notes a recorded complevel that differs from the WAD's, and counts them in the summary",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/demo.test.mjs",
+        "test/unit/wads-registry.test.mjs",
+        "test/unit/demo-cli.test.mjs"
+      ],
+      "redEvidence": "388 tests, 373 pass, 15 fail: parseDemo complevel undefined (R1-R10), registry seed missing (S1), triage note/count missing (T1-T4)",
+      "greenEvidence": "unit 388/388, integration 15/15, test hashes unchanged; real triage of all demo folders: 2 mismatches (lor/lor01/lor.lmp, sunlust03.lmp)",
+      "refactor": "no changes"
     },
     {
       "id": "AC5",
       "title": "Mismatch and unknown notes combine",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/demo.test.mjs",
+        "test/unit/wads-registry.test.mjs",
+        "test/unit/demo-cli.test.mjs"
+      ],
+      "redEvidence": "388 tests, 373 pass, 15 fail: parseDemo complevel undefined (R1-R10), registry seed missing (S1), triage note/count missing (T1-T4)",
+      "greenEvidence": "unit 388/388, integration 15/15, test hashes unchanged; real triage of all demo folders: 2 mismatches (lor/lor01/lor.lmp, sunlust03.lmp)",
+      "refactor": "no changes"
     },
     {
       "id": "AC6",
       "title": "CLAUDE.md documents complevel and footer handling",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [],
+      "redEvidence": "doc",
+      "greenEvidence": "CLAUDE.md updated",
+      "refactor": "no changes"
     }
   ],
   "followUps": [
@@ -75,7 +103,8 @@
       "why": "Success demos (complevel 3) that stop with no error even with -complevel 3; the engine already applies footer options (exdemo.c). Replay to where they stop, check the recording build/version",
       "size": "S",
       "suggestedPriority": "next after B-02",
-      "status": "accepted"
+      "status": "accepted",
+      "backlogId": "B-41"
     }
   ],
   "log": [
@@ -106,6 +135,14 @@
     {
       "at": "2026-11-27T20:55:40.836Z",
       "event": "AC1+AC2 done (planned and built together)"
+    },
+    {
+      "at": "2026-11-27T21:00:02.826Z",
+      "event": "AC3-AC5 test planned (15 tests); header level wins for Boom/MBF like the engine"
+    },
+    {
+      "at": "2026-11-27T21:05:19.195Z",
+      "event": "AC3-AC6 done; feature done (rescoped); B-41 added for the unfinished demos"
     }
   ]
 }

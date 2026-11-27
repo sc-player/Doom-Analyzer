@@ -110,14 +110,26 @@ export function findEndMarker(buf, h) {
   return p < buf.length ? p : -1;
 }
 
+// complevel_t values a Boom/MBF header implies (g_game.c G_ReadDemoHeader; doomtype.h complevel_t):
+// v200/201 → boom_201 (8), v202 → boom_202 (9), either with the compat byte set → boom_compatibility (7);
+// v203 with the MBF signature → mbf (11), with the LxDoom one → lxdoom_1 (10). Vanilla demos: null.
+function headerComplevel(buf) {
+  const v = buf[0];
+  if (v === 200 || v === 201) return buf[7] ? 7 : 8;
+  if (v === 202) return buf[7] ? 7 : 9;
+  if (v === 203) return buf[2] === 0x4d /* 'M' */ ? 11 : buf[2] === 0x42 /* 'B' */ ? 10 : null;
+  return null;
+}
+
 // Full static parse: header, tic count (up to the end marker), footer.
 export function parseDemo(buf) {
   const r = {
     format: '', version: buf[0], skill: '', map: '', players: 0, tics: null, time: '',
-    port: '', cmdline: '', features: '', wad: null, pwads: [], error: '',
+    port: '', cmdline: '', features: '', wad: null, pwads: [], complevel: null, error: '',
   };
   const h = parseHeader(buf);
   if (!h) return { ...r, error: `unsupported demo version ${buf[0]}` };
+  r.complevel = headerComplevel(buf);
   r.format = h.format;
   r.skill = SKILL_NAMES[h.skill] ?? String(h.skill);
   r.map = mapName(h.episode, h.map);
@@ -132,8 +144,10 @@ export function parseDemo(buf) {
   if (end >= 0) Object.assign(r, parseFooter(buf, end + 1));
   if (r.cmdline) {
     // Identity from the footer: WAD = first -file PWAD, else the IWAD; Doom 1 IWADs name maps ExMy
-    const { iwad, files } = parseCmdline(r.cmdline);
+    const { iwad, files, complevel } = parseCmdline(r.cmdline);
     r.pwads = files;
+    // recorded complevel: a Boom/MBF header's level wins (as on playback), else the footer -complevel
+    if (r.complevel === null && Number.isInteger(complevel) && complevel >= 0) r.complevel = complevel;
     const src = files[0] ?? iwad;
     if (src) r.wad = wadBase(src);
     if (iwad) r.map = mapName(h.episode, h.map, iwad);

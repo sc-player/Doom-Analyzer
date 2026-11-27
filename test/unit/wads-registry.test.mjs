@@ -338,6 +338,26 @@ describe('committed data/wads.json', () => {
     assert.deepEqual(mscp.map((r) => r.id), ['mscp', 'mscp', 'mscp', 'mscp']);
   });
 
+  // B02 AC3: seed values from the footer scan (recorded complevel per id; Boom/MBF ids get their header level).
+  test('the committed registry gives every WAD its seeded complevel', () => {
+    const reg = committed();
+    const SEED = {
+      strg: 2, mscp: 9, sunlust: 9, doom: 3, scythe2: 2, haste: 9, sodfinal: 9, '10x10': 9, holyhell: 9,
+      scythe: 2, nosp2: 9, hr: 2, dv: 9, doom2: 2, eviternity: 11, aaliens: 9, dv2: 9, sms: 9, wormwood4: 9,
+      valiant: 11, sunder: 9, av: 2, '20x6': 9, gd: 9, btsx_e1: 2, plutonia: 4, capybara: 9, lor: 2,
+    };
+    assert.deepEqual(Object.fromEntries(reg.entries.map((e) => [e.id, wadComplevel(reg, e.id)])), SEED);
+    for (const [iwad, wantId, wantCl] of [['DOOM.WAD', 'doom', 3], ['doom2.wad', 'doom2', 2], ['PLUTONIA.WAD', 'plutonia', 4]]) {
+      const r = identifyWad({ iwad, pwads: [] }, reg);
+      assert.equal(r.id, wantId, iwad);
+      assert.equal(r.known, true, iwad);
+      assert.strictEqual(wadComplevel(reg, r.id), wantCl, iwad);
+    }
+    for (const id of ['doom', 'doom2']) {
+      assert.equal(reg.entries.find((e) => e.id === id)?.files.size, 0, `${id} has no files`);
+    }
+  });
+
   test('data/wads.json is not git-ignored', (t) => {
     const r = spawnSync('git', ['check-ignore', '-q', 'data/wads.json'], { cwd: REPO });
     if (r.error) { t.skip('git is not available'); return; }

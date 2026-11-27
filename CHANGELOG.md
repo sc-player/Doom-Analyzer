@@ -8,11 +8,19 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Done
+- **B-02 Pass the whole footer command line to replays** (`.tdd/b02-footer-cmdline/`): rescoped. dsda-doom already
+  applies the footer's -complevel/-set on playback, so B-02 delivered complevel per WAD and the triage mismatch check.
+  The 3 unfinished complevel-3 Success demos moved to a new backlog item (B-41).
 - **B-01 Test harness and unit tests** (`.tdd/b01-test-harness/`, 18 ACs): unit tier 352 tests (~2 s),
   integration 15 (~2 s), opt-in slow tier, coverage report (98.6% lines). Removed from the backlog; B-10 and
   B-05 rewritten to match what B-01 delivered. Follow-ups added as B-32 to B-40; movie runs folded into B-03.
 
 ### Added
+- WAD complevel (B-02 AC3-AC6): `data/wads.json` gives every WAD its complevel (2 strg/scythe/..., 3 doom, 4 plutonia,
+  9 for the Boom-format WADs, 11 eviternity/valiant); `parseDemo` reports a demo's recorded complevel (Boom/MBF header
+  level, else footer `-complevel`); triage's wadFlag notes `complevel N (<id>: M)` on a mismatch and the summary counts
+  them (2 in the whole demo folder). Replays still pass only -iwad/-file/-deh: dsda-doom applies the footer's
+  -complevel/-set itself.
 - WAD complevel (B-02 AC1-AC2): registry entries take an optional `complevel` (validated); `wadComplevel(registry, id)`;
   IWAD-only runs are plain entries keyed by id (`"doom": {"files": [], "complevel": 3}`).
 - Opt-in slow tier and coverage (B-01 AC16): `npm run test:slow` replays the 67 baseline strg04m demos on the

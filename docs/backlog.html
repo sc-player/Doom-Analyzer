@@ -87,7 +87,7 @@
     <div class="frame"><table>
       <thead><tr><th class="n">#</th><th>Item</th><th>Theme</th><th>Size</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td><span class="id">B-02</span> Pass the whole footer command line to replays</td><td>Replay correctness</td><td>S</td></tr>
+        <tr><td class="n">1</td><td><span class="id">B-41</span> Why three complevel-3 Success demos don't finish</td><td>Replay correctness</td><td>S</td></tr>
         <tr><td class="n">2</td><td><span class="id">B-06</span> Trace line endings</td><td>Replay correctness</td><td>S</td></tr>
         <tr><td class="n">3</td><td><span class="id">B-03</span> Multi-level (episode and movie) demos</td><td>Replay correctness</td><td>M</td></tr>
         <tr><td class="n">4</td><td><span class="id">B-04</span> Replay timeout scaled to demo length</td><td>Replay correctness</td><td>S</td></tr>
@@ -129,10 +129,10 @@
     <h2>Replay correctness</h2>
     <p>Results can be wrong today. These come first (the test harness, B-01, is done).</p>
     <ol class="items">
-      <li><span class="id">B-02</span><div class="body"><span class="title">Pass the whole footer command line to replays</span>
-        <span class="why">The runner drops <code>-complevel</code> and <code>-set</code>. kditd (complevel 3) and Scythe (<code>-set overrun_*</code>)
-        replays may desync; 3 <code>Success</code> demos didn't finish on replay. Tracking: <code>.tdd/b02-footer-cmdline/</code>.</span></div>
-        <div class="chips"><span class="chip progress">In progress</span><span class="chip size">S</span></div></li>
+      <li><span class="id">B-41</span><div class="body"><span class="title">Why three complevel-3 Success demos don't finish</span>
+        <span class="why">kditd <code>E1M2-0150</code>, <code>E1M2-0155</code> and tsoh <code>E1M1-0146-2</code> stop with no error, even with an explicit
+        <code>-complevel 3</code> (dsda-doom already applies the footer options, B-02). Replay to where they stop; check the recording build and version.</span></div>
+        <div class="chips"><span class="chip next">Next</span><span class="chip size">S</span></div></li>
       <li><span class="id">B-03</span><div class="body"><span class="title">Multi-level (episode and movie) demos</span>
         <span class="why">Keep every levelstat line; report the total plus per-map splits. kditd episode runs currently show only the last map.
         Movie runs (<code>30uv</code> = Doom 2 D2ALL UV-Max, episode runs) get a movie flag so they aren't compared with single-map runs.</span></div>

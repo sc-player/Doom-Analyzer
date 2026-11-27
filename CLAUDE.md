@@ -10,6 +10,9 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
   - `data/wads.json` — tracked WAD registry: id -> footer -file set (+ aliases for renamed files),
     plus cosmetic PWADs. Add an entry when a new WAD shows up flagged in triage's wadFlag column.
     Ids are returned as written; file names match case-insensitively without extension.
+    Each entry may carry the WAD's `complevel`; IWAD-only runs are plain entries keyed by id
+    (`"doom": {"files": [], "complevel": 3}`). A demo's recorded complevel is its Boom/MBF header level,
+    else its footer `-complevel`; triage's wadFlag notes `complevel N (<id>: M)` when it differs.
 - `output/` — scratch output (not source)
 - `docs/` — HTML docs, also published as private artifacts:
   - `docs/data-layout.html` — https://claude.ai/artifact/VnLRz1nCH8B8YCafSzq5sf
@@ -42,6 +45,8 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    Uses the analyzer's fork (submodule build, below); the user's exe only via `DRA_DSDA_EXE`.
    Each replay runs with its own `-config`/`-data`/`-save` in a temp work folder: replays must
    never write the user's dsda-doom folder (or next to any exe).
+   Replays pass only `-iwad`/`-file`/`-deh`: dsda-doom itself applies the footer's `-complevel`, `-set` and
+   gameplay flags on playback (`dsda/exdemo.c`), so passing them would change nothing (B-02).
 3. Trace + analysis: replay with `-trace` (trace build below), join against step-0 map data →
    region splits, trigger order, kill-group timing, comparison vs PB.
 

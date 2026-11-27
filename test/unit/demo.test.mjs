@@ -8,6 +8,7 @@ import {
 import { readFileSync } from 'node:fs';
 import { parseLevelstat, parseAnalysis, toCsv, parseCsv } from '../../scripts/lib/demo.mjs';
 import * as demoLib from '../../scripts/lib/demo.mjs';
+import { engineSource } from '../helpers/engine-src.mjs';
 
 const fixture = name => readFileSync(new URL(`../fixtures/${name}`, import.meta.url), 'latin1');
 const crlf = t => t.replace(/\r?\n/g, '\r\n');
@@ -359,6 +360,84 @@ describe('parseDemo', () => {
     assert.equal(r.port, '');
     assert.equal(r.cmdline, '');
     assert.equal(r.features, '');
+  });
+});
+
+// B02 AC3/AC4: the demo's recorded complevel. Rule (engine-faithful, decision 1 at approval):
+// Boom/MBF header -> header-implied level; else footer -complevel; else null.
+describe('parseDemo recorded complevel', () => {
+  const withCl = (cmdline, opts = {}) => buildDemo({ tics: 2, ...opts, footer: { cmdline } });
+  const LXDOOM_SIG = [0x1d, 0x42, 0x6f, 0x6f, 0x6d, 0xe6];
+  const lxdoom = () => { const b = buildDemo({ version: 203, tics: 2 }); Buffer.from(LXDOOM_SIG).copy(b, 1); return b; };
+  // complevel_t names -> values, from dsda-doom's doomtype.h (enum order)
+  const complevels = () => {
+    const src = engineSource('doomtype.h');
+    const body = src.slice(src.indexOf('typedef enum {'), src.indexOf('} complevel_t_e'));
+    const names = [...body.matchAll(/^\s*(\w+_compatibility)\s*,/gm)].map((m) => m[1]);
+    return Object.fromEntries(names.map((n, i) => [n, i]));
+  };
+  const cl = (buf) => parseDemo(buf).complevel;
+
+  test('parseDemo reports the footer -complevel of a vanilla demo', () => {
+    assert.strictEqual(cl(withCl('-iwad "DOOM.WAD" -complevel 3')), 3);
+    assert.strictEqual(cl(withCl('-iwad "DOOM2.WAD" -file "strg.wad" -complevel 2')), 2);
+  });
+
+  test('parseDemo reports no complevel for a vanilla demo without -complevel', () => {
+    assert.strictEqual(cl(withCl('-iwad "DOOM2.WAD" -file "strg.wad"')), null, 'footer without -complevel');
+    assert.strictEqual(cl(buildDemo({ tics: 2 })), null, 'no footer');
+    assert.strictEqual(cl(buildDemo({ version: 111, tics: 2 })), null, 'longtics, no footer');
+  });
+
+  test('parseDemo reports no complevel for an unsupported version or an empty file', () => {
+    assert.strictEqual(cl(Buffer.from([99, 0, 0, 0])), null, 'unsupported version');
+    assert.strictEqual(cl(Buffer.alloc(0)), null, 'empty file');
+  });
+
+  test('parseDemo ignores a footer -complevel that is not a number', () => {
+    assert.strictEqual(cl(withCl('-iwad "DOOM.WAD" -complevel x')), null);
+  });
+
+  test("parseDemo derives complevel 9 or 7 from a Boom 202 header's compat byte", () => {
+    assert.strictEqual(cl(buildDemo({ version: 202, compat: 0, tics: 2 })), 9, '202 compat 0');
+    assert.strictEqual(cl(buildDemo({ version: 202, compat: 1, tics: 2 })), 7, '202 compat 1');
+    assert.strictEqual(cl(withCl('-iwad "DOOM2.WAD" -file "haste.wad"', { version: 202 })), 9,
+      '202 + footer without -complevel');
+  });
+
+  test("parseDemo derives complevel 8 or 7 from a Boom 200/201 header's compat byte", () => {
+    const rows = [[200, 0, 8], [200, 1, 7], [201, 0, 8], [201, 1, 7]];
+    const actual = rows.map(([version, compat]) => cl(buildDemo({ version, compat, tics: 2 })));
+    assert.deepEqual(actual, rows.map((r) => r[2]));
+  });
+
+  test('parseDemo derives complevel 11 from an MBF 203 header and 10 from an LxDoom 203 header', () => {
+    assert.strictEqual(cl(buildDemo({ version: 203, tics: 2 })), 11, 'MBF');
+    assert.strictEqual(cl(lxdoom()), 10, 'LxDoom');
+  });
+
+  // Decision 1 at approval: G_ReadDemoHeader sets the Boom/MBF level from the header and ignores -complevel.
+  test("parseDemo prefers a Boom/MBF header's complevel over the footer -complevel, like the engine", () => {
+    assert.strictEqual(cl(withCl('-iwad "DOOM2.WAD" -file "x.wad" -complevel 11', { version: 202 })), 9);
+  });
+
+  test('parseDemo derives the header complevel of a truncated Boom demo', () => {
+    const r = parseDemo(buildDemo({ version: 202, tics: 2, marker: false }));
+    assert.strictEqual(r.complevel, 9);
+    assert.match(r.error, /truncated/);
+  });
+
+  test("parseDemo's header-implied complevels match complevel_t in dsda-doom", () => {
+    const c = complevels();
+    const actual = [
+      buildDemo({ version: 200, compat: 0, tics: 2 }),
+      buildDemo({ version: 202, compat: 0, tics: 2 }),
+      buildDemo({ version: 202, compat: 1, tics: 2 }),
+      buildDemo({ version: 203, tics: 2 }),
+      lxdoom(),
+    ].map(cl);
+    assert.deepEqual(actual, [c.boom_201_compatibility, c.boom_202_compatibility,
+      c.boom_compatibility_compatibility, c.mbf_compatibility, c.lxdoom_1_compatibility]);
   });
 });
 

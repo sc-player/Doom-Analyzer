@@ -157,6 +157,82 @@ describe('scripts/demo.mjs triage', () => {
     assert.match(row.wadFlag, /^unknown/);
     assert.match(row.wadFlag, /mystery\.wad/);
   });
+
+  // B02 AC4/AC5: complevel mismatch note in wadFlag and a mismatch count line.
+  const flags = (sb) => { // file -> wadFlag, plus stdout
+    const csv = join(sb.root, 'out', 'triage.csv');
+    const r = cli(sb, ['triage', sb.paths.demos, '--csv', csv]);
+    assert.equal(r.code, 0, r.stderr);
+    return { stdout: r.stdout, byFile: Object.fromEntries(parseCsv(readFileSync(csv, 'utf8')).map((x) => [x.file, x.wadFlag])) };
+  };
+  const reg = (wads) => ({ 'wads.json': JSON.stringify({ wads }) });
+  const vdemo = (cmdline, opts = {}) => buildDemo({ tics: 5, ...opts, footer: { cmdline } });
+  const CL_WADS = {
+    doom: { files: [], complevel: 3 },
+    haste: { files: ['haste.wad'], complevel: 11 },
+    strg: { files: ['strg.wad'] },
+  };
+
+  test("triage notes a recorded complevel that differs from the WAD's", (t) => {
+    const sb = withSandbox(t, {
+      data: reg(CL_WADS),
+      demos: {
+        'e1m1-00001.lmp': vdemo('-iwad "DOOM.WAD" -complevel 2'),
+        'e1m1-00002.lmp': vdemo('-iwad "DOOM.WAD" -complevel 3'),
+        'e1m1-00003.lmp': vdemo('-iwad "DOOM.WAD"'),
+        'haste01-00001.lmp': vdemo('-iwad "DOOM2.WAD" -file "haste.wad"', { version: 202, compat: 0 }),
+        'strg04-00001.lmp': vdemo('-iwad "DOOM2.WAD" -file "strg.wad" -complevel 2', { map: 4 }),
+      },
+    });
+    assert.deepEqual(flags(sb).byFile, {
+      'e1m1-00001.lmp': 'complevel 2 (doom: 3)',
+      'e1m1-00002.lmp': '',
+      'e1m1-00003.lmp': '',
+      'haste01-00001.lmp': 'complevel 9 (haste: 11)',
+      'strg04-00001.lmp': '',
+    });
+  });
+
+  test('triage prints the number of complevel mismatches after the demo count', (t) => {
+    const sb = withSandbox(t, {
+      data: reg(CL_WADS),
+      demos: {
+        'e1m1-00001.lmp': vdemo('-iwad "DOOM.WAD" -complevel 2'),
+        'e1m1-00004.lmp': vdemo('-iwad "DOOM.WAD" -complevel 4'),
+        'e1m1-00002.lmp': vdemo('-iwad "DOOM.WAD" -complevel 3'),
+      },
+    });
+    const r = cli(sb, ['triage', sb.paths.demos]);
+    assert.equal(r.code, 0, r.stderr);
+    const out = lines(r.stdout);
+    assert.ok(out.includes('3 demos, 0 errors'), r.stdout);
+    assert.ok(out.includes('complevel mismatches: 2'), r.stdout);
+    assert.equal(out.indexOf('complevel mismatches: 2'), out.indexOf('3 demos, 0 errors') + 1, r.stdout);
+  });
+
+  test('triage prints zero complevel mismatches when none differ', (t) => {
+    const sb = withSandbox(t, {
+      data: reg({ strg: { files: ['strg.wad'] } }),
+      demos: { 'strg04-00001.lmp': vdemo('-iwad "DOOM2.WAD" -file "strg.wad" -complevel 2', { map: 4 }) },
+    });
+    const r = cli(sb, ['triage', sb.paths.demos, '--quiet']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.ok(lines(r.stdout).includes('complevel mismatches: 0'), r.stdout);
+  });
+
+  test('triage appends the complevel note to the unknown note', (t) => {
+    const sb = withSandbox(t, {
+      data: reg({ strg: { files: ['strg.wad'], complevel: 3 } }),
+      demos: {
+        'strg04-00001.lmp': vdemo('-iwad "DOOM2.WAD" -file "strg.wad" "extra.wad" -complevel 2', { map: 4 }),
+        'myst01-00001.lmp': vdemo('-iwad "DOOM2.WAD" -file "mystery.wad" "extra.wad" -complevel 2'),
+      },
+    });
+    assert.deepEqual(flags(sb).byFile, {
+      'strg04-00001.lmp': 'unknown; not inspected: extra.wad; complevel 2 (strg: 3)',
+      'myst01-00001.lmp': 'unknown; not inspected: mystery.wad extra.wad',
+    });
+  });
 });
 
 describe('scripts/demo.mjs playback', () => {
