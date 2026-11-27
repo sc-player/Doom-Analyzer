@@ -16,6 +16,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   B-05 rewritten to match what B-01 delivered. Follow-ups added as B-32 to B-40; movie runs folded into B-03.
 
 ### Added
+- Category data, part 2 (B-15 AC8-AC12): attempt summary from a trace (end tic/time/sector/health, death vs reset),
+  attempts.csv rows, run folder names and run.json (user tags and keys kept), PB pick and per-day progress counting only
+  runs that met the category, one-line demo reports.
 - Category data, part 1 (B-15 AC1-AC7): pure `scripts/lib/category.mjs`: a demo's category from the file itself
   (`demoTarget`), grouping a demo list by category, default `category.json`, a category's demos (source + Success),
   SHA1-keyed `index.csv` rows and merge, still-recording detection.

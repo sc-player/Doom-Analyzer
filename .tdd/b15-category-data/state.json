@@ -4,7 +4,7 @@
   "backlogId": "B-15",
   "status": "building",
   "created": "2026-11-27T21:37:55.264Z",
-  "updated": "2026-11-27T22:52:48.628Z",
+  "updated": "2026-11-27T23:01:05.349Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -126,27 +126,77 @@
     {
       "id": "AC8",
       "title": "Attempt summary from a trace",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs"
+      ],
+      "redEvidence": "482 tests, 444 pass, 38 fail: <fn> is not a function",
+      "greenEvidence": "482/482, test hash unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
     },
     {
       "id": "AC9",
       "title": "Run folder name and run.json (user tags kept)",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs"
+      ],
+      "redEvidence": "482 tests, 444 pass, 38 fail: <fn> is not a function",
+      "greenEvidence": "482/482, test hash unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
     },
     {
       "id": "AC10",
       "title": "PB pick (only runs that met the category)",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs"
+      ],
+      "redEvidence": "482 tests, 444 pass, 38 fail: <fn> is not a function",
+      "greenEvidence": "482/482, test hash unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
     },
     {
       "id": "AC11",
       "title": "Progress rows per local day",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs"
+      ],
+      "redEvidence": "482 tests, 444 pass, 38 fail: <fn> is not a function",
+      "greenEvidence": "482/482, test hash unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
     },
     {
       "id": "AC12",
       "title": "One-line report per demo",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs"
+      ],
+      "redEvidence": "482 tests, 444 pass, 38 fail: <fn> is not a function",
+      "greenEvidence": "482/482, test hash unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
     },
     {
       "id": "AC13",
@@ -211,6 +261,13 @@
       "size": "S",
       "suggestedPriority": "low",
       "status": "proposed"
+    },
+    {
+      "title": "Category hierarchy for PB/finishes",
+      "why": "pickPb/progress use exact category equality; in a UV Speed category a run dsda labels UV Max should also count",
+      "size": "S",
+      "suggestedPriority": "before speed-category analysis",
+      "status": "proposed"
     }
   ],
   "log": [
@@ -245,6 +302,18 @@
     {
       "at": "2026-11-27T22:52:48.628Z",
       "event": "AC1-AC7 done"
+    },
+    {
+      "at": "2026-11-27T22:56:30.231Z",
+      "event": "AC8-AC12 test planned (36 tests); finishes = category-matching runs only"
+    },
+    {
+      "at": "2026-11-27T23:00:01.929Z",
+      "event": "AC8-AC12 RED verified"
+    },
+    {
+      "at": "2026-11-27T23:01:05.349Z",
+      "event": "AC8-AC12 done"
     }
   ]
 }

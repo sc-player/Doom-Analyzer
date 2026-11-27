@@ -1,7 +1,7 @@
 // Category folders and their demo index (pure functions: no fs, no clock, no env).
 // A category is one <wad><map#><code> folder, e.g. data/strg/strg04/strg04m/ (see docs/data-layout.html).
 import { createHash } from 'node:crypto';
-import { parseDemo, parseCmdline, demoCategory, demoNumber, parseHeader, findEndMarker } from './demo.mjs';
+import { parseDemo, parseCmdline, demoCategory, demoNumber, parseHeader, findEndMarker, formatTics } from './demo.mjs';
 import { identifyWad } from './wads-registry.mjs';
 
 // DSDA base categories (docs/data-layout.html). Type modifiers (x, c, tu …) are not supported yet.
@@ -163,4 +163,116 @@ export function stillRecording({ buf, mtimeMs, now, graceMs = 60000 }) {
   if (buf.length < 13) return true;
   const h = parseHeader(buf);
   return !!h && findEndMarker(buf, h) === -1;
+}
+
+// attempts/attempts.csv columns, run.json key order, analysis/progress.csv columns
+export const ATTEMPT_COLUMNS = ['number', 'sha1', 'endTic', 'endTime', 'endSector', 'health', 'cause',
+  'kills', 'items', 'secrets'];
+export const RUN_KEYS = ['source', 'number', 'sha1', 'recorded', 'time', 'timeTics', 'kills', 'items',
+  'secrets', 'category', 'port', 'traceBuild', 'tags'];
+export const PROGRESS_COLUMNS = ['date', 'attempts', 'finishes', 'finishRate', 'bestTime', 'pbSoFar'];
+
+const SUMMARY_FIELDS = ['sector', 'health', 'kills', 'items', 'secrets'];
+
+// End state of an unfinished run from its fork -trace CSV: the last 'tic' row (event rows are ignored, even
+// later ones). Columns are found by header name. endTime is the time at the end of that tic (tic + 1).
+export function attemptSummary(traceText) {
+  const lines = String(traceText).split(/\r?\n/).filter(l => l.trim() !== '');
+  const cols = (lines[0] ?? '').split(',');
+  const at = Object.fromEntries(['tic', 'type', ...SUMMARY_FIELDS].map(c => [c, cols.indexOf(c)]));
+  let last = null;
+  for (let i = 1; i < lines.length; i++) {
+    const f = lines[i].split(',');
+    if (f[at.type] === 'tic') last = f;
+  }
+  if (!last) return { error: 'trace has no tic rows' };
+  const n = c => Number(last[at[c]]);
+  const endTic = n('tic'), health = n('health');
+  return {
+    endTic, endTime: formatTics(endTic + 1), endSector: n('sector'), health,
+    cause: health <= 0 ? 'death' : 'reset', kills: n('kills'), items: n('items'), secrets: n('secrets'),
+  };
+}
+
+// attempts.csv row (all strings) from an index row and its attemptSummary.
+export function attemptRow(row, summary) {
+  return Object.fromEntries(ATTEMPT_COLUMNS.map(c =>
+    [c, c === 'number' || c === 'sha1' ? str(row[c]) : str(summary[c])]));
+}
+
+// runs/ folder name: 'm:ss.cc' + number → 'mmss.cc_nnnnn' (padded, never truncated).
+export function runFolderName(time, number) {
+  const [m, s] = String(time).split(':');
+  return `${m.padStart(2, '0')}${s.padStart(5, '0')}_${String(Number(number)).padStart(5, '0')}`;
+}
+
+// run.json: standard keys in RUN_KEYS order (fresh values win over the existing file), then the existing
+// file's own (user) keys in their original order. Only tags survive from the standard keys.
+export function runJson(row, play, { traceBuild, port = '', existing } = {}) {
+  const out = {
+    source: row.source, number: Number(row.number), sha1: row.sha1, recorded: row.recorded,
+    time: play.time, timeTics: play.timeTics, kills: play.kills, items: play.items, secrets: play.secrets,
+    category: play.category, port, traceBuild,
+    tags: Array.isArray(existing?.tags) ? structuredClone(existing.tags) : [],
+  };
+  for (const [k, v] of Object.entries(existing ?? {})) if (!RUN_KEYS.includes(k)) out[k] = structuredClone(v);
+  return out;
+}
+
+// Finished runs of the category's own name with a time (a UV Speed finish is not a UV Max run).
+const isFinish = (r, category) => r.finished === 'true' && r.category === category.categoryName && r.timeTics !== '';
+// Faster first; a tie goes to the lower demo number.
+const faster = (a, b) => Number(a.timeTics) - Number(b.timeTics) || Number(a.number) - Number(b.number);
+
+export function pickPb(rows, category) {
+  const best = rows.filter(r => isFinish(r, category)).sort(faster)[0];
+  if (!best) return { pb: null };
+  return {
+    pb: `runs/${runFolderName(best.time, best.number)}`, number: Number(best.number), sha1: best.sha1,
+    time: best.time, timeTics: Number(best.timeTics),
+  };
+}
+
+// One progress.csv row per local day (in timeZone) with at least one counted run. A run counts when it has no
+// error and finished or lasted at least attemptMinTics. finishes = category finishes only (approval decision).
+export function progressRows(rows, category, { timeZone } = {}) {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  const counted = rows.filter(r => r.error === ''
+    && (r.finished === 'true' || (r.tics !== '' && Number(r.tics) >= category.attemptMinTics)));
+  const byDate = new Map();
+  for (const r of counted) {
+    const d = day.format(new Date(r.recorded));
+    if (!byDate.has(d)) byDate.set(d, []);
+    byDate.get(d).push(r);
+  }
+  let pb = null;
+  return [...byDate.keys()].sort().map(date => {
+    const dayRows = byDate.get(date);
+    const finishes = dayRows.filter(r => isFinish(r, category));
+    const best = finishes.sort(faster)[0];
+    if (best && (!pb || faster(best, pb) < 0)) pb = best;
+    return {
+      date, attempts: String(dayRows.length), finishes: String(finishes.length),
+      finishRate: (finishes.length / dayRows.length).toFixed(3), bestTime: best ? best.time : '', pbSoFar: pb ? pb.time : '',
+    };
+  });
+}
+
+// One console line per demo: '<base name>  <text>'. Newlines inside messages become spaces.
+export function reportLine(outcome) {
+  const o = outcome;
+  const texts = {
+    // a finish in another category than the folder's is noted (approval decision)
+    finished: () => `finished ${o.time}`
+      + (o.category && o.categoryName && o.category !== o.categoryName ? `  (${o.category}, not ${o.categoryName})` : '')
+      + (o.newPb ? '  NEW PB' : ''),
+    attempt: () => `attempt  ended ${o.endTime}  sector ${o.endSector}  hp ${o.health}  ${o.cause}`,
+    short: () => `short ${o.time}`,
+    indexed: () => 'already indexed',
+    recording: () => 'still recording',
+    error: () => `error: ${o.message}`,
+    failed: () => `replay failed: ${o.message}`,
+  };
+  const text = Object.hasOwn(texts, o.status) ? texts[o.status]() : str(o.status);
+  return `${baseName(o.file)}  ${text}`.replace(/\r\n|[\r\n]/g, ' ');
 }

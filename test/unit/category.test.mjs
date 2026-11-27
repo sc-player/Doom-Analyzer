@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import * as category from '../../scripts/lib/category.mjs';
 import { loadRegistry } from '../../scripts/lib/wads-registry.mjs';
-import { toCsv, parseCsv } from '../../scripts/lib/demo.mjs';
+import { toCsv, parseCsv, formatTics } from '../../scripts/lib/demo.mjs';
 import { buildDemo } from '../helpers/build-demo.mjs';
 
 const {
   CATEGORIES, INDEX_COLUMNS, CATEGORY_KEYS,
   demoTarget, groupByCategory, defaultCategory, categoryDemos,
   indexRow, withReplay, newDemos, mergeIndex, stillRecording,
+  ATTEMPT_COLUMNS, RUN_KEYS, PROGRESS_COLUMNS, attemptSummary, attemptRow, runFolderName, runJson, pickPb,
+  progressRows, reportLine,
 } = category;
 
 const REG = loadRegistry({
@@ -500,5 +502,390 @@ describe('stillRecording (AC7)', () => {
     const buf = open();
     buf[0] = 255;
     assert.equal(stillRecording({ buf, mtimeMs: NOW - 1000, now: NOW }), false);
+  });
+});
+
+// ---- AC8-AC12 helpers (none of the new exports is used at module top level) ----
+
+const TRACE_HEADER = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,detail';
+
+const traceLine = ({ tic, type = 'tic', sector = 0, health = 100, kills = 0, items = 0, secrets = 0, detail = '' }) =>
+  `${tic},${type},0.00,0.00,0.00,90.00,0.000,${sector},${health},0,1,${kills},${items},${secrets},0,0,0,0,${detail}`;
+
+const trace = (lines, eol = '\n') => [TRACE_HEADER, ...lines].join(eol) + eol;
+
+const done = over => row({ finished: 'true', category: 'UV Max', tics: '13331', ...over });
+const open = over => row({ finished: 'false', ...over });
+
+const DEATH_LINES = [
+  traceLine({ tic: 0, health: 100, sector: 0 }),
+  traceLine({ tic: 1, health: 100 }),
+  traceLine({ tic: 498, health: 12, sector: 410, kills: 6 }),
+  traceLine({ tic: 499, health: 0, sector: 412, kills: 7, items: 3, secrets: 1 }),
+];
+const DEATH_SUMMARY = {
+  endTic: 499, endTime: '0:14.29', endSector: 412, health: 0, cause: 'death', kills: 7, items: 3, secrets: 1,
+};
+
+describe('attemptSummary (AC8)', () => {
+  test('attemptSummary reports a death from the last tic row', () => {
+    assert.deepEqual(attemptSummary(trace(DEATH_LINES)), DEATH_SUMMARY);
+  });
+
+  test('attemptSummary treats negative health as a death', () => {
+    const r = attemptSummary(trace([traceLine({ tic: 119 }), traceLine({ tic: 120, health: -20, sector: 5 })]));
+    assert.equal(r.health, -20);
+    assert.equal(r.cause, 'death');
+    assert.equal(r.endTic, 120);
+  });
+
+  test('attemptSummary reports a reset when health is above 0', () => {
+    const r = attemptSummary(trace([
+      traceLine({ tic: 4156, health: 40 }),
+      traceLine({ tic: 4157, health: 37, sector: 88, kills: 50, items: 10, secrets: 2 }),
+    ]));
+    assert.deepEqual(r, {
+      endTic: 4157, endTime: formatTics(4158), endSector: 88, health: 37, cause: 'reset', kills: 50, items: 10, secrets: 2,
+    });
+    assert.equal(r.endTime, '1:58.80');
+    const one = attemptSummary(trace([traceLine({ tic: 4157, health: 1 })]));
+    assert.equal(one.cause, 'reset');
+  });
+
+  test('attemptSummary ignores event rows after the last tic row', () => {
+    const r = attemptSummary(trace([
+      traceLine({ tic: 299, health: 50, sector: 20, kills: 4, items: 2 }),
+      traceLine({ tic: 300, health: 50, sector: 20, kills: 4, items: 2 }),
+      traceLine({ tic: 301, type: 'damage', sector: 21, health: -5, kills: 4, items: 2, detail: 'source=MT_SHOTGUY;amount=55' }),
+      traceLine({ tic: 301, type: 'kill', sector: 21, health: -5, kills: 5, items: 2 }),
+    ]));
+    assert.equal(r.endTic, 300);
+    assert.equal(r.health, 50);
+    assert.equal(r.cause, 'reset');
+    assert.equal(r.endSector, 20);
+    assert.equal(r.kills, 4);
+    assert.equal(r.items, 2);
+  });
+
+  test('attemptSummary finds columns by header name', () => {
+    // health/sector swapped, secrets before kills
+    const header = 'tic,type,x,y,z,angle,speed,health,sector,armor,weapon,secrets,kills,items,fwd,side,turn,buttons,detail';
+    const line = ({ tic, health, sector, secrets, kills, items }) =>
+      `${tic},tic,0.00,0.00,0.00,90.00,0.000,${health},${sector},0,1,${secrets},${kills},${items},0,0,0,0,`;
+    const text = [header,
+      line({ tic: 9, health: 20, sector: 6, secrets: 0, kills: 2, items: 0 }),
+      line({ tic: 10, health: 0, sector: 7, secrets: 1, kills: 3, items: 0 }),
+    ].join('\n') + '\n';
+    const r = attemptSummary(text);
+    assert.equal(r.endSector, 7);
+    assert.equal(r.health, 0);
+    assert.equal(r.cause, 'death');
+    assert.equal(r.kills, 3);
+    assert.equal(r.secrets, 1);
+  });
+
+  test('attemptSummary reads CRLF traces with blank lines', () => {
+    assert.deepEqual(attemptSummary(trace(DEATH_LINES, '\r\n') + '\r\n\r\n'), DEATH_SUMMARY);
+  });
+
+  test('attemptSummary returns an error for a trace without tic rows', () => {
+    const texts = [
+      trace([]),
+      trace([traceLine({ tic: 5, type: 'line_use', detail: 'line=1;special=11;tag=0' })]),
+      '',
+    ];
+    for (const t of texts) {
+      const r = attemptSummary(t);
+      assert.match(r.error, /no tic rows/i);
+      assert.deepEqual(Object.keys(r), ['error']);
+    }
+  });
+
+  test("attemptSummary ends at the real 189 trace's last tic", () => {
+    const text = [TRACE_HEADER,
+      '12954,tic,-2392.42,2510.84,-264.00,195.47,7.805,566,124,145,8,224,43,3,14,-40,7424,0,',
+      '12955,line_use,-2392.42,2510.84,-264.00,215.16,7.356,566,124,145,8,224,43,3,9,-40,3584,2,line=5874;special=11;tag=0',
+      '12955,exit,-2392.42,2510.84,-264.00,215.16,7.356,566,124,145,8,224,43,3,9,-40,3584,2,secret=0',
+      '12955,tic,-2399.73,2509.99,-264.00,215.16,6.667,566,124,145,8,224,43,3,9,-40,3584,2,',
+    ].join('\r\n') + '\r\n';
+    const r = attemptSummary(text);
+    assert.equal(r.endTic, 12955);
+    assert.equal(r.endTime, '6:10.17');
+    assert.equal(r.endSector, 566);
+    assert.equal(r.health, 124);
+    assert.equal(r.kills, 224);
+    assert.equal(r.items, 43);
+    assert.equal(r.secrets, 3);
+  });
+
+  test('attemptRow builds an attempts.csv row of strings', () => {
+    const r = row({ number: '100', sha1: 'ab12', source: 'strg/strg04/strg04m-00100.lmp', tics: '500', finished: 'false' });
+    const x = attemptRow(r, { ...DEATH_SUMMARY });
+    assert.deepEqual(Object.keys(x), ATTEMPT_COLUMNS);
+    assert.deepEqual(x, {
+      number: '100', sha1: 'ab12', endTic: '499', endTime: '0:14.29', endSector: '412', health: '0', cause: 'death',
+      kills: '7', items: '3', secrets: '1',
+    });
+    assert.deepEqual(parseCsv(toCsv([x], ATTEMPT_COLUMNS)), [x]);
+    assert.deepEqual(ATTEMPT_COLUMNS, ['number', 'sha1', 'endTic', 'endTime', 'endSector', 'health', 'cause',
+      'kills', 'items', 'secrets']);
+  });
+});
+
+describe('runFolderName / runJson (AC9)', () => {
+  const R = row({
+    number: '189', source: 'strg/strg04/strg04m-00189.lmp', sha1: 'c0ffee', recorded: '2026-11-23T23:37:24.656Z', tics: '13331',
+  });
+  const P = {
+    file: 'strg04m-00189.lmp', finished: true, map: 'MAP04', time: '6:10.17', timeTics: 12956,
+    kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max', message: '',
+  };
+  // scratch-era run.json shape (no sha1) plus user keys after tags
+  const EXISTING = () => ({
+    source: 'strg/strg04/strg04m-00189.lmp', number: 189, recorded: '2026-11-23T23:37:24.656Z', time: '6:10.17',
+    timeTics: 12956, kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max', port: 'dsda-doom',
+    traceBuild: 'run-trace 506ee5e', tags: ['x'], rating: 5, comment: 'clean',
+  });
+
+  test('runFolderName pads minutes, seconds and number', () => {
+    assert.equal(runFolderName('6:10.17', 189), '0610.17_00189');
+    assert.equal(runFolderName('0:58.20', 7), '0058.20_00007');
+  });
+
+  test('runFolderName accepts the number as a string', () => {
+    assert.equal(runFolderName('6:10.17', '189'), '0610.17_00189');
+    assert.equal(runFolderName('6:10.17', '00189'), '0610.17_00189');
+  });
+
+  test('runFolderName never truncates long times or numbers', () => {
+    assert.equal(runFolderName('61:02.03', 5), '6102.03_00005');
+    assert.equal(runFolderName('6:10.17', 123456), '0610.17_123456');
+  });
+
+  test('runJson builds a new run.json in key order', () => {
+    const j = runJson(R, P, { traceBuild: 'run-trace abc1234', port: 'dsda-doom 0.29.4' });
+    assert.deepEqual(j, {
+      source: 'strg/strg04/strg04m-00189.lmp', number: 189, sha1: 'c0ffee', recorded: '2026-11-23T23:37:24.656Z',
+      time: '6:10.17', timeTics: 12956, kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max',
+      port: 'dsda-doom 0.29.4', traceBuild: 'run-trace abc1234', tags: [],
+    });
+    assert.deepEqual(Object.keys(j), RUN_KEYS);
+    assert.deepEqual(RUN_KEYS, ['source', 'number', 'sha1', 'recorded', 'time', 'timeTics', 'kills', 'items',
+      'secrets', 'category', 'port', 'traceBuild', 'tags']);
+  });
+
+  test("runJson keeps the user's tags and extra keys", () => {
+    const j = runJson(R, P, { traceBuild: 'run-trace abc1234', port: 'p', existing: EXISTING() });
+    assert.deepEqual(j.tags, ['x']);
+    assert.equal(j.rating, 5);
+    assert.equal(j.comment, 'clean');
+    assert.equal(j.traceBuild, 'run-trace abc1234');
+    assert.equal(j.sha1, 'c0ffee');
+    assert.deepEqual(Object.keys(j), [...RUN_KEYS, 'rating', 'comment']);
+  });
+
+  test('runJson replaces stale standard fields from the existing file', () => {
+    const existing = { ...EXISTING(), time: '9:99.99', timeTics: 1, number: 1, category: 'old' };
+    const j = runJson(R, P, { traceBuild: 'run-trace abc1234', port: 'p', existing });
+    assert.equal(j.time, '6:10.17');
+    assert.equal(j.timeTics, 12956);
+    assert.equal(j.number, 189);
+    assert.equal(j.category, 'UV Max');
+  });
+
+  test('runJson does not mutate its inputs', () => {
+    const r = structuredClone(R);
+    const p = structuredClone(P);
+    const existing = EXISTING();
+    const copy = structuredClone(existing);
+    const j = runJson(r, p, { traceBuild: 'run-trace abc1234', port: 'p', existing });
+    j.tags.push('y');
+    assert.deepEqual(r, R);
+    assert.deepEqual(p, P);
+    assert.deepEqual(existing, copy);
+    assert.deepEqual(existing.tags, ['x']);
+  });
+
+  test("runJson uses empty tags when the existing tags are not a list, and '' for a missing port", () => {
+    const j = runJson(R, P, { traceBuild: 'run-trace abc1234', existing: { tags: 'x' } });
+    assert.deepEqual(j.tags, []);
+    assert.equal(j.port, '');
+  });
+});
+
+describe('pickPb (AC10)', () => {
+  const SPEED = done({ number: '79', sha1: 's79', time: '5:00.00', timeTics: '10500', category: 'UV Speed' });
+  const OPEN = open({ number: '5', sha1: 's5', tics: '9000' });
+  const ERR = row({ number: '6', sha1: 's6', error: 'unsupported demo version 255' });
+  const ROWS = [
+    SPEED,
+    done({ number: '250', sha1: 's250', time: '6:10.17', timeTics: '12956' }),
+    done({ number: '189', sha1: 's189', time: '6:10.17', timeTics: '12956' }),
+    done({ number: '300', sha1: 's300', time: '6:20.00', timeTics: '13300' }),
+    OPEN,
+    ERR,
+  ];
+
+  test('pickPb picks the fastest run of the category, ties to the lower number', () => {
+    const pb = pickPb(ROWS, STRG04M_CATEGORY);
+    assert.deepEqual(pb, { pb: 'runs/0610.17_00189', number: 189, sha1: 's189', time: '6:10.17', timeTics: 12956 });
+    assert.deepEqual(Object.keys(pb), ['pb', 'number', 'sha1', 'time', 'timeTics']);
+  });
+
+  test('pickPb compares times as numbers', () => {
+    const pb = pickPb([
+      done({ number: '2', time: '6:10.17', timeTics: '12956' }),
+      done({ number: '3', time: '4:45.69', timeTics: '9999' }),
+    ], STRG04M_CATEGORY);
+    assert.equal(pb.number, 3);
+    assert.equal(pb.pb, 'runs/0445.69_00003');
+  });
+
+  test("pickPb uses the category's own name", () => {
+    const pb = pickPb(ROWS, { ...STRG04M_CATEGORY, category: '', categoryName: 'UV Speed', name: 'strg04' });
+    assert.equal(pb.number, 79);
+    assert.equal(pb.pb, 'runs/0500.00_00079');
+  });
+
+  test('pickPb returns null without a matching finished run', () => {
+    assert.deepEqual(pickPb([], STRG04M_CATEGORY), { pb: null });
+    assert.deepEqual(pickPb([SPEED, OPEN, ERR], STRG04M_CATEGORY), { pb: null });
+  });
+
+  test('pickPb skips finished rows without a time', () => {
+    const pb = pickPb([
+      done({ number: '1', time: '', timeTics: '' }),
+      done({ number: '2', time: '6:20.00', timeTics: '13300' }),
+    ], STRG04M_CATEGORY);
+    assert.equal(pb.number, 2);
+  });
+});
+
+describe('progressRows (AC11)', () => {
+  const NY = 'America/New_York';
+  const a1 = open({ number: '1', tics: '400', recorded: '2026-11-23T23:30:00.000Z' });
+  const a2 = done({ number: '2', time: '6:30.00', timeTics: '13650', recorded: '2026-11-24T01:00:00.000Z' });
+  const a3 = open({ number: '3', tics: '200', recorded: '2026-11-24T02:00:00.000Z' });
+  const a4 = row({ number: '4', tics: '5000', error: 'no end marker (truncated?)', recorded: '2026-11-24T03:00:00.000Z' });
+  const a5 = open({ number: '5', tics: '350', recorded: '2026-11-24T04:59:59.000Z' });
+  const b1 = open({ number: '6', tics: '349', recorded: '2026-11-24T05:00:00.000Z' });
+  const b2 = open({ number: '7', tics: '5000', recorded: '2026-11-24T15:00:00.000Z' });
+  const b3 = open({ number: '8', tics: '1000', recorded: '2026-11-24T16:00:00.000Z' });
+  const d1 = open({ number: '9', tics: '100', recorded: '2026-11-25T17:00:00.000Z' });
+  const c1 = done({ number: '10', time: '6:00.00', timeTics: '12600', category: 'UV Speed', recorded: '2026-11-26T17:00:00.000Z' });
+  const c2 = done({ number: '11', time: '6:10.17', timeTics: '12956', recorded: '2026-11-26T18:00:00.000Z' });
+  const c3 = done({ number: '12', time: '6:20.00', timeTics: '13300', recorded: '2026-11-26T19:00:00.000Z' });
+  const c4 = open({ number: '13', tics: '800', recorded: '2026-11-26T20:00:00.000Z' });
+  const DAYS = () => [a1, a2, a3, a4, a5, b1, b2, b3, d1, c1, c2, c3, c4];
+  const SHUFFLED = () => DAYS().reverse();
+  // Decision at approval: finishes = finished runs of the category (c1, UV Speed, is an attempt, not a finish)
+  const EXPECTED = [
+    { date: '2026-11-23', attempts: '3', finishes: '1', finishRate: '0.333', bestTime: '6:30.00', pbSoFar: '6:30.00' },
+    { date: '2026-11-24', attempts: '2', finishes: '0', finishRate: '0.000', bestTime: '', pbSoFar: '6:30.00' },
+    { date: '2026-11-26', attempts: '4', finishes: '2', finishRate: '0.500', bestTime: '6:10.17', pbSoFar: '6:10.17' },
+  ];
+
+  test('progressRows gives one row per local day in date order', () => {
+    const out = progressRows(SHUFFLED(), STRG04M_CATEGORY, { timeZone: NY });
+    assert.deepEqual(out, EXPECTED);
+    for (const r of out) assert.deepEqual(Object.keys(r), PROGRESS_COLUMNS);
+    assert.deepEqual(PROGRESS_COLUMNS, ['date', 'attempts', 'finishes', 'finishRate', 'bestTime', 'pbSoFar']);
+  });
+
+  test('progressRows groups by the given time zone', () => {
+    const out = progressRows(SHUFFLED(), STRG04M_CATEGORY, { timeZone: 'UTC' });
+    const d23 = out.find(r => r.date === '2026-11-23');
+    const d24 = out.find(r => r.date === '2026-11-24');
+    assert.equal(d23.attempts, '1');
+    assert.equal(d23.finishes, '0');
+    assert.equal(d24.attempts, '4');
+    assert.equal(d24.finishes, '1');
+  });
+
+  test('progressRows counts finished runs under the attempt minimum', () => {
+    const rows = [done({ number: '1', tics: '200', time: '0:05.00', timeTics: '175', recorded: '2026-11-23T17:00:00.000Z' })];
+    assert.deepEqual(progressRows(rows, STRG04M_CATEGORY, { timeZone: NY }), [
+      { date: '2026-11-23', attempts: '1', finishes: '1', finishRate: '1.000', bestTime: '0:05.00', pbSoFar: '0:05.00' },
+    ]);
+  });
+
+  test("progressRows honours the category's attemptMinTics", () => {
+    const out = progressRows([a1, b2], { ...STRG04M_CATEGORY, attemptMinTics: 1000 }, { timeZone: NY });
+    assert.deepEqual(out, [
+      { date: '2026-11-24', attempts: '1', finishes: '0', finishRate: '0.000', bestTime: '', pbSoFar: '' },
+    ]);
+  });
+
+  test('progressRows defaults to the system time zone', () => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    assert.deepEqual(progressRows(DAYS(), STRG04M_CATEGORY), progressRows(DAYS(), STRG04M_CATEGORY, { timeZone: zone }));
+  });
+
+  test('progressRows of no countable rows is empty', () => {
+    assert.deepEqual(progressRows([], STRG04M_CATEGORY, { timeZone: NY }), []);
+    assert.deepEqual(progressRows([a3, a4, b1, d1], STRG04M_CATEGORY, { timeZone: NY }), []);
+  });
+
+  test('progressRows output survives a CSV round trip', () => {
+    const out = progressRows(SHUFFLED(), STRG04M_CATEGORY, { timeZone: NY });
+    assert.deepEqual(parseCsv(toCsv(out, PROGRESS_COLUMNS)), out);
+  });
+});
+
+describe('reportLine (AC12)', () => {
+  test('reportLine reports a finished run and a new PB', () => {
+    const o = { file: 'strg04m-00189.lmp', status: 'finished', time: '6:10.17' };
+    assert.equal(reportLine({ ...o, newPb: true }), 'strg04m-00189.lmp  finished 6:10.17  NEW PB');
+    assert.equal(reportLine({ ...o, newPb: false }), 'strg04m-00189.lmp  finished 6:10.17');
+  });
+
+  test("reportLine reports an attempt's end", () => {
+    const o = { file: 'strg04m-00100.lmp', status: 'attempt', endTime: '1:58.80', endSector: 412, health: 0, cause: 'death' };
+    assert.equal(reportLine(o), 'strg04m-00100.lmp  attempt  ended 1:58.80  sector 412  hp 0  death');
+    assert.ok(reportLine({ ...o, health: -20 }).includes('  hp -20  death'));
+  });
+
+  test('reportLine reports a short unfinished demo', () => {
+    assert.equal(reportLine({ file: 'strg04m-00002.lmp', status: 'short', time: '0:05.46' }), 'strg04m-00002.lmp  short 0:05.46');
+  });
+
+  test('reportLine reports skipped demos', () => {
+    assert.equal(reportLine({ file: 'strg04m-00189.lmp', status: 'indexed' }), 'strg04m-00189.lmp  already indexed');
+    assert.equal(reportLine({ file: 'strg04m-00500.lmp', status: 'recording' }), 'strg04m-00500.lmp  still recording');
+  });
+
+  test('reportLine reports errors and replay failures', () => {
+    assert.equal(reportLine({ file: 'x-00001.lmp', status: 'error', message: 'unsupported demo version 255' }),
+      'x-00001.lmp  error: unsupported demo version 255');
+    assert.equal(reportLine({ file: 'x-00002.lmp', status: 'failed', message: 'exit 1: no IWAD' }),
+      'x-00002.lmp  replay failed: exit 1: no IWAD');
+  });
+
+  test('reportLine prints the base name of a path', () => {
+    assert.equal(reportLine({ file: 'C:\\demos\\strg\\strg04\\strg04m-00189.lmp', status: 'indexed' }),
+      'strg04m-00189.lmp  already indexed');
+    assert.equal(reportLine({ file: 'strg/strg04/Success/strg04m/strg04m-00189.lmp', status: 'indexed' }),
+      'strg04m-00189.lmp  already indexed');
+  });
+
+  test('reportLine keeps a multi-line message on one line', () => {
+    const line = reportLine({ file: 'x-00003.lmp', status: 'failed', message: 'exit 3: boom\r\nat line 2\nend' });
+    assert.doesNotMatch(line, /[\r\n]/);
+    assert.equal(line, 'x-00003.lmp  replay failed: exit 3: boom at line 2 end');
+  });
+
+  // Decision at approval: a finish in another category is noted on the finished line.
+  // outcome carries the replay's category and the category folder's categoryName.
+  test('reportLine notes a finish in another category', () => {
+    const o = {
+      file: 'strg04m-00079.lmp', status: 'finished', time: '6:30.60', newPb: false, category: 'UV Speed', categoryName: 'UV Max',
+    };
+    assert.equal(reportLine(o), 'strg04m-00079.lmp  finished 6:30.60  (UV Speed, not UV Max)');
+    assert.equal(reportLine({ ...o, category: 'UV Max' }), 'strg04m-00079.lmp  finished 6:30.60');
+  });
+
+  // Decision at approval: unknown status -> '<file>  <status>'
+  test('reportLine prints an unknown status as is', () => {
+    assert.equal(reportLine({ file: 'strg04m-00189.lmp', status: 'weird' }), 'strg04m-00189.lmp  weird');
   });
 });
