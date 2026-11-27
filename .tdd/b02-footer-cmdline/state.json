@@ -1,0 +1,111 @@
+{
+  "feature": "Pass the whole footer command line to replays",
+  "slug": "b02-footer-cmdline",
+  "backlogId": "B-02",
+  "status": "building",
+  "created": "2026-11-27T19:57:44.744Z",
+  "updated": "2026-11-27T20:55:40.836Z",
+  "settings": {
+    "commitPerAC": true,
+    "approveEachStep": false,
+    "testCommand": "npm test",
+    "singleFile": "node --test <file>",
+    "integrationCommand": "npm run test:integration",
+    "mode": "fast: a→f per AC, plan summaries printed, real decisions to the user"
+  },
+  "evidence": {
+    "footerScan": "59,277 demos, 22,505 with a readable footer CMDLINE: -iwad 22505, -file 20186, -complevel 9374 (2:7345, 3:2021, 4:8), -set 205 (overrun_spechit_emulate=1:185, overrun_intercept_emulate=1:18, missedbackside=0:1, reject=1:1), -deh 10. No other options.",
+    "unfinishedSuccess": "kditd E1M2-0150, E1M2-0155, tsoh E1M1-0146-2: complevel 3, unfinished with no message (output/analysis/results/playback.csv)"
+  },
+  "acceptanceCriteria": [
+    {
+      "id": "AC1",
+      "title": "Registry entries accept an optional complevel",
+      "status": "done",
+      "testFiles": [
+        "test/unit/wads-registry.test.mjs"
+      ],
+      "redEvidence": "373 tests, 360 pass, 13 fail: wadComplevel is not a function (9); invalid complevel not rejected (4)",
+      "greenEvidence": "373/373, test hash unchanged",
+      "changedFiles": [
+        "scripts/lib/wads-registry.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
+    },
+    {
+      "id": "AC2",
+      "title": "IWAD-only ids carry a complevel through plain entries keyed by id",
+      "status": "done",
+      "testFiles": [
+        "test/unit/wads-registry.test.mjs"
+      ],
+      "redEvidence": "373 tests, 360 pass, 13 fail: wadComplevel is not a function (9); invalid complevel not rejected (4)",
+      "greenEvidence": "373/373, test hash unchanged",
+      "changedFiles": [
+        "scripts/lib/wads-registry.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
+    },
+    {
+      "id": "AC3",
+      "title": "data/wads.json seeded with WAD complevels (footer, else header-implied for Boom/MBF)",
+      "status": "pending"
+    },
+    {
+      "id": "AC4",
+      "title": "Triage notes a recorded complevel that differs from the WAD's, and counts them in the summary",
+      "status": "pending"
+    },
+    {
+      "id": "AC5",
+      "title": "Mismatch and unknown notes combine",
+      "status": "pending"
+    },
+    {
+      "id": "AC6",
+      "title": "CLAUDE.md documents complevel and footer handling",
+      "status": "pending"
+    }
+  ],
+  "followUps": [
+    {
+      "title": "Find out why kditd E1M2-0150/0155 and tsoh E1M1-0146-2 do not finish on replay",
+      "why": "Success demos (complevel 3) that stop with no error even with -complevel 3; the engine already applies footer options (exdemo.c). Replay to where they stop, check the recording build/version",
+      "size": "S",
+      "suggestedPriority": "next after B-02",
+      "status": "accepted"
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-11-27T19:57:44.744Z",
+      "event": "Setup from backlog B-02"
+    },
+    {
+      "at": "2026-11-27T20:00:24.697Z",
+      "event": "Interview batch 1: commit per AC, fast mode; allowlist + flag the rest; real check = 3 complevel-3 Success demos + Scythe -set demo + 189, plus a one-off replay of the whole Success folder"
+    },
+    {
+      "at": "2026-11-27T20:03:17.835Z",
+      "event": "Interview: complevel attached to the WAD (registry), flag mismatches + fallback; interview.md written, awaiting confirmation"
+    },
+    {
+      "at": "2026-11-27T20:18:47.312Z",
+      "event": "Interview confirmed"
+    },
+    {
+      "at": "2026-11-27T20:39:28.403Z",
+      "event": "Rescoped: engine already applies footer options; B-02 = WAD complevel in registry + triage mismatch flag"
+    },
+    {
+      "at": "2026-11-27T20:52:20.588Z",
+      "event": "Feature plan approved (6 ACs) with decisions: header-implied complevel for Boom/MBF; mismatch count in triage summary"
+    },
+    {
+      "at": "2026-11-27T20:55:40.836Z",
+      "event": "AC1+AC2 done (planned and built together)"
+    }
+  ]
+}

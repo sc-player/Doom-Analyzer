@@ -13,6 +13,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   B-05 rewritten to match what B-01 delivered. Follow-ups added as B-32 to B-40; movie runs folded into B-03.
 
 ### Added
+- WAD complevel (B-02 AC1-AC2): registry entries take an optional `complevel` (validated); `wadComplevel(registry, id)`;
+  IWAD-only runs are plain entries keyed by id (`"doom": {"files": [], "complevel": 3}`).
 - Opt-in slow tier and coverage (B-01 AC16): `npm run test:slow` replays the 67 baseline strg04m demos on the
   fork against `test/fixtures/strg04m-playback-baseline.csv` (byte-identical to the earlier results);
   `npm run coverage` reports unit-tier coverage of `scripts/` (98.6% lines, no threshold).

@@ -6,6 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { buildWad, mapLumps } from '../helpers/build-wad.mjs';
 import { parseWad } from '../../scripts/lib/wad/wad.mjs';
 import { GAMEPLAY_LUMPS, isGameplayWad, loadRegistry, identifyWad } from '../../scripts/lib/wads-registry.mjs';
+import * as registryLib from '../../scripts/lib/wads-registry.mjs';
+
+// Namespace access so a missing export fails each test with a TypeError instead of breaking module linking.
+const wadComplevel = (...a) => registryLib.wadComplevel(...a);
 
 // AC18: WAD identity via the registry. Pure module; only cases 29-31 touch the disk
 // (the repo's own tracked data/wads.json and git check-ignore).
@@ -27,6 +31,18 @@ const REG_OBJ = {
   cosmetic: ['Evit2_demo.wad'],
 };
 const REG = loadRegistry(JSON.stringify(REG_OBJ));
+
+const CL_OBJ = {
+  wads: {
+    strg: { files: ['strg.wad'], complevel: 2 },
+    sunlust: { files: ['sunlust.wad'] },
+    doom: { files: [], complevel: 3 },
+    doom2: { files: [], complevel: 2 },
+    plutonia: { files: ['plutonia.wad'], complevel: 4 },
+  },
+  cosmetic: ['Evit2_demo.wad'],
+};
+const CL_REG = loadRegistry(JSON.stringify(CL_OBJ));
 const ID1_SET = ['id1.wad', 'id1-res.wad', 'id1-mus.wad', 'id1-tex.wad', 'id1-weap.wad', 'iddm1.wad'];
 
 // DSDHACKED is in the plan's contract list, but at 9 characters it cannot be a WAD lump name
@@ -207,6 +223,85 @@ describe('identifyWad', () => {
     const r = identifyWad({ iwad: 'doom2.wad', pwads: ['AAliens.wad'] }, reg, { inspect: noInspect });
     assert.equal(r.id, 'AAliens');
     assert.equal(r.known, true);
+  });
+});
+
+describe('wadComplevel', () => {
+  test('wadComplevel returns the complevel of an entry that has one', () => {
+    assert.strictEqual(wadComplevel(CL_REG, 'strg'), 2);
+  });
+
+  test('wadComplevel is null for an entry without a complevel', () => {
+    assert.strictEqual(wadComplevel(CL_REG, 'sunlust'), null);
+    assert.strictEqual(wadComplevel(REG, 'lor'), null);
+    assert.strictEqual(wadComplevel(REG, 'sodfinal'), null);
+  });
+
+  test('wadComplevel is null for an unknown or missing id', () => {
+    assert.strictEqual(wadComplevel(CL_REG, 'haste'), null);
+    assert.strictEqual(wadComplevel(CL_REG, null), null);
+    assert.strictEqual(wadComplevel(CL_REG, 'STRG'), null);
+  });
+
+  test('wadComplevel returns complevel 0 as 0, not null', () => {
+    const reg = loadRegistry({ wads: { old: { files: ['old.wad'], complevel: 0 } } });
+    assert.strictEqual(wadComplevel(reg, 'old'), 0);
+  });
+
+  test('loadRegistry rejects a complevel that is not a non-negative integer, naming the id', async (t) => {
+    for (const [label, bad] of [['string "2"', '2'], ['2.5', 2.5], ['-1', -1]]) {
+      await t.test(label, () => {
+        const reg = { wads: { myid: { files: ['x.wad'], complevel: bad } } };
+        assert.throws(() => loadRegistry(JSON.stringify(reg)),
+          (e) => /myid/.test(e.message) && /complevel/i.test(e.message));
+      });
+    }
+  });
+
+  test('loadRegistry rejects complevel null like any other invalid value', () => {
+    const reg = { wads: { myid: { files: ['x.wad'], complevel: null } } };
+    assert.throws(() => loadRegistry(JSON.stringify(reg)),
+      (e) => /myid/.test(e.message) && /complevel/i.test(e.message));
+  });
+});
+
+describe('IWAD-only registry entries', () => {
+  test('an IWAD-only demo gets the complevel of the plain entry keyed by its IWAD', () => {
+    const r = identifyWad({ iwad: 'C:\\iwads\\DOOM.WAD', pwads: [] }, CL_REG, { inspect: noInspect });
+    assert.deepEqual(r, { id: 'doom', known: true, cosmetic: [], unknownFiles: [] });
+    assert.strictEqual(wadComplevel(CL_REG, r.id), 3);
+  });
+
+  test('the plutonia entry serves both -iwad and -file use', () => {
+    const a = identifyWad({ iwad: 'plutonia.wad', pwads: [] }, CL_REG, { inspect: noInspect });
+    const b = identifyWad({ iwad: 'doom2.wad', pwads: ['PLUTONIA.WAD'] }, CL_REG, { inspect: noInspect });
+    for (const [label, r] of [['-iwad', a], ['-file', b]]) {
+      assert.equal(r.id, 'plutonia', label);
+      assert.equal(r.known, true, label);
+      assert.deepEqual(r.unknownFiles, [], label);
+    }
+    for (const [label, r] of [['-iwad', a], ['-file', b]]) {
+      assert.strictEqual(wadComplevel(CL_REG, r.id), 4, label);
+    }
+  });
+
+  test('an entry without files never matches a PWAD set', () => {
+    const inspect = stubInspect({ doom: wad(['E1M1']), x: wad(['E1M1']) });
+    const a = identifyWad({ iwad: 'doom.wad', pwads: ['x.wad'] }, CL_REG, { inspect });
+    assert.equal(a.id, 'x');
+    assert.equal(a.known, false);
+    const b = identifyWad({ iwad: 'doom.wad', pwads: ['doom.wad'] }, CL_REG, { inspect });
+    assert.equal(b.id, 'doom');
+    assert.equal(b.known, false, 'a PWAD named doom.wad is not owned by the files-less doom entry');
+    assert.strictEqual(wadComplevel(CL_REG, 'x'), null);
+    assert.strictEqual(wadComplevel(CL_REG, 'doom'), 3);
+  });
+
+  test('files-less entries load side by side and keep their own complevels', () => {
+    const r = identifyWad({ iwad: 'DOOM2.WAD', pwads: ['Evit2_demo.wad'] }, CL_REG, { inspect: noInspect });
+    assert.deepEqual(r, { id: 'doom2', known: true, cosmetic: ['Evit2_demo.wad'], unknownFiles: [] });
+    assert.strictEqual(wadComplevel(CL_REG, 'doom2'), 2);
+    assert.strictEqual(wadComplevel(CL_REG, 'doom'), 3);
   });
 });
 
