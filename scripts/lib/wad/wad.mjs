@@ -3,36 +3,46 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
 
-export function readWad(path) {
-  const data = readFileSync(path);
-  const ident = data.toString('latin1', 0, 4);
+export function parseWad(buffer, path) {
+  if (buffer.length < 12) throw new Error(`${path}: truncated WAD header (${buffer.length} bytes)`);
+  const ident = buffer.toString('latin1', 0, 4);
   if (ident !== 'IWAD' && ident !== 'PWAD') throw new Error(`${path}: not a WAD (${ident})`);
-  const count = data.readInt32LE(4);
-  const dirOfs = data.readInt32LE(8);
+  const count = buffer.readInt32LE(4);
+  const dirOfs = buffer.readInt32LE(8);
+  if (count < 0) throw new Error(`${path}: corrupt WAD directory (lump count ${count})`);
+  if (count > 0 && (dirOfs < 0 || dirOfs + 16 * count > buffer.length)) {
+    throw new Error(`${path}: corrupt WAD directory (offset ${dirOfs}, ${count} lumps, file is ${buffer.length} bytes)`);
+  }
   const lumps = [];
   for (let i = 0; i < count; i++) {
     const e = dirOfs + 16 * i;
-    lumps.push({
-      index: i,
-      pos: data.readInt32LE(e),
-      size: data.readInt32LE(e + 4),
-      name: data.toString('latin1', e + 8, e + 16).replace(/\0.*$/s, '').toUpperCase(),
-    });
+    const pos = buffer.readInt32LE(e);
+    const size = buffer.readInt32LE(e + 4);
+    const name = name8(buffer, e + 8);
+    // zero-size markers may carry any pos
+    if (size < 0 || (size > 0 && (pos < 0 || pos + size > buffer.length))) {
+      throw new Error(`${path}: corrupt lump ${i} ${name || '(unnamed)'} (pos ${pos}, size ${size}, file is ${buffer.length} bytes)`);
+    }
+    lumps.push({ index: i, pos, size, name });
   }
   return {
     path,
     file: basename(path),
     ident,
     lumps,
-    sha1: createHash('sha1').update(data).digest('hex'),
-    bytes(lump) { return data.subarray(lump.pos, lump.pos + lump.size); },
-    text(lump) { return data.toString('latin1', lump.pos, lump.pos + lump.size); },
+    sha1: createHash('sha1').update(buffer).digest('hex'),
+    bytes(lump) { return buffer.subarray(lump.pos, lump.pos + lump.size); },
+    text(lump) { return buffer.toString('latin1', lump.pos, lump.pos + lump.size); },
     // last lump with that name wins, as in the engine
     find(name) {
       for (let i = lumps.length - 1; i >= 0; i--) if (lumps[i].name === name) return lumps[i];
       return null;
     },
   };
+}
+
+export function readWad(path) {
+  return parseWad(readFileSync(path), path);
 }
 
 const MAP_LUMPS = ['THINGS', 'LINEDEFS', 'SIDEDEFS', 'VERTEXES', 'SEGS', 'SSECTORS', 'NODES',

@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- `parseWad(buffer, path)` in `scripts/lib/wad/wad.mjs` (`readWad` is now a thin wrapper);
+  synthetic WAD builder `test/helpers/build-wad.mjs` (`buildWad`, `mapLumps`, `DOOM_MAP_LUMPS`,
+  `dirEntryOffset`); `parseWad`/`readWad`/`findMap` tests in `test/unit/wad/wad.test.mjs` (B-01 AC8).
 - `exeCommand(exe, args)` in `scripts/lib/dsda.mjs` (a `.mjs`/`.js` exe setting runs under the
   current node); fake dsda-doom test stub `test/helpers/fake-dsda.mjs` driven by
   `DRA_FAKE_DSDA_SCENARIO`; `playDemo` tests against it (B-01 AC6).
@@ -20,6 +23,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   real exe; tests for `resolveWad`, `footerWads`, `mapPool` (B-01 AC5).
 
 ### Fixed
+- `readWad`/`parseWad` (B-01 AC8): a truncated header, a directory past EOF, a negative lump
+  count, or a lump with negative size or data past EOF now throws `<path>: truncated/corrupt ...`
+  (naming the lump). Before, it was a bare `ERR_OUT_OF_RANGE` RangeError, or the WAD was accepted
+  silently with truncated lump data or as empty. Zero-size markers are still accepted at any offset.
 - `demo.mjs` (B-01 AC7, found by `test/unit/demo-cli.test.mjs`): `--csv` now always writes the
   file, header only when no demos match, so an old file is replaced. `playback` rejects a
   `--min-tics` that is not a non-negative integer, and a `--jobs` that is not a positive integer

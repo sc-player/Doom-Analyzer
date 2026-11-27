@@ -3,7 +3,7 @@
   "slug": "b01-test-harness",
   "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-27T02:18:44Z",
+  "updated": "2026-11-27T02:25:26Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -426,7 +426,7 @@
         "test/unit/demo-cli.test.mjs",
         "scripts/demo.mjs"
       ],
-      "status": "refactored",
+      "status": "done",
       "testPlan": "AC7/test-plan.md",
       "testFiles": [
         "test/unit/demo-cli.test.mjs"
@@ -447,7 +447,8 @@
         "CHANGELOG.md"
       ],
       "greenEvidence": "npm test 176/176; hash unchanged",
-      "refactorEvidence": "single jobs conversion; 176/176"
+      "refactorEvidence": "single jobs conversion; 176/176",
+      "commit": "12c96a5"
     },
     {
       "id": "AC8",
@@ -464,7 +465,28 @@
         "test/unit/wad/wad.test.mjs",
         "scripts/lib/wad/wad.mjs"
       ],
-      "status": "pending"
+      "status": "refactored",
+      "testPlan": "AC8/test-plan.md",
+      "testFiles": [
+        "test/unit/wad/wad.test.mjs",
+        "test/helpers/build-wad.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/wad/wad.test.mjs": "f296457c6a6ad3be84a18addab63f605ca6579b3",
+        "test/helpers/build-wad.mjs": "1805d998a7dfc3e890cdd6442fd2065059d49303"
+      },
+      "redEvidence": [
+        "17 tests: parseWad not a function (T1-T11,T13-T18 incl. bug tests T6-T9)",
+        "with a bare split: T6/T7 ERR_OUT_OF_RANGE, T8/T9 missing exception",
+        "suite 194: 177 pass, 17 fail"
+      ],
+      "codePlan": "AC8/code-plan.md",
+      "changedFiles": [
+        "scripts/lib/wad/wad.mjs",
+        "CHANGELOG.md"
+      ],
+      "greenEvidence": "npm test 194/194; hashes unchanged; prepare-map STRG MAP04 still 224/114/3 all ok",
+      "refactorEvidence": "no changes needed; 194/194"
     },
     {
       "id": "AC9",
@@ -922,6 +944,35 @@
     {
       "at": "2026-11-27T02:18:44Z",
       "event": "AC7 refactored"
+    },
+    {
+      "at": "2026-11-27T02:18:44Z",
+      "event": "AC7 done",
+      "detail": "commit 12c96a5"
+    },
+    {
+      "at": "2026-11-27T02:21:22Z",
+      "event": "AC8 test-planned",
+      "detail": "18 tests; 4 WAD reader bugs; namespace import for genuine RED"
+    },
+    {
+      "at": "2026-11-27T02:23:08Z",
+      "event": "AC8 red",
+      "detail": "verified"
+    },
+    {
+      "at": "2026-11-27T02:23:53Z",
+      "event": "AC8 code-planned"
+    },
+    {
+      "at": "2026-11-27T02:24:58Z",
+      "event": "AC8 green",
+      "detail": "verified"
+    },
+    {
+      "at": "2026-11-27T02:25:26Z",
+      "event": "AC8 refactored",
+      "detail": "no changes"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",
