@@ -1,0 +1,33 @@
+Patch File for DeHackEd v3.0
+# Synthetic sample patch for the unit tests, written by hand (not from a real WAD).
+# Thing 99 (Ghost) sits in a comment and must be ignored.
+Doom version = 21
+Patch format = 6
+
+Thing 2 (Trooper)
+Hit points = 30
+
+Thing 3 (Sargeant)
+Bits = SOLID+SHOOTABLE+COUNTKILL | NOGRAVITY
+
+Thing 15 (Spectrocaco)
+Width = 1966080
+Height = 4194304
+Bits = 4194310
+#Hit points = 1
+
+Thing 31
+Hit points = 40
+
+Frame 502
+Sprite number = 42
+Duration = 10
+
+Pointer 0 (Frame 1)
+Codep Frame = 2
+
+Text 4 4
+TROOSARG
+
+[CODEPTR]
+FRAME 1 = Look

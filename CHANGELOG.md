@@ -8,6 +8,7 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- DEHACKED tests (B-01 AC11): `test/fixtures/sample.deh`, `dehacked.test.mjs`, `things.test.mjs`.
 - Engine info tests (B-01 AC10): `engine-info.mjs` now exposes text-taking `parseMobjFlags`, `parseSpriteNames`,
   `parseMobjInfo` (the `read*` functions are thin file wrappers). Tests pin 145 entries, 19 kill monsters,
   zombieman 3004/20 hp, and the CRLF and imp-flags-line regressions.
@@ -39,6 +40,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   real exe; tests for `resolveWad`, `footerWads`, `mapPool` (B-01 AC5).
 
 ### Fixed
+- DEHACKED (B-01 AC11): Frame `Sprite number` overrides were never applied (the line was taken for a
+  `Sprite` block header); `ID # = N` was dropped (any `#` started a comment; the engine only skips lines
+  starting with `#`); values are now read like the engine's `M_StrToInt` (0x hex, leading-0 octal,
+  trailing text ignored).
 - `buildSectorLocator` (B-01 AC9): the BSP side test is now a port of dsda-doom's
   `R_CompatiblePointOnSide`, including the `dx == 0`/`dy == 0` special cases and the sign-bit
   shortcut. Before, a point exactly on an axis-aligned partition (for example a thing on a

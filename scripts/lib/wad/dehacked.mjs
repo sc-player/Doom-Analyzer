@@ -13,13 +13,25 @@ const THING_FIELDS = {
   'initial frame': 'spawnstate',
 };
 
+// Integer value as the engine reads it (M_StrToInt, m_misc.c): leading 0x hex, 0 octal or decimal;
+// trailing text ignored; anything else is 0.
+export function dehInt(text) {
+  const s = String(text);
+  let m;
+  if ((m = /^\s*0[xX]([0-9a-fA-F]+)/.exec(s))) return parseInt(m[1], 16);
+  if ((m = /^\s*0([0-7]+)/.exec(s))) return parseInt(m[1], 8);
+  if ((m = /^\s*([+-]?\d+)/.exec(s))) return parseInt(m[1], 10);
+  return 0;
+}
+
 export function parseDehacked(text) {
   const things = new Map(); // DEH thing number (1-based) → { name, fields }
   const frames = new Map(); // state index → { sprite }
   let cur = null;
   for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.replace(/#.*$/, '').trim();
-    if (!line) continue;
+    const line = rawLine.trim();
+    // only a line starting with # is a comment ("ID # = 3001" is a field)
+    if (!line || line.startsWith('#')) continue;
     let m;
     if ((m = line.match(/^Thing\s+(\d+)\s*(?:\((.*)\))?\s*$/i))) {
       cur = { kind: 'thing', n: Number(m[1]) };
@@ -31,14 +43,15 @@ export function parseDehacked(text) {
       frames.set(cur.n, frames.get(cur.n) || {});
       continue;
     }
-    if (/^(Pointer|Sound|Ammo|Weapon|Cheat|Misc|Text|Sprite|Patch|Doom)\b|^\[/i.test(line)) {
+    // a "key = value" line is a field ("Sprite number = 42"), never a block header ("Sprite 3")
+    if (!line.includes('=') && /^(Pointer|Sound|Ammo|Weapon|Cheat|Misc|Text|Sprite|Patch|Doom)\b|^\[/i.test(line)) {
       cur = null;
       continue;
     }
     if (!cur || !(m = line.match(/^([^=]+?)\s*=\s*(.*)$/))) continue;
     const key = m[1].toLowerCase(), value = m[2].trim();
     if (cur.kind === 'thing' && THING_FIELDS[key]) things.get(cur.n).fields[THING_FIELDS[key]] = value;
-    if (cur.kind === 'frame' && key === 'sprite number') frames.get(cur.n).sprite = Number(value);
+    if (cur.kind === 'frame' && key === 'sprite number') frames.get(cur.n).sprite = dehInt(value);
   }
   return { things, frames };
 }
@@ -56,16 +69,16 @@ export function applyDehacked(engine, patch, spriteNames) {
     for (const [field, value] of Object.entries(t.fields)) {
       e.dehModified = true;
       if (field === 'flags') {
-        e.flags = /^\d+$/.test(value)
-          ? BigInt(value)
+        e.flags = /^[+-]?\d/.test(value)
+          ? BigInt(dehInt(value))
           : value.split(/[+|,\s]+/).filter(Boolean).reduce((acc, f) => acc | (flagByName[f.toUpperCase()] ?? 0n), 0n);
       } else if (field === 'radius' || field === 'height') {
-        e[field] = Number(value) / 65536; // DEH stores fixed point
+        e[field] = dehInt(value) / 65536; // DEH stores fixed point
       } else if (field === 'speed') {
-        const v = Number(value);
+        const v = dehInt(value);
         e.speed = v >= 65536 ? v / 65536 : v; // missiles use fixed point
       } else {
-        e[field] = Number(value);
+        e[field] = dehInt(value);
       }
     }
   }

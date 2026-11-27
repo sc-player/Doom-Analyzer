@@ -3,7 +3,7 @@
   "slug": "b01-test-harness",
   "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-27T03:56:42.780Z",
+  "updated": "2026-11-27T04:04:18.810Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -97,7 +97,8 @@
       "size": "S",
       "suggestedPriority": "with B-11",
       "status": "proposed"
-    }
+    },
+    "applyDehacked resets dehName/dehModified per call; prepare-map applies DEH sources in turn, so renames from an earlier patch are lost (found in AC11 planning)"
   ],
   "openQuestions": [
     {
@@ -622,7 +623,20 @@
         "scripts/lib/wad/dehacked.mjs",
         "scripts/lib/wad/things.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/wad/dehacked.test.mjs",
+        "test/unit/wad/things.test.mjs",
+        "test/fixtures/sample.deh",
+        "test/helpers/engine-src.mjs"
+      ],
+      "redEvidence": "308 tests, 304 pass, 4 fail: ID # 3001!==3333; frame sprite undefined!==42; spawn sprite HEAD!==BOSS; octal 10!==8",
+      "greenEvidence": "308/308, test hashes unchanged; prepare-map STRG MAP04 output byte-identical to cached data (224/114/3)",
+      "changedFiles": [
+        "scripts/lib/wad/dehacked.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
     },
     {
       "id": "AC12",
@@ -1101,6 +1115,14 @@
     {
       "at": "2026-11-27T03:56:42.780Z",
       "event": "AC10 done (code plan + implementation by orchestrator, fast mode)"
+    },
+    {
+      "at": "2026-11-27T04:01:28.282Z",
+      "event": "AC11 test planned (28+1 tests; 2 real bugs found)"
+    },
+    {
+      "at": "2026-11-27T04:04:18.810Z",
+      "event": "AC11 done"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",

@@ -1,0 +1,142 @@
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as lib from '../../../scripts/lib/wad/dehacked.mjs';
+import { realEngine } from '../../helpers/engine-src.mjs';
+
+// Namespace import: a missing export fails only the tests that call it.
+const parseDehacked = (...a) => lib.parseDehacked(...a);
+const applyDehacked = (...a) => lib.applyDehacked(...a);
+
+const SAMPLE = readFileSync(new URL('../../fixtures/sample.deh', import.meta.url), 'latin1');
+
+const toLf = (s) => s.replace(/\r\n/g, '\n');
+const toCrlf = (s) => toLf(s).replace(/\n/g, '\r\n');
+
+// Parse + apply a patch on the real engine table (inside each test, so a missing submodule
+// fails the test, not the file).
+function patched(text) {
+  const { engine, spriteNames } = realEngine();
+  const patch = parseDehacked(text);
+  const entries = applyDehacked(engine, patch, spriteNames);
+  const byMt = (mt) => entries.find((e) => e.mt === mt);
+  return { engine, spriteNames, patch, entries, byMt };
+}
+
+function assertHeadPreconditions(engine) {
+  assert.equal(engine.entries[14].mt, 'MT_HEAD', 'sample.deh assumes DEH Thing 15 is MT_HEAD');
+  assert.equal(engine.entries[14].flags, 0x404206n, 'sample.deh assumes MT_HEAD flags 0x404206');
+}
+
+describe('parseDehacked / applyDehacked', () => {
+  test('parseDehacked reads thing numbers and names', () => {
+    const { things } = parseDehacked(SAMPLE);
+    assert.deepEqual([...things.keys()].sort((a, b) => a - b), [2, 3, 15, 31]);
+    assert.equal(things.get(2).name, 'Trooper');
+    assert.equal(things.get(3).name, 'Sargeant');
+    assert.equal(things.get(15).name, 'Spectrocaco');
+    assert.equal(things.get(31).name, null);
+  });
+
+  test('comment lines are ignored', () => {
+    const { engine, patch, byMt } = patched(SAMPLE);
+    assertHeadPreconditions(engine);
+    assert.equal(engine.entries[14].health, 400, 'sample.deh assumes MT_HEAD health 400');
+    assert.equal(patch.things.has(99), false);
+    assert.equal(byMt('MT_HEAD').health, 400);
+  });
+
+  test('a # inside a line is not a comment (ID # sets the doomednum)', () => {
+    const { engine, byMt } = patched('Thing 12 (Imp)\nID # = 3333\n');
+    assert.equal(engine.entries[11].mt, 'MT_TROOP', 'test assumes DEH Thing 12 is MT_TROOP');
+    assert.equal(byMt('MT_TROOP').doomednum, 3333);
+  });
+
+  test('numeric Bits replace the flags', () => {
+    const { engine, byMt } = patched(SAMPLE);
+    assertHeadPreconditions(engine);
+    assert.equal(byMt('MT_HEAD').flags, 0x400006n);
+  });
+
+  test('named Bits combine names joined by + and |', () => {
+    const { engine, byMt } = patched(SAMPLE);
+    const F = engine.flags;
+    assert.equal(engine.entries[2].mt, 'MT_SHOTGUY', 'sample.deh assumes DEH Thing 3 is MT_SHOTGUY');
+    const expected = F.MF_SOLID | F.MF_SHOOTABLE | F.MF_COUNTKILL | F.MF_NOGRAVITY;
+    assert.equal(expected, 0x400206n);
+    assert.equal(byMt('MT_SHOTGUY').flags, expected);
+  });
+
+  test('Width and Height are read as fixed point', () => {
+    const { engine, byMt } = patched(SAMPLE);
+    assertHeadPreconditions(engine);
+    assert.equal(byMt('MT_HEAD').radius, 30);
+    assert.equal(byMt('MT_HEAD').height, 64);
+  });
+
+  test('a Frame block reads its sprite number', () => {
+    const { frames } = parseDehacked(SAMPLE);
+    assert.deepEqual([...frames.keys()], [502]);
+    assert.equal(frames.get(502).sprite, 42);
+  });
+
+  test('a Frame sprite override changes the spawn sprite of things using that frame', () => {
+    const { engine, spriteNames, byMt } = patched(SAMPLE);
+    assertHeadPreconditions(engine);
+    assert.equal(engine.entries[14].spawnstate, 502, 'sample.deh assumes MT_HEAD spawnstate 502');
+    assert.equal(engine.entries[14].sprite, 'HEAD', 'sample.deh assumes MT_HEAD sprite HEAD');
+    assert.equal(spriteNames[42], 'BOSS', 'sample.deh assumes sprite 42 is BOSS');
+    assert.equal(byMt('MT_HEAD').sprite, 'BOSS');
+    assert.equal(byMt('MT_POSSESSED').sprite, 'POSS');
+  });
+
+  describe('unknown blocks are ignored', () => {
+    const headers = ['Pointer 0 (Frame 1)', 'Sound 1', 'Ammo 0', 'Weapon 1', 'Cheat 0', 'Misc 0',
+      'Text 4 4', 'Sprite 3', '[CODEPTR]', '[STRINGS]'];
+    for (const header of headers) {
+      test(`${header} ends the Thing block`, () => {
+        const { engine, byMt } = patched(
+          `Thing 2 (Trooper)\nHit points = 30\n\n${header}\nHit points = 999\nBits = 0\n`);
+        assert.equal(engine.entries[1].mt, 'MT_POSSESSED', 'test assumes DEH Thing 2 is MT_POSSESSED');
+        assert.equal(byMt('MT_POSSESSED').health, 30);
+        assert.equal(byMt('MT_POSSESSED').flags, 0x400006n);
+      });
+    }
+  });
+
+  test('applyDehacked applies hit points and marks only patched things as modified', () => {
+    const { engine, byMt } = patched(SAMPLE);
+    assert.equal(engine.entries[30].mt, 'MT_BARREL', 'sample.deh assumes DEH Thing 31 is MT_BARREL');
+    assert.equal(byMt('MT_POSSESSED').health, 30);
+    assert.equal(byMt('MT_POSSESSED').dehModified, true);
+    assert.equal(byMt('MT_BARREL').health, 40);
+    assert.equal(byMt('MT_TROOP').dehModified, false);
+    assert.equal(engine.entries[1].health, 20, 'input entries must not be mutated');
+  });
+
+  test('a CRLF patch parses the same as LF', () => {
+    const lf = parseDehacked(toLf(SAMPLE));
+    const crlf = parseDehacked(toCrlf(SAMPLE));
+    assert.deepEqual({ things: crlf.things, frames: crlf.frames }, { things: lf.things, frames: lf.frames });
+    assert.equal(crlf.things.get(15).name, 'Spectrocaco');
+  });
+
+  // D12: the engine reads values with M_StrToInt (m_misc.c), i.e. sscanf " 0x%x" / " 0X%x" /
+  // " 0%o" / " %d": only the leading number counts, trailing text is ignored.
+  describe('parseDehacked reads only the leading number of a value, like the engine', () => {
+    test('trailing text after a decimal value is ignored', () => {
+      const { byMt } = patched('Thing 12 (Imp)\nHit points = 30 # note\n');
+      assert.equal(byMt('MT_TROOP').health, 30);
+    });
+
+    test('a 0x value is hexadecimal', () => {
+      const { byMt } = patched('Thing 12 (Imp)\nSpeed = 0x10\n');
+      assert.equal(byMt('MT_TROOP').speed, 16);
+    });
+
+    test('a leading 0 makes the value octal', () => {
+      const { byMt } = patched('Thing 12 (Imp)\nMass = 010\n');
+      assert.equal(byMt('MT_TROOP').mass, 8);
+    });
+  });
+});
