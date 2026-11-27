@@ -8,6 +8,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Integration tests (B-01 AC14): `test/helpers/paths.mjs` (real paths from config, skip with a message
+  naming what is missing, renamed-WAD guard, user-folder snapshot); triage of 6 fixed strg04m demos and of
+  the live folder; playback of strg04m-00189 on the fork (6:10.17, 224/224, 43/114, 3/3, UV Max) with a check
+  that the user's dsda-doom.cfg and dsda_doom_data are untouched.
 - Trace check module (B-01 AC13): `scripts/lib/trace.mjs` (`parseTrace`, `checkTrace`), moved out of
   `prepare-map.mjs` unchanged; `prepare-map.test.mjs` runs it on a synthetic WAD in a sandbox (incl. the
   monster-drop regression) and `trace.test.mjs` covers each check.

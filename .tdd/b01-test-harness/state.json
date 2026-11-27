@@ -3,7 +3,7 @@
   "slug": "b01-test-harness",
   "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-27T04:17:47.986Z",
+  "updated": "2026-11-27T18:32:40.602Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -714,7 +714,19 @@
         "test/integration/demo-cli.test.mjs",
         "test/integration/playback.test.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/helpers/paths.mjs",
+        "test/unit/paths.test.mjs",
+        "test/integration/demo-cli.test.mjs",
+        "test/integration/playback.test.mjs"
+      ],
+      "redEvidence": "3 files fail ERR_MODULE_NOT_FOUND test/helpers/paths.mjs; deliberate breaks fail I1/I2/I4/I6/I7; skip paths verified",
+      "greenEvidence": "unit 350/350 (1.8s); integration 8/8 (1.5s); user dsda-doom.cfg mtime unchanged",
+      "changedFiles": [
+        "CHANGELOG.md"
+      ],
+      "refactor": "n/a (test code only; no production change)"
     },
     {
       "id": "AC15",
@@ -1164,6 +1176,14 @@
     {
       "at": "2026-11-27T04:17:47.986Z",
       "event": "AC13 done"
+    },
+    {
+      "at": "2026-11-27T04:23:24.226Z",
+      "event": "AC14 test planned (13 tests)"
+    },
+    {
+      "at": "2026-11-27T18:32:40.602Z",
+      "event": "AC14 done (first test-implementer stalled with no writes; retried)"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",
