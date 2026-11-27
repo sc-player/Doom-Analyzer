@@ -76,7 +76,7 @@
       "test/slow/playback-batch.test.mjs"
     ],
     "greenEvidence": "unit 360/360, integration 15/15, slow 4/4; test hashes unchanged; user dsda-doom.cfg mtime unchanged",
-    "commit": null,
+    "commit": "47723e0",
     "log": [
       {
         "at": "2026-11-27T19:41:46.187Z",
