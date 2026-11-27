@@ -101,7 +101,7 @@
       "docs/backlog.html"
     ],
     "greenEvidence": "unit 391/391, integration 15/15, hashes unchanged; full triage: 22,505 demos with a complevel, 2 mismatches (unchanged)",
-    "commit": null,
+    "commit": "5acfddb",
     "log": [
       {
         "at": "2026-11-27T21:18:29.139Z",
