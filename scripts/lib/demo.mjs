@@ -41,7 +41,7 @@ export function demoCategory(fileName) {
 const stripBom = text => text.replace(/^\uFEFF/, '');
 
 // "C:\wads\Sunder 2512.WAD" → "sunder 2512" (folder and last extension dropped, lower case)
-const wadBase = p => p.split(/[\\/]/).pop().replace(/\.[^.]*$/, '').toLowerCase();
+export const wadBase = p => String(p).split(/[\\/]/).pop().replace(/\.[^.]*$/, '').toLowerCase();
 const DOOM1_IWADS = new Set(['doom', 'doom1', 'doomu']);
 
 // With a footer IWAD, Doom 1 IWADs name maps ExMy and all others MAPxx; without one, guess from
@@ -112,7 +112,7 @@ export function findEndMarker(buf, h) {
 export function parseDemo(buf) {
   const r = {
     format: '', version: buf[0], skill: '', map: '', players: 0, tics: null, time: '',
-    port: '', cmdline: '', features: '', wad: null, error: '',
+    port: '', cmdline: '', features: '', wad: null, pwads: [], error: '',
   };
   const h = parseHeader(buf);
   if (!h) return { ...r, error: `unsupported demo version ${buf[0]}` };
@@ -131,6 +131,7 @@ export function parseDemo(buf) {
   if (r.cmdline) {
     // Identity from the footer: WAD = first -file PWAD, else the IWAD; Doom 1 IWADs name maps ExMy
     const { iwad, files } = parseCmdline(r.cmdline);
+    r.pwads = files;
     const src = files[0] ?? iwad;
     if (src) r.wad = wadBase(src);
     if (iwad) r.map = mapName(h.episode, h.map, iwad);

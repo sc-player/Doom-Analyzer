@@ -16,4 +16,5 @@ data/**
 !data/**/pb.json
 !data/**/notes.md
 !data/**/*.html
+!data/wads.json
 /.vs

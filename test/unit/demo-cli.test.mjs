@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { withSandbox } from '../helpers/sandbox.mjs';
 import { buildDemo } from '../helpers/build-demo.mjs';
+import { buildWad } from '../helpers/build-wad.mjs';
 import { parseCsv } from '../../scripts/lib/demo.mjs';
 
 // scripts/demo.mjs run as a child process against a sandbox. The real dsda-doom is never
@@ -17,7 +18,7 @@ const FAKE = fileURLToPath(new URL('../helpers/fake-dsda.mjs', import.meta.url))
 const LEVELSTAT = readFileSync(new URL('../fixtures/levelstat-189.txt', import.meta.url), 'latin1');
 const ANALYSIS = readFileSync(new URL('../fixtures/analysis-189.txt', import.meta.url), 'latin1');
 
-const TRIAGE_HEADER = 'file,number,bytes,recorded,format,version,skill,map,category,wad,players,tics,time,port,cmdline,features,error';
+const TRIAGE_HEADER = 'file,number,bytes,recorded,format,version,skill,map,category,wad,wadFlag,players,tics,time,port,cmdline,features,error';
 const STD_CMDLINE = '-iwad "DOOM2.WAD" -file "map.wad"';
 const FINISHED = { files: { 'levelstat.txt': LEVELSTAT, 'analysis.txt': ANALYSIS } };
 
@@ -113,6 +114,48 @@ describe('scripts/demo.mjs triage', () => {
     assert.equal(r.code, 0, r.stderr);
     assert.ok(lines(r.stdout).includes('0 demos, 0 errors'), r.stdout);
     assert.equal(readFileSync(csv, 'utf8'), TRIAGE_HEADER + '\n');
+  });
+
+  // AC18: WAD identity via the registry (<dataDir>/wads.json) and the wads folder.
+  const triageRow = (sb) => {
+    const csv = join(sb.root, 'out', 'triage.csv');
+    const r = cli(sb, ['triage', sb.paths.demos, '--csv', csv]);
+    assert.equal(r.code, 0, r.stderr);
+    const rows = parseCsv(readFileSync(csv, 'utf8'));
+    assert.equal(rows.length, 1);
+    return rows[0];
+  };
+
+  test('triage writes the registry id and an empty flag', (t) => {
+    const sb = withSandbox(t, {
+      data: { 'wads.json': JSON.stringify({ wads: { sodfinal: { files: ['sodfinal.wad'], aliases: ['sod.wad'] } } }) },
+      demos: { 'sod01-00001.lmp': demo('-iwad "DOOM2.WAD" -file "sod.wad"', 5) },
+    });
+    const row = triageRow(sb);
+    assert.equal(row.wad, 'sodfinal');
+    assert.equal(row.wadFlag, '');
+  });
+
+  test('triage ignores a cosmetic PWAD found in the wads folder', (t) => {
+    const sb = withSandbox(t, {
+      data: { 'wads.json': JSON.stringify({ wads: { strg: { files: ['strg.wad'] } } }) },
+      wads: { 'hud.wad': buildWad({ lumps: [{ name: 'PLAYPAL' }] }) },
+      demos: { 'strg04m-00001.lmp': demo('-iwad "DOOM2.WAD" -file "STRG.wad" "hud.wad"', 5) },
+    });
+    const row = triageRow(sb);
+    assert.equal(row.wad, 'strg');
+    assert.equal(row.wadFlag, '');
+  });
+
+  test('triage flags an unknown set and a PWAD it cannot inspect', (t) => {
+    const sb = withSandbox(t, {
+      demos: { 'myst01-00001.lmp': demo('-iwad "DOOM2.WAD" -file "mystery.wad"', 5) },
+    });
+    const row = triageRow(sb);
+    assert.equal(row.wad, 'mystery');
+    assert.equal(typeof row.wadFlag, 'string', `wadFlag column missing: ${JSON.stringify(row)}`);
+    assert.match(row.wadFlag, /^unknown/);
+    assert.match(row.wadFlag, /mystery\.wad/);
   });
 });
 

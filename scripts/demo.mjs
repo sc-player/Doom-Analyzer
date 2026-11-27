@@ -15,8 +15,10 @@ import { join, resolve, basename, dirname } from 'node:path';
 import { cpus } from 'node:os';
 import { parseArgs } from 'node:util';
 
-import { parseDemo, demoNumber, demoCategory, toCsv } from './lib/demo.mjs';
-import { playDemo, mapPool } from './lib/dsda.mjs';
+import { parseDemo, parseCmdline, demoNumber, demoCategory, toCsv } from './lib/demo.mjs';
+import { playDemo, mapPool, resolveWad } from './lib/dsda.mjs';
+import { readWad } from './lib/wad/wad.mjs';
+import { loadRegistry, identifyWad } from './lib/wads-registry.mjs';
 import { getConfig } from './lib/config.mjs';
 
 const [command, ...rest] = process.argv.slice(2);
@@ -56,14 +58,49 @@ function demoPaths(inputs) {
   return out.sort();
 }
 
-function triageOne(path) {
+// ctx = { registry, inspect } adds registry WAD identity (triage); without it (playback --min-tics) no WAD is read.
+function triageOne(path, ctx) {
   const st = statSync(path);
+  const d = parseDemo(readFileSync(path));
+  let ident = {};
+  if (ctx) {
+    const w = identifyWad({ iwad: parseCmdline(d.cmdline).iwad, pwads: d.pwads }, ctx.registry, { inspect: ctx.inspect });
+    ident = { wad: w.id, wadFlag: wadFlag(w) };
+  }
   return {
     file: basename(path), number: demoNumber(basename(path)), bytes: st.size,
-    recorded: st.mtime.toISOString(), ...parseDemo(readFileSync(path)),
+    recorded: st.mtime.toISOString(), ...d, ...ident,
     category: demoCategory(basename(path)) ?? '?', path, // '?' = unknown, '' = UV-Speed
   };
 }
+
+// WAD registry: <dataDir>/wads.json; a missing file is an empty registry.
+function loadWadsRegistry() {
+  const p = join(getConfig().dataDir, 'wads.json');
+  if (!existsSync(p)) return loadRegistry({});
+  try { return loadRegistry(readFileSync(p, 'utf8')); }
+  catch (e) { throw new Error(`${p}: ${e.message}`); }
+}
+
+// inspect for identifyWad: the footer name's leaf, looked up in dirs; null if absent or unreadable.
+// Only the leaf is passed, so an absolute footer path is never read directly.
+function wadInspector(dirs) {
+  const cache = new Map();
+  return f => {
+    const leaf = f.split(/[\\/]/).pop();
+    const key = leaf.toLowerCase();
+    if (!cache.has(key)) {
+      let w = null;
+      try { w = readWad(resolveWad(leaf, dirs)); } catch { /* not found or not a WAD */ }
+      cache.set(key, w);
+    }
+    return cache.get(key);
+  };
+}
+
+// '' for a registered set; otherwise 'unknown', naming PWADs that could not be found or read.
+const wadFlag = w => (w.known && !w.unknownFiles.length) ? ''
+  : 'unknown' + (w.unknownFiles.length ? `; not inspected: ${w.unknownFiles.join(' ')}` : '');
 
 function writeCsv(rows, columns) {
   if (!opt.csv) return; // always written (header only when 0 rows), so an old file is replaced
@@ -85,14 +122,15 @@ function wadDirs() {
   return [...dirs, wadDir];
 }
 
-const TRIAGE_COLS = ['file', 'number', 'bytes', 'recorded', 'format', 'version', 'skill', 'map', 'category', 'wad', 'players',
+const TRIAGE_COLS = ['file', 'number', 'bytes', 'recorded', 'format', 'version', 'skill', 'map', 'category', 'wad', 'wadFlag', 'players',
   'tics', 'time', 'port', 'cmdline', 'features', 'error'];
 const PLAYBACK_COLS = ['file', 'finished', 'map', 'time', 'timeTics', 'kills', 'items', 'secrets', 'category', 'message'];
 
 async function main() {
   if (command === 'triage') {
     if (!positionals.length) throw new Error('usage: triage <folder>');
-    const rows = demoPaths(positionals).map(triageOne);
+    const ctx = { registry: loadWadsRegistry(), inspect: wadInspector(wadDirs()) };
+    const rows = demoPaths(positionals).map(p => triageOne(p, ctx));
     writeCsv(rows, TRIAGE_COLS);
     const errors = rows.filter(r => r.error).length;
     console.log(`${rows.length} demos, ${errors} errors`);

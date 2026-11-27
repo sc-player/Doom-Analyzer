@@ -3,7 +3,7 @@
   "slug": "b01-test-harness",
   "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-27T02:36:20Z",
+  "updated": "2026-11-27T03:51:58.515Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -511,7 +511,7 @@
         "test/unit/wad/wad.test.mjs",
         "scripts/lib/wad/wad.mjs"
       ],
-      "status": "refactored",
+      "status": "done",
       "testPlan": "AC9/test-plan.md",
       "testFiles": [
         "test/unit/wad/wad.test.mjs",
@@ -533,7 +533,8 @@
         "CHANGELOG.md"
       ],
       "greenEvidence": "npm test 211/211; hashes unchanged; STRG MAP04: 7 of 867 things changed sector (all exactly on axis-aligned partition lines), validation unchanged 224/114/3",
-      "refactorEvidence": "comment placement only; 211/211"
+      "refactorEvidence": "comment placement only; 211/211",
+      "commit": "41cff87"
     },
     {
       "id": "AC18",
@@ -552,7 +553,31 @@
         "scripts/demo.mjs",
         "data/wads.json"
       ],
-      "status": "pending"
+      "status": "done",
+      "testPlan": "AC18/test-plan.md",
+      "decisions": "mscp one id; ids verbatim (user choice); sunder_old alias of sunder; IWAD-only named by WAD",
+      "testFiles": [
+        "test/unit/wads-registry.test.mjs",
+        "test/unit/demo.test.mjs",
+        "test/unit/demo-cli.test.mjs"
+      ],
+      "testHashes": {
+        "test/unit/wads-registry.test.mjs": "b13a19effef0d47454e70e902107bdbe3bc98683",
+        "test/unit/demo.test.mjs": "9d932d78c457cf20c4bc3541b40c924e02570523",
+        "test/unit/demo-cli.test.mjs": "7a87922f035ac3a498b6a915caefed62df1c75fa"
+      },
+      "redEvidence": "217 tests, 209 pass, 8 fail: wads-registry.mjs missing (ERR_MODULE_NOT_FOUND); parseDemo pwads undefined (2); triage wadFlag/registry id missing (3) + 2 header tests. Case 5 DSDHACKED dropped (9 chars > lump name limit).",
+      "greenEvidence": "npm test: 267/267 pass; test hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/wads-registry.mjs",
+        "scripts/lib/demo.mjs",
+        "scripts/demo.mjs",
+        "data/wads.json",
+        ".gitignore",
+        "CHANGELOG.md",
+        "CLAUDE.md"
+      ],
+      "refactor": "wads-registry imports wadBase from demo.mjs (dedupe); 267/267"
     },
     {
       "id": "AC10",
@@ -1032,6 +1057,32 @@
     {
       "at": "2026-11-27T02:36:20Z",
       "event": "AC9 refactored"
+    },
+    {
+      "at": "2026-11-27T02:36:20Z",
+      "event": "AC9 done",
+      "detail": "commit 41cff87"
+    },
+    {
+      "at": "2026-11-27T02:41:55Z",
+      "event": "AC18 test-planned",
+      "detail": "34 tests; seed scan done; user decisions pending: MSCP id, id casing, sunder_old, IWAD-only episode names (kditd/tsoh)"
+    },
+    {
+      "at": "2026-11-27T03:42:59.993Z",
+      "event": "AC18 test plan approved with decisions"
+    },
+    {
+      "at": "2026-11-27T03:46:39.277Z",
+      "event": "AC18 RED verified"
+    },
+    {
+      "at": "2026-11-27T03:50:55.276Z",
+      "event": "AC18 GREEN verified"
+    },
+    {
+      "at": "2026-11-27T03:51:58.515Z",
+      "event": "AC18 refactored and committed"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",

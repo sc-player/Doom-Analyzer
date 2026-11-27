@@ -7,6 +7,9 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 - `.claude/agents/` — subagent definitions for this workflow
 - `.claude/skills/` — skills for this workflow
 - `data/` — all analysis data: `data/<wad>/<wad><map#>/{map,<wad><map#><cat>}/` (see `docs/data-layout.html`)
+  - `data/wads.json` — tracked WAD registry: id -> footer -file set (+ aliases for renamed files),
+    plus cosmetic PWADs. Add an entry when a new WAD shows up flagged in triage's wadFlag column.
+    Ids are returned as written; file names match case-insensitively without extension.
 - `output/` — scratch output (not source)
 - `docs/` — HTML docs, also published as private artifacts:
   - `docs/data-layout.html` — https://claude.ai/artifact/VnLRz1nCH8B8YCafSzq5sf
@@ -64,13 +67,13 @@ Plan: `docs/test-plan.html`. Harness not built yet; it is the first `/tdd` featu
 - Layout: `test/unit/**/*.test.mjs` mirrors `scripts/lib/` (e.g. `test/unit/wad/dehacked.test.mjs`);
   `test/integration/*.test.mjs`; builders in `test/helpers/`; small text samples in `test/fixtures/`.
 - Unit tests build demos/WADs in memory with the helpers. They never read the user's demo folder,
-  `data/`, or real WADs; reading the dsda-doom submodule source (`info.c`, `p_mobj.h`) is allowed.
+  `data/` (except the tracked `data/wads.json`), or real WADs; reading the dsda-doom submodule source (`info.c`, `p_mobj.h`) is allowed.
 - Integration tests use real files (dsda-doom exe, STRG.wad, strg04m demos) and must skip with a
   clear message when a file is missing (`test/helpers/paths.mjs`). Known answers:
   strg04m-00189 = 6:10.17, K 224/224, I 43/114, S 3/3, UV Max; triage of strg04m = 708 demos.
-- Skip demos whose footer names a renamed WAD (`sod.wad`, `MSCP.wad`, `mscp.wad`: the user renamed
-  SODfinal.wad / MSCP_v1a.wad, 229 demos). They're not important; exclude them from tests and
-  analysis instead of aliasing (backlog B-05).
+- Demos whose footer names a renamed WAD (`sod.wad`, `MSCP.wad`, `mscp.wad`: the user renamed
+  SODfinal.wad / MSCP_v1a.wad) are identified through aliases in `data/wads.json`, but stay excluded
+  from integration tests and analysis (DSDA verifiers match runs by WAD file name; backlog B-05).
 - Name tests after behaviour (`parseDemo stops at the end marker`). Bug tests are named
   `regression: <what broke>`.
 - Parsing stays pure (buffer/text in, data out) so it can be unit-tested; keep I/O thin.

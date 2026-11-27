@@ -550,6 +550,17 @@ describe('parseDemo identity from the footer', () => {
     assert.strictEqual(parseDemo(buildDemo({ tics: 3, footer: { cmdline: '' } })).wad, null, 'empty CMDLINE');
     assert.strictEqual(parseDemo(Buffer.from([221, 0, 0, 0])).wad, null, 'unsupported version');
   });
+
+  test('parseDemo returns every PWAD in footer order as written', () => {
+    const r = parseDemo(withCmdline('-iwad "DOOM2.WAD" -file "sunlust.wad" "Evit2_demo.wad"'));
+    assert.deepEqual(r.pwads, ['sunlust.wad', 'Evit2_demo.wad']);
+    assert.equal(r.wad, 'sunlust');
+  });
+
+  test('parseDemo pwads is empty without a footer or -file', () => {
+    assert.deepEqual(parseDemo(buildDemo({ tics: 3 })).pwads, [], 'no footer');
+    assert.deepEqual(parseDemo(withCmdline('-iwad "DOOM2.WAD"')).pwads, [], 'no -file');
+  });
 });
 
 describe('demoCategory', () => {

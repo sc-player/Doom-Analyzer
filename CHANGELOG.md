@@ -8,6 +8,15 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- WAD identity via a registry (B-01 AC18): new `scripts/lib/wads-registry.mjs` (`GAMEPLAY_LUMPS`,
+  `isGameplayWad`, `loadRegistry`, `identifyWad`) and a tracked seed `data/wads.json` mapping
+  footer `-file` sets to ids (multi-file sets such as `lor` and `btsx_e1`, aliases for renamed files
+  `sod.wad` -> `sodfinal`, `mscp.wad` -> `mscp`, `sunder_old.wad` -> `sunder`, and cosmetic PWADs
+  such as `Evit2_demo.wad`). Unlisted PWADs are inspected: one without gameplay lumps (maps,
+  DEHACKED, MAPINFO variants, ...) is ignored as cosmetic. `parseDemo` returns `pwads` (every
+  `-file` entry as written). `demo.mjs triage`: `wad` is now the registry id (fallback: first
+  gameplay PWAD, else the IWAD) and a new `wadFlag` column after it is `unknown` for an
+  unregistered set, naming any PWAD it could not find or read in the wads folders.
 - Map-struct encoders in `test/helpers/build-wad.mjs` (`encodeVertexes`, `encodeLinedefs`,
   `encodeSidedefs`, `encodeSectors`, `encodeThings`, `encodeSegs`, `encodeSsectors`, `encodeNodes`,
   `ss`) and map fixtures `twoRoomMap` / `nestedRoomMap`; `parseDoomMap`, `spawnsOnSkill` and
