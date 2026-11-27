@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, existsSync, rmSync, 
 import { join, resolve, basename, isAbsolute } from 'node:path';
 import { tmpdir } from 'node:os';
 
-import { parseCmdline, parseLevelstat, parseAnalysis, parseFooter, parseHeader, DEMOMARKER } from './demo.mjs';
+import { parseCmdline, parseLevelstat, parseAnalysis, parseFooter, parseHeader, findEndMarker } from './demo.mjs';
 import { getConfig } from './config.mjs';
 
 // Deprecated view over getConfig() kept for output/analysis/ one-off scripts.
@@ -31,11 +31,9 @@ export function resolveWad(name, dirs) {
 export function footerWads(demoBuf) {
   const h = parseHeader(demoBuf);
   if (!h) return null;
-  const stride = h.ticSize * Math.max(1, h.players.filter(Boolean).length);
-  let p = h.headerSize;
-  while (p < demoBuf.length && demoBuf[p] !== DEMOMARKER) p += stride;
-  if (p >= demoBuf.length) return null;
-  const f = parseFooter(demoBuf, p + 1);
+  const end = findEndMarker(demoBuf, h);
+  if (end < 0) return null;
+  const f = parseFooter(demoBuf, end + 1);
   return f.cmdline ? parseCmdline(f.cmdline) : null;
 }
 

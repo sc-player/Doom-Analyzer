@@ -13,6 +13,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   maps `ExMy` when the footer IWAD is `doom`/`doom1`/`doomu`. New `demoCategory(fileName)` reads
   the DSDA category code from the file name (`''` = UV-Speed, `30uv` → `m`). `demo.mjs triage`
   output gains `category` (`?` = unknown) and `wad` columns.
+- Test sandbox helper (`test/helpers/sandbox.mjs`): temp data/wads/demos tree with `DRA_*` env, no
+  real exe; tests for `resolveWad`, `footerWads`, `mapPool` (B-01 AC5).
 
 ### Fixed
 - Levelstat and CSV parsing (B-01 AC4, found by `test/unit/demo.test.mjs`): `scripts/lib/demo.mjs`.

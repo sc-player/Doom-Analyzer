@@ -70,3 +70,168 @@ describe('replayArgs', () => {
     }
   });
 });
+
+// AC5: resolveWad, footerWads, mapPool. The sandbox helper is loaded lazily too.
+const loadSandbox = () => import('../helpers/sandbox.mjs');
+const loadBuildDemo = () => import('../helpers/build-demo.mjs');
+
+describe('resolveWad', () => {
+  test('resolveWad matches names case-insensitively', async (t) => {
+    const { withSandbox } = await loadSandbox();
+    const { resolveWad } = await loadDsda();
+    const sb = withSandbox(t, { wads: { 'DOOM2.WAD': '' } });
+    assert.equal(resolveWad('doom2.wad', [sb.paths.wads]), join(sb.paths.wads, 'DOOM2.WAD'));
+  });
+
+  test('resolveWad returns the first folder that has the WAD', async (t) => {
+    const { withSandbox } = await loadSandbox();
+    const { resolveWad } = await loadDsda();
+    const sb = withSandbox(t, { wads: { 'STRG.wad': '' }, data: { 'strg/wads/STRG.wad': '' } });
+    const dataWads = join(sb.paths.data, 'strg', 'wads');
+    assert.equal(resolveWad('STRG.wad', [dataWads, sb.paths.wads]), join(dataWads, 'STRG.wad'));
+    assert.equal(resolveWad('STRG.wad', [sb.paths.wads, dataWads]), join(sb.paths.wads, 'STRG.wad'));
+  });
+
+  test('resolveWad skips missing and empty folder entries', async (t) => {
+    const { withSandbox } = await loadSandbox();
+    const { resolveWad } = await loadDsda();
+    const sb = withSandbox(t, { wads: { 'map.wad': '' } });
+    assert.equal(
+      resolveWad('MAP.WAD', [join(sb.root, 'nope'), undefined, '', sb.paths.wads]),
+      join(sb.paths.wads, 'map.wad'),
+    );
+  });
+
+  test('resolveWad returns an existing absolute path as is', async (t) => {
+    const { withSandbox } = await loadSandbox();
+    const { resolveWad } = await loadDsda();
+    const sb = withSandbox(t, { wads: { 'Abs.wad': '' } });
+    const absPath = join(sb.paths.wads, 'Abs.wad');
+    assert.equal(resolveWad(absPath, []), absPath);
+  });
+
+  test('resolveWad error names the WAD and every folder searched', async (t) => {
+    const { withSandbox } = await loadSandbox();
+    const { resolveWad } = await loadDsda();
+    const sb = withSandbox(t);
+    assert.throws(
+      () => resolveWad('missing.wad', [sb.paths.data, sb.paths.wads]),
+      (err) => {
+        assert.match(err.message, /WAD not found: missing\.wad/);
+        assert.ok(err.message.includes(sb.paths.data), `message names ${sb.paths.data}: ${err.message}`);
+        assert.ok(err.message.includes(sb.paths.wads), `message names ${sb.paths.wads}: ${err.message}`);
+        return true;
+      },
+    );
+  });
+});
+
+describe('footerWads', () => {
+  const CL = '-iwad "DOOM2.WAD" -file "a b.wad" c.wad -deh "x.deh"';
+  const EXPECTED = { iwad: 'DOOM2.WAD', files: ['a b.wad', 'c.wad'], deh: ['x.deh'], complevel: null };
+
+  test('footerWads returns IWAD, PWADs and DEH from the footer', async () => {
+    const { footerWads } = await loadDsda();
+    const { buildDemo } = await loadBuildDemo();
+    assert.deepEqual(footerWads(buildDemo({ tics: 5, footer: { cmdline: CL } })), EXPECTED);
+  });
+
+  test('footerWads steps over 0x80 bytes inside tics', async () => {
+    const { footerWads } = await loadDsda();
+    const { buildDemo } = await loadBuildDemo();
+    const twoPlayers = buildDemo({ players: 2, tics: 3, cmd: [0, 0x80, 0, 0], footer: { cmdline: CL } });
+    const longtics = buildDemo({ version: 111, tics: 3, cmd: [0, 0x80, 0, 0, 0x80], footer: { cmdline: CL } });
+    assert.deepEqual(footerWads(twoPlayers), EXPECTED, '2 players, 4-byte tics');
+    assert.deepEqual(footerWads(longtics), EXPECTED, 'longtics, 5-byte tics');
+  });
+
+  test('footerWads returns null without a footer', async () => {
+    const { footerWads } = await loadDsda();
+    const { buildDemo } = await loadBuildDemo();
+    assert.equal(footerWads(buildDemo({ tics: 5 })), null, 'marker only');
+    assert.equal(footerWads(buildDemo({ tics: 5, marker: false })), null, 'no marker');
+  });
+
+  test('footerWads returns null when the footer has no CMDLINE', async () => {
+    const { footerWads } = await loadDsda();
+    const { buildDemo } = await loadBuildDemo();
+    assert.equal(footerWads(buildDemo({ footer: { cmdline: null } })), null);
+  });
+
+  test('footerWads returns null for a buffer that is not a demo', async () => {
+    const { footerWads } = await loadDsda();
+    assert.equal(footerWads(Buffer.alloc(0)), null);
+    assert.equal(footerWads(Buffer.from([1, 2, 3])), null);
+  });
+});
+
+describe('mapPool', () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  test('mapPool keeps input order when items finish out of order', async () => {
+    const { mapPool } = await loadDsda();
+    const out = await mapPool([10, 6, 3, 0], 4, async (item, i) => {
+      await sleep(item);
+      return item + '@' + i;
+    });
+    assert.deepEqual(out, ['10@0', '6@1', '3@2', '0@3']);
+  });
+
+  test('mapPool never runs more than jobs at once', async () => {
+    const { mapPool } = await loadDsda();
+    let inFlight = 0, max = 0;
+    const items = Array.from({ length: 10 }, (_, i) => i);
+    const out = await mapPool(items, 3, async (item) => {
+      inFlight++;
+      max = Math.max(max, inFlight);
+      await sleep(2);
+      inFlight--;
+      return item * 2;
+    });
+    assert.equal(max, 3);
+    assert.deepEqual(out, items.map((i) => i * 2));
+  });
+
+  test('mapPool with more jobs than items runs each item once', async () => {
+    const { mapPool } = await loadDsda();
+    let inFlight = 0, max = 0, calls = 0;
+    const out = await mapPool(['a', 'b'], 8, async (item) => {
+      calls++;
+      inFlight++;
+      max = Math.max(max, inFlight);
+      await sleep(2);
+      inFlight--;
+      return item.toUpperCase();
+    });
+    assert.equal(max, 2);
+    assert.equal(calls, 2);
+    assert.deepEqual(out, ['A', 'B']);
+  });
+
+  test('mapPool fires the progress callback once per item', async () => {
+    const { mapPool } = await loadDsda();
+    const seen = [];
+    const out = await mapPool(
+      [5, 1, 4, 2, 3],
+      2,
+      async (item, i) => {
+        await sleep(item);
+        return `r${i}`;
+      },
+      (done, total, result) => seen.push({ done, total, result }),
+    );
+    assert.equal(seen.length, 5);
+    assert.deepEqual(seen.map((s) => s.done), [1, 2, 3, 4, 5]);
+    for (const s of seen) assert.equal(s.total, 5);
+    assert.deepEqual(seen.map((s) => s.result).sort(), [...out].sort());
+  });
+
+  test('mapPool on empty input resolves to an empty array', async () => {
+    const { mapPool } = await loadDsda();
+    let fnCalls = 0, doneCalls = 0;
+    const out = await mapPool([], 4, async () => { fnCalls++; }, () => { doneCalls++; });
+    assert.deepEqual(out, []);
+    assert.equal(fnCalls, 0);
+    assert.equal(doneCalls, 0);
+  });
+});

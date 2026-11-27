@@ -3,7 +3,7 @@
   "slug": "b01-test-harness",
   "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-26T22:02:15Z",
+  "updated": "2026-11-27T02:02:51Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -68,6 +68,13 @@
       "why": "30uv = Doom 2 D2ALL UV-Max movie; kditd episode runs. Need total time, per-map splits and a movie flag so they are not compared with single-map runs. Pairs with B-03",
       "size": "M",
       "suggestedPriority": "with B-03",
+      "status": "proposed"
+    },
+    {
+      "title": "Flag demos whose file-name category differs from the category playback reports",
+      "why": "Wrong names get recorded; playback (-analysis) reports the category actually met",
+      "size": "S",
+      "suggestedPriority": "with B-15",
       "status": "proposed"
     }
   ],
@@ -290,7 +297,7 @@
         "scripts/lib/demo.mjs",
         "test/unit/demo.test.mjs"
       ],
-      "status": "refactored",
+      "status": "done",
       "testPlan": "AC17/test-plan.md",
       "testFiles": [
         "test/unit/demo.test.mjs"
@@ -311,7 +318,8 @@
         "CHANGELOG.md"
       ],
       "greenEvidence": "npm test 130/130; test hash unchanged; real triage strg04: 870 demos, wad strg 870, map MAP04 870, category m 714 / speed 54 / os 54 / o 48 / ? 0",
-      "refactorEvidence": "one mapName(episode,map,iwad); comment arrows; npm test 130/130; hash unchanged"
+      "refactorEvidence": "one mapName(episode,map,iwad); comment arrows; npm test 130/130; hash unchanged",
+      "commit": "62ad723"
     },
     {
       "id": "AC5",
@@ -329,7 +337,24 @@
         "test/unit/dsda.test.mjs",
         "scripts/lib/dsda.mjs"
       ],
-      "status": "pending"
+      "status": "refactored",
+      "testPlan": "AC5/test-plan.md",
+      "testFiles": [
+        "test/unit/dsda.test.mjs",
+        "test/unit/sandbox.test.mjs",
+        "test/helpers/sandbox.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/dsda.test.mjs": "15370204c9dc1b3fbf46b88959988bc8c5779e59",
+        "test/unit/sandbox.test.mjs": "d3625bb945d227c31f0d6b2f3ab0863a02aa374a",
+        "test/helpers/sandbox.mjs": "d80c181593cc0162a7c9688769dbdd3423a96034"
+      },
+      "redEvidence": [
+        "before helper: 22 tests, 11 fail ERR_MODULE_NOT_FOUND sandbox.mjs (resolveWad x5, sandbox x6); footerWads/mapPool characterisation pass"
+      ],
+      "changedFiles": [],
+      "greenEvidence": "npm test 152/152 with helper; no production change needed (characterisation AC); no temp dirs left; data/ unchanged",
+      "refactorEvidence": "findEndMarker shared by parseDemo and footerWads, ticStride helper; npm test 152/152; hashes unchanged"
     },
     {
       "id": "AC6",
@@ -396,6 +421,25 @@
         "test/helpers/build-wad.mjs",
         "test/unit/wad/wad.test.mjs",
         "scripts/lib/wad/wad.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC18",
+      "title": "WAD identity via registry",
+      "given": "footers with an IWAD and PWADs in any order, incl. cosmetic PWADs, renamed copies, multi-file sets",
+      "when": "identifyWad resolves against data/wads.json",
+      "then": "canonical id in the user own names (lor, strg, btsx_e1, sodfinal); set match, order independent; aliases for renamed files; cosmetic PWADs ignored (listed, or no gameplay lumps when inspectable); unknown set -> first gameplay PWAD base name + flag; uninspectable unlisted PWAD flagged; triage writes id + flag",
+      "tier": "unit",
+      "dependsOn": [
+        "AC8",
+        "AC17"
+      ],
+      "touches": [
+        "scripts/lib/wads-registry.mjs",
+        "scripts/lib/demo.mjs",
+        "scripts/demo.mjs",
+        "data/wads.json"
       ],
       "status": "pending"
     },
@@ -738,6 +782,30 @@
     {
       "at": "2026-11-26T22:02:15Z",
       "event": "AC17 refactored"
+    },
+    {
+      "at": "2026-11-26T22:02:15Z",
+      "event": "AC17 done",
+      "detail": "commit 62ad723; awaiting user decision on WAD registry (proposed AC18)"
+    },
+    {
+      "at": "2026-11-26T22:06:09Z",
+      "event": "AC18 added",
+      "detail": "WAD registry with aliases + cosmetic PWAD handling; user names (lor); placed after AC9 (needs WAD builder)"
+    },
+    {
+      "at": "2026-11-27T01:59:41Z",
+      "event": "AC5 test-planned",
+      "detail": "21 tests; sandbox helper + characterisation of resolveWad/footerWads/mapPool; no production change expected (fast mode)"
+    },
+    {
+      "at": "2026-11-27T02:01:45Z",
+      "event": "AC5 red->green",
+      "detail": "test infrastructure only; code step had nothing to change"
+    },
+    {
+      "at": "2026-11-27T02:02:51Z",
+      "event": "AC5 refactored"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",

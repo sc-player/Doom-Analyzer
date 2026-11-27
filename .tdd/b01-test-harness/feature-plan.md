@@ -287,3 +287,18 @@ Built in order; each depends only on earlier ones.
 - Tier: unit
 - Touches: `scripts/lib/demo.mjs`, `test/unit/demo.test.mjs`
 - Depends on: AC3, AC4
+
+### AC18 — WAD identity via registry (added 2026-11-26, user request after AC17)
+- **Given** demos whose footers list an IWAD and any number of PWADs, in any order, possibly including
+  cosmetic (non-gameplay) PWADs, renamed copies, or multi-file WAD sets
+- **When** the demo's WAD is identified (`identifyWad`) against the registry `data/wads.json`
+- **Then** the result is the canonical id from the registry, using the user's own names (demo folder names,
+  e.g. `lor` for the id1 set, `strg`, `btsx_e1`, `sodfinal`); matching is on the set of gameplay PWADs, order
+  independent; registry aliases cover renamed files (`sod.wad` → `sodfinal`, `MSCP.wad`/`mscp.wad` → MSCP id);
+  cosmetic PWADs never affect identity: those listed as cosmetic in the registry, and any PWAD found in the wads
+  folder that contains no gameplay lumps (no map markers/data, DEHACKED, *MAPINFO, DECORATE, DSDHACKED, etc.);
+  an unlisted set falls back to the first gameplay PWAD's base name and is flagged unknown; a PWAD that can't be
+  inspected and isn't listed is flagged, not guessed. Triage writes the canonical id and the flag.
+- Tier: unit (registry and WAD inspection on synthetic data; seeding the real registry is a data step)
+- Touches: `scripts/lib/wads-registry.mjs` (new), `scripts/lib/demo.mjs`, `scripts/demo.mjs`, `data/wads.json` (tracked)
+- Depends on: AC8 (synthetic WAD builder) for the lump inspection tests; AC17

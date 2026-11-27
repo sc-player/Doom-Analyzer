@@ -81,3 +81,7 @@ This feature is the tests. Unit tier runs on every change; integration tier on d
 - Anything else → nothing further.
 - (During AC3) Identity → the WAD and map come from the demo file (header + footer); only the
   category comes from the file name. Folder names are ignored. Added as AC17.
+- (After AC17) WAD identity → registry `data/wads.json` mapping gameplay-PWAD sets (order independent) to
+  canonical ids named as the user names them (demo folder names: `lor`, not `id1`); aliases for renamed files;
+  cosmetic PWADs (sounds/graphics/HUD, allowed by DSDA if they don't desync) are ignored for identity, either listed
+  in the registry or detected by having no gameplay lumps. Added as AC18.

@@ -96,6 +96,18 @@ export function parseFooter(buf, start) {
   return info;
 }
 
+// Bytes per game tic: one tic command per active player (at least one).
+const ticStride = h => h.ticSize * Math.max(1, h.players.filter(Boolean).length);
+
+// Offset of the end marker that follows the tic commands, or -1 if there is none (truncated demo).
+// h is the parseHeader(buf) result. The dsda-doom footer, if any, starts right after the marker.
+export function findEndMarker(buf, h) {
+  const stride = ticStride(h);
+  let p = h.headerSize;
+  while (p < buf.length && buf[p] !== DEMOMARKER) p += stride;
+  return p < buf.length ? p : -1;
+}
+
 // Full static parse: header, tic count (up to the end marker), footer.
 export function parseDemo(buf) {
   const r = {
@@ -110,16 +122,12 @@ export function parseDemo(buf) {
   r.players = h.players.filter(Boolean).length;
   if (h.nomonsters !== undefined) r.nomonsters = !!h.nomonsters;
 
-  const stride = h.ticSize * Math.max(1, r.players);
-  let p = h.headerSize;
-  while (p < buf.length && buf[p] !== DEMOMARKER) p += stride;
-  if (p >= buf.length) {
-    r.error = 'no end marker (truncated?)';
-    p = buf.length;
-  }
-  r.tics = Math.max(0, Math.floor((p - h.headerSize) / stride));
+  const end = findEndMarker(buf, h);
+  if (end < 0) r.error = 'no end marker (truncated?)';
+  const ticBytes = (end < 0 ? buf.length : end) - h.headerSize;
+  r.tics = Math.max(0, Math.floor(ticBytes / ticStride(h)));
   r.time = formatTics(r.tics);
-  if (p < buf.length) Object.assign(r, parseFooter(buf, p + 1));
+  if (end >= 0) Object.assign(r, parseFooter(buf, end + 1));
   if (r.cmdline) {
     // Identity from the footer: WAD = first -file PWAD, else the IWAD; Doom 1 IWADs name maps ExMy
     const { iwad, files } = parseCmdline(r.cmdline);
