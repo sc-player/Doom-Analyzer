@@ -1,0 +1,250 @@
+{
+  "feature": "Category data files",
+  "slug": "b15-category-data",
+  "backlogId": "B-15",
+  "status": "building",
+  "created": "2026-11-27T21:37:55.264Z",
+  "updated": "2026-11-27T22:52:48.628Z",
+  "settings": {
+    "commitPerAC": true,
+    "approveEachStep": false,
+    "testCommand": "npm test",
+    "singleFile": "node --test <file>",
+    "integrationCommand": "npm run test:integration",
+    "mode": "fast"
+  },
+  "evidence": {
+    "existing": "data/strg/strg04/strg04m/runs/ has 22 run folders (demo.lmp, run.json, trace.csv) built by output/analysis/trace-strg04m.mjs; no category.json/index.csv/attempts.csv/pb.json/progress.csv yet; .gitignore already tracks those names",
+    "layout": "docs/data-layout.html category level"
+  },
+  "acceptanceCriteria": [
+    {
+      "id": "AC1",
+      "title": "Demo -> category target",
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs"
+      ],
+      "redEvidence": "npm test: 391 pass, 1 fail (category.test.mjs ERR_MODULE_NOT_FOUND scripts/lib/category.mjs); stub check: 53/53 fail on missing functions",
+      "greenEvidence": "444/444, test hash unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes (new module)"
+    },
+    {
+      "id": "AC2",
+      "title": "Grouping a list by category",
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs"
+      ],
+      "redEvidence": "npm test: 391 pass, 1 fail (category.test.mjs ERR_MODULE_NOT_FOUND scripts/lib/category.mjs); stub check: 53/53 fail on missing functions",
+      "greenEvidence": "444/444, test hash unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes (new module)"
+    },
+    {
+      "id": "AC3",
+      "title": "Default category.json",
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs"
+      ],
+      "redEvidence": "npm test: 391 pass, 1 fail (category.test.mjs ERR_MODULE_NOT_FOUND scripts/lib/category.mjs); stub check: 53/53 fail on missing functions",
+      "greenEvidence": "444/444, test hash unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes (new module)"
+    },
+    {
+      "id": "AC4",
+      "title": "Picking a category's demo files (source + Success)",
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs"
+      ],
+      "redEvidence": "npm test: 391 pass, 1 fail (category.test.mjs ERR_MODULE_NOT_FOUND scripts/lib/category.mjs); stub check: 53/53 fail on missing functions",
+      "greenEvidence": "444/444, test hash unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes (new module)"
+    },
+    {
+      "id": "AC5",
+      "title": "index.csv row from a demo buffer",
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs"
+      ],
+      "redEvidence": "npm test: 391 pass, 1 fail (category.test.mjs ERR_MODULE_NOT_FOUND scripts/lib/category.mjs); stub check: 53/53 fail on missing functions",
+      "greenEvidence": "444/444, test hash unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes (new module)"
+    },
+    {
+      "id": "AC6",
+      "title": "New demos and index merge by SHA1",
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs"
+      ],
+      "redEvidence": "npm test: 391 pass, 1 fail (category.test.mjs ERR_MODULE_NOT_FOUND scripts/lib/category.mjs); stub check: 53/53 fail on missing functions",
+      "greenEvidence": "444/444, test hash unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes (new module)"
+    },
+    {
+      "id": "AC7",
+      "title": "Still-recording detection",
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs"
+      ],
+      "redEvidence": "npm test: 391 pass, 1 fail (category.test.mjs ERR_MODULE_NOT_FOUND scripts/lib/category.mjs); stub check: 53/53 fail on missing functions",
+      "greenEvidence": "444/444, test hash unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes (new module)"
+    },
+    {
+      "id": "AC8",
+      "title": "Attempt summary from a trace",
+      "status": "pending"
+    },
+    {
+      "id": "AC9",
+      "title": "Run folder name and run.json (user tags kept)",
+      "status": "pending"
+    },
+    {
+      "id": "AC10",
+      "title": "PB pick (only runs that met the category)",
+      "status": "pending"
+    },
+    {
+      "id": "AC11",
+      "title": "Progress rows per local day",
+      "status": "pending"
+    },
+    {
+      "id": "AC12",
+      "title": "One-line report per demo",
+      "status": "pending"
+    },
+    {
+      "id": "AC13",
+      "title": "Routine: one finished demo into a new category",
+      "status": "pending"
+    },
+    {
+      "id": "AC14",
+      "title": "Routine: unfinished attempts",
+      "status": "pending"
+    },
+    {
+      "id": "AC15",
+      "title": "Routine: mixed-category list, parallel",
+      "status": "pending"
+    },
+    {
+      "id": "AC16",
+      "title": "Routine: incremental",
+      "status": "pending"
+    },
+    {
+      "id": "AC17",
+      "title": "Routine: demos still being recorded",
+      "status": "pending"
+    },
+    {
+      "id": "AC18",
+      "title": "Routine: unreadable demos, unknown WADs and replay failures",
+      "status": "pending"
+    },
+    {
+      "id": "AC19",
+      "title": "Routine: existing run folders and the user's files are safe",
+      "status": "pending"
+    },
+    {
+      "id": "AC20",
+      "title": "CLI add <demo...>",
+      "status": "pending"
+    },
+    {
+      "id": "AC21",
+      "title": "CLI update <category>",
+      "status": "pending"
+    },
+    {
+      "id": "AC22",
+      "title": "Real strg04m subset: add one demo, then update",
+      "status": "pending"
+    },
+    {
+      "id": "AC23",
+      "title": "Task: one-off full update of the real strg04m",
+      "status": "pending"
+    }
+  ],
+  "followUps": [
+    {
+      "title": "Type-modifier categories (x TAS, c coop, tu, cspwn, sn, reality)",
+      "why": "B-15 accepts only the 12 base DSDA codes; demos named e.g. strg04mx are rejected",
+      "size": "S",
+      "suggestedPriority": "low",
+      "status": "proposed"
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-11-27T21:37:55.264Z",
+      "event": "Setup from backlog B-15 (user pivot to strg04m analysis)"
+    },
+    {
+      "at": "2026-11-27T21:39:26.199Z",
+      "event": "Interview batch 1: commit per AC fast mode; one incremental update command (SHA1-keyed index.csv); trace each attempt >= 10 s; progress.csv per session (day)"
+    },
+    {
+      "at": "2026-11-27T21:42:48.705Z",
+      "event": "Interview confirmed (reusable per category; strg04m as the real check)"
+    },
+    {
+      "at": "2026-11-27T22:21:53.571Z",
+      "event": "Feature plan reworked for the list-of-demos shape (23 ACs), awaiting approval"
+    },
+    {
+      "at": "2026-11-27T22:44:34.421Z",
+      "event": "Feature plan approved (23 ACs); batches AC1-7, 8-12, 13-19, 20-21, 22, 23"
+    },
+    {
+      "at": "2026-11-27T22:49:06.206Z",
+      "event": "AC1-AC7 test planned (53 tests)"
+    },
+    {
+      "at": "2026-11-27T22:51:18.047Z",
+      "event": "AC1-AC7 RED verified"
+    },
+    {
+      "at": "2026-11-27T22:52:48.628Z",
+      "event": "AC1-AC7 done"
+    }
+  ]
+}

@@ -16,6 +16,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   B-05 rewritten to match what B-01 delivered. Follow-ups added as B-32 to B-40; movie runs folded into B-03.
 
 ### Added
+- Category data, part 1 (B-15 AC1-AC7): pure `scripts/lib/category.mjs`: a demo's category from the file itself
+  (`demoTarget`), grouping a demo list by category, default `category.json`, a category's demos (source + Success),
+  SHA1-keyed `index.csv` rows and merge, still-recording detection.
 - WAD complevel (B-02 AC3-AC6): `data/wads.json` gives every WAD its complevel (2 strg/scythe/..., 3 doom, 4 plutonia,
   9 for the Boom-format WADs, 11 eviternity/valiant); `parseDemo` reports a demo's recorded complevel (Boom/MBF header
   level, else footer `-complevel`); triage's wadFlag notes `complevel N (<id>: M)` on a mismatch and the summary counts
