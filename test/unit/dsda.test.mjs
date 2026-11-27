@@ -1,11 +1,13 @@
 import { describe, test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join, normalize, relative, isAbsolute } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
+import { join, normalize, relative, isAbsolute, basename } from 'node:path';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 // Imported inside each test so a missing export fails each test on its own.
-// This file never launches dsda-doom: it only calls the pure argument builder.
+// This file never launches the real dsda-doom. The playDemo tests launch only the fake
+// (test/helpers/fake-dsda.mjs) inside a sandbox whose dsdaExe points at it.
 const loadDsda = () => import('../../scripts/lib/dsda.mjs');
 
 const inside = (dir, p) => {
@@ -233,5 +235,158 @@ describe('mapPool', () => {
     assert.deepEqual(out, []);
     assert.equal(fnCalls, 0);
     assert.equal(doneCalls, 0);
+  });
+});
+
+// AC6: exeCommand and playDemo against the fake dsda-doom.
+describe('exeCommand', () => {
+  test('exeCommand runs .mjs and .js scripts with the current node', async () => {
+    const { exeCommand } = await loadDsda();
+    assert.deepEqual(exeCommand('/x/fake.mjs', ['-a', 'b']), { command: process.execPath, args: ['/x/fake.mjs', '-a', 'b'] });
+    assert.deepEqual(exeCommand('/x/f.JS', []), { command: process.execPath, args: ['/x/f.JS'] });
+  });
+
+  test('exeCommand runs other executables directly', async () => {
+    const { exeCommand } = await loadDsda();
+    assert.deepEqual(exeCommand('C:/g/dsda-doom.exe', ['-iwad', 'd.wad']), { command: 'C:/g/dsda-doom.exe', args: ['-iwad', 'd.wad'] });
+  });
+});
+
+describe('playDemo with fake dsda-doom', () => {
+  const FAKE = fileURLToPath(new URL('../helpers/fake-dsda.mjs', import.meta.url));
+  const fixture = (name) => readFileSync(new URL(`../fixtures/${name}`, import.meta.url), 'latin1');
+  const LEVELSTAT = fixture('levelstat-189.txt');
+  const ANALYSIS = fixture('analysis-189.txt');
+
+  const useScenario = (t, sb, scenario = {}) => {
+    const argsFile = join(sb.root, 'fake-dsda', 'args.json');
+    const scenarioPath = sb.write('fake-dsda/scenario.json', JSON.stringify({ argsFile, ...scenario }));
+    const had = Object.prototype.hasOwnProperty.call(process.env, 'DRA_FAKE_DSDA_SCENARIO');
+    const prev = process.env.DRA_FAKE_DSDA_SCENARIO;
+    process.env.DRA_FAKE_DSDA_SCENARIO = scenarioPath;
+    t.after(() => {
+      if (had) process.env.DRA_FAKE_DSDA_SCENARIO = prev;
+      else delete process.env.DRA_FAKE_DSDA_SCENARIO;
+    });
+    return argsFile;
+  };
+  const readArgs = (argsFile) => JSON.parse(readFileSync(argsFile, 'utf8'));
+
+  const stubSandbox = async (t, extra = {}) => {
+    const { withSandbox } = await loadSandbox();
+    const { buildDemo } = await loadBuildDemo();
+    return withSandbox(t, {
+      dsdaExe: FAKE,
+      wads: { 'DOOM2.WAD': '', 'Map.wad': '' },
+      demos: { 'run.lmp': buildDemo({ tics: 5, footer: { cmdline: '-iwad "doom2.wad" -file "map.wad"' } }) },
+      ...extra,
+    });
+  };
+
+  test('playDemo reports a finished run from levelstat and analysis', async (t) => {
+    const { playDemo } = await loadDsda();
+    const sb = await stubSandbox(t);
+    useScenario(t, sb, { files: { 'levelstat.txt': LEVELSTAT, 'analysis.txt': ANALYSIS } });
+    const r = await playDemo(join(sb.paths.demos, 'run.lmp'));
+    assert.equal(r.finished, true, `finished (message: ${r.message})`);
+    assert.equal(r.file, 'run.lmp');
+    assert.equal(r.map, 'MAP04');
+    assert.equal(r.time, '6:10.17');
+    assert.equal(r.timeTics, 12956);
+    assert.equal(r.kills, '224/224');
+    assert.equal(r.items, '43/114');
+    assert.equal(r.secrets, '3/3');
+    assert.equal(r.category, 'UV Max');
+    assert.equal(r.message, '');
+  });
+
+  test('playDemo passes the footer WADs and replay flags to dsda-doom', async (t) => {
+    const { playDemo } = await loadDsda();
+    const sb = await stubSandbox(t);
+    const argsFile = useScenario(t, sb, { files: { 'levelstat.txt': LEVELSTAT, 'analysis.txt': ANALYSIS } });
+    const demo = join(sb.paths.demos, 'run.lmp');
+    await playDemo(demo);
+    const { args, cwd } = readArgs(argsFile);
+    assert.equal(valueAfter(args, '-iwad'), join(sb.paths.wads, 'DOOM2.WAD'));
+    assert.equal(valueAfter(args, '-file'), join(sb.paths.wads, 'Map.wad'));
+    assert.equal(valueAfter(args, '-fastdemo'), demo);
+    for (const f of ['-nodraw', '-nosound', '-nomusic', '-levelstat', '-analysis']) {
+      assert.ok(args.includes(f), `${f} missing: ${JSON.stringify(args)}`);
+    }
+    assert.equal(args.includes('-trace'), false, '-trace only with traceTo');
+    for (const flag of ['-config', '-data', '-save']) {
+      const v = valueAfter(args, flag);
+      assert.ok(v && inside(cwd, v), `${flag} must be inside the work dir ${cwd}: ${v}`);
+    }
+  });
+
+  test('playDemo removes its work dir afterwards', async (t) => {
+    const { playDemo } = await loadDsda();
+    const sb = await stubSandbox(t);
+    const argsFile = useScenario(t, sb, { files: { 'levelstat.txt': LEVELSTAT, 'analysis.txt': ANALYSIS } });
+    await playDemo(join(sb.paths.demos, 'run.lmp'));
+    const { cwd } = readArgs(argsFile);
+    assert.ok(basename(cwd).startsWith('dra-play-'), `work dir name: ${cwd}`);
+    assert.equal(existsSync(cwd), false, `work dir still exists: ${cwd}`);
+  });
+
+  test('playDemo copies the trace to traceTo', async (t) => {
+    const { playDemo } = await loadDsda();
+    const sb = await stubSandbox(t);
+    const argsFile = useScenario(t, sb, { files: { 'levelstat.txt': LEVELSTAT, 'trace.csv': 'tic,x\n1,2\n' } });
+    const traceTo = join(sb.root, 'out.csv');
+    const r = await playDemo(join(sb.paths.demos, 'run.lmp'), { traceTo });
+    assert.equal(r.trace, traceTo, `trace (message: ${r.message})`);
+    assert.equal(readFileSync(traceTo, 'utf8'), 'tic,x\n1,2\n');
+    assert.equal(r.finished, true);
+    assert.equal(r.message, '');
+    assert.equal(valueAfter(readArgs(argsFile).args, '-trace'), 'trace.csv');
+  });
+
+  test('playDemo reports a missing trace', async (t) => {
+    const { playDemo } = await loadDsda();
+    const sb = await stubSandbox(t);
+    const argsFile = useScenario(t, sb, { files: { 'levelstat.txt': LEVELSTAT } });
+    const traceTo = join(sb.root, 'out.csv');
+    const r = await playDemo(join(sb.paths.demos, 'run.lmp'), { traceTo });
+    assert.equal(existsSync(argsFile), true, `the fake dsda-doom never ran (message: ${r.message})`);
+    assert.equal(r.finished, true);
+    assert.match(r.message, /no trace written/);
+    assert.equal('trace' in r, false);
+    assert.equal(existsSync(traceTo), false);
+  });
+
+  test('playDemo reports a non-zero exit with stderr', async (t) => {
+    const { playDemo } = await loadDsda();
+    const sb = await stubSandbox(t);
+    useScenario(t, sb, { exitCode: 3, stderr: 'boom: bad wad\n' });
+    const r = await playDemo(join(sb.paths.demos, 'run.lmp'));
+    assert.equal(r.finished, false);
+    assert.equal(r.message, 'exit 3: boom: bad wad');
+  });
+
+  test('playDemo reports a demo without footer CMDLINE', async (t) => {
+    const { playDemo } = await loadDsda();
+    const { buildDemo } = await loadBuildDemo();
+    const sb = await stubSandbox(t, { demos: { 'bare.lmp': buildDemo({ tics: 5 }) } });
+    const argsFile = useScenario(t, sb, {});
+    const r = await playDemo(join(sb.paths.demos, 'bare.lmp'));
+    assert.equal(r.finished, false);
+    assert.match(r.message, /no footer CMDLINE/);
+    assert.equal(existsSync(argsFile), false, 'dsda-doom must not be launched');
+  });
+
+  test('playDemo kills a hanging dsda-doom and reports a timeout', async (t) => {
+    const { playDemo } = await loadDsda();
+    const sb = await stubSandbox(t);
+    const argsFile = useScenario(t, sb, { hang: true });
+    const t0 = Date.now();
+    const r = await playDemo(join(sb.paths.demos, 'run.lmp'), { exe: FAKE, timeoutMs: 300 });
+    const elapsed = Date.now() - t0;
+    assert.equal(r.finished, false);
+    assert.match(r.message, /timeout/);
+    assert.ok(elapsed < 5000, `took ${elapsed} ms`);
+    assert.equal(existsSync(argsFile), true, 'the fake dsda-doom never ran');
+    assert.equal(existsSync(readArgs(argsFile).cwd), false, 'work dir still exists');
   });
 });

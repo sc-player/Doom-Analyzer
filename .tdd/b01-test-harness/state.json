@@ -3,7 +3,7 @@
   "slug": "b01-test-harness",
   "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-27T02:02:51Z",
+  "updated": "2026-11-27T02:10:11Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -75,6 +75,13 @@
       "why": "Wrong names get recorded; playback (-analysis) reports the category actually met",
       "size": "S",
       "suggestedPriority": "with B-15",
+      "status": "proposed"
+    },
+    {
+      "title": "Tighten exeCommand test: names ending in mjs/js without a dot",
+      "why": "A regex without the escaped dot still passed E1 during B-01 AC6",
+      "size": "S",
+      "suggestedPriority": "low",
       "status": "proposed"
     }
   ],
@@ -337,7 +344,7 @@
         "test/unit/dsda.test.mjs",
         "scripts/lib/dsda.mjs"
       ],
-      "status": "refactored",
+      "status": "done",
       "testPlan": "AC5/test-plan.md",
       "testFiles": [
         "test/unit/dsda.test.mjs",
@@ -354,7 +361,8 @@
       ],
       "changedFiles": [],
       "greenEvidence": "npm test 152/152 with helper; no production change needed (characterisation AC); no temp dirs left; data/ unchanged",
-      "refactorEvidence": "findEndMarker shared by parseDemo and footerWads, ticStride helper; npm test 152/152; hashes unchanged"
+      "refactorEvidence": "findEndMarker shared by parseDemo and footerWads, ticStride helper; npm test 152/152; hashes unchanged",
+      "commit": "e44d4db"
     },
     {
       "id": "AC6",
@@ -372,7 +380,29 @@
         "test/unit/dsda.test.mjs",
         "scripts/lib/dsda.mjs"
       ],
-      "status": "pending"
+      "status": "refactored",
+      "testPlan": "AC6/test-plan.md",
+      "testFiles": [
+        "test/unit/dsda.test.mjs",
+        "test/helpers/fake-dsda.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/dsda.test.mjs": "fbd80eba66500ed72532a49f2d38078fb93a05c3",
+        "test/helpers/fake-dsda.mjs": "1885c900e928144e95b41cb5a0ecbcd82f34088d"
+      },
+      "redEvidence": [
+        "E1/E2 exeCommand not a function",
+        "P1-P6,P8 spawn EFTYPE (.mjs cannot be spawned directly; spawn throws synchronously inside run())",
+        "P7 passes (already correct)",
+        "suite 162: 153 pass, 9 fail"
+      ],
+      "codePlan": "AC6/code-plan.md",
+      "changedFiles": [
+        "scripts/lib/dsda.mjs",
+        "CHANGELOG.md"
+      ],
+      "greenEvidence": "npm test 162/162; hashes unchanged; no temp dirs left",
+      "refactorEvidence": "no changes needed; 162/162"
     },
     {
       "id": "AC7",
@@ -806,6 +836,35 @@
     {
       "at": "2026-11-27T02:02:51Z",
       "event": "AC5 refactored"
+    },
+    {
+      "at": "2026-11-27T02:02:51Z",
+      "event": "AC5 done",
+      "detail": "commit e44d4db"
+    },
+    {
+      "at": "2026-11-27T02:05:17Z",
+      "event": "AC6 test-planned",
+      "detail": "10 tests; exeCommand + fake-dsda stub"
+    },
+    {
+      "at": "2026-11-27T02:07:44Z",
+      "event": "AC6 red",
+      "detail": "verified"
+    },
+    {
+      "at": "2026-11-27T02:08:35Z",
+      "event": "AC6 code-planned"
+    },
+    {
+      "at": "2026-11-27T02:09:46Z",
+      "event": "AC6 green",
+      "detail": "verified"
+    },
+    {
+      "at": "2026-11-27T02:10:11Z",
+      "event": "AC6 refactored",
+      "detail": "no changes"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",

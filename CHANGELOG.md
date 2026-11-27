@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- `exeCommand(exe, args)` in `scripts/lib/dsda.mjs` (a `.mjs`/`.js` exe setting runs under the
+  current node); fake dsda-doom test stub `test/helpers/fake-dsda.mjs` driven by
+  `DRA_FAKE_DSDA_SCENARIO`; `playDemo` tests against it (B-01 AC6).
 - Demo identity from file contents (B-01 AC17): `parseDemo` now returns `wad` (first `-file` PWAD,
   else the IWAD, base name in lower case; `null` without a footer command line) and names Doom 1
   maps `ExMy` when the footer IWAD is `doom`/`doom1`/`doomu`. New `demoCategory(fileName)` reads
@@ -17,6 +20,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   real exe; tests for `resolveWad`, `footerWads`, `mapPool` (B-01 AC5).
 
 ### Fixed
+- `run()` in `scripts/lib/dsda.mjs`: a synchronous `spawn` throw (Windows EFTYPE/ENOENT) escaped
+  the Promise executor's error handling; it is now reported as `exit -1: <error>` like an async
+  spawn error (B-01 AC6).
 - Levelstat and CSV parsing (B-01 AC4, found by `test/unit/demo.test.mjs`): `scripts/lib/demo.mjs`.
   (1) `parseLevelstat` returned null for a negative kill count (`K: -1/224`, possible when
   resurrections are discounted). (2) `parseLevelstat` and `parseCsv` misread text starting with a

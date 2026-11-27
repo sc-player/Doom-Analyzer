@@ -37,9 +37,25 @@ export function footerWads(demoBuf) {
   return f.cmdline ? parseCmdline(f.cmdline) : null;
 }
 
+// How to launch an exe setting: a .mjs/.js script runs under the current node (used by the
+// test stub); anything else is spawned directly. No shell, no command-string parsing.
+export function exeCommand(exe, args) {
+  return /\.(mjs|js)$/i.test(exe)
+    ? { command: process.execPath, args: [exe, ...args] }
+    : { command: exe, args };
+}
+
 function run(exe, args, cwd, timeoutMs) {
   return new Promise((resolvePromise) => {
-    const child = spawn(exe, args, { cwd, windowsHide: true });
+    const cmd = exeCommand(exe, args);
+    let child;
+    try {
+      child = spawn(cmd.command, cmd.args, { cwd, windowsHide: true });
+    } catch (err) {
+      // spawn can throw synchronously (e.g. EFTYPE/ENOENT on Windows); report it like 'error'.
+      resolvePromise({ code: -1, stdout: '', stderr: String(err) });
+      return;
+    }
     let stdout = '', stderr = '';
     child.stdout.on('data', d => { stdout += d; });
     child.stderr.on('data', d => { stderr += d; });
