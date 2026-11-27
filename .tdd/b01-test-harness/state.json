@@ -1,9 +1,9 @@
 {
   "feature": "Test harness and unit tests",
   "slug": "b01-test-harness",
-  "status": "building",
+  "status": "done",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-27T18:47:13.213Z",
+  "updated": "2026-11-27T18:47:56.937Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -54,7 +54,7 @@
       "why": "User decided category comes from the file name and wad/map from the demo file; B-10 currently says category.json instead of the file name",
       "size": "S",
       "suggestedPriority": "at B-01 close",
-      "status": "accepted"
+      "status": "done"
     },
     {
       "title": "Small CSV/parse edge cases",
@@ -1223,6 +1223,10 @@
     {
       "at": "2026-11-27T18:47:13.213Z",
       "event": "AC16 done; all ACs done"
+    },
+    {
+      "at": "2026-11-27T18:47:56.937Z",
+      "event": "Feature done: test:all 367/367; backlog B-01 removed, B-10/B-05 rewritten (artifact v8)"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",
