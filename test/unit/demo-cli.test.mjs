@@ -1,0 +1,253 @@
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { join, normalize, relative, isAbsolute } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { withSandbox } from '../helpers/sandbox.mjs';
+import { buildDemo } from '../helpers/build-demo.mjs';
+import { parseCsv } from '../../scripts/lib/demo.mjs';
+
+// scripts/demo.mjs run as a child process against a sandbox. The real dsda-doom is never
+// launched: the sandbox defaults both exes to a missing file, and only DRA_DSDA_EXE /
+// DRA_TRACE_EXE = FAKE (test/helpers/fake-dsda.mjs) are set per test.
+const DEMO_CLI = fileURLToPath(new URL('../../scripts/demo.mjs', import.meta.url));
+const FAKE = fileURLToPath(new URL('../helpers/fake-dsda.mjs', import.meta.url));
+const LEVELSTAT = readFileSync(new URL('../fixtures/levelstat-189.txt', import.meta.url), 'latin1');
+const ANALYSIS = readFileSync(new URL('../fixtures/analysis-189.txt', import.meta.url), 'latin1');
+
+const TRIAGE_HEADER = 'file,number,bytes,recorded,format,version,skill,map,category,wad,players,tics,time,port,cmdline,features,error';
+const STD_CMDLINE = '-iwad "DOOM2.WAD" -file "map.wad"';
+const FINISHED = { files: { 'levelstat.txt': LEVELSTAT, 'analysis.txt': ANALYSIS } };
+
+const inside = (dir, p) => {
+  const rel = relative(normalize(dir), normalize(p));
+  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+};
+const valueAfter = (args, flag) => {
+  const i = args.indexOf(flag);
+  return i === -1 ? undefined : args[i + 1];
+};
+const lines = (s) => s.split(/\r?\n/);
+
+// Writes the stub scenario for this test; does not touch process.env.
+function scenario(sb, obj) {
+  const dir = join(sb.root, 'fake-dsda');
+  mkdirSync(dir, { recursive: true });
+  const scenarioPath = join(dir, 'scenario.json');
+  const argsFile = join(dir, 'args.json');
+  writeFileSync(scenarioPath, JSON.stringify({ argsFile, ...obj }));
+  return { scenarioPath, argsFile };
+}
+
+function cli(sb, args, extraEnv = {}) {
+  const r = spawnSync(process.execPath, [DEMO_CLI, ...args], {
+    cwd: sb.root,
+    env: { ...process.env, ...sb.env, ...extraEnv },
+    encoding: 'utf8',
+    timeout: 20000,
+  });
+  return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+const demo = (cmdline, tics) => buildDemo({ map: 4, tics, footer: { cmdline } });
+
+const sbWith = (t, spec = {}) => withSandbox(t, {
+  ...spec,
+  wads: spec.wads ?? { 'DOOM2.WAD': '', 'Map.wad': '' },
+});
+
+const readArgs = (argsFile) => JSON.parse(readFileSync(argsFile, 'utf8')).args;
+
+describe('scripts/demo.mjs triage', () => {
+  test('triage prints the demo and error count and writes the triage CSV', (t) => {
+    const strg = demo('-iwad "DOOM2.WAD" -file "STRG.wad"', 30);
+    const sb = withSandbox(t, {
+      demos: {
+        'strg04m-00189.lmp': strg,
+        'strg04-00257.lmp': demo('-iwad "DOOM2.WAD" -file "STRG.wad"', 20),
+        'kditd-01367.lmp': Buffer.from([99, 0, 0, 0]),
+      },
+    });
+    const csv = join(sb.root, 'out', 'triage.csv');
+    const r = cli(sb, ['triage', sb.paths.demos, '--csv', csv]);
+    assert.equal(r.code, 0, r.stderr);
+    assert.ok(lines(r.stdout).includes('3 demos, 1 errors'), r.stdout);
+
+    const text = readFileSync(csv, 'utf8');
+    assert.equal(lines(text)[0], TRIAGE_HEADER);
+    const rows = parseCsv(text);
+    assert.deepEqual(rows.map((x) => x.file), ['kditd-01367.lmp', 'strg04-00257.lmp', 'strg04m-00189.lmp']);
+    const [kditd, strg04, strg04m] = rows;
+    assert.equal(strg04m.number, '189');
+    assert.equal(strg04m.map, 'MAP04');
+    assert.equal(strg04m.category, 'm');
+    assert.equal(strg04m.wad, 'strg');
+    assert.equal(strg04m.tics, '30');
+    assert.equal(strg04m.skill, 'UV');
+    assert.equal(strg04m.bytes, String(strg.length));
+    assert.match(strg04m.recorded, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/);
+    assert.equal(strg04.category, '');
+    assert.equal(kditd.category, '?');
+    assert.equal(kditd.number, '1367');
+    assert.equal(kditd.error, 'unsupported demo version 99');
+  });
+
+  test('triage applies --filter to folder entries', (t) => {
+    const d = demo(STD_CMDLINE, 5);
+    const sb = withSandbox(t, {
+      demos: { 'strg04m-00001.lmp': d, 'STRG04M-00002.LMP': d, 'other-00003.lmp': d, 'notes.txt': 'hi' },
+    });
+    const csv = join(sb.root, 'out.csv');
+    const r = cli(sb, ['triage', sb.paths.demos, '--filter', 'strg04m-*.lmp', '--csv', csv]);
+    assert.equal(r.code, 0, r.stderr);
+    assert.ok(lines(r.stdout).includes('2 demos, 0 errors'), r.stdout);
+    assert.deepEqual(parseCsv(readFileSync(csv, 'utf8')).map((x) => x.file), ['STRG04M-00002.LMP', 'strg04m-00001.lmp']);
+  });
+
+  test('regression: triage with no matching demos still writes the CSV, replacing an old one', (t) => {
+    const sb = withSandbox(t, { demos: { 'a-00001.lmp': demo(STD_CMDLINE, 5) } });
+    const csv = sb.write('out/triage.csv', 'stale\n');
+    const r = cli(sb, ['triage', sb.paths.demos, '--filter', 'zzz*.lmp', '--csv', csv]);
+    assert.equal(r.code, 0, r.stderr);
+    assert.ok(lines(r.stdout).includes('0 demos, 0 errors'), r.stdout);
+    assert.equal(readFileSync(csv, 'utf8'), TRIAGE_HEADER + '\n');
+  });
+});
+
+describe('scripts/demo.mjs playback', () => {
+  test('playback --min-tics skips demos shorter than the limit and keeps those at it', (t) => {
+    const sb = sbWith(t, {
+      dsdaExe: FAKE,
+      demos: {
+        'r-00099.lmp': demo(STD_CMDLINE, 99),
+        'r-00100.lmp': demo(STD_CMDLINE, 100),
+        'r-00101.lmp': demo(STD_CMDLINE, 101),
+      },
+    });
+    const { scenarioPath } = scenario(sb, FINISHED);
+    const csv = join(sb.root, 'out', 'playback.csv');
+    const r = cli(sb, ['playback', sb.paths.demos, '--min-tics', '100', '--jobs', '1', '--csv', csv],
+      { DRA_FAKE_DSDA_SCENARIO: scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    assert.ok(r.stdout.startsWith('2 demos in'), r.stdout);
+    assert.ok(r.stdout.includes('2 finished, 0 errors'), r.stdout);
+    assert.deepEqual(parseCsv(readFileSync(csv, 'utf8')).map((x) => x.file), ['r-00100.lmp', 'r-00101.lmp']);
+    assert.ok(lines(r.stdout).some((l) => l.includes('r-00100.lmp') && l.includes('6:10.17')
+      && l.includes('K 224/224') && l.includes('UV Max')), r.stdout);
+  });
+
+  test('playback finds WADs in data/<wad>/wads before the configured wads dir', (t) => {
+    const sb = sbWith(t, {
+      dsdaExe: FAKE,
+      data: { 'strg/wads/STRG.wad': '' },
+      wads: { 'DOOM2.WAD': '', 'STRG.wad': '' },
+      demos: { 's-00001.lmp': demo('-iwad "DOOM2.WAD" -file "STRG.wad"', 10) },
+    });
+    const { scenarioPath, argsFile } = scenario(sb, FINISHED);
+    const r = cli(sb, ['playback', join(sb.paths.demos, 's-00001.lmp')], { DRA_FAKE_DSDA_SCENARIO: scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    assert.ok(r.stdout.includes('1 finished'), r.stdout);
+    const args = readArgs(argsFile);
+    const file = valueAfter(args, '-file');
+    const iwad = valueAfter(args, '-iwad');
+    assert.ok(inside(sb.paths.data, file), `-file ${file} not inside ${sb.paths.data}`);
+    assert.equal(normalize(file).toLowerCase(), normalize(join(sb.paths.data, 'strg', 'wads', 'STRG.wad')).toLowerCase());
+    assert.ok(inside(sb.paths.wads, iwad), `-iwad ${iwad} not inside ${sb.paths.wads}`);
+  });
+
+  test('playback reports finished runs and errors per demo', (t) => {
+    const sb = sbWith(t, {
+      dsdaExe: FAKE,
+      demos: {
+        'good-00001.lmp': demo(STD_CMDLINE, 10),
+        'bad-00002.lmp': demo('-iwad "DOOM2.WAD" -file "missing.wad"', 10),
+      },
+    });
+    const { scenarioPath } = scenario(sb, FINISHED);
+    const r = cli(sb, ['playback', sb.paths.demos, '--jobs', '1'], { DRA_FAKE_DSDA_SCENARIO: scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    assert.ok(r.stdout.includes('2 demos'), r.stdout);
+    assert.ok(r.stdout.includes('1 finished, 1 errors'), r.stdout);
+    assert.ok(lines(r.stdout).some((l) => l.includes('good-00001.lmp') && l.includes('6:10.17')), r.stdout);
+    assert.ok(lines(r.stdout).some((l) => l.startsWith('  ! bad-00002.lmp: WAD not found: missing.wad')), r.stdout);
+  });
+
+  test('regression: playback rejects a non-numeric --min-tics instead of skipping every demo', (t) => {
+    const sb = sbWith(t, { dsdaExe: FAKE, demos: { 'p-00001.lmp': demo(STD_CMDLINE, 10) } });
+    const { scenarioPath, argsFile } = scenario(sb, FINISHED);
+    const r = cli(sb, ['playback', sb.paths.demos, '--min-tics', 'abc'], { DRA_FAKE_DSDA_SCENARIO: scenarioPath });
+    assert.equal(r.code, 1, `stdout: ${r.stdout}\nstderr: ${r.stderr}`);
+    assert.match(r.stderr, /--min-tics/);
+    assert.match(r.stderr, /abc/);
+    assert.equal(existsSync(argsFile), false, 'a replay was started');
+  });
+
+  for (const bad of ['abc', '0']) {
+    test(`regression: playback rejects a non-numeric --jobs instead of replaying nothing (--jobs ${bad})`, (t) => {
+      const sb = sbWith(t, { dsdaExe: FAKE, demos: { 'p-00001.lmp': demo(STD_CMDLINE, 10) } });
+      const { scenarioPath, argsFile } = scenario(sb, FINISHED);
+      const r = cli(sb, ['playback', sb.paths.demos, '--jobs', bad], { DRA_FAKE_DSDA_SCENARIO: scenarioPath });
+      assert.equal(r.code, 1, `stdout: ${r.stdout}\nstderr: ${r.stderr}`);
+      assert.match(r.stderr, /--jobs/);
+      assert.ok(r.stderr.includes(bad), r.stderr);
+      assert.equal(existsSync(argsFile), false, 'a replay was started');
+    });
+  }
+});
+
+describe('scripts/demo.mjs trace', () => {
+  test('trace writes the trace CSV via the configured trace exe', (t) => {
+    const sb = sbWith(t, { traceExe: FAKE, demos: { 't-00001.lmp': demo(STD_CMDLINE, 10) } });
+    const { scenarioPath, argsFile } = scenario(sb, { files: { ...FINISHED.files, 'trace.csv': 'tic,x\n0,1\n' } });
+    const out = join(sb.root, 'out', 'sub', 't.csv');
+    const r = cli(sb, ['trace', join(sb.paths.demos, 't-00001.lmp'), '--out', out], { DRA_FAKE_DSDA_SCENARIO: scenarioPath });
+    assert.equal(r.code, 0, `stdout: ${r.stdout}\nstderr: ${r.stderr}`);
+    assert.equal(readFileSync(out, 'utf8'), 'tic,x\n0,1\n');
+    assert.ok(r.stdout.includes('finished 6:10.17'), r.stdout);
+    assert.ok(r.stdout.includes(`trace → ${out}`), r.stdout);
+    assert.equal(valueAfter(readArgs(argsFile), '-trace'), 'trace.csv');
+  });
+
+  test('trace fails with a clear message when the trace exe is missing', (t) => {
+    const sb = withSandbox(t, { demos: { 't-00001.lmp': demo(STD_CMDLINE, 10) } });
+    const out = join(sb.root, 't.csv');
+    const r = cli(sb, ['trace', join(sb.paths.demos, 't-00001.lmp'), '--out', out]);
+    assert.equal(r.code, 1);
+    assert.ok(r.stderr.includes(`trace build not found: ${sb.env.DRA_TRACE_EXE}`), r.stderr);
+    assert.equal(existsSync(out), false);
+  });
+
+  test('trace exits non-zero when the exe writes no trace', (t) => {
+    const sb = sbWith(t, { traceExe: FAKE, demos: { 't-00001.lmp': demo(STD_CMDLINE, 10) } });
+    const { scenarioPath } = scenario(sb, FINISHED);
+    const out = join(sb.root, 'out', 't.csv');
+    const r = cli(sb, ['trace', join(sb.paths.demos, 't-00001.lmp'), '--out', out], { DRA_FAKE_DSDA_SCENARIO: scenarioPath });
+    assert.equal(r.code, 1, `stdout: ${r.stdout}\nstderr: ${r.stderr}`);
+    assert.ok(r.stdout.includes('! no trace written (is this the trace build?)'), r.stdout);
+    assert.equal(existsSync(out), false);
+  });
+});
+
+describe('scripts/demo.mjs usage', () => {
+  test('an unknown or missing subcommand prints usage with exit code 2', (t) => {
+    const sb = withSandbox(t);
+    for (const args of [['frobnicate'], []]) {
+      const r = cli(sb, args);
+      assert.equal(r.code, 2, `args ${JSON.stringify(args)}: ${r.stderr}`);
+      assert.match(r.stderr, /usage: node scripts\/demo\.mjs <triage\|playback\|trace>/);
+      assert.equal(r.stdout, '');
+    }
+  });
+
+  test('regression: an unknown option prints a one-line message naming it, with exit code 2', (t) => {
+    const sb = withSandbox(t, { demos: { 'a-00001.lmp': demo(STD_CMDLINE, 5) } });
+    const r = cli(sb, ['triage', sb.paths.demos, '--bogus']);
+    assert.equal(r.code, 2, `stderr: ${r.stderr}`);
+    const errLines = r.stderr.trim().split(/\r?\n/);
+    assert.equal(errLines.length, 1, `expected one stderr line, got:\n${r.stderr}`);
+    assert.match(errLines[0], /--bogus/);
+    assert.doesNotMatch(r.stderr, /^\s+at /m);
+  });
+});

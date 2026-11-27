@@ -3,7 +3,7 @@
   "slug": "b01-test-harness",
   "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-27T02:10:11Z",
+  "updated": "2026-11-27T02:18:44Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -80,6 +80,13 @@
     {
       "title": "Tighten exeCommand test: names ending in mjs/js without a dot",
       "why": "A regex without the escaped dot still passed E1 during B-01 AC6",
+      "size": "S",
+      "suggestedPriority": "low",
+      "status": "proposed"
+    },
+    {
+      "title": "Triage ignores --min-tics; validate or document",
+      "why": "Found in B-01 AC7; only the header comment was corrected",
       "size": "S",
       "suggestedPriority": "low",
       "status": "proposed"
@@ -380,7 +387,7 @@
         "test/unit/dsda.test.mjs",
         "scripts/lib/dsda.mjs"
       ],
-      "status": "refactored",
+      "status": "done",
       "testPlan": "AC6/test-plan.md",
       "testFiles": [
         "test/unit/dsda.test.mjs",
@@ -402,7 +409,8 @@
         "CHANGELOG.md"
       ],
       "greenEvidence": "npm test 162/162; hashes unchanged; no temp dirs left",
-      "refactorEvidence": "no changes needed; 162/162"
+      "refactorEvidence": "no changes needed; 162/162",
+      "commit": "f0af4f5"
     },
     {
       "id": "AC7",
@@ -418,7 +426,28 @@
         "test/unit/demo-cli.test.mjs",
         "scripts/demo.mjs"
       ],
-      "status": "pending"
+      "status": "refactored",
+      "testPlan": "AC7/test-plan.md",
+      "testFiles": [
+        "test/unit/demo-cli.test.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/demo-cli.test.mjs": "fff9ad1625e662234cce5586122211ab9b8ac8fc"
+      },
+      "redEvidence": [
+        "T3 stale CSV kept",
+        "T7 --min-tics abc exit 0",
+        "T8 --jobs abc / 0 exit 0",
+        "T13 unknown option stack trace exit 1",
+        "suite 176: 171 pass, 5 fail"
+      ],
+      "codePlan": "AC7/code-plan.md",
+      "changedFiles": [
+        "scripts/demo.mjs",
+        "CHANGELOG.md"
+      ],
+      "greenEvidence": "npm test 176/176; hash unchanged",
+      "refactorEvidence": "single jobs conversion; 176/176"
     },
     {
       "id": "AC8",
@@ -865,6 +894,34 @@
       "at": "2026-11-27T02:10:11Z",
       "event": "AC6 refactored",
       "detail": "no changes"
+    },
+    {
+      "at": "2026-11-27T02:10:12Z",
+      "event": "AC6 done",
+      "detail": "commit f0af4f5"
+    },
+    {
+      "at": "2026-11-27T02:13:33Z",
+      "event": "AC7 test-planned",
+      "detail": "13 tests; RED: stale CSV, --min-tics/--jobs validation, unknown option crash"
+    },
+    {
+      "at": "2026-11-27T02:16:00Z",
+      "event": "AC7 red",
+      "detail": "verified"
+    },
+    {
+      "at": "2026-11-27T02:16:47Z",
+      "event": "AC7 code-planned"
+    },
+    {
+      "at": "2026-11-27T02:17:59Z",
+      "event": "AC7 green",
+      "detail": "verified"
+    },
+    {
+      "at": "2026-11-27T02:18:44Z",
+      "event": "AC7 refactored"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",

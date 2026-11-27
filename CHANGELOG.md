@@ -20,6 +20,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   real exe; tests for `resolveWad`, `footerWads`, `mapPool` (B-01 AC5).
 
 ### Fixed
+- `demo.mjs` (B-01 AC7, found by `test/unit/demo-cli.test.mjs`): `--csv` now always writes the
+  file, header only when no demos match, so an old file is replaced. `playback` rejects a
+  `--min-tics` that is not a non-negative integer, and a `--jobs` that is not a positive integer
+  (`0` included), with exit 1 before any replay. An unknown option prints a one-line message and
+  exits 2 instead of a stack trace. The header comment no longer advertises `--min-tics` for triage.
 - `run()` in `scripts/lib/dsda.mjs`: a synchronous `spawn` throw (Windows EFTYPE/ENOENT) escaped
   the Promise executor's error handling; it is now reported as `exit -1: <error>` like an async
   spawn error (B-01 AC6).

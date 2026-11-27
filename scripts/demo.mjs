@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Per-demo pipeline steps 1-3.
 //
-//   node scripts/demo.mjs triage   <folder> [--filter 'strg04m-*.lmp'] [--csv out.csv] [--min-tics N]
+//   node scripts/demo.mjs triage   <folder> [--filter 'strg04m-*.lmp'] [--csv out.csv]
 //   node scripts/demo.mjs playback <demo.lmp|folder>... [--filter ...] [--min-tics N] [--jobs 8] [--csv out.csv]
 //   node scripts/demo.mjs trace    <demo.lmp> --out <trace.csv>
 //
@@ -20,18 +20,24 @@ import { playDemo, mapPool } from './lib/dsda.mjs';
 import { getConfig } from './lib/config.mjs';
 
 const [command, ...rest] = process.argv.slice(2);
-const { values: opt, positionals } = parseArgs({
-  args: rest,
-  allowPositionals: true,
-  options: {
-    filter: { type: 'string', default: '*.lmp' },
-    csv: { type: 'string' },
-    'min-tics': { type: 'string' },
-    jobs: { type: 'string', default: String(Math.max(1, cpus().length - 1)) },
-    out: { type: 'string' },
-    quiet: { type: 'boolean', default: false },
-  },
-});
+let opt, positionals;
+try {
+  ({ values: opt, positionals } = parseArgs({
+    args: rest,
+    allowPositionals: true,
+    options: {
+      filter: { type: 'string', default: '*.lmp' },
+      csv: { type: 'string' },
+      'min-tics': { type: 'string' },
+      jobs: { type: 'string', default: String(Math.max(1, cpus().length - 1)) },
+      out: { type: 'string' },
+      quiet: { type: 'boolean', default: false },
+    },
+  }));
+} catch (e) {
+  console.error(e.message.split('\n')[0]); // usage error (unknown option, missing value): one line, no stack
+  process.exit(2);
+}
 
 function globToRegex(glob) {
   return new RegExp('^' + glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
@@ -60,7 +66,7 @@ function triageOne(path) {
 }
 
 function writeCsv(rows, columns) {
-  if (!opt.csv || !rows.length) return;
+  if (!opt.csv) return; // always written (header only when 0 rows), so an old file is replaced
   mkdirSync(dirname(resolve(opt.csv)), { recursive: true });
   writeFileSync(opt.csv, toCsv(rows, columns));
   console.error(`wrote ${rows.length} rows to ${opt.csv}`);
@@ -97,12 +103,17 @@ async function main() {
     }
   } else if (command === 'playback') {
     if (!positionals.length) throw new Error('usage: playback <demo|folder>...');
+    const minTics = opt['min-tics'];
+    if (minTics !== undefined && !/^\d+$/.test(minTics))
+      throw new Error(`--min-tics must be a non-negative integer, got '${minTics}'`);
+    const jobs = Number(opt.jobs);
+    if (!/^\d+$/.test(opt.jobs) || jobs < 1)
+      throw new Error(`--jobs must be a positive integer, got '${opt.jobs}'`);
     let paths = demoPaths(positionals);
-    if (opt['min-tics']) {
-      const min = Number(opt['min-tics']);
+    if (minTics !== undefined) {
+      const min = Number(minTics);
       paths = paths.filter(p => (triageOne(p).tics ?? 0) >= min);
     }
-    const jobs = Number(opt.jobs);
     const dirs = wadDirs();
     const t0 = Date.now();
     const rows = await mapPool(paths, jobs, p => playDemo(p, { wadDirs: dirs }),
