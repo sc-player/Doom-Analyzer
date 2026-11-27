@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Trace check module (B-01 AC13): `scripts/lib/trace.mjs` (`parseTrace`, `checkTrace`), moved out of
+  `prepare-map.mjs` unchanged; `prepare-map.test.mjs` runs it on a synthetic WAD in a sandbox (incl. the
+  monster-drop regression) and `trace.test.mjs` covers each check.
 - Line special tests (B-01 AC12): `linespecials.test.mjs`, checked against the engine source.
 - DEHACKED tests (B-01 AC11): `test/fixtures/sample.deh`, `dehacked.test.mjs`, `things.test.mjs`.
 - Engine info tests (B-01 AC10): `engine-info.mjs` now exposes text-taking `parseMobjFlags`, `parseSpriteNames`,

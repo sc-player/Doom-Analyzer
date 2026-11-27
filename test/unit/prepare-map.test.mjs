@@ -1,0 +1,203 @@
+import { describe, test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, normalize, relative, isAbsolute } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { makeSandbox, withSandbox } from '../helpers/sandbox.mjs';
+import { buildWad, mapLumps, twoRoomMap, encodeThings } from '../helpers/build-wad.mjs';
+import { realEngine } from '../helpers/engine-src.mjs';
+
+// scripts/prepare-map.mjs run as a child process on a synthetic WAD in a sandbox. Bare WAD names
+// resolve through DRA_WAD_DIR (cwd = sb.root holds no WADs); all output goes under the sandbox.
+const PREPARE_MAP = fileURLToPath(new URL('../../scripts/prepare-map.mjs', import.meta.url));
+const REPO_DATA = fileURLToPath(new URL('../../data/', import.meta.url));
+const MAP_FILES = ['lines.json', 'map.json', 'sectors.json', 'things.json', 'validation.json'];
+
+// Engine mobjtype index by name (what the fork's trace type= holds). Never hard-coded.
+const mt = (name) => {
+  const i = realEngine().engine.entries.findIndex((e) => e.mt === name);
+  assert.ok(i >= 0, `${name} not in engine table`);
+  return i;
+};
+
+const SYNTH_THINGS = [
+  { x: 64, y: 64, angle: 90, type: 1, flags: 7 }, // player 1 start, sector 0
+  { x: 32, y: 96, type: 2007, flags: 7 }, // placed clip, sector 0
+  { x: 200, y: 32, type: 3004, flags: 7 }, // zombieman, sector 1 (drops a clip)
+  { x: 220, y: 64, type: 9, flags: 7 }, // shotgun guy (drops a shotgun)
+  { x: 200, y: 100, type: 65, flags: 7 }, // chaingunner (drops a chaingun)
+];
+
+const IWAD = buildWad({ ident: 'IWAD', lumps: [{ name: 'PLAYPAL', data: Buffer.alloc(16) }] });
+const PWAD = buildWad({ lumps: mapLumps('MAP01', { ...twoRoomMap(), THINGS: encodeThings(SYNTH_THINGS) }) });
+const WADS = { 'DOOM2.WAD': IWAD, 'Synth.wad': PWAD };
+const sha1 = (buf) => createHash('sha1').update(buf).digest('hex');
+
+const TRACE_HEADER = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,detail';
+const row = (tic, type, sector, kills, secrets, detail = '') =>
+  `${tic},${type},64.00,64.00,0.00,90.00,0.000,${sector},100,0,1,${kills},0,${secrets},0,0,0,0,${detail}`;
+
+// Fork -trace CSV (CRLF, trailing CRLF): 1 placed clip pickup, 3 kills, teleport line, secret,
+// and the three monster drops picked up at the death spots (no thing placed there).
+function traceCsv(extraRows = []) {
+  const rows = [
+    TRACE_HEADER,
+    row(0, 'tic', 0, 0, 0),
+    row(5, 'pickup', 0, 0, 0, `thing=CLIP;type=${mt('MT_CLIP')};counted=0;tx=32;ty=96`),
+    row(10, 'kill', 1, 1, 0, `thing=POSS;type=${mt('MT_POSSESSED')};tx=190;ty=30`),
+    row(11, 'kill', 1, 2, 0, `thing=SPOS;type=${mt('MT_SHOTGUY')};tx=210;ty=60`),
+    row(12, 'kill', 1, 3, 0, `thing=CPOS;type=${mt('MT_CHAINGUY')};tx=205;ty=110`),
+    row(20, 'line_cross', 0, 3, 0, 'line=4;special=97;tag=7'),
+    row(21, 'secret', 1, 3, 1),
+    row(22, 'pickup', 1, 3, 1, `thing=CLIP;type=${mt('MT_CLIP')};counted=0;tx=190;ty=30`),
+    row(23, 'pickup', 1, 3, 1, `thing=SHOT;type=${mt('MT_SHOTGUN')};counted=0;tx=210;ty=60`),
+    row(24, 'pickup', 1, 3, 1, `thing=MGUN;type=${mt('MT_CHAINGUN')};counted=0;tx=205;ty=110`),
+    ...extraRows,
+    row(30, 'exit', 1, 3, 1, 'secret=0'),
+  ];
+  return rows.join('\r\n') + '\r\n';
+}
+
+function prepare(sb, extraArgs = []) {
+  const tracePath = sb.write('trace.csv', traceCsv());
+  const r = spawnSync(process.execPath, [PREPARE_MAP, '--iwad', 'DOOM2.WAD', '--pwad', 'Synth.wad',
+    '--map', 'MAP01', '--trace', tracePath, ...extraArgs], {
+    cwd: sb.root,
+    env: { ...process.env, ...sb.env },
+    encoding: 'utf8',
+    timeout: 20000,
+  });
+  return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+// Sorted metadata listing (no file contents): 'rel|dir' or 'rel|size|mtimeMs'.
+function snapshotTree(dir) {
+  const out = [];
+  const walk = (abs, rel) => {
+    for (const e of readdirSync(abs, { withFileTypes: true })) {
+      const a = join(abs, e.name);
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) {
+        out.push(`${r}|dir`);
+        walk(a, r);
+      } else {
+        const s = statSync(a);
+        out.push(`${r}|${s.size}|${s.mtimeMs}`);
+      }
+    }
+  };
+  if (existsSync(dir)) walk(dir, '');
+  return out.sort();
+}
+
+const inside = (dir, p) => {
+  const rel = relative(normalize(dir), normalize(p));
+  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+};
+const readJson = (...p) => JSON.parse(readFileSync(join(...p), 'utf8'));
+const listDir = (d) => readdirSync(d).sort();
+
+describe('scripts/prepare-map.mjs', () => {
+  let sb;
+  let run;
+  let mapDir;
+
+  before(() => {
+    sb = makeSandbox({ wads: WADS });
+    run = prepare(sb, []);
+    mapDir = join(sb.paths.data, 'synth', 'synth01', 'map');
+  });
+  after(() => sb?.cleanup());
+
+  test('prepare-map writes wad.json under the configured data dir and the map JSON beside it', () => {
+    assert.equal(run.code, 0, run.stderr);
+    const wadJson = join(sb.paths.data, 'synth', 'wad.json');
+    assert.ok(existsSync(wadJson), `${wadJson} missing`);
+    const w = readJson(wadJson);
+    assert.equal(w.wad, 'synth');
+    assert.equal(w.iwad.file, 'DOOM2.WAD');
+    assert.ok(inside(sb.paths.wads, w.iwad.path), `iwad.path ${w.iwad.path} not in ${sb.paths.wads}`);
+    assert.equal(w.iwad.sha1, sha1(IWAD));
+    assert.equal(w.pwads.length, 1);
+    assert.equal(w.pwads[0].file, 'Synth.wad');
+    assert.ok(inside(sb.paths.wads, w.pwads[0].path), `pwad path ${w.pwads[0].path} not in ${sb.paths.wads}`);
+    assert.equal(w.pwads[0].sha1, sha1(PWAD));
+    assert.deepEqual(w.dehacked, []);
+    assert.deepEqual(listDir(mapDir), MAP_FILES);
+  });
+
+  test('prepare-map with --out writes the map JSON there and wad.json still under the data dir', (t) => {
+    const sb2 = withSandbox(t, { wads: WADS });
+    const out = join(sb2.root, 'out');
+    const r = prepare(sb2, ['--out', out]);
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(listDir(out), MAP_FILES);
+    const wadJson = join(sb2.paths.data, 'synth', 'wad.json');
+    assert.ok(existsSync(wadJson), `${wadJson} missing`);
+    assert.equal(readJson(wadJson).wad, 'synth');
+    assert.equal(existsSync(join(sb2.paths.data, 'synth', 'synth01')), false);
+  });
+
+  test('prepare-map output describes the synthetic map', () => {
+    assert.equal(run.code, 0, run.stderr);
+    const map = readJson(mapDir, 'map.json');
+    assert.equal(map.map, 'MAP01');
+    assert.equal(map.source, 'Synth.wad');
+    assert.equal(map.vertices.length, 6);
+    assert.equal(map.lines.length, 7);
+    assert.equal(map.sectors.length, 2);
+
+    const things = readJson(mapDir, 'things.json');
+    assert.equal(things.length, 5);
+    assert.deepEqual(things.map((x) => x.name), ['Player 1 start', 'Clip', 'Zombieman', 'Shotgun guy', 'Chaingunner']);
+    assert.deepEqual(things.map((x) => x.sector), [0, 0, 1, 1, 1]);
+    assert.equal(things[1].category, 'ammo');
+    assert.equal(things[1].mtIndex, mt('MT_CLIP'));
+    assert.equal(things[1].spawns, true);
+    for (const m of things.slice(2)) assert.equal(m.countKill, true, `${m.name} countKill`);
+
+    assert.deepEqual(readJson(mapDir, 'sectors.json').map((s) => s.secret), [false, true]);
+
+    const lines = readJson(mapDir, 'lines.json');
+    assert.equal(lines.length, 1);
+    assert.equal(lines[0].id, 4);
+    assert.equal(lines[0].special, 97);
+    assert.equal(lines[0].tag, 7);
+    assert.equal(lines[0].category, 'teleport');
+    assert.deepEqual(lines[0].affects, [1]);
+    assert.equal(lines[0].destination, null);
+
+    const v = readJson(mapDir, 'validation.json');
+    assert.equal(v.stats.totalKills, 3);
+    assert.equal(v.stats.totalItems, 0);
+    assert.equal(v.stats.totalSecrets, 1);
+    assert.equal(v.stats.thingsOnSkill, 5);
+    assert.equal(v.stats.specialLines, 1);
+    assert.equal(v.checks.length, 9);
+    const failing = v.checks.filter((c) => c.ok !== true);
+    assert.deepEqual(failing, [], `failing checks: ${failing.map((c) => `${c.name} (${c.detail})`).join('; ')}`);
+  });
+
+  test('regression: monster drops flagged as unexplained pickups', () => {
+    assert.equal(run.code, 0, run.stderr);
+    const v = readJson(mapDir, 'validation.json');
+    const c = v.checks.find((x) => x.name === 'traced pickups match placed things or monster drops');
+    assert.ok(c, 'pickup check missing');
+    assert.equal(c.detail, '4 pickups: 1 placed, 3 drops, 0 unexplained');
+    assert.equal(c.ok, true);
+  });
+
+  test("prepare-map never writes to the repo's data/", (t) => {
+    const beforeSnap = snapshotTree(REPO_DATA);
+    const sb3 = withSandbox(t, { wads: WADS });
+    const r1 = prepare(sb3, []);
+    assert.equal(r1.code, 0, r1.stderr);
+    const r2 = prepare(sb3, ['--out', join(sb3.root, 'out')]);
+    assert.equal(r2.code, 0, r2.stderr);
+    assert.deepEqual(snapshotTree(REPO_DATA), beforeSnap);
+    assert.ok(existsSync(join(sb3.paths.data, 'synth', 'wad.json')), 'the runs wrote no wad.json into the sandbox');
+  });
+});

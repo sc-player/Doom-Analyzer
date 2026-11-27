@@ -17,6 +17,7 @@ import { parseDehacked, applyDehacked } from './lib/wad/dehacked.mjs';
 import { buildThingTable } from './lib/wad/things.mjs';
 import { describeSpecial, usesTag } from './lib/wad/linespecials.mjs';
 import { getConfig } from './lib/config.mjs';
+import { parseTrace, checkTrace } from './lib/trace.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '..');
@@ -159,52 +160,8 @@ const validation = { stats, checks: [] };
 const check = (name, ok, detail) => validation.checks.push({ name, ok, detail });
 
 if (args.trace) {
-  const rows = readFileSync(resolve(args.trace), 'latin1').split(/\r?\n/).filter(Boolean);
-  const header = rows.shift().split(',');
-  const col = Object.fromEntries(header.map((h, i) => [h, i]));
-  const ev = rows.map(r => {
-    const f = r.split(',');
-    const detail = Object.fromEntries((f[col.detail] || '').split(';').filter(Boolean).map(kv => kv.split('=')));
-    return { tic: +f[col.tic], type: f[col.type], sector: +f[col.sector], kills: +f[col.kills],
-      items: +f[col.items], secrets: +f[col.secrets], detail };
-  });
-  const last = ev.at(-1);
-  check('trace kills == map UV kill total', last.kills === stats.totalKills, `${last.kills} vs ${stats.totalKills}`);
-  check('trace secrets <= map secret total', last.secrets <= stats.totalSecrets, `${last.secrets} vs ${stats.totalSecrets}`);
-
-  const lineById = new Map(geo.lines.map(l => [l.id, l]));
-  const lineEvents = ev.filter(e => e.type.startsWith('line_'));
-  const badLines = lineEvents.filter(e => lineById.get(+e.detail.line)?.special !== +e.detail.special ||
-    lineById.get(+e.detail.line)?.tag !== +e.detail.tag);
-  check('every traced line exists with same special+tag', badLines.length === 0,
-    `${lineEvents.length} line events, ${badLines.length} mismatches`);
-
-  // kills by engine type vs monsters placed on the map
-  const placedByMt = {};
-  for (const t of uv.filter(t => t.countKill)) placedByMt[t.mtIndex] = (placedByMt[t.mtIndex] || 0) + 1;
-  const killedByMt = {};
-  for (const e of ev.filter(e => e.type === 'kill')) killedByMt[e.detail.type] = (killedByMt[e.detail.type] || 0) + 1;
-  const killMismatch = Object.keys({ ...placedByMt, ...killedByMt })
-    .filter(mt => (placedByMt[mt] || 0) !== (killedByMt[mt] || 0))
-    .map(mt => `${entries[mt]?.mt}: placed ${placedByMt[mt] || 0}, killed ${killedByMt[mt] || 0}`);
-  check('kills per monster type match placed monsters', killMismatch.length === 0, killMismatch.join('; ') || 'all match');
-
-  // secrets entered: trace sector == map secret sector
-  const secretEvents = ev.filter(e => e.type === 'secret');
-  const notSecret = secretEvents.filter(e => !sectors[e.sector]?.secret);
-  check('traced secret events happen in secret sectors', notSecret.length === 0,
-    secretEvents.map(e => `tic ${e.tic} sector ${e.sector}`).join(', '));
-
-  // pickups: each matches a placed thing, or is a monster drop (clip / shotgun / chaingun)
-  const pickupEvents = ev.filter(e => e.type === 'pickup');
-  const placedAt = new Set(things.filter(t => t.spawns).map(t => `${t.x},${t.y}`));
-  const dropTypes = new Set(['MT_CLIP', 'MT_SHOTGUN', 'MT_CHAINGUN'].map(mt => String(entries.findIndex(e => e.mt === mt))));
-  const unplaced = pickupEvents.filter(e => !placedAt.has(`${e.detail.tx},${e.detail.ty}`));
-  const drops = unplaced.filter(e => dropTypes.has(e.detail.type));
-  const unexplained = unplaced.filter(e => !dropTypes.has(e.detail.type));
-  check('traced pickups match placed things or monster drops', unexplained.length === 0,
-    `${pickupEvents.length} pickups: ${pickupEvents.length - unplaced.length} placed, ${drops.length} drops, ` +
-    `${unexplained.length} unexplained${unexplained.length ? ' (' + unexplained.map(e => e.detail.thing).join(',') + ')' : ''}`);
+  const events = parseTrace(readFileSync(resolve(args.trace), 'latin1'));
+  validation.checks.push(...checkTrace(events, { stats, things, sectors, lines: geo.lines, entries }));
 }
 check('no unknown thing types', stats.unknownThingTypes.length === 0, stats.unknownThingTypes.join(', ') || 'none');
 check('no unknown line specials', stats.unknownSpecials.length === 0, stats.unknownSpecials.join(', ') || 'none');

@@ -3,7 +3,7 @@
   "slug": "b01-test-harness",
   "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-27T04:10:11.898Z",
+  "updated": "2026-11-27T04:17:47.986Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -99,7 +99,8 @@
       "status": "proposed"
     },
     "applyDehacked resets dehName/dehModified per call; prepare-map applies DEH sources in turn, so renames from an earlier patch are lost (found in AC11 planning)",
-    "linespecials: Boom 78 (SR change texture), 85 (scroll right) and extended 142-272 are not described (come back unknown); file header claims they are (found in AC12 planning)"
+    "linespecials: Boom 78 (SR change texture), 85 (scroll right) and extended 142-272 are not described (come back unknown); file header claims they are (found in AC12 planning)",
+    "prepare-map --trace with a header-only trace crashes; failed validation checks still exit 0 (found in AC13 planning)"
   ],
   "openQuestions": [
     {
@@ -684,7 +685,19 @@
         "test/unit/prepare-map.test.mjs",
         "scripts/prepare-map.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/prepare-map.test.mjs",
+        "test/unit/trace.test.mjs"
+      ],
+      "redEvidence": "333 tests, 332 pass, 1 fail: trace.test.mjs ERR_MODULE_NOT_FOUND scripts/lib/trace.mjs; 5 prepare-map CLI tests pass (characterisation); sanity: no MT_CLIP in drop list fails the regression",
+      "greenEvidence": "344/344, hashes unchanged; real 189 trace validation.json byte-identical before/after",
+      "changedFiles": [
+        "scripts/lib/trace.mjs",
+        "scripts/prepare-map.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes (verbatim move)"
     },
     {
       "id": "AC14",
@@ -1143,6 +1156,14 @@
     {
       "at": "2026-11-27T04:10:11.898Z",
       "event": "AC12 done"
+    },
+    {
+      "at": "2026-11-27T04:14:38.504Z",
+      "event": "AC13 test planned (17 tests)"
+    },
+    {
+      "at": "2026-11-27T04:17:47.986Z",
+      "event": "AC13 done"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",

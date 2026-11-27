@@ -1,0 +1,63 @@
+// dsda-doom fork -trace CSV: parsing and cross-checks against prepared map data (pure functions).
+
+// Trace CSV text → events [{ tic, type, sector, kills, items, secrets, detail: { key: string } }].
+// Columns are found by header name; LF or CRLF; blank lines skipped.
+export function parseTrace(text) {
+  const rows = text.split(/\r?\n/).filter(Boolean);
+  const header = rows.shift().split(',');
+  const col = Object.fromEntries(header.map((h, i) => [h, i]));
+  return rows.map(r => {
+    const f = r.split(',');
+    const detail = Object.fromEntries((f[col.detail] || '').split(';').filter(Boolean).map(kv => kv.split('=')));
+    return { tic: +f[col.tic], type: f[col.type], sector: +f[col.sector], kills: +f[col.kills],
+      items: +f[col.items], secrets: +f[col.secrets], detail };
+  });
+}
+
+// Checks a run's trace events against the map: stats (totalKills, totalSecrets), things (with spawns,
+// countKill, mtIndex, x, y), sectors (indexed by id, with secret), lines (id, special, tag) and the engine
+// mobjinfo entries (index = trace "type"). Returns [{ name, ok, detail }].
+export function checkTrace(ev, { stats, things, sectors, lines, entries }) {
+  const checks = [];
+  const check = (name, ok, detail) => checks.push({ name, ok, detail });
+  const uv = things.filter(t => t.spawns);
+
+  const last = ev.at(-1);
+  check('trace kills == map UV kill total', last.kills === stats.totalKills, `${last.kills} vs ${stats.totalKills}`);
+  check('trace secrets <= map secret total', last.secrets <= stats.totalSecrets, `${last.secrets} vs ${stats.totalSecrets}`);
+
+  const lineById = new Map(lines.map(l => [l.id, l]));
+  const lineEvents = ev.filter(e => e.type.startsWith('line_'));
+  const badLines = lineEvents.filter(e => lineById.get(+e.detail.line)?.special !== +e.detail.special ||
+    lineById.get(+e.detail.line)?.tag !== +e.detail.tag);
+  check('every traced line exists with same special+tag', badLines.length === 0,
+    `${lineEvents.length} line events, ${badLines.length} mismatches`);
+
+  // kills by engine type vs monsters placed on the map
+  const placedByMt = {};
+  for (const t of uv.filter(t => t.countKill)) placedByMt[t.mtIndex] = (placedByMt[t.mtIndex] || 0) + 1;
+  const killedByMt = {};
+  for (const e of ev.filter(e => e.type === 'kill')) killedByMt[e.detail.type] = (killedByMt[e.detail.type] || 0) + 1;
+  const killMismatch = Object.keys({ ...placedByMt, ...killedByMt })
+    .filter(mt => (placedByMt[mt] || 0) !== (killedByMt[mt] || 0))
+    .map(mt => `${entries[mt]?.mt}: placed ${placedByMt[mt] || 0}, killed ${killedByMt[mt] || 0}`);
+  check('kills per monster type match placed monsters', killMismatch.length === 0, killMismatch.join('; ') || 'all match');
+
+  // secrets entered: trace sector == map secret sector
+  const secretEvents = ev.filter(e => e.type === 'secret');
+  const notSecret = secretEvents.filter(e => !sectors[e.sector]?.secret);
+  check('traced secret events happen in secret sectors', notSecret.length === 0,
+    secretEvents.map(e => `tic ${e.tic} sector ${e.sector}`).join(', '));
+
+  // pickups: each matches a placed thing, or is a monster drop (clip / shotgun / chaingun)
+  const pickupEvents = ev.filter(e => e.type === 'pickup');
+  const placedAt = new Set(uv.map(t => `${t.x},${t.y}`));
+  const dropTypes = new Set(['MT_CLIP', 'MT_SHOTGUN', 'MT_CHAINGUN'].map(mt => String(entries.findIndex(e => e.mt === mt))));
+  const unplaced = pickupEvents.filter(e => !placedAt.has(`${e.detail.tx},${e.detail.ty}`));
+  const drops = unplaced.filter(e => dropTypes.has(e.detail.type));
+  const unexplained = unplaced.filter(e => !dropTypes.has(e.detail.type));
+  check('traced pickups match placed things or monster drops', unexplained.length === 0,
+    `${pickupEvents.length} pickups: ${pickupEvents.length - unplaced.length} placed, ${drops.length} drops, ` +
+    `${unexplained.length} unexplained${unexplained.length ? ' (' + unexplained.map(e => e.detail.thing).join(',') + ')' : ''}`);
+  return checks;
+}
