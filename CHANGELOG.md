@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Opt-in slow tier and coverage (B-01 AC16): `npm run test:slow` replays the 67 baseline strg04m demos on the
+  fork against `test/fixtures/strg04m-playback-baseline.csv` (byte-identical to the earlier results);
+  `npm run coverage` reports unit-tier coverage of `scripts/` (98.6% lines, no threshold).
 - Integration trace tests (B-01 AC15): `test/integration/trace.test.mjs` traces strg04m-00189 on the fork
   (12,956 tic rows, 579 events, exit on tic 12,955), runs STRG MAP04 map prep with that trace (224/114/3,
   all 9 checks ok), compares the map output with the cached data, and adds the line-tag regression.

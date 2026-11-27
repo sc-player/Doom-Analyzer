@@ -3,7 +3,7 @@
   "slug": "b01-test-harness",
   "status": "building",
   "created": "2026-11-26T19:42:45Z",
-  "updated": "2026-11-27T18:39:05.704Z",
+  "updated": "2026-11-27T18:47:13.213Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -770,7 +770,20 @@
         "test/slow/playback-batch.test.mjs",
         "test/fixtures/"
       ],
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/harness.test.mjs",
+        "test/slow/playback-batch.test.mjs",
+        "test/fixtures/strg04m-playback-baseline.csv"
+      ],
+      "redEvidence": "352 tests, 349 pass, 3 fail: test:slow / coverage scripts missing",
+      "greenEvidence": "unit 352/352; coverage 98.61% lines, 92.28% branches, 92.70% funcs; test:slow 4/4 in 14.2s; hashes unchanged",
+      "changedFiles": [
+        "package.json",
+        "CLAUDE.md",
+        "CHANGELOG.md"
+      ],
+      "refactor": "n/a"
     }
   ],
   "log": [
@@ -1202,6 +1215,14 @@
     {
       "at": "2026-11-27T18:39:05.704Z",
       "event": "AC15 done"
+    },
+    {
+      "at": "2026-11-27T18:42:41.347Z",
+      "event": "AC16 test planned (fork batch byte-identical to old results)"
+    },
+    {
+      "at": "2026-11-27T18:47:13.213Z",
+      "event": "AC16 done; all ACs done"
     }
   ],
   "interviewConfirmed": "2026-11-26T19:55:05Z",

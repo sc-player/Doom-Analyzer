@@ -48,9 +48,25 @@ test('npm run test:all runs the unit and integration tiers together', () => {
   assert.deepEqual(globsOf(s), [UNIT, INTEGRATION]);
 });
 
+test('npm run test:slow runs only the slow tier', () => {
+  const s = readPackage().scripts?.['test:slow'] ?? '';
+  assert.ok(s.startsWith('node --test'), `scripts["test:slow"] should start with "node --test": ${s}`);
+  assert.deepEqual(globsOf(s), ['test/slow/**/*.test.mjs']);
+});
+
+test('npm run coverage reports unit-tier coverage of scripts/ without a threshold', () => {
+  const s = readPackage().scripts?.coverage ?? '';
+  assert.ok(s.startsWith('node --test'), `scripts.coverage should start with "node --test": ${s}`);
+  assert.ok(s.includes('--experimental-test-coverage'), `scripts.coverage lacks --experimental-test-coverage: ${s}`);
+  assert.ok(s.includes('--test-coverage-include="scripts/**"'),
+    `scripts.coverage lacks --test-coverage-include="scripts/**": ${s}`);
+  assert.deepEqual(globsOf(s), ['scripts/**', UNIT]);
+  assert.doesNotMatch(s, /--test-coverage-(lines|branches|functions)/, `scripts.coverage must be report-only: ${s}`);
+});
+
 test('test globs are double-quoted so they work under cmd.exe', () => {
   const scripts = readPackage().scripts ?? {};
-  for (const name of ['test', 'test:integration', 'test:all']) {
+  for (const name of ['test', 'test:integration', 'test:all', 'test:slow', 'coverage']) {
     const s = scripts[name];
     assert.equal(typeof s, 'string', `scripts["${name}"] missing`);
     assert.ok(!s.includes("'"), `scripts["${name}"] must not use single quotes: ${s}`);

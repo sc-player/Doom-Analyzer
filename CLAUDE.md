@@ -60,17 +60,24 @@ rebuild, re-verify sync (strg04m-00189 must still finish 6:10.17), `git push`, t
 new submodule pointer in this repo. Pinned to the user's recording build (c6fa4c30b) until then.
 
 ## Testing
-Plan: `docs/test-plan.html`. Harness not built yet; it is the first `/tdd` feature. Target setup:
+Plan: `docs/test-plan.html`. Built in B-01 (`.tdd/b01-test-harness/`).
 - Runner: Node's built-in `node:test` + `node:assert/strict`. No test dependencies.
-- Commands: `npm test` (unit), `npm run test:integration`, `npm run test:all`,
-  single file: `node --test test/unit/demo.test.mjs`. Coverage: `npm run coverage`.
+- Commands: `npm test` (unit, ~2 s), `npm run test:integration` (real files, ~2 s), `npm run test:all`,
+  `npm run test:slow` (opt-in: replays the 67 demos in `test/fixtures/strg04m-playback-baseline.csv`,
+  ~15 s; on a mismatch it writes `output/test-slow/strg04m-playback.csv` to copy over the baseline if
+  intended), `npm run coverage` (unit tier, report only). Single file: `node --test test/unit/demo.test.mjs`.
 - Layout: `test/unit/**/*.test.mjs` mirrors `scripts/lib/` (e.g. `test/unit/wad/dehacked.test.mjs`);
-  `test/integration/*.test.mjs`; builders in `test/helpers/`; small text samples in `test/fixtures/`.
+  `test/integration/*.test.mjs`; `test/slow/`; builders in `test/helpers/` (sandbox, fake dsda-doom,
+  demo/WAD builders, `engine-src.mjs`, `paths.mjs`); small text samples in `test/fixtures/`.
+- Replaying tests use the fork only and refuse an exe inside the user's dsda-doom folder; they check
+  that the user's `dsda-doom.cfg` and `dsda_doom_data` are unchanged afterwards.
 - Unit tests build demos/WADs in memory with the helpers. They never read the user's demo folder,
   `data/` (except the tracked `data/wads.json`), or real WADs; reading the dsda-doom submodule source (`info.c`, `p_mobj.h`) is allowed.
 - Integration tests use real files (dsda-doom exe, STRG.wad, strg04m demos) and must skip with a
   clear message when a file is missing (`test/helpers/paths.mjs`). Known answers:
-  strg04m-00189 = 6:10.17, K 224/224, I 43/114, S 3/3, UV Max; triage of strg04m = 708 demos.
+  strg04m-00189 = 6:10.17, K 224/224, I 43/114, S 3/3, UV Max (13,331 tics statically; trace 12,956
+  tic rows, 579 events). The strg04m folder grows, so tests use fixed demo lists, never a folder total.
+  A change to prepare-map output means regenerating `data/strg/strg04/map` (the trace test compares it).
 - Demos whose footer names a renamed WAD (`sod.wad`, `MSCP.wad`, `mscp.wad`: the user renamed
   SODfinal.wad / MSCP_v1a.wad) are identified through aliases in `data/wads.json`, but stay excluded
   from integration tests and analysis (DSDA verifiers match runs by WAD file name; backlog B-05).
