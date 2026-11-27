@@ -69,6 +69,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   real exe; tests for `resolveWad`, `footerWads`, `mapPool` (B-01 AC5).
 
 ### Fixed
+- B-02 code review (R3): a vanilla demo without `-complevel` gets the level the engine infers (version + IWAD);
+  `parseCmdline` reads the first `-complevel` and only its value, like the engine; the complevel check only compares
+  WADs the registry owns; the triage CSV has a `complevel` column.
 - B-01 code review (R2): DEHACKED block headers with a trailing comment (`Thing 12 (Imp) # x`) start their block
   again; freedoom1/chex IWADs name maps ExMy and unknown IWADs fall back to the header guess; a WAD lump that
   runs past the end of the file fails only when read; `prepare-map` files data under the registry id (as

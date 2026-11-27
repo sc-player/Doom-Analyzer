@@ -121,6 +121,20 @@ function headerComplevel(buf) {
   return null;
 }
 
+// The level the engine infers for a vanilla demo without -complevel (g_game.c G_GetOriginalDoomCompatLevel):
+// v110 → tasdoom (6), v<107 → doom_1666 (1), retail IWAD → ultdoom (3), TNT/Plutonia → finaldoom (4), else
+// doom2_19 (2). The IWAD is known only by name: doom.wad is taken to be Ultimate Doom (registered Doom shares the
+// name and plays at 2). No IWAD → null.
+const RETAIL_IWADS = new Set(['doom', 'doomu', 'freedoom1']);
+const FINAL_IWADS = new Set(['tnt', 'plutonia']);
+function vanillaComplevel(version, iwad) {
+  if (!iwad) return null;
+  if (version === 110) return 6;
+  if (version < 107) return 1;
+  const b = wadBase(iwad);
+  return RETAIL_IWADS.has(b) ? 3 : FINAL_IWADS.has(b) ? 4 : 2;
+}
+
 // Full static parse: header, tic count (up to the end marker), footer.
 export function parseDemo(buf) {
   const r = {
@@ -146,8 +160,12 @@ export function parseDemo(buf) {
     // Identity from the footer: WAD = first -file PWAD, else the IWAD; Doom 1 IWADs name maps ExMy
     const { iwad, files, complevel } = parseCmdline(r.cmdline);
     r.pwads = files;
-    // recorded complevel: a Boom/MBF header's level wins (as on playback), else the footer -complevel
-    if (r.complevel === null && Number.isInteger(complevel) && complevel >= 0) r.complevel = complevel;
+    // recorded complevel: a Boom/MBF header's level wins (as on playback), else the footer -complevel, else (vanilla)
+    // the level the engine infers from the version and IWAD; an unreadable -complevel value stays null
+    if (r.complevel === null) {
+      if (complevel === null) r.complevel = h.format === 'boom/mbf' ? null : vanillaComplevel(h.version, iwad);
+      else if (Number.isInteger(complevel) && complevel >= 0) r.complevel = complevel;
+    }
     const src = files[0] ?? iwad;
     if (src) r.wad = wadBase(src);
     if (iwad) r.map = mapName(h.episode, h.map, iwad);
@@ -165,7 +183,11 @@ export function parseCmdline(cmdline) {
     if (mode === '-iwad') res.iwad = t;
     else if (mode === '-file') res.files.push(t);
     else if (mode === '-deh') res.deh.push(t);
-    else if (mode === '-complevel') res.complevel = Number(t);
+    else if (mode === '-complevel') {
+      // like the engine (M_CheckParmEx): the first -complevel, and only the token right after it
+      if (res.complevel === null) res.complevel = Number(t);
+      mode = '';
+    }
   }
   return res;
 }

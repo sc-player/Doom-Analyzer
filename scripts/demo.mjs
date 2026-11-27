@@ -66,7 +66,10 @@ function triageOne(path, ctx) {
   if (ctx) {
     const w = identifyWad({ iwad: parseCmdline(d.cmdline).iwad, pwads: d.pwads }, ctx.registry, { inspect: ctx.inspect });
     const notes = [wadFlag(w)];
-    const wadCl = wadComplevel(ctx.registry, w.id);
+    // compare only against the entry this demo belongs to: a known set, or an unknown set whose fallback name is a
+    // file of that entry (strg.wad + an extra PWAD); not a PWAD that merely shares an id's name (a custom doom2.wad)
+    const owned = w.known || ctx.registry.owner.get(w.id) === w.id;
+    const wadCl = owned ? wadComplevel(ctx.registry, w.id) : null;
     if (d.complevel !== null && wadCl !== null && d.complevel !== wadCl) notes.push(`complevel ${d.complevel} (${w.id}: ${wadCl})`);
     ident = { wad: w.id, wadFlag: notes.filter(Boolean).join('; '), complevelMismatch: notes.length > 1 };
   }
@@ -117,7 +120,7 @@ function wadDirs() {
   return [...dirs, wadDir];
 }
 
-const TRIAGE_COLS = ['file', 'number', 'bytes', 'recorded', 'format', 'version', 'skill', 'map', 'category', 'wad', 'wadFlag', 'players',
+const TRIAGE_COLS = ['file', 'number', 'bytes', 'recorded', 'format', 'version', 'skill', 'map', 'category', 'wad', 'wadFlag', 'complevel', 'players',
   'tics', 'time', 'port', 'cmdline', 'features', 'error'];
 const PLAYBACK_COLS = ['file', 'finished', 'map', 'time', 'timeTics', 'kills', 'items', 'secrets', 'category', 'message'];
 

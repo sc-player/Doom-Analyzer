@@ -18,7 +18,7 @@ const FAKE = fileURLToPath(new URL('../helpers/fake-dsda.mjs', import.meta.url))
 const LEVELSTAT = readFileSync(new URL('../fixtures/levelstat-189.txt', import.meta.url), 'latin1');
 const ANALYSIS = readFileSync(new URL('../fixtures/analysis-189.txt', import.meta.url), 'latin1');
 
-const TRIAGE_HEADER = 'file,number,bytes,recorded,format,version,skill,map,category,wad,wadFlag,players,tics,time,port,cmdline,features,error';
+const TRIAGE_HEADER = 'file,number,bytes,recorded,format,version,skill,map,category,wad,wadFlag,complevel,players,tics,time,port,cmdline,features,error';
 const STD_CMDLINE = '-iwad "DOOM2.WAD" -file "map.wad"';
 const FINISHED = { files: { 'levelstat.txt': LEVELSTAT, 'analysis.txt': ANALYSIS } };
 
@@ -368,5 +368,39 @@ describe('scripts/demo.mjs usage', () => {
     assert.equal(errLines.length, 1, `expected one stderr line, got:\n${r.stderr}`);
     assert.match(errLines[0], /--bogus/);
     assert.doesNotMatch(r.stderr, /^\s+at /m);
+  });
+});
+
+// From the B-02 code review: the complevel check only compares WADs the registry knows, and the triage CSV
+// shows every demo's recorded complevel.
+describe('regression: triage complevel review fixes', () => {
+  const run = (sb) => {
+    const csv = join(sb.root, 'out', 'triage.csv');
+    const r = cli(sb, ['triage', sb.paths.demos, '--csv', csv]);
+    assert.equal(r.code, 0, r.stderr);
+    return Object.fromEntries(parseCsv(readFileSync(csv, 'utf8')).map((x) => [x.file, x]));
+  };
+  const demo = (cmdline, opts = {}) => buildDemo({ tics: 5, ...opts, footer: { cmdline } });
+  const data = { 'wads.json': JSON.stringify({ wads: { doom2: { files: [], complevel: 2 }, strg: { files: ['strg.wad'], complevel: 2 } } }) };
+
+  test('an unregistered PWAD named like a registry id is not compared with that entry', (t) => {
+    const sb = withSandbox(t, { data, demos: { 'x01-00001.lmp': demo('-iwad "DOOM2.WAD" -file "doom2.wad" -complevel 9') } });
+    const row = run(sb)['x01-00001.lmp'];
+    assert.equal(row.wad, 'doom2');
+    assert.doesNotMatch(row.wadFlag, /complevel/);
+  });
+
+  test('the triage CSV has each demo\'s recorded complevel', (t) => {
+    const sb = withSandbox(t, { data, demos: {
+      'strg04-00001.lmp': demo('-iwad "DOOM2.WAD" -file "strg.wad" -complevel 2', { map: 4 }),
+      'strg04-00002.lmp': demo('-iwad "DOOM2.WAD" -file "strg.wad"', { map: 4 }),
+      'haste01-00001.lmp': demo('-iwad "DOOM2.WAD" -file "haste.wad"', { version: 202, compat: 0 }),
+      'nofooter-00001.lmp': buildDemo({ tics: 5 }),
+    } });
+    const rows = run(sb);
+    assert.equal(rows['strg04-00001.lmp'].complevel, '2');
+    assert.equal(rows['strg04-00002.lmp'].complevel, '2', 'inferred from the Doom 2 IWAD');
+    assert.equal(rows['haste01-00001.lmp'].complevel, '9', 'Boom 202 header');
+    assert.equal(rows['nofooter-00001.lmp'].complevel, '');
   });
 });

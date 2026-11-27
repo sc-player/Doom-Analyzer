@@ -83,5 +83,30 @@
         "event": "fixed and verified"
       }
     ]
+  },
+  {
+    "id": "R3",
+    "slug": "b02-code-review",
+    "title": "B-02 code review findings (4 fixes)",
+    "status": "done",
+    "reported": "2026-11-27T21:18:29.139Z",
+    "symptom": "Vanilla demos without -complevel had no recorded complevel; unknown WAD sets were compared against a registry entry sharing a PWAD name; parseCmdline kept the last -complevel and let later bare tokens overwrite it; triage CSV had no complevel column",
+    "rootCause": "parseDemo only used header/footer values; triage looked up wadComplevel by w.id regardless of known; parseCmdline mode stayed set after -complevel; TRIAGE_COLS lacked complevel",
+    "testFile": "test/unit/{demo,demo-cli}.test.mjs",
+    "testName": "regression: (4 tests; R2 of AC3 changed to the inferred level)",
+    "redEvidence": "391 tests, 385 pass, 6 fail (4 new + 2 header tests for the new column)",
+    "fixFiles": [
+      "scripts/lib/demo.mjs",
+      "scripts/demo.mjs",
+      "docs/backlog.html"
+    ],
+    "greenEvidence": "unit 391/391, integration 15/15, hashes unchanged; full triage: 22,505 demos with a complevel, 2 mismatches (unchanged)",
+    "commit": null,
+    "log": [
+      {
+        "at": "2026-11-27T21:18:29.139Z",
+        "event": "fixed and verified"
+      }
+    ]
   }
 ]

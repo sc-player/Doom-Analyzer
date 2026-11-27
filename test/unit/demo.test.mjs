@@ -383,8 +383,16 @@ describe('parseDemo recorded complevel', () => {
     assert.strictEqual(cl(withCl('-iwad "DOOM2.WAD" -file "strg.wad" -complevel 2')), 2);
   });
 
-  test('parseDemo reports no complevel for a vanilla demo without -complevel', () => {
-    assert.strictEqual(cl(withCl('-iwad "DOOM2.WAD" -file "strg.wad"')), null, 'footer without -complevel');
+  // Changed after the B-02 code review: like G_GetOriginalDoomCompatLevel (g_game.c), a vanilla demo without
+  // -complevel gets the level the engine infers from its version and footer IWAD; with no footer it stays null.
+  test('regression: a vanilla demo without -complevel gets the level the engine infers', () => {
+    const lv = complevels();
+    assert.strictEqual(cl(withCl('-iwad "DOOM2.WAD" -file "strg.wad"')), lv.doom2_19_compatibility, 'Doom 2 IWAD');
+    assert.strictEqual(cl(withCl('-iwad "DOOM.WAD"')), lv.ultdoom_compatibility, 'Doom 1 IWAD (Ultimate Doom)');
+    assert.strictEqual(cl(withCl('-iwad "plutonia.wad"')), lv.finaldoom_compatibility, 'Plutonia');
+    assert.strictEqual(cl(withCl('-iwad "TNT.WAD"')), lv.finaldoom_compatibility, 'TNT');
+    assert.strictEqual(cl(withCl('-iwad "DOOM2.WAD"', { version: 106 })), lv.doom_1666_compatibility, 'version < 107');
+    assert.strictEqual(cl(withCl('-iwad "DOOM2.WAD"', { version: 110 })), lv.tasdoom_compatibility, 'version 110');
     assert.strictEqual(cl(buildDemo({ tics: 2 })), null, 'no footer');
     assert.strictEqual(cl(buildDemo({ version: 111, tics: 2 })), null, 'longtics, no footer');
   });
@@ -931,4 +939,12 @@ describe('regression: map names for other Doom 1 style IWADs', () => {
     assert.equal(withIwad('mystery.wad', 2, 3), 'E2M3');
     assert.equal(withIwad('mystery.wad', 1, 7), 'MAP07');
   });
+});
+
+// From the B-02 code review: the engine (exdemo.c, M_CheckParmEx) takes the first -complevel and only the token
+// right after it.
+test('regression: parseCmdline reads -complevel like the engine (first one, next token only)', () => {
+  assert.strictEqual(parseCmdline('-iwad DOOM2.WAD -complevel 2 junk').complevel, 2);
+  assert.strictEqual(parseCmdline('-complevel 2 -file a.wad -complevel 9').complevel, 2);
+  assert.deepEqual(parseCmdline('-complevel 2 x.wad').files, [], 'a token after the value is not a file');
 });
