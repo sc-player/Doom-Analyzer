@@ -4,7 +4,7 @@
   "backlogId": "B-15",
   "status": "building",
   "created": "2026-11-27T21:37:55.264Z",
-  "updated": "2026-11-28T00:21:52.362Z",
+  "updated": "2026-11-28T00:26:57.635Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -357,7 +357,15 @@
     {
       "id": "AC22",
       "title": "Real strg04m subset: add one demo, then update",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/integration/category.test.mjs"
+      ],
+      "redEvidence": "test for built behaviour: deliberate breaks (8) each fail the intended test",
+      "greenEvidence": "integration 23/23 (4.6 s), unit 522/522",
+      "changedFiles": [
+        "CHANGELOG.md"
+      ]
     },
     {
       "id": "AC23",
@@ -445,6 +453,10 @@
     {
       "at": "2026-11-28T00:21:52.362Z",
       "event": "AC20-AC21 done"
+    },
+    {
+      "at": "2026-11-28T00:26:57.635Z",
+      "event": "AC22 done"
     }
   ]
 }

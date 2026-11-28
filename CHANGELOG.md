@@ -16,6 +16,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   B-05 rewritten to match what B-01 delivered. Follow-ups added as B-32 to B-40; movie runs folded into B-03.
 
 ### Added
+- Category data, real check (B-15 AC22): `test/integration/category.test.mjs` copies strg04m 00189/00079/00100/00002 into
+  a sandbox, runs add then update twice on the fork (PB 6:10.17, 79 finished but not UV Max, 100 an attempt, 2 index
+  only, second update writes nothing) and checks the user's folder and the repo's data/ are untouched.
 - Category data, part 4 (B-15 AC20-AC21): `node scripts/category.mjs add <demo...>` and `update <category>` [--jobs N]:
   one report line per demo, exit 1 when a demo failed; update writes a default category.json once and reads the
   category's folder plus Success/<category>/.
