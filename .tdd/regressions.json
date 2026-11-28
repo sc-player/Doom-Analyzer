@@ -127,7 +127,7 @@
       "scripts/prepare-map.mjs"
     ],
     "greenEvidence": "unit 534/534, integration 23/23, hashes unchanged; strg04m index.csv: 709 stale categories cleared; update picked up 4 new demos",
-    "commit": null,
+    "commit": "6eadda3",
     "userDecisions": "1 -> B-20 locking note; 4 -> B-44; 5 left; 7 left (other setups); 8 -> B-45",
     "log": [
       {
