@@ -1,0 +1,15 @@
+{
+  "source": "strg/strg04/strg04m-00240.lmp",
+  "number": 240,
+  "sha1": "8e8eb4d63cba7381ae1e94c124a4327be8eb2233",
+  "recorded": "2026-11-24T02:02:47.881Z",
+  "time": "6:26.63",
+  "timeTics": 13532,
+  "kills": "224/224",
+  "items": "59/114",
+  "secrets": "3/3",
+  "category": "UV Max",
+  "port": "dsda-doom 0.29.4",
+  "traceBuild": "run-trace 506ee5e",
+  "tags": []
+}

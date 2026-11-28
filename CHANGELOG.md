@@ -8,6 +8,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Done
+- **B-15 Category data files** (`.tdd/b15-category-data/`, 23 ACs): `node scripts/category.mjs add <demo...>` /
+  `update <category>` keep `data/<wad>/<wad><map#>/<category>/` up to date from a list of demos (a new demo is a list of
+  one). First full run on strg04m: 734 demos in 1 min 34 s, the same 22 run folders, PB 189 (6:10.17), 620 attempts; a
+  rerun takes 0.4 s. Removed from the backlog.
 - **B-02 Pass the whole footer command line to replays** (`.tdd/b02-footer-cmdline/`): rescoped. dsda-doom already
   applies the footer's -complevel/-set on playback, so B-02 delivered complevel per WAD and the triage mismatch check.
   The 3 unfinished complevel-3 Success demos moved to a new backlog item (B-41).

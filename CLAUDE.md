@@ -3,7 +3,7 @@
 Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 
 ## Layout
-- `scripts/` — Node.js (ESM, no build step). Entry points: `demo.mjs` (triage | playback | trace), `prepare-map.mjs`. Shared code in `scripts/lib/` (`demo.mjs` parsing, `dsda.mjs` runner, `wad/`)
+- `scripts/` — Node.js (ESM, no build step). Entry points: `demo.mjs` (triage | playback | trace), `prepare-map.mjs`, `category.mjs` (add | update). Shared code in `scripts/lib/` (`demo.mjs` parsing, `dsda.mjs` runner, `wad/`)
 - `.claude/agents/` — subagent definitions for this workflow
 - `.claude/skills/` — skills for this workflow
 - `data/` — all analysis data: `data/<wad>/<wad><map#>/{map,<wad><map#><cat>}/` (see `docs/data-layout.html`)
@@ -47,8 +47,13 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    never write the user's dsda-doom folder (or next to any exe).
    Replays pass only `-iwad`/`-file`/`-deh`: dsda-doom itself applies the footer's `-complevel`, `-set` and
    gameplay flags on playback (`dsda/exdemo.c`), so passing them would change nothing (B-02).
-3. Trace + analysis: replay with `-trace` (trace build below), join against step-0 map data →
-   region splits, trigger order, kill-group timing, comparison vs PB.
+3. Category data (`node scripts/category.mjs add <demo...>` / `update <category>`, B-15): one routine over a list of
+   demos (`scripts/lib/category-run.mjs` `processDemos`; pure logic in `scripts/lib/category.mjs`). Each demo is placed
+   in its category from the file itself, skipped if already in `index.csv` (SHA1) or still being recorded, else replayed
+   once with the trace build → `index.csv`, `runs/<m><ss.cc>_<number>/` (demo.lmp, run.json, trace.csv),
+   `attempts/attempts.csv` (unfinished ≥ 10 s), `analysis/pb.json` and `analysis/progress.csv` (per local day).
+   A new demo is a list of one; `update` = the category's unseen demos (its folder + `Success/<category>/`).
+4. Analysis: join traces against step-0 map data → region splits, trigger order, kill-group timing, comparison vs PB.
 
 ## Trace build (submodule `dsda-doom/`)
 Submodule of the user's fork https://github.com/sc-player/dsda-doom-trace-analyzer, branch
@@ -100,4 +105,5 @@ Plan: `docs/test-plan.html`. Built in B-01 (`.tdd/b01-test-harness/`).
 - Bugs: `/regression <bug>`. Failing test first, then fix. Log in `.tdd/regressions.json`.
 - `.tdd/` is committed: it records how each feature was built.
 
-Current focus: STRG MAP04 UV-Max (`demos\strg\strg04\strg04m-*.lmp`, ~865 demos).
+Current focus: STRG MAP04 UV-Max (`demos\strg\strg04\strg04m-*.lmp`, ~730 demos). Category data in
+`data/strg/strg04/strg04m/`; refresh with `node scripts/category.mjs update strg04m`.

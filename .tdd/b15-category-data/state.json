@@ -2,9 +2,9 @@
   "feature": "Category data files",
   "slug": "b15-category-data",
   "backlogId": "B-15",
-  "status": "building",
+  "status": "done",
   "created": "2026-11-27T21:37:55.264Z",
-  "updated": "2026-11-28T00:26:57.635Z",
+  "updated": "2026-11-28T00:35:46.411Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -370,7 +370,15 @@
     {
       "id": "AC23",
       "title": "Task: one-off full update of the real strg04m",
-      "status": "pending"
+      "status": "done",
+      "greenEvidence": "full update strg04m: 734 demos, 1m34s, exit 0: 22 finished (same 22 run folders), 620 attempts, 89 short, 3 Success copies already indexed; pb runs/0610.17_00189; second update 0.36 s, all already indexed",
+      "changedFiles": [
+        ".gitignore",
+        "data/strg/strg04/strg04m/",
+        "CLAUDE.md",
+        "CHANGELOG.md",
+        "docs/backlog.html"
+      ]
     }
   ],
   "followUps": [
@@ -457,6 +465,10 @@
     {
       "at": "2026-11-28T00:26:57.635Z",
       "event": "AC22 done"
+    },
+    {
+      "at": "2026-11-28T00:35:46.411Z",
+      "event": "AC23 done; feature done"
     }
   ]
 }

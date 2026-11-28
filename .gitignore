@@ -14,6 +14,7 @@ data/**
 !data/**/progress.csv
 !data/**/splits.csv
 !data/**/pb.json
+!data/**/run.json
 !data/**/notes.md
 !data/**/*.html
 !data/wads.json

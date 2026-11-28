@@ -1,0 +1,12 @@
+{
+  "name": "strg04m",
+  "wad": "strg",
+  "mapFolder": "strg04",
+  "map": "MAP04",
+  "category": "m",
+  "categoryName": "UV Max",
+  "skill": 4,
+  "source": "strg/strg04",
+  "pattern": "strg04m-*.lmp",
+  "attemptMinTics": 350
+}
