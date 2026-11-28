@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Done
+- Backlog reorganised into five sections with prefixed ids: BL analysis loop, BW watcher and launcher, BB breadth,
+  BM maps and reports, BR reliability and tooling (old → new table at the end of `docs/backlog.html`). Closed B-09
+  (superseded by B-15) and B-06 (the shared trace reader handles CRLF).
 - **B-15 Category data files** (`.tdd/b15-category-data/`, 23 ACs): `node scripts/category.mjs add <demo...>` /
   `update <category>` keep `data/<wad>/<wad><map#>/<category>/` up to date from a list of demos (a new demo is a list of
   one). First full run on strg04m: 734 demos in 1 min 34 s, the same 22 run folders, PB 189 (6:10.17), 620 attempts; a

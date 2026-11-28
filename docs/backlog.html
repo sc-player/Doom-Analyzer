@@ -85,215 +85,106 @@
     <p>Correctness first, because some results can be wrong today; then the data files everything else reads; then coverage and
       cheap visual wins; then regions, which unlock most of the deeper analysis; automation last, once the pieces it runs are solid.</p>
     <div class="frame"><table>
-      <thead><tr><th class="n">#</th><th>Item</th><th>Theme</th><th>Size</th></tr></thead>
+      <thead><tr><th class="n">#</th><th>Item</th><th>Section</th><th>Size</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td><span class="id">B-41</span> Why three complevel-3 Success demos don't finish</td><td>Replay correctness</td><td>S</td></tr>
-        <tr><td class="n">2</td><td><span class="id">B-06</span> Trace line endings</td><td>Replay correctness</td><td>S</td></tr>
-        <tr><td class="n">3</td><td><span class="id">B-03</span> Multi-level (episode and movie) demos</td><td>Replay correctness</td><td>M</td></tr>
-        <tr><td class="n">4</td><td><span class="id">B-04</span> Replay timeout scaled to demo length</td><td>Replay correctness</td><td>S</td></tr>
-        <tr><td class="n">5</td><td><span class="id">B-05</span> WAD name sanity checks</td><td>Replay correctness</td><td>S</td></tr>
-        <tr><td class="n">6</td><td><span class="id">B-07</span> Player death event in the trace</td><td>Replay correctness</td><td>S</td></tr>
-        <tr><td class="n">7</td><td><span class="id">B-10</span> Report unrecognized categories</td><td>Coverage</td><td>S</td></tr>
-        <tr><td class="n">8</td><td><span class="id">B-09</span> Find real PBs</td><td>Coverage</td><td>M</td></tr>
-        <tr><td class="n">9</td><td><span class="id">B-08</span> Parse MBF21 and version 255 headers</td><td>Coverage</td><td>M</td></tr>
-        <tr><td class="n">10</td><td><span class="id">B-32</span> Boom v200 / LxDoom v203 headers</td><td>Coverage</td><td>S</td></tr>
-        <tr><td class="n">11</td><td><span class="id">B-35</span> prepare-map: empty traces and failing checks</td><td>Map preparation</td><td>S</td></tr>
-        <tr><td class="n">12</td><td><span class="id">B-33</span> Keep DEHACKED renames across patches</td><td>Map preparation</td><td>S</td></tr>
-        <tr><td class="n">13</td><td><span class="id">B-34</span> Missing Boom line specials</td><td>Map preparation</td><td>S</td></tr>
-        <tr><td class="n">14</td><td><span class="id">B-26</span> Automap-accurate lines</td><td>Map visualization</td><td>S</td></tr>
-        <tr><td class="n">15</td><td><span class="id">B-28</span> Thing layer</td><td>Map visualization</td><td>S</td></tr>
-        <tr><td class="n">16</td><td><span class="id">B-29</span> Death density heatmap</td><td>Map visualization</td><td>S</td></tr>
-        <tr><td class="n">17</td><td><span class="id">B-12</span> Phase 3: triggers, graph, regions</td><td>Map preparation</td><td>L</td></tr>
-        <tr><td class="n">18</td><td><span class="id">B-27</span> Hide non-playable areas</td><td>Map visualization</td><td>M</td></tr>
-        <tr><td class="n">19</td><td><span class="id">B-16</span> Sector-by-sector run comparison</td><td>Run analysis</td><td>M</td></tr>
-        <tr><td class="n">20</td><td><span class="id">B-17</span> Route detection</td><td>Run analysis</td><td>M</td></tr>
-        <tr><td class="n">21</td><td><span class="id">B-19</span> Death and reset analysis per region</td><td>Run analysis</td><td>S</td></tr>
-        <tr><td class="n">22</td><td><span class="id">B-13</span> PNG renderer</td><td>Map visualization</td><td>M</td></tr>
-        <tr><td class="n">23</td><td><span class="id">B-14</span> Map briefing</td><td>Map preparation</td><td>M</td></tr>
-        <tr><td class="n">24</td><td><span class="id">B-30</span> Path styling and run comparison on the map</td><td>Map visualization</td><td>M</td></tr>
-        <tr><td class="n">25</td><td><span class="id">B-18</span> Per-run reports and comparisons</td><td>Run analysis</td><td>M</td></tr>
-        <tr><td class="n">26</td><td><span class="id">B-31</span> Interactive map viewer</td><td>Map visualization</td><td>L</td></tr>
-        <tr><td class="n">27</td><td><span class="id">B-42</span> Category hierarchy for PB and finishes</td><td>Run analysis</td><td>S</td></tr>
-        <tr><td class="n">28</td><td><span class="id">B-43</span> Type-modifier categories</td><td>Run analysis</td><td>S</td></tr>
-        <tr><td class="n">29</td><td><span class="id">B-46</span> Launcher</td><td>Automation</td><td>L</td></tr>
-        <tr><td class="n">30</td><td><span class="id">B-20</span> Background watcher</td><td>Automation</td><td>L</td></tr>
-        <tr><td class="n">31</td><td><span class="id">B-21</span> Demo organisation</td><td>Automation</td><td>M</td></tr>
-        <tr><td class="n">32</td><td><span class="id">B-22</span> Upstream dsda-doom updates (recurring)</td><td>Automation</td><td>S</td></tr>
-        <tr><td class="n">33</td><td><span class="id">B-37</span> Triage ignores --min-tics</td><td>Developer setup</td><td>S</td></tr>
-        <tr><td class="n">34</td><td><span class="id">B-38</span> Tighten the exeCommand test</td><td>Developer setup</td><td>S</td></tr>
-        <tr><td class="n">35</td><td><span class="id">B-39</span> Coverage threshold</td><td>Developer setup</td><td>S</td></tr>
-        <tr><td class="n">36</td><td><span class="id">B-44</span> Keep a broken run.json</td><td>Developer setup</td><td>S</td></tr>
-        <tr><td class="n">37</td><td><span class="id">B-45</span> Warn when an output file is locked</td><td>Developer setup</td><td>S</td></tr>
-        <tr class="sub"><td class="n">–</td><td><span class="id">B-11 B-23 B-24 B-25 B-36 B-40</span> deferred</td><td></td><td></td></tr>
+        <tr><td class="n">1</td><td><span class="id">BB1</span> Why three complevel-3 Success demos don't finish</td><td>Breadth</td><td>S</td></tr>
+        <tr><td class="n">2</td><td><span class="id">BB2</span> Multi-level (episode and movie) demos</td><td>Breadth</td><td>M</td></tr>
+        <tr><td class="n">3</td><td><span class="id">BB3</span> Replay timeout scaled to demo length</td><td>Breadth</td><td>S</td></tr>
+        <tr><td class="n">4</td><td><span class="id">BB4</span> WAD name sanity checks</td><td>Breadth</td><td>S</td></tr>
+        <tr><td class="n">5</td><td><span class="id">BL1</span> Player death event in the trace</td><td>Analysis loop</td><td>S</td></tr>
+        <tr><td class="n">6</td><td><span class="id">BB5</span> Report unrecognized categories</td><td>Breadth</td><td>S</td></tr>
+        <tr><td class="n">7</td><td><span class="id">BB6</span> Parse MBF21 and version 255 headers</td><td>Breadth</td><td>M</td></tr>
+        <tr><td class="n">8</td><td><span class="id">BB7</span> Boom v200 / LxDoom v203 headers</td><td>Breadth</td><td>S</td></tr>
+        <tr><td class="n">9</td><td><span class="id">BL2</span> prepare-map: empty traces and failing checks</td><td>Analysis loop</td><td>S</td></tr>
+        <tr><td class="n">10</td><td><span class="id">BL3</span> Keep DEHACKED renames across patches</td><td>Analysis loop</td><td>S</td></tr>
+        <tr><td class="n">11</td><td><span class="id">BL4</span> Missing Boom line specials</td><td>Analysis loop</td><td>S</td></tr>
+        <tr><td class="n">12</td><td><span class="id">BM1</span> Automap-accurate lines</td><td>Maps and reports</td><td>S</td></tr>
+        <tr><td class="n">13</td><td><span class="id">BM2</span> Thing layer</td><td>Maps and reports</td><td>S</td></tr>
+        <tr><td class="n">14</td><td><span class="id">BM3</span> Death density heatmap</td><td>Maps and reports</td><td>S</td></tr>
+        <tr><td class="n">15</td><td><span class="id">BL5</span> Phase 3: triggers, graph, regions</td><td>Analysis loop</td><td>L</td></tr>
+        <tr><td class="n">16</td><td><span class="id">BM4</span> Hide non-playable areas</td><td>Maps and reports</td><td>M</td></tr>
+        <tr><td class="n">17</td><td><span class="id">BL6</span> Sector-by-sector run comparison</td><td>Analysis loop</td><td>M</td></tr>
+        <tr><td class="n">18</td><td><span class="id">BL7</span> Route detection</td><td>Analysis loop</td><td>M</td></tr>
+        <tr><td class="n">19</td><td><span class="id">BL8</span> Death and reset analysis per region</td><td>Analysis loop</td><td>S</td></tr>
+        <tr><td class="n">20</td><td><span class="id">BM5</span> PNG renderer</td><td>Maps and reports</td><td>M</td></tr>
+        <tr><td class="n">21</td><td><span class="id">BL9</span> Map briefing</td><td>Analysis loop</td><td>M</td></tr>
+        <tr><td class="n">22</td><td><span class="id">BM6</span> Path styling and run comparison on the map</td><td>Maps and reports</td><td>M</td></tr>
+        <tr><td class="n">23</td><td><span class="id">BM7</span> Per-run reports and comparisons</td><td>Maps and reports</td><td>M</td></tr>
+        <tr><td class="n">24</td><td><span class="id">BM8</span> Interactive map viewer</td><td>Maps and reports</td><td>L</td></tr>
+        <tr><td class="n">25</td><td><span class="id">BL10</span> Category hierarchy for PB and finishes</td><td>Analysis loop</td><td>S</td></tr>
+        <tr><td class="n">26</td><td><span class="id">BB8</span> Type-modifier categories</td><td>Breadth</td><td>S</td></tr>
+        <tr><td class="n">27</td><td><span class="id">BW1</span> Launcher</td><td>Watcher and launcher</td><td>L</td></tr>
+        <tr><td class="n">28</td><td><span class="id">BW2</span> Background watcher</td><td>Watcher and launcher</td><td>L</td></tr>
+        <tr><td class="n">29</td><td><span class="id">BW3</span> Demo organisation</td><td>Watcher and launcher</td><td>M</td></tr>
+        <tr><td class="n">30</td><td><span class="id">BW4</span> Upstream dsda-doom updates (recurring)</td><td>Watcher and launcher</td><td>S</td></tr>
+        <tr><td class="n">31</td><td><span class="id">BR1</span> Triage ignores --min-tics</td><td>Reliability and tooling</td><td>S</td></tr>
+        <tr><td class="n">32</td><td><span class="id">BR2</span> Tighten the exeCommand test</td><td>Reliability and tooling</td><td>S</td></tr>
+        <tr><td class="n">33</td><td><span class="id">BR3</span> Coverage threshold</td><td>Reliability and tooling</td><td>S</td></tr>
+        <tr><td class="n">34</td><td><span class="id">BR4</span> Keep a broken run.json</td><td>Reliability and tooling</td><td>S</td></tr>
+        <tr><td class="n">35</td><td><span class="id">BR5</span> Warn when an output file is locked</td><td>Reliability and tooling</td><td>S</td></tr>
+        <tr class="sub"><td class="n">–</td><td><span class="id">BB9 BR6 BR7 BR8 BB10 BR9</span> deferred</td><td></td><td></td></tr>
       </tbody>
     </table></div>
   </section>
 
   <section>
-    <h2>Replay correctness</h2>
-    <p>Results can be wrong today. These come first (the test harness, B-01, is done).</p>
+    <h2>Analysis loop <span class="id">BL</span></h2>
+    <p>The core: gathering run data and analysing it, map preparation included. This is what the strg04m analysis needs.</p>
     <ol class="items">
-      <li><span class="id">B-41</span><div class="body"><span class="title">Why three complevel-3 Success demos don't finish</span>
-        <span class="why">kditd <code>E1M2-0150</code>, <code>E1M2-0155</code> and tsoh <code>E1M1-0146-2</code> stop with no error, even with an explicit
-        <code>-complevel 3</code> (dsda-doom already applies the footer options, B-02). Replay to where they stop; check the recording build and version.</span></div>
-        <div class="chips"><span class="chip next">Next</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-03</span><div class="body"><span class="title">Multi-level (episode and movie) demos</span>
-        <span class="why">Keep every levelstat line; report the total plus per-map splits. kditd episode runs currently show only the last map.
-        Movie runs (<code>30uv</code> = Doom 2 D2ALL UV-Max, episode runs) get a movie flag so they aren't compared with single-map runs.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
-      <li><span class="id">B-04</span><div class="body"><span class="title">Replay timeout scaled to demo length</span>
-        <span class="why">A fixed 180 s limit killed 68 long demos (DV, Eviternity 32, nosp2) during a parallel batch.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-05</span><div class="body"><span class="title">WAD name sanity checks</span>
-        <span class="why">Triage checks that every WAD named in a demo's footer exists in the wads folder (case-insensitive) and reports
-        any that don't, so a renamed WAD is caught when it's recorded instead of at replay. DSDA verifiers match runs by the footer's WAD
-        file name, so a renamed WAD also means manual verification on submission; the watcher (B-20) should warn on the first such demo.
-        Known renamed sets (<code>sod.wad</code> = SODfinal.wad, <code>MSCP.wad</code> / <code>mscp.wad</code> = MSCP_v1a.wad; 229 demos) are
-        identified through aliases in <code>data/wads.json</code> but excluded from tests and analysis. Triage's <code>wadFlag</code> column
-        (B-01) already names PWADs it cannot find in the wads folder; what's left is the IWAD and the watcher warning.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-06</span><div class="body"><span class="title">Trace line endings</span>
-        <span class="why">The trace is written in Windows text mode (<code>\r\n</code>) and broke the first reader. Open the file in binary mode in
-        <code>trace.c</code>, or read traces through one shared parser.</span></div>
-        <div class="chips"><span class="chip next">Next</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-07</span><div class="body"><span class="title">Player death event in the trace</span>
+      <li><span class="id">BL1</span><div class="body"><span class="title">Player death event in the trace</span>
         <span class="why">Death vs reset is guessed from health on the last tic. A <code>death</code> event (with killer and inflictor) makes it exact
         and separates rocket-splash deaths from monster kills.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-    </ol>
-  </section>
-
-  <section>
-    <h2>Coverage</h2>
-    <ol class="items">
-      <li><span class="id">B-08</span><div class="body"><span class="title">Parse MBF21 (version 221) and version 255 headers</span>
-        <span class="why">62% of the folder is unreadable today, including nearly all of lor and all of Evit2, 1x1, Disarray and NoSp3.
-        dsda-doom replays them fine; only our header parser is missing. Also read prboom 210-214 headers (complevels 12-16), and give
-        each its recorded complevel (221 → 21) so triage's complevel check covers them (B-02 review).</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
-      <li><span class="id">B-09</span><div class="body"><span class="title">Find real PBs: replay every demo above a minimum length</span>
-        <span class="why">The "25 longest per map" sample missed strg04m-00189 because faster finishes are shorter demos. Use a length floor
-        per map instead, ideally from a known finish time.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
-      <li><span class="id">B-10</span><div class="body"><span class="title">Report demos with no recognizable category in the file name</span>
-        <span class="why">WAD and map now come from the demo file and the category from the file name (B-01). Names with no valid
-        category code (e.g. <code>kditd-01367</code>, hand-edited suffixes like <code>o-0124.6</code>) show <code>?</code> in triage; list them
-        so they can be renamed, and pair with the check that the name's category matches what playback reports.</span></div>
+      <li><span class="id">BL2</span><div class="body"><span class="title">prepare-map: empty traces and failing checks</span>
+        <span class="why"><code>--trace</code> with a header-only trace crashes, and failed validation checks still exit 0, so scripts can't rely on the exit code. Found in B-01 AC13.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-32</span><div class="body"><span class="title">Parse Boom v200 and LxDoom-signed v203 demo headers</span>
-        <span class="why">v200 has a 256-byte options block and LxDoom v203 has no compat byte, so <code>parseHeader</code> misreads both. Found in B-01 AC3. Do with B-08.</span></div>
+      <li><span class="id">BL3</span><div class="body"><span class="title">Keep DEHACKED renames across several patches</span>
+        <span class="why"><code>applyDehacked</code> clears thing names on every call; prepare-map applies each DEH source in turn, so names from an earlier patch are lost (stats are kept). Found in B-01 AC11.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-11</span><div class="body"><span class="title">Hexen and UDMF map formats</span>
-        <span class="why">The WAD analyzer only reads classic Doom maps. Needed once a WAD you run uses another format.</span></div>
-        <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">M</span></div></li>
-      <li><span class="id">B-36</span><div class="body"><span class="title">Sector lookup edge cases on extended-node maps</span>
-        <span class="why">Self-referencing (deep-water) sectors resolve differently by ray casting than by the engine BSP; out-of-range sidedef/sector indices silently become "no side". Only matters for ZNOD/XNOD maps (B-01 AC9). Do with B-11.</span></div>
-        <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
-    </ol>
-  </section>
-
-  <section>
-    <h2>Map preparation</h2>
-    <ol class="items">
-      <li><span class="id">B-12</span><div class="body"><span class="title">Phase 3: trigger table, connectivity graph, regions</span>
+      <li><span class="id">BL4</span><div class="body"><span class="title">Describe the missing Boom line specials</span>
+        <span class="why">78 (SR change texture), 85 (scroll right) and the Boom extended specials 142-272 come back as <code>unknown</code>, although the file header says they are covered. Found in B-01 AC12.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BL5</span><div class="body"><span class="title">Phase 3: trigger table, connectivity graph, regions</span>
         <span class="why">Which line releases which monsters; how sectors connect; auto-grouped regions you name. Turns "sector 193" into
         "the room where most runs die".</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">L</span></div></li>
-      <li><span class="id">B-14</span><div class="body"><span class="title">Phase 5: map briefing</span>
-        <span class="why"><code>summary.html</code> for you, <code>summary.json</code> as Claude's context before analysing runs.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
-      <li><span class="id">B-33</span><div class="body"><span class="title">Keep DEHACKED renames across several patches</span>
-        <span class="why"><code>applyDehacked</code> clears thing names on every call; prepare-map applies each DEH source in turn, so names from an earlier patch are lost (stats are kept). Found in B-01 AC11.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-34</span><div class="body"><span class="title">Describe the missing Boom line specials</span>
-        <span class="why">78 (SR change texture), 85 (scroll right) and the Boom extended specials 142-272 come back as <code>unknown</code>, although the file header says they are covered. Found in B-01 AC12.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-35</span><div class="body"><span class="title">prepare-map: empty traces and failing checks</span>
-        <span class="why"><code>--trace</code> with a header-only trace crashes, and failed validation checks still exit 0, so scripts can't rely on the exit code. Found in B-01 AC13.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-    </ol>
-  </section>
-
-  <section>
-    <h2>Map visualization</h2>
-    <p>The first-look report's map draws every line with a height change, including lines the automap hides. The goal is a map that looks
-      like the dsda-doom automap you already know, with run data layered on top.</p>
-    <ol class="items">
-      <li><span class="id">B-26</span><div class="body"><span class="title">Automap-accurate lines (first step)</span>
-        <span class="why">Draw only the lines the automap shows by default (no IDDT cheat), following dsda-doom's own rules
-        (<code>am_map.c</code>): drop lines flagged "don't draw" (<code>ML_DONTDRAW</code>) and two-sided lines with no height change;
-        draw "secret" lines (<code>ML_SECRET</code>) as plain walls so secret doors don't show; colour floor changes and ceiling changes
-        separately, plus closed doors, teleporters, keyed doors in their key colour, and exit lines.
-        The map is drawn as if every line had been seen; "only what this run saw" would need a trace event for newly mapped lines.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-28</span><div class="body"><span class="title">Thing layer</span>
-        <span class="why">Optional markers for UV spawns: monsters by type, keys, the exit and secret sectors (shaded), so deaths and paths read
-        against what was there.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-29</span><div class="body"><span class="title">Death density heatmap</span>
-        <span class="why">Bin death positions on a grid and shade by count, instead of hundreds of overlapping circles. Filter by killer or by
-        attempt range to see whether a problem spot is getting better.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-27</span><div class="body"><span class="title">Hide or dim non-playable areas</span>
-        <span class="why">Monster closets and control sectors the player can't reach clutter the map. Use the phase 3 connectivity graph
-        (reachable from the player start) or "never entered by any run" to dim them. Depends on B-12.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
-      <li><span class="id">B-13</span><div class="body"><span class="title">PNG renderer</span>
-        <span class="why">SVG to PNG with <code>@resvg/resvg-js</code> so Claude can look at maps too; region close-ups for dense areas.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
-      <li><span class="id">B-30</span><div class="body"><span class="title">Path styling and run comparison on the map</span>
-        <span class="why">Colour a path by elapsed time or speed, tick marks every 30 s, labels that don't overlap, and a "ghost" view joining two
-        runs' positions at the same moment so the gap is visible where it opens.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
-      <li><span class="id">B-31</span><div class="body"><span class="title">Interactive map viewer</span>
-        <span class="why">Pan and zoom, layer toggles, hover details (sector, region, deaths there), and a timeline scrubber that plays two runs
-        side by side. Published as an artifact page.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">L</span></div></li>
-    </ol>
-  </section>
-
-  <section>
-    <h2>Run analysis</h2>
-    <ol class="items">
-      <li><span class="id">B-42</span><div class="body"><span class="title">Category hierarchy for PB and finishes</span>
-        <span class="why">PB and progress use exact category equality. In a UV Speed category, a run dsda-doom labels "UV Max" also meets the speed rules and should count. Needed before analysing speed categories (B-15 follow-up).</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-43</span><div class="body"><span class="title">Type-modifier categories</span>
-        <span class="why">Category data accepts only the 12 base DSDA codes; demos named with a type modifier (<code>x</code> TAS, <code>c</code> coop, <code>tu</code>, <code>cspwn</code>, <code>sn</code>, <code>reality</code>), e.g. <code>strg04mx</code>, are rejected (B-15 follow-up).</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-16</span><div class="body"><span class="title">Sector-by-sector run comparison</span>
+      <li><span class="id">BL6</span><div class="body"><span class="title">Sector-by-sector run comparison</span>
         <span class="why">First-entry time per sector against the PB, to pin down where 189 loses 13.5 s to 239 between secret 2 and the blue key.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
-      <li><span class="id">B-17</span><div class="body"><span class="title">Route detection</span>
+      <li><span class="id">BL7</span><div class="body"><span class="title">Route detection</span>
         <span class="why">Group runs by the order they enter sectors or regions, instead of the secret-1 timing trick used in the report.
         Sum of best is then computed per route.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
-      <li><span class="id">B-18</span><div class="body"><span class="title">Per-run reports and comparisons</span>
-        <span class="why"><code>report.html</code> per finished run and <code>comparisons/&lt;a&gt;-vs-&lt;b&gt;/</code> with splits and a path overlay.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
-      <li><span class="id">B-19</span><div class="body"><span class="title">Death and reset analysis per region</span>
+      <li><span class="id">BL8</span><div class="body"><span class="title">Death and reset analysis per region</span>
         <span class="why">Heatmap of where attempts end, killers per region, and which fights cost the most attempts.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BL9</span><div class="body"><span class="title">Phase 5: map briefing</span>
+        <span class="why"><code>summary.html</code> for you, <code>summary.json</code> as Claude's context before analysing runs.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BL10</span><div class="body"><span class="title">Category hierarchy for PB and finishes</span>
+        <span class="why">PB and progress use exact category equality. In a UV Speed category, a run dsda-doom labels "UV Max" also meets the speed rules and should count. Needed before analysing speed categories (B-15 follow-up).</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
     </ol>
   </section>
 
   <section>
-    <h2>Automation</h2>
+    <h2>Watcher and launcher <span class="id">BW</span></h2>
+    <p>What makes the analyzer run by itself while you play (see <code>docs/analysis-flow.html</code>).</p>
     <ol class="items">
-      <li><span class="id">B-46</span><div class="body"><span class="title">Launcher</span>
-        <span class="why">Start the analyzer from one place: pick WAD, map and category; register a new WAD (registry entry, complevel) and prepare a new map; write <code>category.json</code>; then start dsda-doom with the right command line (replacing <code>demo script.bat</code>) and hand finished demos to the watcher (B-20). See <code>docs/analysis-flow.html</code>. First step: check whether the community <a href="https://codeberg.org/dsda/dsda-launcher">dsda-launcher</a> (Qt GUI that already picks IWAD, PWADs and complevel, also from a dropped .lmp) can be used or extended (config it saves, a hook after launch) instead of building a launcher from scratch. Its README warns it may be unstable.</span></div>
+      <li><span class="id">BW1</span><div class="body"><span class="title">Launcher</span>
+        <span class="why">Start the analyzer from one place: pick WAD, map and category; register a new WAD (registry entry, complevel) and prepare a new map; write <code>category.json</code>; then start dsda-doom with the right command line (replacing <code>demo script.bat</code>) and hand finished demos to the watcher (BW2). See <code>docs/analysis-flow.html</code>. First step: check whether the community <a href="https://codeberg.org/dsda/dsda-launcher">dsda-launcher</a> (Qt GUI that already picks IWAD, PWADs and complevel, also from a dropped .lmp) can be used or extended (config it saves, a hook after launch) instead of building a launcher from scratch. Its README warns it may be unstable.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">L</span></div></li>
-      <li><span class="id">B-20</span><div class="body"><span class="title">Background watcher</span>
+      <li><span class="id">BW2</span><div class="body"><span class="title">Background watcher</span>
         <span class="why">Watch the demo folder while you play: triage, replay, file finished runs, log every attempt, and call Claude only for
         notable runs (new PB, finish, ahead of PB). Calls <code>category.mjs add &lt;demo&gt;</code> (B-15) for each finished demo.
         Needs a lock per category folder (and unique temp file names): today two runs at once (e.g. <code>add</code> from the watcher
         while <code>update</code> runs) can each rewrite <code>index.csv</code> and drop the other's rows (B-15 code review).</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">L</span></div></li>
-      <li><span class="id">B-21</span><div class="body"><span class="title">Demo organisation</span>
+      <li><span class="id">BW3</span><div class="body"><span class="title">Demo organisation</span>
         <span class="why">Name finished runs <code>&lt;map&gt;&lt;cat&gt;-MMSS.lmp</code> in <code>Success\</code>, flag misfiled demos (134 found in
         the sample, e.g. <code>Valiant28m</code> files in <code>AAliens28</code>), archive discards instead of deleting.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
-      <li><span class="id">B-22</span><div class="body"><span class="title">Upstream dsda-doom updates</span>
+      <li><span class="id">BW4</span><div class="body"><span class="title">Upstream dsda-doom updates</span>
         <span class="why">Periodically merge kraflab/dsda-doom into <code>run-trace</code>, rebuild, re-check that 189 replays at 6:10.17.
         Since R1 the fork is the analyzer's only replay engine, so whenever you update your own dsda-doom, the fork has to follow
         or newer demos may desync in analysis.</span></div>
@@ -302,35 +193,132 @@
   </section>
 
   <section>
-    <h2>Developer setup</h2>
+    <h2>Breadth <span class="id">BB</span></h2>
+    <p>More WADs, demo formats and categories the analyzer can handle.</p>
     <ol class="items">
-      <li><span class="id">B-44</span><div class="body"><span class="title">Keep a broken run.json instead of replacing it</span>
-        <span class="why">If a hand-edited <code>run.json</code> no longer parses, the category update rewrites it with empty tags and the user's keys are lost. Keep the old file as <code>run.json.bak</code> or stop with an error (B-15 code review).</span></div>
+      <li><span class="id">BB1</span><div class="body"><span class="title">Why three complevel-3 Success demos don't finish</span>
+        <span class="why">kditd <code>E1M2-0150</code>, <code>E1M2-0155</code> and tsoh <code>E1M1-0146-2</code> stop with no error, even with an explicit
+        <code>-complevel 3</code> (dsda-doom already applies the footer options, B-02). Replay to where they stop; check the recording build and version.</span></div>
+        <div class="chips"><span class="chip next">Next</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BB2</span><div class="body"><span class="title">Multi-level (episode and movie) demos</span>
+        <span class="why">Keep every levelstat line; report the total plus per-map splits. kditd episode runs currently show only the last map.
+        Movie runs (<code>30uv</code> = Doom 2 D2ALL UV-Max, episode runs) get a movie flag so they aren't compared with single-map runs.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BB3</span><div class="body"><span class="title">Replay timeout scaled to demo length</span>
+        <span class="why">A fixed 180 s limit killed 68 long demos (DV, Eviternity 32, nosp2) during a parallel batch.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-45</span><div class="body"><span class="title">Stop with a warning when an output file is locked</span>
-        <span class="why">On Windows a file open in another program (e.g. <code>index.csv</code> in Excel) makes the write fail after run folders are already written, leaving a stack trace and a <code>.tmp</code>. Check before writing and stop with "close &lt;file&gt; and run again" (B-15 code review).</span></div>
+      <li><span class="id">BB4</span><div class="body"><span class="title">WAD name sanity checks</span>
+        <span class="why">Triage checks that every WAD named in a demo's footer exists in the wads folder (case-insensitive) and reports
+        any that don't, so a renamed WAD is caught when it's recorded instead of at replay. DSDA verifiers match runs by the footer's WAD
+        file name, so a renamed WAD also means manual verification on submission; the watcher (BW2) should warn on the first such demo.
+        Known renamed sets (<code>sod.wad</code> = SODfinal.wad, <code>MSCP.wad</code> / <code>mscp.wad</code> = MSCP_v1a.wad; 229 demos) are
+        identified through aliases in <code>data/wads.json</code> but excluded from tests and analysis. Triage's <code>wadFlag</code> column
+        (B-01) already names PWADs it cannot find in the wads folder; what's left is the IWAD and the watcher warning.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-23</span><div class="body"><span class="title">Version control for <code>~/.claude</code></span>
-        <span class="why">History for the TDD agents and skills. Needs a whitelist <code>.gitignore</code>: that folder also holds credentials and session history.</span></div>
+      <li><span class="id">BB5</span><div class="body"><span class="title">Report demos with no recognizable category in the file name</span>
+        <span class="why">WAD and map now come from the demo file and the category from the file name (B-01). Names with no valid
+        category code (e.g. <code>kditd-01367</code>, hand-edited suffixes like <code>o-0124.6</code>) show <code>?</code> in triage; list them
+        so they can be renamed, and pair with the check that the name's category matches what playback reports.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BB6</span><div class="body"><span class="title">Parse MBF21 (version 221) and version 255 headers</span>
+        <span class="why">62% of the folder is unreadable today, including nearly all of lor and all of Evit2, 1x1, Disarray and NoSp3.
+        dsda-doom replays them fine; only our header parser is missing. Also read prboom 210-214 headers (complevels 12-16), and give
+        each its recorded complevel (221 → 21) so triage's complevel check covers them (B-02 review).</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BB7</span><div class="body"><span class="title">Parse Boom v200 and LxDoom-signed v203 demo headers</span>
+        <span class="why">v200 has a 256-byte options block and LxDoom v203 has no compat byte, so <code>parseHeader</code> misreads both. Found in B-01 AC3. Do with BB6.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BB8</span><div class="body"><span class="title">Type-modifier categories</span>
+        <span class="why">Category data accepts only the 12 base DSDA codes; demos named with a type modifier (<code>x</code> TAS, <code>c</code> coop, <code>tu</code>, <code>cspwn</code>, <code>sn</code>, <code>reality</code>), e.g. <code>strg04mx</code>, are rejected (B-15 follow-up).</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BB9</span><div class="body"><span class="title">Hexen and UDMF map formats</span>
+        <span class="why">The WAD analyzer only reads classic Doom maps. Needed once a WAD you run uses another format.</span></div>
+        <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BB10</span><div class="body"><span class="title">Sector lookup edge cases on extended-node maps</span>
+        <span class="why">Self-referencing (deep-water) sectors resolve differently by ray casting than by the engine BSP; out-of-range sidedef/sector indices silently become "no side". Only matters for ZNOD/XNOD maps (B-01 AC9). Do with BB9.</span></div>
         <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-24</span><div class="body"><span class="title">Decision log</span>
-        <span class="why">Short records of choices made so far (fork + submodule, Node, HTML reports, replaying with your own build).</span></div>
-        <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-25</span><div class="body"><span class="title">Markdown source for docs</span>
-        <span class="why">Write docs as markdown in the repo and generate the HTML artifact pages from them, for clean diffs and GitHub rendering.</span></div>
-        <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-37</span><div class="body"><span class="title">Triage ignores <code>--min-tics</code></span>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Maps and reports <span class="id">BM</span></h2>
+    <p>What you look at, built on the analysis loop. The first-look report's map draws every line with a height change, including lines the automap hides; the goal is a map that looks like the dsda-doom automap you already know, with run data layered on top.</p>
+    <ol class="items">
+      <li><span class="id">BM1</span><div class="body"><span class="title">Automap-accurate lines (first step)</span>
+        <span class="why">Draw only the lines the automap shows by default (no IDDT cheat), following dsda-doom's own rules
+        (<code>am_map.c</code>): drop lines flagged "don't draw" (<code>ML_DONTDRAW</code>) and two-sided lines with no height change;
+        draw "secret" lines (<code>ML_SECRET</code>) as plain walls so secret doors don't show; colour floor changes and ceiling changes
+        separately, plus closed doors, teleporters, keyed doors in their key colour, and exit lines.
+        The map is drawn as if every line had been seen; "only what this run saw" would need a trace event for newly mapped lines.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BM2</span><div class="body"><span class="title">Thing layer</span>
+        <span class="why">Optional markers for UV spawns: monsters by type, keys, the exit and secret sectors (shaded), so deaths and paths read
+        against what was there.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BM3</span><div class="body"><span class="title">Death density heatmap</span>
+        <span class="why">Bin death positions on a grid and shade by count, instead of hundreds of overlapping circles. Filter by killer or by
+        attempt range to see whether a problem spot is getting better.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BM4</span><div class="body"><span class="title">Hide or dim non-playable areas</span>
+        <span class="why">Monster closets and control sectors the player can't reach clutter the map. Use the phase 3 connectivity graph
+        (reachable from the player start) or "never entered by any run" to dim them. Depends on BL5.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BM5</span><div class="body"><span class="title">PNG renderer</span>
+        <span class="why">SVG to PNG with <code>@resvg/resvg-js</code> so Claude can look at maps too; region close-ups for dense areas.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BM6</span><div class="body"><span class="title">Path styling and run comparison on the map</span>
+        <span class="why">Colour a path by elapsed time or speed, tick marks every 30 s, labels that don't overlap, and a "ghost" view joining two
+        runs' positions at the same moment so the gap is visible where it opens.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BM7</span><div class="body"><span class="title">Per-run reports and comparisons</span>
+        <span class="why"><code>report.html</code> per finished run and <code>comparisons/&lt;a&gt;-vs-&lt;b&gt;/</code> with splits and a path overlay.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BM8</span><div class="body"><span class="title">Interactive map viewer</span>
+        <span class="why">Pan and zoom, layer toggles, hover details (sector, region, deaths there), and a timeline scrubber that plays two runs
+        side by side. Published as an artifact page.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">L</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Reliability and tooling <span class="id">BR</span></h2>
+    <p>Robustness fixes and developer setup.</p>
+    <ol class="items">
+      <li><span class="id">BR1</span><div class="body"><span class="title">Triage ignores <code>--min-tics</code></span>
         <span class="why">Accepted but has no effect on triage (only playback uses it). Make it filter, or reject it with a clear message. Found in B-01 AC7.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-38</span><div class="body"><span class="title">Tighten the exeCommand test</span>
+      <li><span class="id">BR2</span><div class="body"><span class="title">Tighten the exeCommand test</span>
         <span class="why">A regex without the escaped dot (names ending in <code>mjs</code>/<code>js</code> with no extension) still passed during B-01 AC6.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-39</span><div class="body"><span class="title">Enforce a coverage threshold</span>
+      <li><span class="id">BR3</span><div class="body"><span class="title">Enforce a coverage threshold</span>
         <span class="why"><code>npm run coverage</code> is report-only (98.6% lines after B-01). Add a minimum once the numbers settle.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">B-40</span><div class="body"><span class="title">CI for the unit tier</span>
+      <li><span class="id">BR4</span><div class="body"><span class="title">Keep a broken run.json instead of replacing it</span>
+        <span class="why">If a hand-edited <code>run.json</code> no longer parses, the category update rewrites it with empty tags and the user's keys are lost. Keep the old file as <code>run.json.bak</code> or stop with an error (B-15 code review).</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BR5</span><div class="body"><span class="title">Stop with a warning when an output file is locked</span>
+        <span class="why">On Windows a file open in another program (e.g. <code>index.csv</code> in Excel) makes the write fail after run folders are already written, leaving a stack trace and a <code>.tmp</code>. Check before writing and stop with "close &lt;file&gt; and run again" (B-15 code review).</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BR6</span><div class="body"><span class="title">Version control for <code>~/.claude</code></span>
+        <span class="why">History for the TDD agents and skills. Needs a whitelist <code>.gitignore</code>: that folder also holds credentials and session history.</span></div>
+        <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BR7</span><div class="body"><span class="title">Decision log</span>
+        <span class="why">Short records of choices made so far (fork + submodule, Node, HTML reports, replaying with your own build).</span></div>
+        <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BR8</span><div class="body"><span class="title">Markdown source for docs</span>
+        <span class="why">Write docs as markdown in the repo and generate the HTML artifact pages from them, for clean diffs and GitHub rendering.</span></div>
+        <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BR9</span><div class="body"><span class="title">CI for the unit tier</span>
         <span class="why">Run <code>npm test</code> on push once the repo has a remote.</span></div>
         <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
     </ol>
+  </section>
+
+  <section>
+    <h2>Closed and renamed</h2>
+    <p>Closed on 2026-11-27:</p>
+    <ul><li><b>B-09</b> Find real PBs: replay every demo above a minimum length: closed, superseded by B-15 (category data replays every demo).</li><li><b>B-06</b> Trace line endings: closed, the shared trace reader (B-01) handles CRLF traces.</li></ul>
+    <p>Ids changed from <code>B-nn</code> to a section prefix and number on 2026-11-27 (BL analysis loop, BW watcher and launcher, BB breadth, BM maps and reports, BR reliability and tooling). Older commits, <code>CHANGELOG.md</code> and <code>.tdd/</code> use the old ids.</p>
+    <div class="frame"><table><thead><tr><th>Old</th><th>New</th></tr></thead><tbody><tr><td>B-03</td><td><span class="id">BB2</span></td></tr><tr><td>B-04</td><td><span class="id">BB3</span></td></tr><tr><td>B-05</td><td><span class="id">BB4</span></td></tr><tr><td>B-07</td><td><span class="id">BL1</span></td></tr><tr><td>B-08</td><td><span class="id">BB6</span></td></tr><tr><td>B-10</td><td><span class="id">BB5</span></td></tr><tr><td>B-11</td><td><span class="id">BB9</span></td></tr><tr><td>B-12</td><td><span class="id">BL5</span></td></tr><tr><td>B-13</td><td><span class="id">BM5</span></td></tr><tr><td>B-14</td><td><span class="id">BL9</span></td></tr><tr><td>B-16</td><td><span class="id">BL6</span></td></tr><tr><td>B-17</td><td><span class="id">BL7</span></td></tr><tr><td>B-18</td><td><span class="id">BM7</span></td></tr><tr><td>B-19</td><td><span class="id">BL8</span></td></tr><tr><td>B-20</td><td><span class="id">BW2</span></td></tr><tr><td>B-21</td><td><span class="id">BW3</span></td></tr><tr><td>B-22</td><td><span class="id">BW4</span></td></tr><tr><td>B-23</td><td><span class="id">BR6</span></td></tr><tr><td>B-24</td><td><span class="id">BR7</span></td></tr><tr><td>B-25</td><td><span class="id">BR8</span></td></tr><tr><td>B-26</td><td><span class="id">BM1</span></td></tr><tr><td>B-27</td><td><span class="id">BM4</span></td></tr><tr><td>B-28</td><td><span class="id">BM2</span></td></tr><tr><td>B-29</td><td><span class="id">BM3</span></td></tr><tr><td>B-30</td><td><span class="id">BM6</span></td></tr><tr><td>B-31</td><td><span class="id">BM8</span></td></tr><tr><td>B-32</td><td><span class="id">BB7</span></td></tr><tr><td>B-33</td><td><span class="id">BL3</span></td></tr><tr><td>B-34</td><td><span class="id">BL4</span></td></tr><tr><td>B-35</td><td><span class="id">BL2</span></td></tr><tr><td>B-36</td><td><span class="id">BB10</span></td></tr><tr><td>B-37</td><td><span class="id">BR1</span></td></tr><tr><td>B-38</td><td><span class="id">BR2</span></td></tr><tr><td>B-39</td><td><span class="id">BR3</span></td></tr><tr><td>B-40</td><td><span class="id">BR9</span></td></tr><tr><td>B-41</td><td><span class="id">BB1</span></td></tr><tr><td>B-42</td><td><span class="id">BL10</span></td></tr><tr><td>B-43</td><td><span class="id">BB8</span></td></tr><tr><td>B-44</td><td><span class="id">BR4</span></td></tr><tr><td>B-45</td><td><span class="id">BR5</span></td></tr><tr><td>B-46</td><td><span class="id">BW1</span></td></tr></tbody></table></div>
   </section>
 </main>

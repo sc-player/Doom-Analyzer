@@ -18,7 +18,7 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
   - `docs/data-layout.html` — https://claude.ai/artifact/VnLRz1nCH8B8YCafSzq5sf
   - `docs/wad-analyzer-plan.html` — https://claude.ai/artifact/QvsBDeRsFLvDRMmNNEmKzD
   - `docs/test-plan.html` — https://claude.ai/artifact/M9jZM3pTDBVRi9jcMKyqzH
-  - `docs/backlog.html` — https://claude.ai/artifact/WB9RmtgtKcL1oZQDDh7QXW (ids B-01…)
+  - `docs/backlog.html` — https://claude.ai/artifact/WB9RmtgtKcL1oZQDDh7QXW (ids by section: BL analysis loop, BW watcher and launcher, BB breadth, BM maps and reports, BR reliability and tooling, e.g. BL6; done items before 2026-11-27 used B-nn)
   - `docs/analysis-flow.html` — https://claude.ai/artifact/GBMSzx152VA8gcrnMvUFkP (launcher → map prep → per-demo flow)
 - `CHANGELOG.md` — every change, newest first (Keep a Changelog groups). Add an entry under
   `[Unreleased]` in the same commit as the change; when a backlog item is done, remove it from
@@ -91,7 +91,7 @@ Plan: `docs/test-plan.html`. Built in B-01 (`.tdd/b01-test-harness/`).
   A change to prepare-map output means regenerating `data/strg/strg04/map` (the trace test compares it).
 - Demos whose footer names a renamed WAD (`sod.wad`, `MSCP.wad`, `mscp.wad`: the user renamed
   SODfinal.wad / MSCP_v1a.wad) are identified through aliases in `data/wads.json`, but stay excluded
-  from integration tests and analysis (DSDA verifiers match runs by WAD file name; backlog B-05).
+  from integration tests and analysis (DSDA verifiers match runs by WAD file name; backlog BB4).
 - Name tests after behaviour (`parseDemo stops at the end marker`). Bug tests are named
   `regression: <what broke>`.
 - Parsing stays pure (buffer/text in, data out) so it can be unit-tested; keep I/O thin.
@@ -99,10 +99,10 @@ Plan: `docs/test-plan.html`. Built in B-01 (`.tdd/b01-test-harness/`).
 ## Development workflow
 - New features: `/tdd` (user-level skill). Interview → feature plan → per AC: test plan → RED →
   code plan → GREEN → refactor, approval at each step. State in `.tdd/<slug>/state.json`.
-  `/tdd next` or `/tdd B-xx` starts from the backlog (`docs/backlog.html`): the item's chip becomes
+  `/tdd next` or `/tdd <id>` (e.g. `/tdd BL6`) starts from the backlog (`docs/backlog.html`): the item's chip becomes
   `<span class="chip progress">In progress</span>` with a link to its `.tdd/` folder (republish);
   when done the item is removed from the backlog and its id cited in `CHANGELOG.md`; follow-ups
-  are proposed as new B-xx items.
+  are proposed as new items with the section prefix (BL, BW, BB, BM, BR).
 - Bugs: `/regression <bug>`. Failing test first, then fix. Log in `.tdd/regressions.json`.
 - `.tdd/` is committed: it records how each feature was built.
 
