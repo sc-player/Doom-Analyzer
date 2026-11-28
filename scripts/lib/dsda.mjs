@@ -119,7 +119,8 @@ export async function playDemo(demoPath, opts = {}) {
     if (opts.traceTo) {
       const tr = join(work, 'trace.csv');
       if (existsSync(tr)) { copyFileSync(tr, opts.traceTo); r.trace = opts.traceTo; }
-      else r.message ||= 'no trace written (is this the trace build?)';
+      // after a non-zero exit, the exit message (below) says more than 'no trace written'
+      else if (res.code === 0) r.message ||= 'no trace written (is this the trace build?)';
     }
     if (res.code !== 0 && !r.message) r.message = `exit ${res.code}: ${res.stderr.trim().slice(0, 300)}`;
   } catch (e) {

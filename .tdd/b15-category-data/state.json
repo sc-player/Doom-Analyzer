@@ -4,7 +4,7 @@
   "backlogId": "B-15",
   "status": "building",
   "created": "2026-11-27T21:37:55.264Z",
-  "updated": "2026-11-27T23:01:05.349Z",
+  "updated": "2026-11-28T00:14:34.907Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -201,37 +201,128 @@
     {
       "id": "AC13",
       "title": "Routine: one finished demo into a new category",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category-run.test.mjs",
+        "test/helpers/fake-dsda.mjs",
+        "test/unit/harness.test.mjs"
+      ],
+      "redEvidence": "507 tests, 483 pass, 24 fail: ERR_MODULE_NOT_FOUND scripts/lib/category-run.mjs; stub check: 24/24 fail",
+      "greenEvidence": "unit 507/507, integration 15/15; fake-dsda/harness hashes unchanged; category-run test changed only by the exitCode:0 builder fix",
+      "changedFiles": [
+        "scripts/lib/category-run.mjs",
+        "scripts/lib/dsda.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
     },
     {
       "id": "AC14",
       "title": "Routine: unfinished attempts",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category-run.test.mjs",
+        "test/helpers/fake-dsda.mjs",
+        "test/unit/harness.test.mjs"
+      ],
+      "redEvidence": "507 tests, 483 pass, 24 fail: ERR_MODULE_NOT_FOUND scripts/lib/category-run.mjs; stub check: 24/24 fail",
+      "greenEvidence": "unit 507/507, integration 15/15; fake-dsda/harness hashes unchanged; category-run test changed only by the exitCode:0 builder fix",
+      "changedFiles": [
+        "scripts/lib/category-run.mjs",
+        "scripts/lib/dsda.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
     },
     {
       "id": "AC15",
       "title": "Routine: mixed-category list, parallel",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category-run.test.mjs",
+        "test/helpers/fake-dsda.mjs",
+        "test/unit/harness.test.mjs"
+      ],
+      "redEvidence": "507 tests, 483 pass, 24 fail: ERR_MODULE_NOT_FOUND scripts/lib/category-run.mjs; stub check: 24/24 fail",
+      "greenEvidence": "unit 507/507, integration 15/15; fake-dsda/harness hashes unchanged; category-run test changed only by the exitCode:0 builder fix",
+      "changedFiles": [
+        "scripts/lib/category-run.mjs",
+        "scripts/lib/dsda.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
     },
     {
       "id": "AC16",
       "title": "Routine: incremental",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category-run.test.mjs",
+        "test/helpers/fake-dsda.mjs",
+        "test/unit/harness.test.mjs"
+      ],
+      "redEvidence": "507 tests, 483 pass, 24 fail: ERR_MODULE_NOT_FOUND scripts/lib/category-run.mjs; stub check: 24/24 fail",
+      "greenEvidence": "unit 507/507, integration 15/15; fake-dsda/harness hashes unchanged; category-run test changed only by the exitCode:0 builder fix",
+      "changedFiles": [
+        "scripts/lib/category-run.mjs",
+        "scripts/lib/dsda.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
     },
     {
       "id": "AC17",
       "title": "Routine: demos still being recorded",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category-run.test.mjs",
+        "test/helpers/fake-dsda.mjs",
+        "test/unit/harness.test.mjs"
+      ],
+      "redEvidence": "507 tests, 483 pass, 24 fail: ERR_MODULE_NOT_FOUND scripts/lib/category-run.mjs; stub check: 24/24 fail",
+      "greenEvidence": "unit 507/507, integration 15/15; fake-dsda/harness hashes unchanged; category-run test changed only by the exitCode:0 builder fix",
+      "changedFiles": [
+        "scripts/lib/category-run.mjs",
+        "scripts/lib/dsda.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
     },
     {
       "id": "AC18",
       "title": "Routine: unreadable demos, unknown WADs and replay failures",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category-run.test.mjs",
+        "test/helpers/fake-dsda.mjs",
+        "test/unit/harness.test.mjs"
+      ],
+      "redEvidence": "507 tests, 483 pass, 24 fail: ERR_MODULE_NOT_FOUND scripts/lib/category-run.mjs; stub check: 24/24 fail",
+      "greenEvidence": "unit 507/507, integration 15/15; fake-dsda/harness hashes unchanged; category-run test changed only by the exitCode:0 builder fix",
+      "changedFiles": [
+        "scripts/lib/category-run.mjs",
+        "scripts/lib/dsda.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
     },
     {
       "id": "AC19",
       "title": "Routine: existing run folders and the user's files are safe",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category-run.test.mjs",
+        "test/helpers/fake-dsda.mjs",
+        "test/unit/harness.test.mjs"
+      ],
+      "redEvidence": "507 tests, 483 pass, 24 fail: ERR_MODULE_NOT_FOUND scripts/lib/category-run.mjs; stub check: 24/24 fail",
+      "greenEvidence": "unit 507/507, integration 15/15; fake-dsda/harness hashes unchanged; category-run test changed only by the exitCode:0 builder fix",
+      "changedFiles": [
+        "scripts/lib/category-run.mjs",
+        "scripts/lib/dsda.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
     },
     {
       "id": "AC20",
@@ -314,6 +405,18 @@
     {
       "at": "2026-11-27T23:01:05.349Z",
       "event": "AC8-AC12 done"
+    },
+    {
+      "at": "2026-11-27T23:06:53.502Z",
+      "event": "AC13-AC19 test planned (23 tests); source relative to demo dir"
+    },
+    {
+      "at": "2026-11-28T00:10:43.104Z",
+      "event": "AC13-AC19 RED verified (first test-implementer hit the usage limit; resumed)"
+    },
+    {
+      "at": "2026-11-28T00:14:34.907Z",
+      "event": "AC13-AC19 done (test builder fix: exitCode 0)"
     }
   ]
 }

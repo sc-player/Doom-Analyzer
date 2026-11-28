@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const pkgPath = fileURLToPath(new URL('../../package.json', import.meta.url));
@@ -75,4 +78,44 @@ test('test globs are double-quoted so they work under cmd.exe', () => {
       `scripts["${name}"] has an unquoted glob: ${s}`,
     );
   }
+});
+
+// Test infrastructure: the fake dsda-doom used by category-run.test.mjs (byDemo, argsDir, delayMs).
+test('fake dsda-doom picks a per-demo scenario from -fastdemo and logs every launch', (t) => {
+  const FAKE = fileURLToPath(new URL('../helpers/fake-dsda.mjs', import.meta.url));
+  const root = mkdtempSync(join(tmpdir(), 'dra-fake-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const argsDir = join(root, 'args');
+  const scenario = join(root, 'scenario.json');
+  writeFileSync(scenario, JSON.stringify({
+    argsDir, files: { 'levelstat.txt': 'top' },
+    byDemo: { 'b.lmp': { files: { 'trace.csv': 'b' }, exitCode: 4 } },
+  }));
+  const env = { ...process.env, DRA_FAKE_DSDA_SCENARIO: scenario };
+  const cwdA = join(root, 'a'), cwdB = join(root, 'b');
+  mkdirSync(cwdA); mkdirSync(cwdB);
+
+  const a = spawnSync(process.execPath, [FAKE, '-fastdemo', join('x', 'a.lmp'), '-nodraw'], { cwd: cwdA, env });
+  assert.equal(a.status, 0, String(a.stderr));
+  assert.equal(readFileSync(join(cwdA, 'levelstat.txt'), 'utf8'), 'top');
+  assert.equal(existsSync(join(cwdA, 'trace.csv')), false);
+
+  const b = spawnSync(process.execPath, [FAKE, '-fastdemo', join('x', 'b.lmp'), '-nodraw'], { cwd: cwdB, env });
+  assert.equal(b.status, 4, String(b.stderr));
+  assert.equal(readFileSync(join(cwdB, 'trace.csv'), 'utf8'), 'b');
+  assert.equal(existsSync(join(cwdB, 'levelstat.txt')), false, 'the entry files replace the top-level files');
+
+  const logs = readdirSync(argsDir).map((f) => JSON.parse(readFileSync(join(argsDir, f), 'utf8')));
+  assert.equal(logs.length, 2);
+  assert.deepEqual(logs.map((l) => l.demo).sort(), ['a.lmp', 'b.lmp']);
+  for (const l of logs) {
+    assert.ok(Array.isArray(l.args) && l.args.includes('-fastdemo'), 'args logged');
+    assert.equal(typeof l.cwd, 'string');
+  }
+
+  writeFileSync(scenario, JSON.stringify({ delayMs: 200 }));
+  const start = Date.now();
+  const d = spawnSync(process.execPath, [FAKE, '-fastdemo', 'c.lmp'], { cwd: cwdA, env });
+  assert.equal(d.status, 0, String(d.stderr));
+  assert.ok(Date.now() - start >= 150, 'delayMs delays the exit');
 });
