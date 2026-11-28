@@ -4,7 +4,7 @@
   "backlogId": "B-15",
   "status": "building",
   "created": "2026-11-27T21:37:55.264Z",
-  "updated": "2026-11-28T00:14:34.907Z",
+  "updated": "2026-11-28T00:21:52.362Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -327,12 +327,32 @@
     {
       "id": "AC20",
       "title": "CLI add <demo...>",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category-cli.test.mjs"
+      ],
+      "redEvidence": "522 tests, 507 pass, 15 fail: Cannot find module scripts/category.mjs",
+      "greenEvidence": "unit 522/522, integration 15/15 (test fix: excluded demo renamed, pattern matched 00189)",
+      "changedFiles": [
+        "scripts/category.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
     },
     {
       "id": "AC21",
       "title": "CLI update <category>",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category-cli.test.mjs"
+      ],
+      "redEvidence": "522 tests, 507 pass, 15 fail: Cannot find module scripts/category.mjs",
+      "greenEvidence": "unit 522/522, integration 15/15 (test fix: excluded demo renamed, pattern matched 00189)",
+      "changedFiles": [
+        "scripts/category.mjs",
+        "CHANGELOG.md"
+      ],
+      "refactor": "no changes"
     },
     {
       "id": "AC22",
@@ -417,6 +437,14 @@
     {
       "at": "2026-11-28T00:14:34.907Z",
       "event": "AC13-AC19 done (test builder fix: exitCode 0)"
+    },
+    {
+      "at": "2026-11-28T00:18:19.755Z",
+      "event": "AC20-AC21 test planned (15 tests)"
+    },
+    {
+      "at": "2026-11-28T00:21:52.362Z",
+      "event": "AC20-AC21 done"
     }
   ]
 }
