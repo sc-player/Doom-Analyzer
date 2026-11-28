@@ -225,3 +225,16 @@ describe('regression: a multi-PWAD set got a different WAD id in prepare-map tha
     assert.equal(existsSync(join(sb5.paths.data, 'extra')), false, 'keyed on the last PWAD');
   });
 });
+
+// From the B-15 code review (R4 item 2): prepare-map kept the case of a registry id, so data/MySet/ did not
+// match the lower-case folders the category code writes. Names are now lower case everywhere.
+test('regression: prepare-map filed data under a registry id with capitals as written', (t) => {
+  const registry = JSON.stringify({ wads: { MySet: { files: ['Synth.wad'] } }, cosmetic: [] });
+  const sb6 = withSandbox(t, { wads: WADS, data: { 'wads.json': registry } });
+  const r = prepare(sb6, []);
+  assert.equal(r.code, 0, r.stderr);
+  // readdirSync, not existsSync: the file system may not care about case (Windows)
+  assert.deepEqual(listDir(sb6.paths.data), ['myset', 'wads.json']);
+  assert.equal(readJson(join(sb6.paths.data, 'myset', 'wad.json')).wad, 'myset');
+  assert.deepEqual(listDir(join(sb6.paths.data, 'myset')), ['myset01', 'wad.json']);
+});

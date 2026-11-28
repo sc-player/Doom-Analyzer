@@ -9,6 +9,7 @@ import {
 import { basename, dirname, isAbsolute, join, normalize, relative } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
 
 import {
   defaultCategory, demoTarget, pickPb, runJson, reportLine, INDEX_COLUMNS, ATTEMPT_COLUMNS, RUN_KEYS,
@@ -490,26 +491,21 @@ describe('processDemos: still recording (AC17)', () => {
     return { ...ctx, fake, bufR, bufT };
   };
 
-  test('processDemos skips a demo that is still being recorded and indexes an old truncated one', async (t) => {
-    const { demo, catDir, fake, bufR, ...ctx } = given(t);
+  // R4 item 1 (user-approved requirement change): an old file with a valid header and no end marker is reported
+  // 'incomplete' and not indexed (it was indexed with a 'no end marker' error).
+  test('processDemos skips a demo that is still being recorded and reports an old truncated one incomplete', async (t) => {
+    const { demo, catDir, fake, sb, ...ctx } = given(t);
     const res = await run(ctx, [demo(R300), demo(T301)]);
     assert.deepEqual(fake.launches(), []);
     const [r, tr] = res.outcomes;
     assert.equal(r.status, 'recording');
     assert.equal(r.failed, false);
     assert.ok(reportLine(r).endsWith('still recording'), reportLine(r));
-    assert.equal(tr.status, 'error');
+    assert.equal(tr.status, 'incomplete');
     assert.equal(tr.failed, false);
-    assert.match(tr.message, /no end marker/);
-    const rows = readCsv(join(catDir('strg04m'), 'index.csv'));
-    assert.equal(rows.length, 1);
-    assert.equal(rows[0].number, '301');
-    assert.equal(rows[0].tics, '410');
-    assert.equal(rows[0].finished, '');
-    assert.match(rows[0].error, /no end marker/);
-    assert.equal(rows.some(x => x.sha1 === sha1hex(bufR)), false);
-    assert.deepEqual(readJson(join(catDir('strg04m'), 'category.json')),
-      defaultCategory('strg04m', { folderExists: rel => rel === 'strg/strg04' }));
+    assert.equal(existsSync(catDir('strg04m')), false, 'no category folder: nothing was indexed');
+    assert.deepEqual(readdirSync(sb.paths.data), []);
+    assert.deepEqual(res.categories, []);
     assert.equal(res.failed, false);
   });
 
@@ -521,9 +517,9 @@ describe('processDemos: still recording (AC17)', () => {
     fake.clear();
     const res = await run(ctx, [demo(R300), demo(T301)], { now: T0 + 120_000 });
     assert.deepEqual(fake.launches().map(l => l.demo), [R300]);
-    assert.deepEqual(res.outcomes.map(o => o.status), ['finished', 'indexed']);
+    assert.deepEqual(res.outcomes.map(o => o.status), ['finished', 'incomplete']);
     const rows = readCsv(join(catDir('strg04m'), 'index.csv'));
-    assert.deepEqual(rows.map(r => r.number), ['300', '301']);
+    assert.deepEqual(rows.map(r => r.number), ['300']);
     assert.equal(rows[0].finished, 'true');
     assert.equal(rows[0].error, '');
     assert.ok(existsSync(join(catDir('strg04m'), 'runs', '0620.00_00300')), 'run folder for 300');
@@ -723,5 +719,101 @@ describe('processDemos: safety (AC19)', () => {
     const l = fake.launches();
     assert.ok(l.length >= 1, 'replayed');
     for (const x of l) assert.equal(existsSync(x.cwd), false, `work dir ${x.cwd} removed`);
+  });
+});
+
+// ---- From the B-15 code review (R4) ----
+// Item 1: a demo with a valid header but no end marker is never indexed, however old it is; it is reported
+// 'incomplete' and picked up on a later run once complete. Unreadable demos (v255) are still indexed (AC18).
+describe('regression: an old demo without an end marker was indexed with an error', () => {
+  test('regression: an old incomplete demo got an index row and was never picked up again', async (t) => {
+    const bufT = demoBuf({ tics: 410, marker: false, footer: false });
+    const { demo, catDir, put, sb, ...ctx } = setup(t, { [F189]: { buf: demoBuf() }, [T301]: { buf: bufT } });
+    const fake = useFake(t, sb, { [F189]: FINISH(), [T301]: ATTEMPT() });
+    const res1 = await run(ctx, [demo(F189), demo(T301)]);
+    assert.deepEqual(fake.launches().map(l => l.demo), [F189]);
+    const o = res1.outcomes[1];
+    assert.equal(o.status, 'incomplete');
+    assert.equal(o.failed, false);
+    assert.equal(res1.failed, false);
+    const m = catDir('strg04m');
+    assert.deepEqual(numbers(join(m, 'index.csv')), ['189']);
+    assert.equal(readCsv(join(m, 'index.csv')).some(r => r.sha1 === sha1hex(bufT)), false);
+    assert.deepEqual(readCsv(join(m, 'attempts', 'attempts.csv')), []);
+    assert.deepEqual(readdirSync(join(m, 'runs')), ['0610.17_00189']);
+
+    // completed later: processed normally (replayed, one index row, an attempt)
+    const bufDone = demoBuf({ tics: 410 });
+    put(T301, { buf: bufDone, mtimeMs: T0 - 30 * 60_000 });
+    fake.clear();
+    const res2 = await run(ctx, [demo(F189), demo(T301)]);
+    assert.deepEqual(fake.launches().map(l => l.demo), [T301]);
+    assert.deepEqual(res2.outcomes.map(x => x.status), ['indexed', 'attempt']);
+    const rows = readCsv(join(m, 'index.csv'));
+    assert.deepEqual(rows.map(r => r.number), ['189', '301']);
+    assert.equal(rows.filter(r => r.number === '301').length, 1);
+    assert.equal(rows[1].sha1, sha1hex(bufDone));
+    assert.equal(rows[1].error, '');
+    assert.deepEqual(numbers(join(m, 'attempts', 'attempts.csv')), ['301']);
+  });
+
+  test('regression: an unsupported-version demo must still be indexed with its error', async (t) => {
+    const buf = demoBuf();
+    buf[0] = 255;
+    const { demo, catDir, sb, ...ctx } = setup(t, { [V050]: { buf } });
+    const fake = useFake(t, sb, {});
+    const res = await run(ctx, [demo(V050)]);
+    assert.deepEqual(fake.launches(), []);
+    assert.equal(res.outcomes[0].status, 'error');
+    const rows = readCsv(join(catDir('strg04m'), 'index.csv'));
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].error, 'unsupported demo version 255');
+  });
+
+  test('regression: reportLine had no text for an incomplete demo', () => {
+    assert.equal(reportLine({ file: T301, status: 'incomplete' }),
+      'strg04m-00301.lmp  incomplete (no end marker yet; picked up on a later run)');
+  });
+});
+
+// Item 2: names are lower case, so an upper-case file name and a lower-case one land in one category.
+describe('regression: an upper-case demo file name made a second category group', () => {
+  test('regression: STRG04M-… and strg04m-… demos were written as two groups, one overwriting the other', async (t) => {
+    const U750 = 'STRG04M-00750.lmp', L751 = 'strg04m-00751.lmp';
+    const bufU = demoBuf();
+    bufU[0] = 255; // unplaceable: falls back to its file name
+    const bufL = demoBuf({ tics: 100 });
+    const { demo, catDir, sb, ...ctx } = setup(t, { [U750]: { buf: bufU }, [L751]: { buf: bufL } });
+    useFake(t, sb, { [L751]: ATTEMPT({ lastTic: 99 }) });
+    const res = await run(ctx, [demo(U750), demo(L751)]);
+    assert.deepEqual(res.outcomes.map(o => o.status), ['error', 'short']);
+    assert.deepEqual(res.outcomes.map(o => o.dir), [CAT, CAT]);
+    assert.deepEqual(res.categories, [CAT]);
+    // readdirSync, not existsSync: the file system may not care about case (Windows)
+    assert.deepEqual(readdirSync(sb.paths.data), ['strg']);
+    assert.deepEqual(readdirSync(join(sb.paths.data, 'strg')), ['strg04']);
+    assert.deepEqual(readdirSync(join(sb.paths.data, 'strg', 'strg04')), ['strg04m']);
+    assert.deepEqual(numbers(join(catDir('strg04m'), 'index.csv')), ['750', '751']);
+  });
+});
+
+// Item 5: a file directly in the demo dir whose name starts with '..' is inside it (relative source).
+describe("regression: a demo named '..…' in the demo dir got an absolute source", () => {
+  const demoDir = join(tmpdir(), 'dra-demos-root');
+
+  test("regression: sourceOf treated a name starting with '..' as outside the demo dir", async () => {
+    const mod = await loadRun();
+    assert.equal(typeof mod.sourceOf, 'function', 'sourceOf is exported from category-run.mjs');
+    assert.equal(mod.sourceOf(join(demoDir, '..x.lmp'), demoDir), '..x.lmp');
+    assert.equal(mod.sourceOf(join(demoDir, '..strg', 'x.lmp'), demoDir), '..strg/x.lmp');
+  });
+
+  test('regression: sourceOf must keep a path outside the demo dir absolute', async () => {
+    const mod = await loadRun();
+    assert.equal(typeof mod.sourceOf, 'function', 'sourceOf is exported from category-run.mjs');
+    const outside = join(demoDir, '..', 'x.lmp');
+    assert.equal(normalize(mod.sourceOf(outside, demoDir)), normalize(outside));
+    assert.ok(isAbsolute(mod.sourceOf(outside, demoDir)));
+    assert.equal(mod.sourceOf(join(demoDir, 'strg', 'x.lmp'), demoDir), 'strg/x.lmp');
   });
 });

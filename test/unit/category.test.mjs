@@ -277,6 +277,33 @@ describe('defaultCategory (AC3)', () => {
   });
 });
 
+// From the B-15 code review (R4 item 2): names kept their case, so 'STRG04M' and a registry id 'STRG' made
+// folders and patterns that did not match the lower-case ones. Every name is now lower case.
+describe('regression: category names kept upper case from file names and registry ids', () => {
+  test('regression: defaultCategory kept the case of an upper-case name', () => {
+    const folderExists = exists('strg/strg04');
+    const r = defaultCategory('STRG04M', { folderExists });
+    assert.ok(!r.error, r.error);
+    assert.equal(r.name, 'strg04m');
+    assert.equal(r.wad, 'strg');
+    assert.equal(r.mapFolder, 'strg04');
+    assert.equal(r.pattern, 'strg04m-*.lmp');
+    assert.equal(r.source, 'strg/strg04');
+    assert.ok(folderExists.calls.length > 0, 'folderExists was called');
+    for (const p of folderExists.calls) assert.equal(p, p.toLowerCase(), `folderExists('${p}') is lower case`);
+  });
+
+  test('regression: demoTarget kept the case of a registry id with capitals', () => {
+    const reg = loadRegistry({ wads: { STRG: { files: ['strg.wad'] } } });
+    const r = demoTarget('strg04m-00189.lmp', demo(), reg);
+    assert.ok(!r.error, r.error);
+    assert.equal(r.wad, 'strg');
+    assert.equal(r.mapFolder, 'strg04');
+    assert.equal(r.name, 'strg04m');
+    assert.equal(r.dir, 'strg/strg04/strg04m');
+  });
+});
+
 describe('categoryDemos (AC4)', () => {
   test("categoryDemos picks the category's lmp files in number order", () => {
     const source = ['strg04m-01000.lmp', 'strg04-00005.lmp', 'strg04os-00003.lmp', 'strg04m-999.lmp',
@@ -385,8 +412,33 @@ describe('indexRow / withReplay (AC5)', () => {
       finished: false, time: '', timeTics: null, kills: '', items: '', secrets: '', category: 'UV Speed', message: '',
     };
     assert.deepEqual(withReplay(r, play), {
-      ...r, finished: 'false', time: '', timeTics: '', kills: '', items: '', secrets: '', category: 'UV Speed',
+      // R4 item 3 (B-15 review): an unfinished replay records no category
+      ...r, finished: 'false', time: '', timeTics: '', kills: '', items: '', secrets: '', category: '',
     });
+  });
+});
+
+// From the B-15 code review (R4 item 3): an unfinished replay got the category dsda-doom guessed for it.
+describe('regression: an unfinished replay got a category in index.csv', () => {
+  const B = demo({ tics: 400 });
+  const mtime = new Date('2026-11-23T23:37:24.656Z');
+  const base = () => indexRow({ path: 'strg/strg04/strg04m-00189.lmp', buf: B, mtime });
+
+  test('regression: withReplay recorded a category for an unfinished replay', () => {
+    const out = withReplay(base(), {
+      finished: false, time: '', timeTics: null, kills: '', items: '', secrets: '', category: 'Pacifist', message: '',
+    });
+    assert.equal(out.finished, 'false');
+    assert.equal(out.category, '');
+  });
+
+  test('regression: withReplay must keep the category of a finished replay', () => {
+    const out = withReplay(base(), {
+      finished: true, time: '6:10.17', timeTics: 12956, kills: '224/224', items: '43/114', secrets: '3/3',
+      category: 'Pacifist', message: '',
+    });
+    assert.equal(out.finished, 'true');
+    assert.equal(out.category, 'Pacifist');
   });
 });
 

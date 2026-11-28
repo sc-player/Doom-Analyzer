@@ -90,6 +90,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   real exe; tests for `resolveWad`, `footerWads`, `mapPool` (B-01 AC5).
 
 ### Fixed
+- B-15 code review (R4): a readable demo without its end marker is reported `incomplete` and never indexed (picked up
+  once complete); category and data folder names are always lower case (category.mjs, prepare-map); unfinished
+  replays get no category label (cleared in the strg04m index); `update` stops when the source folder is missing;
+  names starting with `..` stay relative.
 - B-02 code review (R3): a vanilla demo without `-complevel` gets the level the engine infers (version + IWAD);
   `parseCmdline` reads the first `-complevel` and only its value, like the engine; the complevel check only compares
   WADs the registry owns; the triage CSV has a `complevel` column.

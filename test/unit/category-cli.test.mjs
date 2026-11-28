@@ -347,4 +347,26 @@ describe('scripts/category.mjs update (AC21)', () => {
     assert.deepEqual(f.launches(), []);
     nothingWritten(sb);
   });
+
+  // From the B-15 code review (R4 item 4): a category.json whose source folder is missing (renamed, typo)
+  // ran as an empty category and exited 0.
+  test('regression: update with a missing source folder exited 0 as if the category had no demos', (t) => {
+    const { sb, catDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
+    const cat = { ...ordered(defaultCategory('strg04m', { folderExists: () => true })), source: 'custom/missing' };
+    const text = JSON.stringify(cat, null, 2) + '\n';
+    const catJson = join(catDir, 'category.json');
+    mkdirSync(catDir, { recursive: true });
+    writeFileSync(catJson, text);
+    setMtime(catJson, T_OLD);
+    const mtimeBefore = statSync(catJson).mtimeMs;
+    const f = fake(sb, { [F189]: FINISH() });
+    const r = cli(sb, ['update', 'strg04m'], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 1, `exit code (stdout: ${r.stdout}, stderr: ${r.stderr})`);
+    assert.match(r.stderr, /custom[\\/]missing/);
+    assert.equal(r.stdout, '');
+    assert.deepEqual(f.launches(), []);
+    assert.deepEqual(walk(sb.paths.data), ['strg/strg04/strg04m/category.json', 'wads.json']);
+    assert.equal(readFileSync(catJson, 'utf8'), text);
+    assert.equal(statSync(catJson).mtimeMs, mtimeBefore);
+  });
 });

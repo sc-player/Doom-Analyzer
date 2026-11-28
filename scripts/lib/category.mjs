@@ -43,9 +43,11 @@ export function demoTarget(fileName, buf, registry) {
   const w = identifyWad({ iwad, pwads: files }, registry);
   if (!w.id) return fail('footer names no WAD');
   if (!w.known) return fail(`unknown WAD ${w.id} (add it to data/wads.json)`, true);
-  const mapFolder = w.id + mapSuffix(d.map);
+  // folder names are always lower case (registry ids are kept as written elsewhere)
+  const wad = w.id.toLowerCase();
+  const mapFolder = wad + mapSuffix(d.map);
   const name = mapFolder + code;
-  return { number, wad: w.id, mapFolder, map: d.map, code, name, dir: `${w.id}/${mapFolder}/${name}` };
+  return { number, wad, mapFolder, map: d.map, code, name, dir: `${wad}/${mapFolder}/${name}` };
 }
 
 // Split demoTarget results into category groups (first-seen order) and errors; items are kept as given.
@@ -85,6 +87,7 @@ function categoryJson({ wad, mapFolder, map, code }) {
 // ambiguous (scythe201 = scythe2 + 01), so each split is checked with folderExists('<wad>/<mapFolder>').
 export function defaultCategory(target, { folderExists } = {}) {
   if (typeof target !== 'string') return categoryJson(target);
+  target = target.toLowerCase(); // category names and folders are always lower case
   const cands = splitName(target);
   if (!cands.length) return { error: `cannot read a map number from '${target}'` };
   if (!isCategory(cands[0].code)) return { error: `unsupported category '${cands[0].code}' in '${target}'` };
@@ -137,6 +140,8 @@ const REPLAY_COLUMNS = ['finished', 'time', 'timeTics', 'kills', 'items', 'secre
 export function withReplay(row, play) {
   const out = { ...row };
   for (const c of REPLAY_COLUMNS) out[c] = str(play[c]);
+  // dsda-doom's -analysis label means nothing for a run that did not finish
+  if (!play.finished) out.category = '';
   return out;
 }
 
@@ -270,6 +275,7 @@ export function reportLine(outcome) {
     short: () => `short ${o.time}`,
     indexed: () => 'already indexed',
     recording: () => 'still recording',
+    incomplete: () => 'incomplete (no end marker yet; picked up on a later run)',
     error: () => `error: ${o.message}`,
     failed: () => `replay failed: ${o.message}`,
   };

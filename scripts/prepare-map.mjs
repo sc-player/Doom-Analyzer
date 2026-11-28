@@ -40,7 +40,7 @@ const { values: args } = parseArgs({
 if (!args.map) { console.error('--map is required'); process.exit(2); }
 
 // data/<wad>/<wad><map#>/map — wad = the registry id of the PWAD set, as triage names it (fallback: first PWAD, or the IWAD)
-const wadKey = identifyWad({ iwad: args.iwad, pwads: args.pwad }, readRegistryFile(config.dataDir)).id;
+const wadKey = identifyWad({ iwad: args.iwad, pwads: args.pwad }, readRegistryFile(config.dataDir)).id.toLowerCase();
 const wadDataDir = join(config.dataDir, wadKey);
 
 function resolveFile(name) {

@@ -115,12 +115,15 @@
         <tr><td class="n">26</td><td><span class="id">B-31</span> Interactive map viewer</td><td>Map visualization</td><td>L</td></tr>
         <tr><td class="n">27</td><td><span class="id">B-42</span> Category hierarchy for PB and finishes</td><td>Run analysis</td><td>S</td></tr>
         <tr><td class="n">28</td><td><span class="id">B-43</span> Type-modifier categories</td><td>Run analysis</td><td>S</td></tr>
-        <tr><td class="n">29</td><td><span class="id">B-20</span> Background watcher</td><td>Automation</td><td>L</td></tr>
-        <tr><td class="n">30</td><td><span class="id">B-21</span> Demo organisation</td><td>Automation</td><td>M</td></tr>
-        <tr><td class="n">31</td><td><span class="id">B-22</span> Upstream dsda-doom updates (recurring)</td><td>Automation</td><td>S</td></tr>
-        <tr><td class="n">32</td><td><span class="id">B-37</span> Triage ignores --min-tics</td><td>Developer setup</td><td>S</td></tr>
-        <tr><td class="n">33</td><td><span class="id">B-38</span> Tighten the exeCommand test</td><td>Developer setup</td><td>S</td></tr>
-        <tr><td class="n">34</td><td><span class="id">B-39</span> Coverage threshold</td><td>Developer setup</td><td>S</td></tr>
+        <tr><td class="n">29</td><td><span class="id">B-46</span> Launcher</td><td>Automation</td><td>L</td></tr>
+        <tr><td class="n">30</td><td><span class="id">B-20</span> Background watcher</td><td>Automation</td><td>L</td></tr>
+        <tr><td class="n">31</td><td><span class="id">B-21</span> Demo organisation</td><td>Automation</td><td>M</td></tr>
+        <tr><td class="n">32</td><td><span class="id">B-22</span> Upstream dsda-doom updates (recurring)</td><td>Automation</td><td>S</td></tr>
+        <tr><td class="n">33</td><td><span class="id">B-37</span> Triage ignores --min-tics</td><td>Developer setup</td><td>S</td></tr>
+        <tr><td class="n">34</td><td><span class="id">B-38</span> Tighten the exeCommand test</td><td>Developer setup</td><td>S</td></tr>
+        <tr><td class="n">35</td><td><span class="id">B-39</span> Coverage threshold</td><td>Developer setup</td><td>S</td></tr>
+        <tr><td class="n">36</td><td><span class="id">B-44</span> Keep a broken run.json</td><td>Developer setup</td><td>S</td></tr>
+        <tr><td class="n">37</td><td><span class="id">B-45</span> Warn when an output file is locked</td><td>Developer setup</td><td>S</td></tr>
         <tr class="sub"><td class="n">–</td><td><span class="id">B-11 B-23 B-24 B-25 B-36 B-40</span> deferred</td><td></td><td></td></tr>
       </tbody>
     </table></div>
@@ -277,9 +280,14 @@
   <section>
     <h2>Automation</h2>
     <ol class="items">
+      <li><span class="id">B-46</span><div class="body"><span class="title">Launcher</span>
+        <span class="why">Start the analyzer from one place: pick WAD, map and category; register a new WAD (registry entry, complevel) and prepare a new map; write <code>category.json</code>; then start dsda-doom with the right command line (replacing <code>demo script.bat</code>) and hand finished demos to the watcher (B-20). See <code>docs/analysis-flow.html</code>. First step: check whether the community <a href="https://codeberg.org/dsda/dsda-launcher">dsda-launcher</a> (Qt GUI that already picks IWAD, PWADs and complevel, also from a dropped .lmp) can be used or extended (config it saves, a hook after launch) instead of building a launcher from scratch. Its README warns it may be unstable.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">L</span></div></li>
       <li><span class="id">B-20</span><div class="body"><span class="title">Background watcher</span>
         <span class="why">Watch the demo folder while you play: triage, replay, file finished runs, log every attempt, and call Claude only for
-        notable runs (new PB, finish, ahead of PB).</span></div>
+        notable runs (new PB, finish, ahead of PB). Calls <code>category.mjs add &lt;demo&gt;</code> (B-15) for each finished demo.
+        Needs a lock per category folder (and unique temp file names): today two runs at once (e.g. <code>add</code> from the watcher
+        while <code>update</code> runs) can each rewrite <code>index.csv</code> and drop the other's rows (B-15 code review).</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">L</span></div></li>
       <li><span class="id">B-21</span><div class="body"><span class="title">Demo organisation</span>
         <span class="why">Name finished runs <code>&lt;map&gt;&lt;cat&gt;-MMSS.lmp</code> in <code>Success\</code>, flag misfiled demos (134 found in
@@ -296,6 +304,12 @@
   <section>
     <h2>Developer setup</h2>
     <ol class="items">
+      <li><span class="id">B-44</span><div class="body"><span class="title">Keep a broken run.json instead of replacing it</span>
+        <span class="why">If a hand-edited <code>run.json</code> no longer parses, the category update rewrites it with empty tags and the user's keys are lost. Keep the old file as <code>run.json.bak</code> or stop with an error (B-15 code review).</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">B-45</span><div class="body"><span class="title">Stop with a warning when an output file is locked</span>
+        <span class="why">On Windows a file open in another program (e.g. <code>index.csv</code> in Excel) makes the write fail after run folders are already written, leaving a stack trace and a <code>.tmp</code>. Check before writing and stop with "close &lt;file&gt; and run again" (B-15 code review).</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
       <li><span class="id">B-23</span><div class="body"><span class="title">Version control for <code>~/.claude</code></span>
         <span class="why">History for the TDD agents and skills. Needs a whitelist <code>.gitignore</code>: that folder also holds credentials and session history.</span></div>
         <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>

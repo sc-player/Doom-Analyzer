@@ -79,6 +79,7 @@ async function main() {
     if (args.length !== 1) usage('update: give exactly one category name');
     const cat = loadCategory(args[0]);
     const src = join(getConfig().demoDir, cat.source);
+    if (!isDir(src)) { console.error(`no demo folder ${src} (category.json source '${cat.source}')`); process.exit(1); }
     const rel = categoryDemos(cat, { source: lmpFiles(src), success: lmpFiles(join(src, 'Success', cat.name)) });
     paths = rel.map(r => join(getConfig().demoDir, r));
   } else {

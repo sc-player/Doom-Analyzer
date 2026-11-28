@@ -108,5 +108,32 @@
         "event": "fixed and verified"
       }
     ]
+  },
+  {
+    "id": "R4",
+    "slug": "b15-code-review",
+    "title": "B-15 code review fixes (items 2, 3, 6, 9, 10)",
+    "status": "done",
+    "reported": "2026-11-28T00:52:51.185Z",
+    "symptom": "Old demos without an end marker were indexed with an error and never picked up; names kept their case (two groups for one folder on Windows); unfinished replays got a category label; update with a missing source folder exited 0 silently; a demo name starting with .. was stored with its absolute path",
+    "rootCause": "inspect only checked the 60 s still-recording window; defaultCategory/demoTarget/prepare-map used names as written; withReplay copied play.category always; update ignored a missing source folder; sourceOf used rel.startsWith('..')",
+    "testFile": "test/unit/{category,category-run,category-cli,prepare-map}.test.mjs",
+    "testName": "regression: (12 tests; 3 earlier tests updated)",
+    "redEvidence": "534 tests, 521 pass, 13 fail",
+    "fixFiles": [
+      "scripts/lib/category.mjs",
+      "scripts/lib/category-run.mjs",
+      "scripts/category.mjs",
+      "scripts/prepare-map.mjs"
+    ],
+    "greenEvidence": "unit 534/534, integration 23/23, hashes unchanged; strg04m index.csv: 709 stale categories cleared; update picked up 4 new demos",
+    "commit": null,
+    "userDecisions": "1 -> B-20 locking note; 4 -> B-44; 5 left; 7 left (other setups); 8 -> B-45",
+    "log": [
+      {
+        "at": "2026-11-28T00:52:51.185Z",
+        "event": "fixed and verified"
+      }
+    ]
   }
 ]

@@ -13,7 +13,7 @@ import {
   attemptSummary, attemptRow, runFolderName, runJson, pickPb, progressRows,
   INDEX_COLUMNS, ATTEMPT_COLUMNS, PROGRESS_COLUMNS, CATEGORY_KEYS,
 } from './category.mjs';
-import { parseDemo, parseCsv, toCsv, formatTics } from './demo.mjs';
+import { parseDemo, parseCsv, toCsv, formatTics, parseHeader, findEndMarker } from './demo.mjs';
 import { playDemo, mapPool } from './dsda.mjs';
 import { getConfig } from './config.mjs';
 import { readRegistryFile } from './wads-registry.mjs';
@@ -29,9 +29,11 @@ function writeFile(p, data) {
 }
 
 // index.csv / run.json source: relative to the demo dir ('/' separators) when inside it, else absolute.
-function sourceOf(abs, demoDir) {
+export function sourceOf(abs, demoDir) {
   const rel = relative(resolve(demoDir), abs);
-  return rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel.split(sep).join('/') : abs;
+  // outside = '..' or starting with a '..' path segment (a name like '..x.lmp' is still inside)
+  const outside = rel === '..' || rel.startsWith('..' + sep) || rel.startsWith('../') || isAbsolute(rel);
+  return rel && !outside ? rel.split(sep).join('/') : abs;
 }
 
 // Read the demo and decide where it goes. Returns an outcome (done) or an item for groupByCategory.
@@ -48,6 +50,9 @@ function inspect(path, i, { registry, now, cfg }) {
   if (stillRecording({ buf, mtimeMs: stat.mtimeMs, now })) {
     return { outcome: { ...base, status: 'recording', failed: false } };
   }
+  // a readable demo without its end marker is never indexed: reported, and picked up once it is complete
+  const h = parseHeader(buf);
+  if (h && findEndMarker(buf, h) < 0) return { outcome: { ...base, status: 'incomplete', failed: false } };
   const item = { i, base, abs, buf, stat };
   const target = demoTarget(abs, buf, registry);
   if (!target.error) return { item: { ...item, dir: target.dir, target } };
