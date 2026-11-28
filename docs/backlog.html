@@ -130,6 +130,10 @@
   <section>
     <h2>Analysis loop <span class="id">BL</span></h2>
     <p>The core: gathering run data and analysing it, map preparation included. This is what the strg04m analysis needs.</p>
+    <p><b>Plan (agreed 2026-11-27), one <code>/tdd</code> feature each:</b> (1) small fixes BL2+BL3+BL4+BL10; (2) exact deaths BL1, with
+    a <code>--retrace</code> option to re-trace stored attempts; (3) run timelines and PB comparison BL6, at sector level first; (4) regions
+    BL5, names generated from each region's contents, renamed by you in <code>regions.json</code>; (5) routes and deaths per region BL7+BL8;
+    (6) map briefing BL9.</p>
     <ol class="items">
       <li><span class="id">BL1</span><div class="body"><span class="title">Player death event in the trace</span>
         <span class="why">Death vs reset is guessed from health on the last tic. A <code>death</code> event (with killer and inflictor) makes it exact
@@ -156,7 +160,7 @@
         Sum of best is then computed per route.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
       <li><span class="id">BL8</span><div class="body"><span class="title">Death and reset analysis per region</span>
-        <span class="why">Heatmap of where attempts end, killers per region, and which fights cost the most attempts.</span></div>
+        <span class="why">Where attempts end per region, killers per region, and which fights cost the most attempts (data and tables; the heatmap image is BM3).</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
       <li><span class="id">BL9</span><div class="body"><span class="title">Phase 5: map briefing</span>
         <span class="why"><code>summary.html</code> for you, <code>summary.json</code> as Claude's context before analysing runs.</span></div>
@@ -256,7 +260,7 @@
         against what was there.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
       <li><span class="id">BM3</span><div class="body"><span class="title">Death density heatmap</span>
-        <span class="why">Bin death positions on a grid and shade by count, instead of hundreds of overlapping circles. Filter by killer or by
+        <span class="why">Bin death positions on a grid and shade by count (from BL8's data), instead of hundreds of overlapping circles. Filter by killer or by
         attempt range to see whether a problem spot is getting better.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
       <li><span class="id">BM4</span><div class="body"><span class="title">Hide or dim non-playable areas</span>
