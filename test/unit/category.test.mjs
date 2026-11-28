@@ -1,9 +1,10 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import * as category from '../../scripts/lib/category.mjs';
 import { loadRegistry } from '../../scripts/lib/wads-registry.mjs';
-import { toCsv, parseCsv, formatTics } from '../../scripts/lib/demo.mjs';
+import { toCsv, parseCsv, formatTics, parseAnalysis } from '../../scripts/lib/demo.mjs';
 import { buildDemo } from '../helpers/build-demo.mjs';
 
 const {
@@ -12,6 +13,7 @@ const {
   indexRow, withReplay, newDemos, mergeIndex, stillRecording,
   ATTEMPT_COLUMNS, RUN_KEYS, PROGRESS_COLUMNS, attemptSummary, attemptRow, runFolderName, runJson, pickPb,
   progressRows, reportLine,
+  satisfiedCategories, countsForSpeed, CODE_ORDER,
 } = category;
 
 const REG = loadRegistry({
@@ -939,5 +941,138 @@ describe('reportLine (AC12)', () => {
   // Decision at approval: unknown status -> '<file>  <status>'
   test('reportLine prints an unknown status as is', () => {
     assert.equal(reportLine({ file: 'strg04m-00189.lmp', status: 'weird' }), 'strg04m-00189.lmp  weird');
+  });
+});
+
+describe('satisfiedCategories / countsForSpeed (BL11 AC1-AC4)', () => {
+  const FLAGS_189 = parseAnalysis(readFileSync(new URL('../fixtures/analysis-189.txt', import.meta.url), 'latin1'));
+  const F = (over = {}) => ({ ...FLAGS_189, ...over }); // 189 flags with overrides
+  const T = (k, s) => ({ kills: `${k}/${k}`, secrets: `${s}/${s}` });
+  // test-local, not CATEGORIES: the label dsda-doom prints -> lettered code
+  const LABEL_CODE = {
+    'UV Max': 'm', 'UV Tyson': 't', Stroller: 'str', Pacifist: 'p', 'UV Fast': 'f',
+    'UV Respawn': 'r', NoMo: 'o', 'NoMo 100S': 'os', 'NM Speed': 'n', 'NM 100S': 's',
+  };
+  const { category: _omit, ...FLAGS_NO_CATEGORY } = FLAGS_189;
+
+  // speed: expected countsForSpeed(flags); omitted where the plan asserts the set only.
+  const CASES = [
+    // AC1
+    { name: 'a UV Max run satisfies m and counts for UV Speed', flags: F(), totals: T(224, 3), want: ['m'], speed: true },
+    { name: 'a UV Max run with tyson weapons also satisfies t', flags: F({ tyson_weapons: 1 }), totals: T(224, 3), want: ['m', 't'], speed: true },
+    { name: 'totals may be given as plain numbers', flags: F(), totals: { kills: 224, secrets: 3 }, want: ['m'] },
+    // AC2
+    { name: 'a run with missed monsters and no special flags is UV Speed only',
+      flags: F({ missed_monsters: 5, '100k': 0, tyson_weapons: 1, category: 'UV Speed' }), totals: T(224, 3), want: [], speed: true },
+    { name: 'tyson needs no missed monsters, tyson weapons and counted monsters, not 100s',
+      flags: F({ '100s': 0, missed_secrets: 1, tyson_weapons: 1, category: 'UV Tyson' }),
+      totals: { kills: '224/224', secrets: '2/3' }, want: ['t'], speed: true },
+    { name: 'tyson is not satisfied on a map without counted monsters',
+      flags: F({ '100s': 0, tyson_weapons: 1, category: 'UV Speed' }), totals: T(0, 0), want: [], speed: true },
+    { name: 'a pacifist run with missed monsters satisfies p',
+      flags: F({ pacifist: 1, missed_monsters: 3, '100k': 0, category: 'Pacifist' }), totals: T(224, 3), want: ['p'], speed: true },
+    { name: 'a stroller run satisfies str and p',
+      flags: F({ pacifist: 1, stroller: 1, missed_monsters: 3, '100k': 0, category: 'Stroller' }), totals: T(224, 3),
+      want: ['str', 'p'], speed: true },
+    { name: 'stroller without pacifist counts as nothing, as the engine clears it',
+      flags: F({ stroller: 1, missed_monsters: 3, '100k': 0, category: 'UV Speed' }), totals: T(224, 3), want: [], speed: true,
+      checkNotMutated: true },
+    { name: 'pacifist and stroller need monsters on the map',
+      flags: F({ pacifist: 1, stroller: 1, category: 'UV Speed' }), totals: T(0, 0), want: [], speed: true },
+    { name: 'max, tyson, stroller and pacifist together are listed in code order',
+      flags: F({ tyson_weapons: 1, pacifist: 1, stroller: 1 }), totals: T(10, 1), want: ['m', 't', 'str', 'p'] },
+    { name: 'max is satisfied by secrets alone on a map without counted monsters',
+      flags: F({ pacifist: 1 }), totals: T(0, 2), want: ['m'], speed: true },
+    { name: 'max is satisfied by counted monsters alone on a map without secrets', flags: F(), totals: T(224, 0), want: ['m'] },
+    { name: 'max needs secrets or counted monsters', flags: F({ category: 'UV Speed' }), totals: T(0, 0), want: [], speed: true },
+    { name: 'the printed Stroller label adds str and p where monsters are uncounted',
+      flags: F({ pacifist: 1, stroller: 1, category: 'Stroller' }), totals: T(0, 0), want: ['str', 'p'] },
+    { name: 'the printed Pacifist label adds p where monsters are uncounted',
+      flags: F({ pacifist: 1, missed_monsters: 2, '100k': 1, category: 'Pacifist' }), totals: T(0, 0), want: ['p'] },
+    // AC3
+    { name: 'a nomonsters run with all secrets satisfies o and os, not UV Speed',
+      flags: F({ nomonsters: 1, category: 'NoMo 100S' }), totals: T(0, 3), want: ['o', 'os'], speed: false },
+    { name: 'a nomonsters run missing a secret satisfies o only',
+      flags: F({ nomonsters: 1, '100s': 0, missed_secrets: 1, category: 'NoMo' }),
+      totals: { kills: '0/0', secrets: '2/3' }, want: ['o'], speed: false },
+    { name: 'nomonsters 100S needs secrets on the map', flags: F({ nomonsters: 1, category: 'NoMo' }), totals: T(0, 0), want: ['o'] },
+    { name: 'a fast run under the max rule satisfies f only',
+      flags: F({ fast: 1, tyson_weapons: 1, category: 'UV Fast' }), totals: T(224, 3), want: ['f'], speed: false },
+    { name: 'a fast run that misses monsters satisfies nothing',
+      flags: F({ fast: 1, missed_monsters: 2, '100k': 0, category: 'Other' }), totals: T(224, 3), want: [], speed: false },
+    { name: 'a respawn run under the respawn rule satisfies r only',
+      flags: F({ respawn: 1, category: 'UV Respawn' }), totals: T(224, 3), want: ['r'], speed: false },
+    { name: 'respawn allows missed monsters when every counted kill was made',
+      flags: F({ respawn: 1, missed_monsters: 4, category: 'UV Respawn' }), totals: T(224, 3), want: ['r'] },
+    { name: 'a respawn run without 100k satisfies nothing',
+      flags: F({ respawn: 1, '100k': 0, missed_monsters: 4, category: 'Other' }), totals: T(224, 3), want: [], speed: false },
+    { name: 'a respawn run on a map without monsters satisfies nothing',
+      flags: F({ respawn: 1, category: 'Other' }), totals: T(0, 0), want: [], speed: false },
+    { name: 'the printed UV Respawn label adds r where monsters are uncounted',
+      flags: F({ respawn: 1, category: 'UV Respawn' }), totals: T(0, 2), want: ['r'] },
+    { name: 'nomonsters with fast satisfies nothing',
+      flags: F({ nomonsters: 1, fast: 1, category: 'Other' }), totals: T(0, 3), want: [], speed: false },
+    { name: 'fast with respawn satisfies nothing',
+      flags: F({ fast: 1, respawn: 1, category: 'Other' }), totals: T(224, 3), want: [], speed: false },
+    { name: 'nomonsters, fast and respawn together satisfy nothing',
+      flags: F({ nomonsters: 1, fast: 1, respawn: 1, category: 'Other' }), totals: T(0, 3), want: [], speed: false },
+    // AC4
+    { name: 'a nightmare run with all secrets satisfies n and s',
+      flags: F({ skill: 5, category: 'NM 100S' }), totals: T(224, 3), want: ['n', 's'], speed: false },
+    { name: 'a nightmare run missing a secret satisfies n only',
+      flags: F({ skill: 5, '100s': 0, missed_secrets: 1, category: 'NM Speed' }),
+      totals: { kills: '224/224', secrets: '2/3' }, want: ['n'] },
+    { name: 'NM 100S needs secrets on the map', flags: F({ skill: 5, category: 'NM Speed' }), totals: T(224, 0), want: ['n'] },
+    { name: 'nightmare ignores the fast and respawn flags',
+      flags: F({ skill: 5, fast: 1, respawn: 1, category: 'NM 100S' }), totals: T(224, 3), want: ['n', 's'] },
+    { name: 'a nightmare run with nomonsters satisfies nothing',
+      flags: F({ skill: 5, nomonsters: 1, category: 'Other' }), totals: T(0, 3), want: [], speed: false },
+    ...['turbo', 'coop_spawns', 'solo_net', 'reborn'].map((flag) => ({
+      name: `a run with ${flag} satisfies nothing`, flags: F({ [flag]: 1, category: 'Other' }), totals: T(224, 3), want: [], speed: false,
+    })),
+    { name: 'a run dsda-doom calls Other with clean flags satisfies nothing (ExCmd)',
+      flags: F({ category: 'Other' }), totals: T(224, 3), want: [], speed: false },
+    ...[1, 2, 3].map((skill) => ({
+      name: `a skill ${skill} run satisfies nothing`, flags: F({ skill, category: 'Other' }), totals: T(224, 3), want: [], speed: false,
+    })),
+    ...[['null', null], ['undefined', undefined], ['{}', {}]].map(([label, flags]) => ({
+      name: `missing flags (${label}) satisfy nothing`, flags, totals: T(224, 3), want: [], speed: false,
+    })),
+    { name: 'flags without a category line are judged from the flags alone',
+      flags: { ...FLAGS_NO_CATEGORY }, totals: T(224, 3), want: ['m'], speed: true },
+    { name: 'the printed label adds its code when totals are missing', flags: F(), totals: undefined, want: ['m'], speed: true },
+  ];
+
+  test('CODE_ORDER lists the lettered codes in index order', () => {
+    assert.deepEqual(CODE_ORDER, ['m', 't', 'str', 'p', 'f', 'r', 'o', 'os', 'n', 's']);
+  });
+
+  for (const c of CASES) {
+    test(c.name, () => {
+      const before = c.checkNotMutated ? structuredClone(c.flags) : null;
+      assert.deepEqual(satisfiedCategories(c.flags, c.totals), c.want);
+      if (c.speed !== undefined) assert.equal(countsForSpeed(c.flags), c.speed);
+      if (before) assert.deepEqual(c.flags, before, 'flags must not be mutated');
+    });
+  }
+
+  test('every lettered label printed by dsda-doom is in the satisfied set', () => {
+    let checked = 0;
+    for (const c of CASES) {
+      const label = c.flags?.category;
+      if (label in LABEL_CODE) {
+        const got = satisfiedCategories(c.flags, c.totals);
+        assert.ok(got.includes(LABEL_CODE[label]), `${c.name}: label ${label} -> ${LABEL_CODE[label]} not in ${JSON.stringify(got)}`);
+        checked++;
+      } else if (label === 'UV Speed') {
+        assert.equal(countsForSpeed(c.flags), true, `${c.name}: UV Speed label must count for speed`);
+        checked++;
+      } else if (label === 'Other') {
+        assert.deepEqual(satisfiedCategories(c.flags, c.totals), [], `${c.name}: Other gives []`);
+        assert.equal(countsForSpeed(c.flags), false, `${c.name}: Other does not count for speed`);
+        checked++;
+      }
+    }
+    assert.ok(checked > 30, `only ${checked} rows checked`);
   });
 });

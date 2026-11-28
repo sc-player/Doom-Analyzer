@@ -87,7 +87,7 @@ export async function playDemo(demoPath, opts = {}) {
   const wadDirs = opts.wadDirs || [cfg.wadDir];
   const path = resolve(demoPath);
   const r = { file: basename(path), finished: false, map: '', time: '', timeTics: null,
-    kills: '', items: '', secrets: '', category: '', message: '' };
+    kills: '', items: '', secrets: '', category: '', analysis: null, message: '' };
   const work = mkdtempSync(join(tmpdir(), 'dra-play-'));
   try {
     let iwad = opts.iwad, pwads = opts.pwads, deh = [];
@@ -115,7 +115,10 @@ export async function playDemo(demoPath, opts = {}) {
       else r.message = 'unparsed levelstat';
     }
     const an = join(work, 'analysis.txt');
-    if (existsSync(an)) r.category = parseAnalysis(readFileSync(an, 'latin1')).category || '';
+    if (existsSync(an)) {
+      r.analysis = parseAnalysis(readFileSync(an, 'latin1')); // all flags, for satisfiedCategories
+      r.category = r.analysis.category || '';
+    }
     if (opts.traceTo) {
       const tr = join(work, 'trace.csv');
       if (existsSync(tr)) { copyFileSync(tr, opts.traceTo); r.trace = opts.traceTo; }

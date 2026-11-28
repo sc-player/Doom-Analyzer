@@ -1,0 +1,199 @@
+{
+  "feature": "Map-level demo index; categories as views",
+  "slug": "bl11-map-index",
+  "backlogId": "BL11",
+  "status": "building",
+  "created": "2026-11-28T01:21:00.289Z",
+  "updated": "2026-11-28T01:45:47.753Z",
+  "settings": {
+    "commitPerAC": true,
+    "approveEachStep": false,
+    "mode": "fast",
+    "testCommand": "npm test",
+    "integrationCommand": "npm run test:integration"
+  },
+  "acceptanceCriteria": [
+    {
+      "id": "AC1",
+      "title": "Satisfied set of a UV Max run",
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/dsda.test.mjs"
+      ],
+      "redEvidence": "587 tests, 534 pass, 53 fail (missing exports / analysis undefined)",
+      "greenEvidence": "587/587, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/dsda.mjs",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "AC2",
+      "title": "Skill-4 plain runs: Tyson, Stroller, Pacifist, Speed-only",
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/dsda.test.mjs"
+      ],
+      "redEvidence": "587 tests, 534 pass, 53 fail (missing exports / analysis undefined)",
+      "greenEvidence": "587/587, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/dsda.mjs",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "AC3",
+      "title": "Skill-4 modifiers: NoMo/NoMo 100S, UV Fast, UV Respawn",
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/dsda.test.mjs"
+      ],
+      "redEvidence": "587 tests, 534 pass, 53 fail (missing exports / analysis undefined)",
+      "greenEvidence": "587/587, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/dsda.mjs",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "AC4",
+      "title": "Skill 5, Other, missing flags; agreement with the label",
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/dsda.test.mjs"
+      ],
+      "redEvidence": "587 tests, 534 pass, 53 fail (missing exports / analysis undefined)",
+      "greenEvidence": "587/587, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/dsda.mjs",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "AC5",
+      "title": "playDemo returns the analysis flags",
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/dsda.test.mjs"
+      ],
+      "redEvidence": "587 tests, 534 pass, 53 fail (missing exports / analysis undefined)",
+      "greenEvidence": "587/587, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/dsda.mjs",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "AC6",
+      "title": "Demo placed on its map with its intended code",
+      "status": "pending"
+    },
+    {
+      "id": "AC7",
+      "title": "Map-level index rows with file, intended, satisfied",
+      "status": "pending"
+    },
+    {
+      "id": "AC8",
+      "title": "Run folder name from the file stem; run.json codes + flags",
+      "status": "pending"
+    },
+    {
+      "id": "AC9",
+      "title": "Flat map-level attempts.csv rows",
+      "status": "pending"
+    },
+    {
+      "id": "AC10",
+      "title": "Which views exist and what counts for each",
+      "status": "pending"
+    },
+    {
+      "id": "AC11",
+      "title": "PB and progress per view (per-view cutoff)",
+      "status": "pending"
+    },
+    {
+      "id": "AC12",
+      "title": "Resolve a map or category name; view category.json",
+      "status": "pending"
+    },
+    {
+      "id": "AC13",
+      "title": "processDemos writes the map level",
+      "status": "pending"
+    },
+    {
+      "id": "AC14",
+      "title": "processDemos recomputes every view of a touched map",
+      "status": "pending"
+    },
+    {
+      "id": "AC15",
+      "title": "Unchanged guarantees at the map level",
+      "status": "pending"
+    },
+    {
+      "id": "AC16",
+      "title": "CLI update <map|category>, add unchanged",
+      "status": "pending"
+    },
+    {
+      "id": "AC17",
+      "title": "Migration of an old per-category folder",
+      "status": "pending"
+    },
+    {
+      "id": "AC18",
+      "title": "Integration test on real files, map level",
+      "status": "pending"
+    },
+    {
+      "id": "AC19",
+      "title": "One-off: migrate and rebuild the real strg04 map",
+      "status": "pending"
+    },
+    {
+      "id": "AC20",
+      "title": "Docs",
+      "status": "pending"
+    }
+  ],
+  "followUps": [],
+  "log": [
+    {
+      "at": "2026-11-28T01:21:00.289Z",
+      "event": "Setup from backlog BL11 (absorbs BL10); interview decisions: run folders <m><ss.cc>_<file stem>, views for every category seen, update takes map or category"
+    },
+    {
+      "at": "2026-11-28T01:27:40.657Z",
+      "event": "Interview confirmed: flat attempts.csv, letter codes, UV Speed implicit"
+    },
+    {
+      "at": "2026-11-28T01:38:55.455Z",
+      "event": "Feature plan approved (20 ACs) with decisions incl. per-view attempt cutoff (none before a PB)"
+    },
+    {
+      "at": "2026-11-28T01:39:41.288Z",
+      "event": "Cutoff revised: min(10 s, 25% of PB time or, without a PB, the longest demo so far)"
+    },
+    {
+      "at": "2026-11-28T01:42:13.860Z",
+      "event": "AC1-AC5 test planned (53 tests)"
+    },
+    {
+      "at": "2026-11-28T01:45:47.753Z",
+      "event": "AC1-AC5 done"
+    }
+  ]
+}

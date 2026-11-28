@@ -282,3 +282,58 @@ export function reportLine(outcome) {
   const text = Object.hasOwn(texts, o.status) ? texts[o.status]() : str(o.status);
   return `${baseName(o.file)}  ${text}`.replace(/\r\n|[\r\n]/g, ' ');
 }
+
+// ---- satisfied categories (BL11) ----
+
+// Lettered DSDA codes in index order. UV Speed has no letter and is never listed: see countsForSpeed.
+export const CODE_ORDER = ['m', 't', 'str', 'p', 'f', 'r', 'o', 'os', 'n', 's'];
+const LABEL_CODE = { 'UV Max': 'm', 'UV Tyson': 't', Stroller: 'str', Pacifist: 'p', 'UV Fast': 'f', 'UV Respawn': 'r',
+  NoMo: 'o', 'NoMo 100S': 'os', 'NM Speed': 'n', 'NM 100S': 's' };
+const total = v => {
+  if (typeof v === 'number') return v;
+  const m = /\/\s*(\d+)/.exec(String(v ?? ''));
+  return m ? Number(m[1]) : 0;
+};
+const isOther = f => f.category === 'Other' || !!(f.turbo || f.coop_spawns || f.solo_net || f.reborn);
+
+// Every lettered category a run satisfies, from dsda-doom's analysis.txt flags (parseAnalysis) and the level totals
+// ({ kills, secrets } as '<got>/<total>' or numbers). Mirrors dsda/analysis.c dsda_DetectCategory without its early
+// returns, so a run counts for all categories it satisfies. Values the engine does not print are approximated:
+// any secrets = secret total > 0, any counted monsters = kill total > 0, any monsters = any counted monsters (maps whose
+// only monsters are uncounted are under-counted; the printed label's own code is always added to cover that).
+export function satisfiedCategories(flags, totals = {}) {
+  if (!flags || !Object.keys(flags).length || isOther(flags)) return [];
+  const f = flags, set = new Set();
+  const anySecrets = total(totals?.secrets) > 0, anyCounted = total(totals?.kills) > 0, anyMonsters = anyCounted;
+  const missed0 = Number(f.missed_monsters) === 0;
+  const maxRule = missed0 && !!f['100s'] && (anySecrets || anyCounted);
+  if (f.skill === 4) {
+    const mods = [f.nomonsters, f.fast, f.respawn].filter(Boolean).length;
+    if (mods > 1) return [];
+    if (f.nomonsters) { set.add('o'); if (anySecrets && f['100s']) set.add('os'); }
+    else if (f.respawn) { if (f['100s'] && f['100k'] && anyMonsters && (anySecrets || anyCounted)) set.add('r'); }
+    else if (f.fast) { if (maxRule) set.add('f'); }
+    else {
+      if (maxRule) set.add('m');
+      if (missed0 && f.tyson_weapons && anyCounted) set.add('t');
+      const stroller = !!f.stroller && !!f.pacifist; // the engine clears stroller when not pacifist
+      if (anyMonsters && stroller) set.add('str');
+      if (anyMonsters && f.pacifist) set.add('p');
+    }
+  } else if (f.skill === 5) {
+    if (f.nomonsters) return [];
+    set.add('n');
+    if (anySecrets && f['100s']) set.add('s');
+  } else return [];
+  // label union: the engine saw values we only approximate
+  const code = LABEL_CODE[f.category];
+  if (code) { set.add(code); if (code === 'str') set.add('p'); }
+  return CODE_ORDER.filter(c => set.has(c));
+}
+
+// UV Speed is implicit: a finished run counts for it when played on UV without -nomonsters/-fast/-respawn and not
+// "Other" (whether it finished is the caller's concern).
+export function countsForSpeed(flags) {
+  if (!flags || !Object.keys(flags).length || isOther(flags)) return false;
+  return flags.skill === 4 && !flags.nomonsters && !flags.fast && !flags.respawn;
+}

@@ -376,6 +376,57 @@ describe('playDemo with fake dsda-doom', () => {
     assert.equal(existsSync(argsFile), false, 'dsda-doom must not be launched');
   });
 
+  // BL11 AC5: playDemo returns the parsed analysis.txt flags (null when the file is missing).
+  test('playDemo returns the parsed analysis flags', async (t) => {
+    const { playDemo } = await loadDsda();
+    const sb = await stubSandbox(t);
+    useScenario(t, sb, { files: { 'levelstat.txt': LEVELSTAT, 'analysis.txt': ANALYSIS } });
+    const r = await playDemo(join(sb.paths.demos, 'run.lmp'));
+    assert.deepEqual(r.analysis, {
+      skill: 4, nomonsters: 0, respawn: 0, fast: 0, pacifist: 0, stroller: 0, reality: 0, almost_reality: 0, reborn: 0,
+      '100k': 1, '100s': 1, missed_monsters: 0, missed_secrets: 0, weapon_collector: 0, tyson_weapons: 0, turbo: 0,
+      solo_net: 0, coop_spawns: 0, category: 'UV Max', signature: 1,
+    });
+    assert.equal(r.category, 'UV Max');
+    assert.equal(r.finished, true);
+    assert.equal(r.message, '');
+  });
+
+  test('playDemo without analysis.txt returns analysis null', async (t) => {
+    const { playDemo } = await loadDsda();
+    const sb = await stubSandbox(t);
+    useScenario(t, sb, { files: { 'levelstat.txt': LEVELSTAT } });
+    const r = await playDemo(join(sb.paths.demos, 'run.lmp'));
+    assert.equal(r.analysis, null);
+    assert.equal(r.finished, true);
+    assert.equal(r.category, '');
+    assert.equal(r.time, '6:10.17');
+    assert.equal(r.message, '');
+  });
+
+  test('playDemo returns the analysis flags of an unfinished replay', async (t) => {
+    const { playDemo } = await loadDsda();
+    const sb = await stubSandbox(t);
+    useScenario(t, sb, { files: { 'analysis.txt': ANALYSIS } });
+    const r = await playDemo(join(sb.paths.demos, 'run.lmp'));
+    assert.equal(r.finished, false);
+    assert.equal(typeof r.analysis, 'object');
+    assert.notEqual(r.analysis, null);
+    assert.equal(r.analysis.skill, 4);
+    assert.equal(r.analysis.category, 'UV Max');
+    assert.equal(r.category, 'UV Max');
+  });
+
+  test('playDemo returns analysis null when dsda-doom is never launched', async (t) => {
+    const { playDemo } = await loadDsda();
+    const { buildDemo } = await loadBuildDemo();
+    const sb = await stubSandbox(t, { demos: { 'bare.lmp': buildDemo({ tics: 5 }) } });
+    useScenario(t, sb, {});
+    const r = await playDemo(join(sb.paths.demos, 'bare.lmp'));
+    assert.equal(r.analysis, null);
+    assert.match(r.message, /no footer CMDLINE/);
+  });
+
   test('playDemo kills a hanging dsda-doom and reports a timeout', async (t) => {
     const { playDemo } = await loadDsda();
     const sb = await stubSandbox(t);
