@@ -113,12 +113,14 @@
         <tr><td class="n">24</td><td><span class="id">B-30</span> Path styling and run comparison on the map</td><td>Map visualization</td><td>M</td></tr>
         <tr><td class="n">25</td><td><span class="id">B-18</span> Per-run reports and comparisons</td><td>Run analysis</td><td>M</td></tr>
         <tr><td class="n">26</td><td><span class="id">B-31</span> Interactive map viewer</td><td>Map visualization</td><td>L</td></tr>
-        <tr><td class="n">27</td><td><span class="id">B-20</span> Background watcher</td><td>Automation</td><td>L</td></tr>
-        <tr><td class="n">28</td><td><span class="id">B-21</span> Demo organisation</td><td>Automation</td><td>M</td></tr>
-        <tr><td class="n">29</td><td><span class="id">B-22</span> Upstream dsda-doom updates (recurring)</td><td>Automation</td><td>S</td></tr>
-        <tr><td class="n">30</td><td><span class="id">B-37</span> Triage ignores --min-tics</td><td>Developer setup</td><td>S</td></tr>
-        <tr><td class="n">31</td><td><span class="id">B-38</span> Tighten the exeCommand test</td><td>Developer setup</td><td>S</td></tr>
-        <tr><td class="n">32</td><td><span class="id">B-39</span> Coverage threshold</td><td>Developer setup</td><td>S</td></tr>
+        <tr><td class="n">27</td><td><span class="id">B-42</span> Category hierarchy for PB and finishes</td><td>Run analysis</td><td>S</td></tr>
+        <tr><td class="n">28</td><td><span class="id">B-43</span> Type-modifier categories</td><td>Run analysis</td><td>S</td></tr>
+        <tr><td class="n">29</td><td><span class="id">B-20</span> Background watcher</td><td>Automation</td><td>L</td></tr>
+        <tr><td class="n">30</td><td><span class="id">B-21</span> Demo organisation</td><td>Automation</td><td>M</td></tr>
+        <tr><td class="n">31</td><td><span class="id">B-22</span> Upstream dsda-doom updates (recurring)</td><td>Automation</td><td>S</td></tr>
+        <tr><td class="n">32</td><td><span class="id">B-37</span> Triage ignores --min-tics</td><td>Developer setup</td><td>S</td></tr>
+        <tr><td class="n">33</td><td><span class="id">B-38</span> Tighten the exeCommand test</td><td>Developer setup</td><td>S</td></tr>
+        <tr><td class="n">34</td><td><span class="id">B-39</span> Coverage threshold</td><td>Developer setup</td><td>S</td></tr>
         <tr class="sub"><td class="n">–</td><td><span class="id">B-11 B-23 B-24 B-25 B-36 B-40</span> deferred</td><td></td><td></td></tr>
       </tbody>
     </table></div>
@@ -250,6 +252,12 @@
   <section>
     <h2>Run analysis</h2>
     <ol class="items">
+      <li><span class="id">B-42</span><div class="body"><span class="title">Category hierarchy for PB and finishes</span>
+        <span class="why">PB and progress use exact category equality. In a UV Speed category, a run dsda-doom labels "UV Max" also meets the speed rules and should count. Needed before analysing speed categories (B-15 follow-up).</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">B-43</span><div class="body"><span class="title">Type-modifier categories</span>
+        <span class="why">Category data accepts only the 12 base DSDA codes; demos named with a type modifier (<code>x</code> TAS, <code>c</code> coop, <code>tu</code>, <code>cspwn</code>, <code>sn</code>, <code>reality</code>), e.g. <code>strg04mx</code>, are rejected (B-15 follow-up).</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
       <li><span class="id">B-16</span><div class="body"><span class="title">Sector-by-sector run comparison</span>
         <span class="why">First-entry time per sector against the PB, to pin down where 189 loses 13.5 s to 239 between secret 2 and the blue key.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>

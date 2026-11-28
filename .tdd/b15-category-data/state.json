@@ -4,7 +4,7 @@
   "backlogId": "B-15",
   "status": "done",
   "created": "2026-11-27T21:37:55.264Z",
-  "updated": "2026-11-28T00:35:46.411Z",
+  "updated": "2026-11-28T00:38:54.626Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -387,14 +387,16 @@
       "why": "B-15 accepts only the 12 base DSDA codes; demos named e.g. strg04mx are rejected",
       "size": "S",
       "suggestedPriority": "low",
-      "status": "proposed"
+      "status": "accepted",
+      "backlogId": "B-43"
     },
     {
       "title": "Category hierarchy for PB/finishes",
       "why": "pickPb/progress use exact category equality; in a UV Speed category a run dsda labels UV Max should also count",
       "size": "S",
       "suggestedPriority": "before speed-category analysis",
-      "status": "proposed"
+      "status": "accepted",
+      "backlogId": "B-42"
     }
   ],
   "log": [
@@ -469,6 +471,10 @@
     {
       "at": "2026-11-28T00:35:46.411Z",
       "event": "AC23 done; feature done"
+    },
+    {
+      "at": "2026-11-28T00:38:54.626Z",
+      "event": "Follow-ups accepted: B-42, B-43"
     }
   ]
 }
