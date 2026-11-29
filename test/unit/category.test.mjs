@@ -9,7 +9,7 @@ import { buildDemo } from '../helpers/build-demo.mjs';
 
 const {
   CATEGORIES, INDEX_COLUMNS, CATEGORY_KEYS,
-  demoTarget, groupByMap, defaultCategory, resolveMap, mapDemos,
+  demoTarget, groupByMap, defaultCategory,
   indexRow, withReplay, mergeIndex, stillRecording, intendedCode,
   ATTEMPT_COLUMNS, RUN_KEYS, PROGRESS_COLUMNS, attemptSummary, attemptRow, runFolderName, runJson, pickPb,
   attemptCutoff, progressRows, reportLine, countsFor, mapViews,
@@ -59,14 +59,6 @@ const unf = ({ intended = 'm', n, ...over }) => row({ file: fileOf(intended, n),
 const FLAGS_189 = parseAnalysis(readFileSync(new URL('../fixtures/analysis-189.txt', import.meta.url), 'latin1'));
 // view codes in order: UV Speed ('') then the lettered codes
 const VIEW_CODES = ['', ...CODE_ORDER];
-
-// folderExists stub: true for the listed paths; records every call
-function exists(...paths) {
-  const calls = [];
-  const fn = p => { calls.push(p); return paths.includes(p); };
-  fn.calls = calls;
-  return fn;
-}
 
 const E1M1_TARGET = {
   wad: 'e1pwad', mapFolder: 'e1pwade1m1', map: 'E1M1', intended: '', stem: 'e1pwade1m1-00012',
@@ -284,52 +276,6 @@ describe('groupByMap (BL11 AC6)', () => {
   });
 });
 
-describe('resolveMap (BL11 AC12)', () => {
-  test('resolveMap resolves a map name', () => {
-    assert.deepEqual(resolveMap('strg04', { folderExists: exists('strg/strg04') }),
-      { wad: 'strg', mapFolder: 'strg04', map: 'MAP04', code: '', dir: 'strg/strg04' });
-  });
-
-  test('resolveMap resolves a category name to its map', () => {
-    assert.deepEqual(resolveMap('strg04m', { folderExists: exists('strg/strg04') }),
-      { wad: 'strg', mapFolder: 'strg04', map: 'MAP04', code: 'm', dir: 'strg/strg04' });
-  });
-
-  test('resolveMap resolves an E1M1 name', () => {
-    assert.deepEqual(resolveMap('doome1m1m', { folderExists: exists('doom/doome1m1') }),
-      { wad: 'doom', mapFolder: 'doome1m1', map: 'E1M1', code: 'm', dir: 'doom/doome1m1' });
-  });
-
-  test('resolveMap splits a WAD id that ends in a digit', () => {
-    const folderExists = exists('scythe2/scythe201');
-    assert.deepEqual(resolveMap('scythe201', { folderExists }),
-      { wad: 'scythe2', mapFolder: 'scythe201', map: 'MAP01', code: '', dir: 'scythe2/scythe201' });
-    assert.ok(folderExists.calls.includes('scythe2/scythe201'), JSON.stringify(folderExists.calls));
-  });
-
-  test('resolveMap refuses a name with no demo folder', () => {
-    const r = resolveMap('strg05m', { folderExists: exists() });
-    assert.equal(typeof r.error, 'string');
-    assert.ok(r.error.includes('strg/strg05'), r.error);
-    assert.ok(!('dir' in r));
-  });
-
-  test('resolveMap refuses a code outside the DSDA table, including col', () => {
-    for (const name of ['strg04zz', 'strg04mx', 'strg04col']) {
-      const r = resolveMap(name, { folderExists: exists('strg/strg04') });
-      assert.match(r.error, /category/i, name);
-    }
-  });
-
-  test('resolveMap refuses a name without a map number', () => {
-    for (const name of ['strg', '']) {
-      const r = resolveMap(name, { folderExists: exists('strg/strg') });
-      assert.equal(typeof r.error, 'string', JSON.stringify(name));
-      assert.ok(r.error.length > 0, JSON.stringify(name));
-    }
-  });
-});
-
 describe('defaultCategory (BL11 AC12)', () => {
   const TABLE = {
     '': { name: 'UV Speed', skill: 4 }, m: { name: 'UV Max', skill: 4 }, f: { name: 'UV Fast', skill: 4 },
@@ -369,11 +315,6 @@ describe('defaultCategory (BL11 AC12)', () => {
     });
   });
 
-  test('defaultCategory accepts a resolveMap result', () => {
-    const r = defaultCategory(resolveMap('strg04m', { folderExists: exists('strg/strg04') }));
-    assert.deepEqual(r, STRG04M_VIEW);
-  });
-
   // BL12 AC10
   test('defaultCategory takes its source from the map key', () => {
     assert.deepEqual(defaultCategory({
@@ -395,16 +336,6 @@ describe('defaultCategory (BL11 AC12)', () => {
 // From the B-15 code review (R4 item 2): names kept their case, so 'STRG04M' and a registry id 'STRG' made
 // folders and patterns that did not match the lower-case ones. Every name is now lower case.
 describe('regression: category names kept upper case from file names and registry ids', () => {
-  test('regression: resolveMap must lower-case an upper-case name', () => {
-    const folderExists = exists('strg/strg04');
-    const r = resolveMap('STRG04OS', { folderExists });
-    assert.ok(!r.error, r.error);
-    assert.equal(r.code, 'os');
-    assert.equal(r.dir, 'strg/strg04');
-    assert.ok(folderExists.calls.length > 0, 'folderExists was called');
-    for (const p of folderExists.calls) assert.equal(p, p.toLowerCase(), `folderExists('${p}') is lower case`);
-  });
-
   test('regression: demoTarget kept the case of a registry id with capitals', () => {
     const reg = loadRegistry({ wads: { STRG: { files: ['strg.wad'] } } });
     const r = demoTarget('strg04m-00189.lmp', demo(), reg);
@@ -418,67 +349,19 @@ describe('regression: category names kept upper case from file names and registr
   });
 });
 
-describe('mapDemos (BL11 AC16)', () => {
-  const M = { wad: 'strg', mapFolder: 'strg04', map: 'MAP04', code: 'm', dir: 'strg/strg04' };
-  const p = f => 'strg/strg04/' + f;
-  const SRC38 = ['strg04m-00002.lmp', 'strg04m-00100.lmp'];
-  const SUCCESS38 = {
-    strg04m: ['strg04m-00050.lmp', 'strg04m-00002.lmp', 'strg04o-00008.lmp'], strg04: ['strg04-00009.lmp'],
-    strg04os: ['strg04os-00001.lmp'],
-  };
-  const RESULT38 = [p('Success/strg04/strg04-00009.lmp'), p('strg04m-00002.lmp'), p('Success/strg04m/strg04m-00002.lmp'),
-    p('Success/strg04m/strg04m-00050.lmp'), p('strg04m-00100.lmp'), p('Success/strg04m/strg04o-00008.lmp'),
-    p('Success/strg04os/strg04os-00001.lmp')];
-
-  test('mapDemos lists every category of the map in code, then number order', () => {
-    const source = ['strg04m-01000.lmp', 'strg04-00005.lmp', 'strg04os-00003.lmp', 'strg04m-999.lmp',
-      'strg04m-00002.lmp', 'strg04o-00003.lmp', 'strg04str-00001.lmp', 'strg04t-00004.lmp'];
-    assert.deepEqual(mapDemos(M, { source }), [p('strg04-00005.lmp'), p('strg04m-00002.lmp'), p('strg04m-999.lmp'),
-      p('strg04m-01000.lmp'), p('strg04t-00004.lmp'), p('strg04str-00001.lmp'), p('strg04o-00003.lmp'),
-      p('strg04os-00003.lmp')]);
+describe('folderDemos / removed exports (BL12 AC19)', () => {
+  test('resolveMap and mapDemos are no longer exported', () => {
+    assert.equal(category.resolveMap, undefined, 'resolveMap is still exported');
+    assert.equal(category.mapDemos, undefined, 'mapDemos is still exported');
   });
 
-  test('mapDemos includes an unnumbered <map><code>.lmp as number 0', () => {
-    const source = ['strg04m-00001.lmp', 'strg04m.lmp', 'strg04.lmp', 'strg04os.lmp'];
-    assert.deepEqual(mapDemos(M, { source }),
-      [p('strg04.lmp'), p('strg04m.lmp'), p('strg04m-00001.lmp'), p('strg04os.lmp')]);
-  });
-
-  test("mapDemos adds every Success folder of the map's categories, source copy first", () => {
-    assert.deepEqual(mapDemos(M, { source: SRC38, success: SUCCESS38 }), RESULT38);
-  });
-
-  test('mapDemos ignores other maps, unsupported codes, other files and other folders', () => {
-    const source = ['strg05m-00001.lmp', 'strg040-00001.lmp', 'strg04mx-00004.lmp', 'strg04zz-00005.lmp',
-      'strg04col-00006.lmp', 'notes.txt', 'strg04m-00011.txt', 'strg04m-00012.lmp.bak', 'xstrg04m-00013.lmp'];
-    const success = { other: ['strg04m-00500.lmp'], strg05m: ['strg04m-00002.lmp'], strg04zz: ['strg04m-00003.lmp'],
-      strg04col: ['strg04m-00004.lmp'] };
-    assert.deepEqual(mapDemos(M, { source, success }), []);
-  });
-
-  test('mapDemos matches names case-insensitively and keeps them as written', () => {
-    const source = ['STRG04M-00007.LMP', 'Strg04-00003.lmp'];
-    const success = { STRG04M: ['strg04m-00001.lmp'] };
-    assert.deepEqual(mapDemos(M, { source, success }),
-      [p('Strg04-00003.lmp'), p('Success/STRG04M/strg04m-00001.lmp'), p('STRG04M-00007.LMP')]);
-  });
-
-  test('mapDemos lists files without a demo number last', () => {
-    const source = ['strg04m-final.lmp', 'strg04m-00003.lmp', 'strg04-final.lmp'];
-    assert.deepEqual(mapDemos(M, { source }),
-      [p('strg04m-00003.lmp'), p('strg04-final.lmp'), p('strg04m-final.lmp')]);
-  });
-
-  test('mapDemos works without lists', () => {
-    assert.deepEqual(mapDemos(M, { source: ['strg04m-00001.lmp'] }), [p('strg04m-00001.lmp')]);
-    assert.deepEqual(mapDemos(M, { source: ['strg04m-00001.lmp'], success: {} }), [p('strg04m-00001.lmp')]);
-    assert.deepEqual(mapDemos(M, {}), []);
-    assert.deepEqual(mapDemos(M), []);
-  });
-
-  test('mapDemos gives a map and its category names the same list', () => {
-    assert.deepEqual(mapDemos({ ...M, code: '' }, { source: SRC38, success: SUCCESS38 }), RESULT38);
-    assert.deepEqual(mapDemos({ ...M, code: 'os' }, { source: SRC38, success: SUCCESS38 }), RESULT38);
+  test('folderDemos keeps .lmp names of any case, as written', () => {
+    const names = ['strg04m-00189.lmp', 'B.LMP', 'notes.txt', 'mydemo.Lmp', 'strg04m-00010.lmp.bak', 'lmp',
+      'strg04m-00011.txt'];
+    const r = category.folderDemos(names);
+    assert.ok(Array.isArray(r), `folderDemos returned ${JSON.stringify(r)}`);
+    assert.deepEqual([...r].sort(), ['B.LMP', 'mydemo.Lmp', 'strg04m-00189.lmp'].sort());
+    assert.deepEqual(category.folderDemos([]), []);
   });
 });
 

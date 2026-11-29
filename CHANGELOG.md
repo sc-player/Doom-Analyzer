@@ -27,6 +27,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   B-05 rewritten to match what B-01 delivered. Follow-ups added as B-32 to B-40; movie runs folded into B-03.
 
 ### Added
+- update <path> (BL12 AC19-AC21): `node scripts/category.mjs update strg/strg04` reads the .lmp files directly in that
+  folder (no subfolders) and refreshes the map's views; clear errors for a bare name, '..', absolute paths and files.
+  Name-based map resolution (resolveMap, mapDemos) removed.
 - Folder as map, intent.csv, review fixes (BL12 AC8-AC18): a demo in the demo dir belongs to its folder (map key =
   relative path; data mirrors it); outside it, it is placed by its recorded WAD/map. index.csv gains recorded wad/map and
   a report-line flag when a demo's map differs from its folder's. data/<map>/intent.csv (file,code) overrides the intent

@@ -2,7 +2,7 @@
 // A map folder (data/strg/strg04/) holds every demo of the map; a view is one category of it, e.g.
 // data/strg/strg04/strg04m/ (see docs/data-layout.html).
 import { createHash } from 'node:crypto';
-import { parseDemo, parseCmdline, demoNumber, parseHeader, findEndMarker, formatTics } from './demo.mjs';
+import { parseDemo, parseCmdline, parseHeader, findEndMarker, formatTics } from './demo.mjs';
 import { identifyWad } from './wads-registry.mjs';
 
 // DSDA base categories (docs/data-layout.html). Type modifiers (x, c, tu …) are not supported yet.
@@ -83,36 +83,7 @@ function groupByDir(items) {
 // One group per map folder.
 export const groupByMap = groupByDir;
 
-// Candidate { wad, mapFolder, map, code } splits of a name such as 'strg04m' or 'doome1m1m':
-// the code is the trailing letters, the rest ends in two digits (MAPxx) or e<d>m<d> (ExMy).
-function splitName(name) {
-  const m = /^(.*?)([a-z]*)$/i.exec(name);
-  const rest = m[1], code = m[2].toLowerCase();
-  const out = [];
-  const exmy = /^(.+)(e(\d)m(\d))$/i.exec(rest);
-  if (exmy) out.push({ wad: exmy[1], mapFolder: rest, map: `E${exmy[3]}M${exmy[4]}`, code });
-  const mapxx = /^(.+)(\d\d)$/.exec(rest);
-  if (mapxx) out.push({ wad: mapxx[1], mapFolder: rest, map: `MAP${mapxx[2]}`, code });
-  return out;
-}
-
-// The map (and view code) of a name: 'strg04' → UV Speed of strg/strg04, 'strg04m' → its UV Max view. The WAD id
-// is ambiguous (scythe201 = scythe2 + 01), so each split is checked with folderExists('<wad>/<mapFolder>').
-export function resolveMap(name, { folderExists } = {}) {
-  name = String(name).toLowerCase(); // names and folders are always lower case
-  const cands = splitName(name);
-  if (!cands.length) return { error: `cannot read a map number from '${name}'` };
-  if (!isCategory(cands[0].code)) return { error: `unsupported category '${cands[0].code}' in '${name}'` };
-  const tried = [];
-  for (const { wad, mapFolder, map, code } of cands) {
-    const dir = `${wad}/${mapFolder}`;
-    tried.push(dir);
-    if (folderExists?.(dir)) return { wad, mapFolder, map, code, dir };
-  }
-  return { error: `no demo folder for '${name}' (tried ${tried.join(', ')})` };
-}
-
-// Default view category.json for a map and a code (a resolveMap result works; other keys are ignored).
+// Default view category.json for a map and a code (other keys are ignored).
 // attemptMinTics null = automatic cutoff (attemptCutoff); a number written by the user overrides it.
 // source = the map key (dir) when given, else '<wad>/<mapFolder>'.
 export function defaultCategory({ wad, mapFolder, map, code, dir }) {
@@ -123,38 +94,10 @@ export function defaultCategory({ wad, mapFolder, map, code, dir }) {
   };
 }
 
-// View code of a demo file of the map ('strg04m-00002.lmp' -> 'm'), else null. Case-insensitive.
-function mapFileCode(file, mapFolder) {
-  const name = file.toLowerCase();
-  if (!name.startsWith(mapFolder) || !name.endsWith('.lmp')) return null;
-  const code = name.slice(mapFolder.length, -4).split('-')[0];
-  return viewCodes().includes(code) ? code : null;
-}
 
-// Every demo file of a map (a resolveMap result; its code is ignored), relative to the demo dir with '/' separators:
-// source = base names in <dir>/, success = { <folder>: [base names] } for the subfolders of <dir>/Success/.
-// Only <mapFolder><code>[-*].lmp files and Success folders named <mapFolder><code> count (code = a view code).
-// Sorted: numbered first by code (view code order), number, source before Success, path; unnumbered last by name.
-export function mapDemos(map, { source = [], success = {} } = {}) {
-  const { mapFolder, dir } = map;
-  // demo number: '-<digits>.lmp' → that number, no '-' at all ('strg04m.lmp') → 0, else null
-  const fileNumber = f => demoNumber(f) ?? (f.includes('-') ? null : 0);
-  const items = [];
-  const add = (f, rank, path) => {
-    const code = mapFileCode(f, mapFolder);
-    if (code !== null) items.push({ f, rank, path, code, n: fileNumber(f) });
-  };
-  for (const f of source) add(f, 0, `${dir}/${f}`);
-  for (const [folder, files] of Object.entries(success)) {
-    if (mapFileCode(`${folder}.lmp`, mapFolder) === null || folder.includes('-')) continue;
-    for (const f of files) add(f, 1, `${dir}/Success/${folder}/${f}`);
-  }
-  const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
-  items.sort((a, b) => {
-    if (a.n === null || b.n === null) return (a.n === null) - (b.n === null) || cmp(a.f, b.f) || a.rank - b.rank;
-    return rankCmp(a.code, b.code) || a.n - b.n || a.rank - b.rank || cmp(a.path, b.path);
-  });
-  return items.map(it => it.path);
+// The demo files of a map folder (BL12): every name ending in .lmp, any case, as written; no subfolders.
+export function folderDemos(names) {
+  return names.filter(n => /.lmp$/i.test(n));
 }
 
 const str = v => v == null ? '' : String(v);
@@ -185,9 +128,6 @@ export function withReplay(row, play) {
   return out;
 }
 
-// Position of a code in view code order ('' first, then CODE_ORDER); unknown codes last.
-const viewRank = code => { const i = viewCodes().indexOf(code); return i === -1 ? Infinity : i; };
-const rankCmp = (a, b) => { const x = viewRank(a), y = viewRank(b); return x === y ? 0 : x < y ? -1 : 1; };
 
 // Identity of a demo: its lower-case base name ('a.lmp' and 'A.LMP' are the same demo).
 export const demoKey = file => baseName(file).toLowerCase();

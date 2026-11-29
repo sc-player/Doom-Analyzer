@@ -4,7 +4,7 @@
   "backlogId": "BL12",
   "status": "building",
   "created": "2026-11-29T10:55:34.781Z",
-  "updated": "2026-11-29T21:21:47.819Z",
+  "updated": "2026-11-29T21:29:09.473Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -123,15 +123,18 @@
     },
     {
       "id": "AC19",
-      "status": "pending"
+      "status": "done",
+      "greenEvidence": "unit 694/694, integration 26/26, hashes unchanged"
     },
     {
       "id": "AC20",
-      "status": "pending"
+      "status": "done",
+      "greenEvidence": "unit 694/694, integration 26/26, hashes unchanged"
     },
     {
       "id": "AC21",
-      "status": "pending"
+      "status": "done",
+      "greenEvidence": "unit 694/694, integration 26/26, hashes unchanged"
     },
     {
       "id": "AC22",
@@ -179,6 +182,10 @@
     {
       "at": "2026-11-29T21:21:47.819Z",
       "event": "AC8-AC18 done"
+    },
+    {
+      "at": "2026-11-29T21:29:09.473Z",
+      "event": "AC19-AC21 done"
     }
   ]
 }

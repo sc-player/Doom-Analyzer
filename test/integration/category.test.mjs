@@ -2,6 +2,7 @@ import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, utimesSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,10 +10,11 @@ import { makeSandbox } from '../helpers/sandbox.mjs';
 import { parseCsv } from '../../scripts/lib/demo.mjs';
 import { realPaths, realSandboxSpec, skipUnless, need, snapshotUserDsda, insideUserDsda, userDsdaDirs } from '../helpers/paths.mjs';
 
-// BL11 AC18: copies of four fixed strg04m demos and one fixed strg04o demo (strg04o-00141, BL12 AC9: in the map
-// folder strg/strg04/) in a sandbox demo dir, data dir sandboxed (with a copy of data/wads.json).
-// `category.mjs add <copy of 00189>`, then `update strg04` twice and `update strg04m` once, replayed with the
-// analyzer's fork. Everything lands at the map level strg/strg04/ (index.csv, attempts.csv, runs/, views).
+// BL11 AC18, BL12 AC21: copies of four fixed strg04m demos and one fixed strg04o demo (strg04o-00141) in the map
+// folder strg/strg04/ of a sandbox demo dir, plus a copy of strg04m-00079 in strg/strg04/Success/strg04m/ (a subfolder:
+// never indexed). Data dir sandboxed (with a copy of data/wads.json).
+// `category.mjs add <copy of 00189>`, then `update strg/strg04` twice, replayed with the analyzer's fork.
+// Everything lands at the map level strg/strg04/ (index.csv, attempts.csv, runs/, views).
 // The user's dsda-doom folder (cfg, data, the source demos) and the repo's data/ must stay untouched.
 const CATEGORY_CLI = fileURLToPath(new URL('../../scripts/category.mjs', import.meta.url));
 const REPO_DATA = fileURLToPath(new URL('../../data', import.meta.url));
@@ -20,6 +22,7 @@ const M_DEMOS = ['strg04m-00189.lmp', 'strg04m-00079.lmp', 'strg04m-00100.lmp', 
 const O_DEMO = 'strg04o-00141.lmp'; // fixed: in the user's demos/strg/strg04/ (a copy of Success/strg04o-0141)
 const ALL = [...M_DEMOS, O_DEMO];
 const MAP_REL = ['strg', 'strg04'];
+const SUCCESS_COPY = ['Success', 'strg04m', 'strg04m-00079.lmp'];
 const RUN_189 = 'runs/0610.17_strg04m-00189';
 const NEW_PB_189 = 'strg04m-00189.lmp  finished 6:10.17  NEW PB: strg04m, strg04';
 const ALREADY = /^strg04[a-z]*-\d+\.lmp {2}already indexed$/;
@@ -31,14 +34,15 @@ function cli(sb, args) {
   return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', error: r.error };
 }
 
-// path -> 'size mtimeMs' for every file and folder under dir (folders: mtime only)
+// path -> 'sha1 mtimeMs' for every file and folder under dir (folders: mtime only)
 function treeSnapshot(dir) {
   const snap = {};
   const walk = (d) => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const abs = join(d, e.name);
       const st = statSync(abs);
-      snap[abs] = e.isDirectory() ? `dir ${st.mtimeMs}` : `${st.size} ${st.mtimeMs}`;
+      snap[abs] = e.isDirectory() ? `dir ${st.mtimeMs}`
+        : `${createHash('sha1').update(readFileSync(abs)).digest('hex')} ${st.mtimeMs}`;
       if (e.isDirectory()) walk(abs);
     }
   };
@@ -50,18 +54,19 @@ const fileStat = (f) => { const s = statSync(f); return `${s.size} ${s.mtimeMs}`
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 const readCsv = (f) => { try { return parseCsv(readFileSync(f, 'utf8')); } catch { return null; } };
 const listDir = (d) => (existsSync(d) ? readdirSync(d).sort() : []);
+const headerOf = (f) => { try { return readFileSync(f, 'utf8').split(/\r?\n/)[0].split(','); } catch { return null; } };
 const lines = (s) => s.split(/\r?\n/).filter((l) => l.trim() !== '');
 const show = (r) => `exit ${r.code}${r.error ? ` (${r.error.message})` : ''}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`;
 
-describe('category.mjs on a real strg04 subset at the map level (BL11 AC18): add 00189, update strg04 twice, update strg04m', () => {
+describe('category.mjs on a real strg04 subset at the map level (BL11 AC18, BL12 AC21): add 00189, update strg/strg04 twice', () => {
   const p = realPaths();
   const spec = realSandboxSpec();
   const src = Object.fromEntries(ALL.map((f) => [f, p.demo(f)]));
   const needed = need({ exe: spec.traceExe, iwad: p.wad('DOOM2.WAD'), pwad: p.wad('STRG.wad'), demos: Object.values(src) });
   const usesUserBuild = () => [spec.dsdaExe, spec.traceExe].some((e) => !!e && insideUserDsda(e));
   let refused = null; // set when an exe is the user's build: every replaying test skips
-  let sb, mapDir, add, up1, up2, up3;
-  let afterAdd = {}, afterUp1 = {}, dataAfterUp1, dataAfterUp2, dataAfterUp3;
+  let sb, mapDir, add, up1, up2;
+  let afterAdd = {}, afterUp1 = {}, dataAfterUp1, dataAfterUp2;
   let snapBefore, snapAfter, repoDataBefore, repoDataAfter, srcBefore, srcAfter;
 
   const ready = (t) => {
@@ -91,6 +96,7 @@ describe('category.mjs on a real strg04 subset at the map level (BL11 AC18): add
       utimesSync(to, st.atime, st.mtime);
     };
     for (const f of ALL) copy(src[f], join(demoDir, f));
+    copy(src['strg04m-00079.lmp'], join(demoDir, ...SUCCESS_COPY));
     mapDir = join(sb.paths.data, ...MAP_REL);
 
     add = cli(sb, ['add', join(demoDir, 'strg04m-00189.lmp')]);
@@ -98,11 +104,14 @@ describe('category.mjs on a real strg04 subset at the map level (BL11 AC18): add
       runs: listDir(join(mapDir, 'runs')),
       pbM: readJson(join(mapDir, 'strg04m', 'analysis', 'pb.json')),
       pbSpeed: readJson(join(mapDir, 'strg04', 'analysis', 'pb.json')),
+      dataTop: listDir(join(sb.paths.data, ...MAP_REL)),
     };
 
-    up1 = cli(sb, ['update', 'strg04', '--jobs', '2']);
+    up1 = cli(sb, ['update', 'strg/strg04', '--jobs', '2']);
     afterUp1 = {
       index: readCsv(join(mapDir, 'index.csv')),
+      indexHeader: headerOf(join(mapDir, 'index.csv')),
+      dataTop: listDir(mapDir),
       runs: listDir(join(mapDir, 'runs')),
       run189: readJson(join(mapDir, RUN_189, 'run.json')),
       pbM: readJson(join(mapDir, 'strg04m', 'analysis', 'pb.json')),
@@ -113,10 +122,8 @@ describe('category.mjs on a real strg04 subset at the map level (BL11 AC18): add
     };
     dataAfterUp1 = treeSnapshot(sb.paths.data);
 
-    up2 = cli(sb, ['update', 'strg04', '--jobs', '2']);
+    up2 = cli(sb, ['update', 'strg/strg04', '--jobs', '2']);
     dataAfterUp2 = treeSnapshot(sb.paths.data);
-    up3 = cli(sb, ['update', 'strg04m', '--jobs', '2']);
-    dataAfterUp3 = treeSnapshot(sb.paths.data);
 
     snapAfter = snapshotUserDsda(dirs);
     repoDataAfter = treeSnapshot(REPO_DATA);
@@ -133,7 +140,7 @@ describe('category.mjs on a real strg04 subset at the map level (BL11 AC18): add
     assert.equal(afterAdd.pbSpeed?.pb, RUN_189, `strg04 pb.json: ${JSON.stringify(afterAdd.pbSpeed)}`);
   });
 
-  test('first update strg04 indexes all five demos into strg/strg04/index.csv and reports 00189 as already indexed', (t) => {
+  test('first update strg/strg04 indexes all five demos into strg/strg04/index.csv and reports 00189 as already indexed', (t) => {
     if (!ready(t)) return;
     assert.equal(up1.code, 0, show(up1));
     const out = lines(up1.stdout);
@@ -159,6 +166,27 @@ describe('category.mjs on a real strg04 subset at the map level (BL11 AC18): add
     );
   });
 
+  test('index.csv has no number column, wad strg / map MAP04 on every row, ordered by recorded then file', (t) => {
+    if (!ready(t)) return;
+    assert.ok(afterUp1.index, 'strg/strg04/index.csv missing or unreadable');
+    assert.equal(afterUp1.index.length, ALL.length, 'one row per demo in strg/strg04/');
+    assert.ok(!afterUp1.indexHeader.includes('number'), `index.csv header: ${afterUp1.indexHeader.join(',')}`);
+    for (const r of afterUp1.index) assert.deepEqual({ file: r.file, wad: r.wad, map: r.map }, { file: r.file, wad: 'strg', map: 'MAP04' });
+    const order = afterUp1.index.map((r) => `${r.recorded} ${r.file}`);
+    assert.deepEqual(order, [...order].sort(), 'rows ordered by recorded, then file');
+  });
+
+  test('the Success/strg04m copy of 00079 is never indexed and gets no data folder', (t) => {
+    if (!ready(t)) return;
+    assert.ok(afterUp1.index, 'strg/strg04/index.csv missing or unreadable');
+    const sources = afterUp1.index.map((r) => r.source);
+    assert.deepEqual(sources.filter((s) => /success/i.test(s)), [], `sources: ${sources.join(', ')}`);
+    assert.deepEqual([...sources].sort(), ALL.map((f) => `strg/strg04/${f}`).sort());
+    for (const top of [afterAdd.dataTop, afterUp1.dataTop, listDir(mapDir)]) {
+      assert.ok(!top.some((d) => d.toLowerCase() === 'success'), `strg/strg04/: ${top.join(', ')}`);
+    }
+  });
+
   test('map-level runs include 0610.17_strg04m-00189 and the strg04o-00141 run', (t) => {
     if (!ready(t)) return;
     assert.ok(afterUp1.runs.includes('0610.17_strg04m-00189'), `runs: ${afterUp1.runs.join(', ')}`);
@@ -179,7 +207,7 @@ describe('category.mjs on a real strg04 subset at the map level (BL11 AC18): add
     assert.deepEqual(afterUp1.attempts.map((r) => r.file).sort(), ['strg04m-00002.lmp', 'strg04m-00100.lmp']);
   });
 
-  test('second update strg04 and update strg04m replay nothing: every line is already indexed, no data file changes', (t) => {
+  test('second update strg/strg04 replays nothing: every line is already indexed, no data file changes (sha1 + mtime)', (t) => {
     if (!ready(t)) return;
     assert.ok(Object.keys(dataAfterUp1).length > 10, 'sandbox data snapshot is empty: wrong dir?');
     assert.equal(up2.code, 0, show(up2));
@@ -187,11 +215,6 @@ describe('category.mjs on a real strg04 subset at the map level (BL11 AC18): add
     assert.equal(out2.length, 5, show(up2));
     for (const l of out2) assert.match(l, ALREADY, show(up2));
     assert.deepEqual(dataAfterUp2, dataAfterUp1);
-    assert.equal(up3.code, 0, show(up3));
-    const out3 = lines(up3.stdout);
-    assert.equal(out3.length, 5, show(up3));
-    for (const l of out3) assert.match(l, ALREADY, show(up3));
-    assert.deepEqual(dataAfterUp3, dataAfterUp1);
   });
 
   test("category runs never write the user's dsda-doom config, data or source demos, nor the repo's data/", (t) => {

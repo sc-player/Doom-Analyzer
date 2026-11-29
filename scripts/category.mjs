@@ -1,22 +1,23 @@
-// Map data (BL11): build and update data/<wad>/<wad><map#>/ (index, runs, attempts and category views) from demos.
-//   node scripts/category.mjs add <demo...> [--jobs N]              process these demos (a new demo is a list of one)
-//   node scripts/category.mjs update <map|category> [--jobs N]      process the map's demos not yet indexed
-// update lists every category's demos of the map folder and its Success/<map><code>/ folders.
+// Map data (BL11, BL12): build and update data/<map folder>/ (index, runs, attempts and category views) from demos.
+//   node scripts/category.mjs add <demo...> [--jobs N]     process these demos (a new demo is a list of one)
+//   node scripts/category.mjs update <path> [--jobs N]     process a map folder, e.g. update strg/strg04
+// A map is a folder under the demo dir: update reads the .lmp files directly in it (no subfolders) and refreshes
+// its views (e.g. after editing intent.csv).
 // One report line per demo on stdout; exit 1 when any demo failed (retried on the next run).
 import { existsSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { cpus } from 'node:os';
 import { parseArgs } from 'node:util';
 
 import { getConfig } from './lib/config.mjs';
-import { resolveMap, mapDemos, reportLine } from './lib/category.mjs';
+import { folderDemos, folderKey, reportLine } from './lib/category.mjs';
 import { processDemos } from './lib/category-run.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const USAGE = 'usage: node scripts/category.mjs add <demo...> [--jobs N]\n' +
-  '       node scripts/category.mjs update <map|category> [--jobs N]';
+  '       node scripts/category.mjs update <path> [--jobs N]   (a map folder under the demo dir, e.g. strg/strg04)';
 
 function usage(msg) {
   if (msg) console.error(msg);
@@ -52,25 +53,32 @@ async function main() {
     if (!Number.isInteger(jobs) || jobs < 1) usage(`--jobs must be a positive integer (got ${parsed.values.jobs})`);
   }
 
-  let paths;
+  let paths, maps = [];
   if (command === 'add') {
     if (!args.length) usage('add: no demo files given');
     paths = args.map(p => resolve(p));
   } else if (command === 'update') {
-    if (args.length !== 1) usage('update: give exactly one map or category name');
+    if (args.length !== 1) usage('update: give exactly one map folder path, e.g. strg/strg04');
+    const arg = args[0];
     const { demoDir } = getConfig();
-    const map = resolveMap(args[0], { folderExists: rel => isDir(join(demoDir, rel)) });
-    if (map.error) { console.error(map.error); process.exit(1); }
-    const src = join(demoDir, ...map.dir.split('/'));
-    const succ = join(src, 'Success');
-    const success = Object.fromEntries((isDir(succ) ? readdirSync(succ) : [])
-      .filter(d => isDir(join(succ, d))).map(d => [d, files(join(succ, d))]));
-    paths = mapDemos(map, { source: files(src), success }).map(r => join(demoDir, r));
+    const fail = msg => { console.error(msg); process.exit(1); };
+    if (isAbsolute(arg) || /^[a-z]:/i.test(arg)) fail(`update takes a path relative to the demo folder, not ${arg}`);
+    const parts = arg.split(/[\\/]+/).filter(Boolean);
+    if (!parts.length || parts.includes('..')) fail(`${arg} is not a folder under ${demoDir}`);
+    const dir = join(demoDir, ...parts);
+    if (!existsSync(dir)) {
+      fail(parts.length === 1
+        ? `no demo folder ${arg} under ${demoDir} (update takes a path such as strg/strg04)`
+        : `no demo folder ${arg} under ${demoDir}`);
+    }
+    if (!isDir(dir)) fail(`${arg} is not a folder`);
+    paths = folderDemos(files(dir)).map(f => join(dir, f));
+    maps = [folderKey(parts.join('/'))];
   } else {
     usage(command ? `unknown subcommand: ${command}` : '');
   }
 
-  const result = await processDemos(paths, { jobs, traceBuild: traceBuild() });
+  const result = await processDemos(paths, { jobs, traceBuild: traceBuild(), maps });
   for (const o of result.outcomes) console.log(reportLine(o));
   // warnings (an invalid category.json, intent.csv lines) never change the exit code
   for (const w of result.warnings ?? []) console.error(`warning: ${w}`);
