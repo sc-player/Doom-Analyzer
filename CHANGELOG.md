@@ -8,6 +8,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Done
+- **BL12 Folder-based demo identity** (`.tdd/bl12-folder-identity/`, 23 ACs): the demo folder is the map, the file
+  name is the identifier, intent from the letters after the map number with `intent.csv` fixes; BL11 review items folded
+  in. strg04 rebuilt (926 demos incl. three Success demos the user copied into the map folder; PBs unchanged). Removed
+  from the backlog.
 - **Small fixes BL2, BL3, BL4** (`.tdd/f2-small-fixes/`): removed from the backlog.
 - **BL11 Map-level demo index; categories as views** (`.tdd/bl11-map-index/`, 20 ACs; absorbs BL10): demos stored per
   map with every category they satisfy; category folders are views. strg04 rebuilt: 927 demos, views strg04 (UV Speed

@@ -2,9 +2,9 @@
   "feature": "Folder-based demo identity",
   "slug": "bl12-folder-identity",
   "backlogId": "BL12",
-  "status": "building",
+  "status": "done",
   "created": "2026-11-29T10:55:34.781Z",
-  "updated": "2026-11-29T21:31:10.837Z",
+  "updated": "2026-11-29T21:31:49.899Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -143,7 +143,8 @@
     },
     {
       "id": "AC23",
-      "status": "pending"
+      "status": "done",
+      "greenEvidence": "data-layout v3, backlog v24, CLAUDE.md, CHANGELOG"
     }
   ],
   "followUps": [],
@@ -191,6 +192,10 @@
     {
       "at": "2026-11-29T21:31:10.837Z",
       "event": "AC22 done"
+    },
+    {
+      "at": "2026-11-29T21:31:49.899Z",
+      "event": "AC23 done; feature done"
     }
   ]
 }

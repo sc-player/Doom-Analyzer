@@ -6,8 +6,9 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 - `scripts/` — Node.js (ESM, no build step). Entry points: `demo.mjs` (triage | playback | trace), `prepare-map.mjs`, `category.mjs` (add | update). Shared code in `scripts/lib/` (`demo.mjs` parsing, `dsda.mjs` runner, `wad/`)
 - `.claude/agents/` — subagent definitions for this workflow
 - `.claude/skills/` — skills for this workflow
-- `data/` — all analysis data: `data/<wad>/<wad><map#>/` holds `map/`, the map-level demo index (`index.csv`,
-  `attempts.csv`, `runs/`) and one view folder per category (`<wad><map#><code>/`) (see `docs/data-layout.html`)
+- `data/` — all analysis data: `data/<demo folder path>/` (e.g. `data/strg/strg04/`, the same path as the demo folder) holds
+  `map/`, the map-level demo index (`index.csv`, `attempts.csv`, `runs/`, optional `intent.csv`) and one view folder per
+  category (`<folder name><code>/`) (see `docs/data-layout.html`)
   - `data/wads.json` — tracked WAD registry: id -> footer -file set (+ aliases for renamed files),
     plus cosmetic PWADs. Add an entry when a new WAD shows up flagged in triage's wadFlag column.
     Ids are returned as written; file names match case-insensitively without extension.
@@ -49,13 +50,15 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    never write the user's dsda-doom folder (or next to any exe).
    Replays pass only `-iwad`/`-file`/`-deh`: dsda-doom itself applies the footer's `-complevel`, `-set` and
    gameplay flags on playback (`dsda/exdemo.c`), so passing them would change nothing (B-02).
-3. Demo data (`node scripts/category.mjs add <demo...>` / `update <map|category>`, B-15 + BL11): one routine over a
+3. Demo data (`node scripts/category.mjs add <demo...>` / `update <path>`, B-15 + BL11 + BL12): one routine over a
    list of demos (`scripts/lib/category-run.mjs` `processDemos`; pure logic in `scripts/lib/category.mjs`). Each demo
-   is placed on its map from the file itself, skipped if already in the map's `index.csv` (SHA1), still being recorded
+   belongs to its folder (the folder is the map; outside the demo dir: by its recorded WAD/map), skipped if already in the map's `index.csv` (SHA1), still being recorded
    or incomplete, else replayed once with the trace build → map-level `index.csv` (intended code + every category it
    satisfies, from dsda-doom's analysis flags), `runs/<m><ss.cc>_<file stem>/`, flat `attempts.csv`; then every
    category view of the map (`<map><code>/`: category.json, analysis/pb.json, analysis/progress.csv) is recomputed.
-   Codes are DSDA letters; UV Speed has none and is implied. A new demo is a list of one; `update` = the map folder.
+   Codes are DSDA letters; UV Speed has none and is implied. The file name is the identifier; the intended code is the
+   letters after the map number (`?` if none), fixable in `intent.csv`. A new demo is a list of one; `update strg/strg04`
+   = the .lmp files directly in that folder.
 4. Analysis: join traces against step-0 map data → region splits, trigger order, kill-group timing, comparison vs PB.
 
 ## Trace build (submodule `dsda-doom/`)
@@ -109,4 +112,4 @@ Plan: `docs/test-plan.html`. Built in B-01 (`.tdd/b01-test-harness/`).
 - `.tdd/` is committed: it records how each feature was built.
 
 Current focus: STRG MAP04 UV-Max (`demos\strg\strg04\strg04m-*.lmp`). Map data in `data/strg/strg04/` (all
-categories, ~920 demos; views strg04, strg04m, strg04o, strg04os); refresh with `node scripts/category.mjs update strg04`.
+categories, ~920 demos; views strg04, strg04m, strg04o, strg04os); refresh with `node scripts/category.mjs update strg/strg04`.
