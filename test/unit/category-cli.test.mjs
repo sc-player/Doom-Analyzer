@@ -1,8 +1,8 @@
-// AC20-AC21: the CLI scripts/category.mjs (add | update), run as a child process against a sandbox with the fake
-// dsda-doom (test/helpers/fake-dsda.mjs) as DRA_TRACE_EXE. DRA_DSDA_EXE stays at the sandbox's missing exe, so the
-// real dsda-doom is never launched. Indexing, replays, run folders, PB and progress are covered in-process by
-// category-run.test.mjs; these tests cover argument parsing, the update demo list, category.json lookup/default,
-// traceBuild, the stdout report lines and the exit code.
+// BL11 AC16: the CLI scripts/category.mjs (add | update <map|category>), run as a child process against a sandbox
+// with the fake dsda-doom (test/helpers/fake-dsda.mjs) as DRA_TRACE_EXE. DRA_DSDA_EXE stays at the sandbox's missing
+// exe, so the real dsda-doom is never launched. Indexing, replays, run folders, views, PB and progress are covered
+// in-process by category-run.test.mjs; these tests cover argument parsing, the update demo list (mapDemos over the map
+// folder and its Success folders), traceBuild, the stdout report lines and the exit code.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -12,7 +12,7 @@ import {
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { defaultCategory, CATEGORY_KEYS } from '../../scripts/lib/category.mjs';
+import { defaultCategory } from '../../scripts/lib/category.mjs';
 import { parseCsv, formatTics } from '../../scripts/lib/demo.mjs';
 import { buildDemo } from '../helpers/build-demo.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
@@ -34,7 +34,6 @@ const F189 = 'strg04m-00189.lmp';
 const A100 = 'strg04m-00100.lmp';
 const S002 = 'strg04m-00002.lmp';
 const F200 = 'strg04m-00200.lmp';
-const F201 = 'strg04m-00201.lmp';
 
 const setMtime = (p, ms) => utimesSync(p, ms / 1000, ms / 1000);
 
@@ -49,7 +48,7 @@ function setup(t, demos = {}) {
     writeFileSync(p, buf);
     setMtime(p, T_OLD);
   }
-  return { sb, demo, catDir: join(sb.paths.data, 'strg', 'strg04', 'strg04m') };
+  return { sb, demo, mapDir: join(sb.paths.data, 'strg', 'strg04') };
 }
 
 // Top level exits 98, so an unplanned replay fails loudly; every byDemo entry sets exitCode 0 (or its own code).
@@ -77,15 +76,22 @@ const trace = lines => [TRACE_HEADER, ...lines].join('\n') + '\n';
 const START_LINES = [0, 1, 2].map(tic => traceLine({ tic }));
 const FINISH_TRACE = trace([...START_LINES, traceLine({ tic: 2, type: 'exit', detail: 'map=MAP04' })]);
 
-const FINISH = ({ time = '6:10.17', category = 'UV Max', delayMs } = {}) => ({
-  exitCode: 0, // overrides the top-level 'unplanned demo' exit 98
-  files: {
-    'levelstat.txt': `MAP04 - ${time} (${time.slice(0, -3)})  K: 224/224  I: 43/114  S: 3/3 \n`,
-    'analysis.txt': `category ${category}\n`,
-    'trace.csv': FINISH_TRACE,
-  },
-  ...(delayMs ? { delayMs } : {}),
-});
+const ANALYSIS_189 = readFileSync(new URL('../fixtures/analysis-189.txt', import.meta.url), 'latin1');
+// analysis.txt with some flags replaced: analysisText({ nomonsters: 1, category: 'NoMo 100S' })
+const analysisText = (over = {}) => ANALYSIS_189.split(/\r?\n/).filter(Boolean)
+  .map(l => { const k = l.split(' ')[0]; return Object.hasOwn(over, k) ? `${k} ${over[k]}` : l; }).join('\n') + '\n';
+const NOMO = { nomonsters: 1, '100s': 0, missed_secrets: 3, category: 'NoMo' };   // -> o
+
+const FINISH = ({ time = '6:10.17', kills = '224/224', items = '43/114', secrets = '3/3', analysis = {}, delayMs } = {}) =>
+  ({
+    exitCode: 0, // overrides the top-level 'unplanned demo' exit 98
+    files: {
+      'levelstat.txt': `MAP04 - ${time} (${time.slice(0, -3)})  K: ${kills}  I: ${items}  S: ${secrets} \n`,
+      'analysis.txt': analysisText(analysis),
+      'trace.csv': FINISH_TRACE,
+    },
+    ...(delayMs ? { delayMs } : {}),
+  });
 const ATTEMPT = () => ({
   exitCode: 0,
   files: { 'trace.csv': trace([...START_LINES, traceLine({ tic: 399, sector: 12, health: 0, kills: 5, items: 2, secrets: 1 })]) },
@@ -103,8 +109,10 @@ function cli(sb, args, { env = {}, scenarioPath, cwd = sb.root } = {}) {
   return { code: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 const outLines = s => s.split(/\r?\n/).filter(l => l !== '');
-const readCsv = p => parseCsv(readFileSync(p, 'utf8'));
-const readJson = p => JSON.parse(readFileSync(p, 'utf8'));
+const shortPath = p => p.split(/[\\/]data[\\/]/).pop().split(/[\\/]/).join('/');
+// a missing file is an AssertionError naming it, not ENOENT
+const readCsv = p => { assert.ok(existsSync(p), `missing ${shortPath(p)}`); return parseCsv(readFileSync(p, 'utf8')); };
+const readJson = p => { assert.ok(existsSync(p), `missing ${shortPath(p)}`); return JSON.parse(readFileSync(p, 'utf8')); };
 const numbers = p => readCsv(p).map(r => r.number);
 const sources = p => readCsv(p).map(r => r.source);
 
@@ -119,15 +127,50 @@ function walk(dir, base = dir, out = []) {
 }
 const nothingWritten = sb => assert.deepEqual(walk(sb.paths.data), ['wads.json']);
 
-const ordered = obj => Object.fromEntries(CATEGORY_KEYS.map(k => [k, obj[k]]));
-const DEFAULT_TEXT = () =>
-  JSON.stringify(ordered(defaultCategory('strg04m', { folderExists: () => true })), null, 2) + '\n';
+const NEW_PB_189 = 'strg04m-00189.lmp  finished 6:10.17  NEW PB: strg04m, strg04';
 
-const NEW_PB_189 = 'strg04m-00189.lmp  finished 6:10.17  NEW PB';
+// ---- AC16 listing fixture: every category of strg04 in the map folder and its Success folders ----
+function mapFolderSandbox(t) {
+  const B12 = demoBuf({ tics: 401 });
+  const ctx = setup(t, {
+    [`${DIR}/strg04m-00189.lmp`]: demoBuf({ tics: 400 }),
+    [`${DIR}/strg04-00012.lmp`]: B12,
+    [`${DIR}/strg04m.lmp`]: demoBuf({ tics: 100 }),
+    [`${DIR}/strg04o-00003.lmp`]: demoBuf({ tics: 402 }),
+    [`${DIR}/Success/strg04/strg04-00012.lmp`]: B12,
+    [`${DIR}/Success/strg04o/strg04o-00009.lmp`]: demoBuf({ tics: 405 }),
+    // not listed (the top-level exit 98 would fail them)
+    [`${DIR}/notes.txt`]: 'notes\n',
+    [`${DIR}/strg04mx-00004.lmp`]: demoBuf({ tics: 403 }),
+    [`${DIR}/strg04col-00005.lmp`]: demoBuf({ tics: 404 }),
+    [`${DIR}/strg05m-00001.lmp`]: demoBuf({ tics: 406 }),
+    [`${DIR}/Success/other/strg04m-00500.lmp`]: demoBuf({ tics: 407 }),
+    [`${DIR}/Success/strg04m-00600.lmp`]: demoBuf({ tics: 408 }),
+  });
+  const f = fake(ctx.sb, {
+    'strg04m-00189.lmp': FINISH({ delayMs: 300 }),
+    'strg04-00012.lmp': ATTEMPT(),
+    'strg04m.lmp': SHORT(),
+    'strg04o-00003.lmp': FINISH({ time: '7:00.00', kills: '0/0', secrets: '0/3', analysis: NOMO }),
+    'strg04o-00009.lmp': FINISH({ time: '6:50.00', kills: '0/0', secrets: '0/3', analysis: NOMO }),
+  });
+  return { ...ctx, f };
+}
+const LISTING_STDOUT = [
+  'strg04-00012.lmp  attempt  ended 0:11.43  sector 12  hp 0  death',
+  'strg04-00012.lmp  already indexed',
+  'strg04m.lmp  short 0:02.86',
+  NEW_PB_189,
+  'strg04o-00003.lmp  finished 7:00.00',
+  'strg04o-00009.lmp  finished 6:50.00  NEW PB: strg04o',
+];
+const LISTING_LAUNCHES = ['strg04-00012.lmp', 'strg04m-00189.lmp', 'strg04m.lmp', 'strg04o-00003.lmp', 'strg04o-00009.lmp'];
+const LISTING_SOURCES = ['strg/strg04/strg04-00012.lmp', 'strg/strg04/strg04m.lmp', 'strg/strg04/strg04m-00189.lmp',
+  'strg/strg04/strg04o-00003.lmp', 'strg/strg04/Success/strg04o/strg04o-00009.lmp'];
 
-describe('scripts/category.mjs add (AC20)', () => {
+describe('scripts/category.mjs add (BL11 AC16)', () => {
   test('add prints one report line per demo in input order and exits 0', (t) => {
-    const { sb, demo, catDir } = setup(t, {
+    const { sb, demo, mapDir } = setup(t, {
       [`${DIR}/${F189}`]: demoBuf({ tics: 400 }),
       [`${DIR}/${A100}`]: demoBuf({ tics: 401 }),
       [`${DIR}/${S002}`]: demoBuf({ tics: 100 }),
@@ -135,18 +178,18 @@ describe('scripts/category.mjs add (AC20)', () => {
     const f = fake(sb, { [F189]: FINISH({ delayMs: 300 }), [A100]: ATTEMPT(), [S002]: SHORT() });
     const r = cli(sb, ['add', demo(`${DIR}/${F189}`), demo(`${DIR}/${A100}`), demo(`${DIR}/${S002}`), '--jobs', '3'],
       { scenarioPath: f.scenarioPath });
+    assert.deepEqual(outLines(r.stdout), [
+      NEW_PB_189,
+      'strg04m-00100.lmp  attempt  ended 0:11.43  sector 12  hp 0  death',
+      'strg04m-00002.lmp  short ' + formatTics(100),
+    ], r.stderr);
     assert.equal(r.code, 0, r.stderr);
-    const lines = outLines(r.stdout);
-    assert.equal(lines.length, 3, r.stdout);
-    assert.equal(lines[0], NEW_PB_189);
-    assert.match(lines[1], /^strg04m-00100\.lmp {2}attempt {2}ended \S+ {2}sector 12 {2}hp 0 {2}death$/);
-    assert.equal(lines[2], 'strg04m-00002.lmp  short ' + formatTics(100));
     assert.deepEqual(f.launches(), [S002, A100, F189].sort());
-    assert.deepEqual(numbers(join(catDir, 'index.csv')), ['2', '100', '189']);
+    assert.deepEqual(numbers(join(mapDir, 'index.csv')), ['2', '100', '189']);
   });
 
   test('add exits 1 when a replay fails, after recording the demos that worked', (t) => {
-    const { sb, demo, catDir } = setup(t, {
+    const { sb, demo, mapDir } = setup(t, {
       [`${DIR}/${F189}`]: demoBuf({ tics: 400 }),
       [`${DIR}/${F200}`]: demoBuf({ tics: 401 }),
     });
@@ -157,18 +200,18 @@ describe('scripts/category.mjs add (AC20)', () => {
     assert.equal(lines[0], NEW_PB_189, r.stderr);
     assert.ok(lines[1]?.startsWith('strg04m-00200.lmp  replay failed: '), `line 1: ${lines[1]}\n${r.stderr}`);
     assert.equal(r.code, 1, r.stderr);
-    assert.deepEqual(numbers(join(catDir, 'index.csv')), ['189']);
+    assert.deepEqual(numbers(join(mapDir, 'index.csv')), ['189']);
   });
 
   test('add exits 1 for a missing demo file and still records the others', (t) => {
-    const { sb, demo, catDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
+    const { sb, demo, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
     const f = fake(sb, { [F189]: FINISH() });
     const r = cli(sb, ['add', demo(`${DIR}/strg04m-00999.lmp`), demo(`${DIR}/${F189}`)], { scenarioPath: f.scenarioPath });
     const lines = outLines(r.stdout);
     assert.ok(lines[0]?.startsWith('strg04m-00999.lmp  error: '), `line 0: ${lines[0]}\n${r.stderr}`);
     assert.equal(lines[1], NEW_PB_189, r.stderr);
     assert.equal(r.code, 1, r.stderr);
-    assert.deepEqual(numbers(join(catDir, 'index.csv')), ['189']);
+    assert.deepEqual(numbers(join(mapDir, 'index.csv')), ['189']);
   });
 
   test('add exits 0 when every demo is already indexed', (t) => {
@@ -183,20 +226,24 @@ describe('scripts/category.mjs add (AC20)', () => {
   });
 
   test('add resolves relative paths against the working directory', (t) => {
-    const { sb, catDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
+    const { sb, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
     const f = fake(sb, { [F189]: FINISH() });
     const r = cli(sb, ['add', `demos/${DIR}/${F189}`], { scenarioPath: f.scenarioPath, cwd: sb.root });
+    assert.deepEqual(outLines(r.stdout), [NEW_PB_189], r.stderr);
     assert.equal(r.code, 0, r.stderr);
-    assert.deepEqual(sources(join(catDir, 'index.csv')), [`${DIR}/${F189}`]);
+    assert.deepEqual(sources(join(mapDir, 'index.csv')), [`${DIR}/${F189}`]);
   });
 
   test('add writes DRA_TRACE_BUILD into run.json as traceBuild', (t) => {
-    const { sb, demo, catDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
+    const { sb, demo, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
     const f = fake(sb, { [F189]: FINISH() });
     const r = cli(sb, ['add', demo(`${DIR}/${F189}`)],
       { scenarioPath: f.scenarioPath, env: { DRA_TRACE_BUILD: 'run-trace test999' } });
+    assert.deepEqual(outLines(r.stdout), [NEW_PB_189], r.stderr);
     assert.equal(r.code, 0, r.stderr);
-    assert.equal(readJson(join(catDir, 'runs', '0610.17_00189', 'run.json')).traceBuild, 'run-trace test999');
+    const rj = join(mapDir, 'runs', '0610.17_strg04m-00189', 'run.json');
+    assert.ok(existsSync(rj), 'run.json at data/strg/strg04/runs/0610.17_strg04m-00189/');
+    assert.equal(readJson(rj).traceBuild, 'run-trace test999');
   });
 
   test("add without DRA_TRACE_BUILD records run-trace and the dsda-doom submodule's short HEAD", (t) => {
@@ -206,12 +253,12 @@ describe('scripts/category.mjs add (AC20)', () => {
       return;
     }
     const expected = 'run-trace ' + g.stdout.trim();
-    const { sb, demo, catDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
+    const { sb, demo, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
     const f = fake(sb, { [F189]: FINISH() });
     const r = cli(sb, ['add', demo(`${DIR}/${F189}`)],
       { scenarioPath: f.scenarioPath, env: { DRA_TRACE_BUILD: undefined }, cwd: sb.root });
     assert.equal(r.code, 0, r.stderr);
-    const tb = readJson(join(catDir, 'runs', '0610.17_00189', 'run.json')).traceBuild;
+    const tb = readJson(join(mapDir, 'runs', '0610.17_strg04m-00189', 'run.json')).traceBuild;
     assert.equal(tb, expected);
     assert.match(tb, /^run-trace [0-9a-f]{7}$/);
   });
@@ -230,13 +277,14 @@ describe('scripts/category.mjs add (AC20)', () => {
     nothingWritten(sb);
   });
 
-  test('an unknown or missing subcommand prints usage and exits 1', (t) => {
+  test('an unknown or missing subcommand prints usage naming update <map|category> and exits 1', (t) => {
     const { sb, demo } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
     const f = fake(sb, { [F189]: FINISH() });
-    for (const args of [[], ['remove', demo(`${DIR}/${F189}`)], ['update'], ['update', 'strg04m', 'strg04os']]) {
+    for (const args of [[], ['remove', demo(`${DIR}/${F189}`)], ['update'], ['update', 'strg04', 'strg04m']]) {
       const r = cli(sb, args, { scenarioPath: f.scenarioPath });
       assert.equal(r.code, 1, `[${args.join(' ')}]: ${r.stderr}`);
       assert.match(r.stderr, /usage/i, `[${args.join(' ')}]`);
+      assert.ok(r.stderr.includes('update <map|category>'), `[${args.join(' ')}]: ${r.stderr}`);
       assert.equal(r.stdout, '');
     }
     assert.deepEqual(f.launches(), []);
@@ -257,76 +305,84 @@ describe('scripts/category.mjs add (AC20)', () => {
   });
 });
 
-describe('scripts/category.mjs update (AC21)', () => {
-  test('update with no category.json writes the default and records the demos from the source and Success folders', (t) => {
-    const B = demoBuf({ tics: 400 });
-    const { sb, catDir } = setup(t, {
-      [`${DIR}/${F189}`]: B,
-      [`${DIR}/strg04-00257.lmp`]: demoBuf({ tics: 403 }),
-      [`${DIR}/strg04os-00007.lmp`]: demoBuf({ tics: 404 }),
-      [`${DIR}/notes.txt`]: 'notes\n',
-      [`${DIR}/Success/strg04m/${F189}`]: B,
-      [`${DIR}/Success/strg04m/${F201}`]: demoBuf({ tics: 402 }),
-    });
-    const f = fake(sb, { [F189]: FINISH({ delayMs: 300 }), [F201]: FINISH({ time: '6:20.00' }) });
-    const r = cli(sb, ['update', 'strg04m', '--jobs', '2'], { scenarioPath: f.scenarioPath });
+describe('scripts/category.mjs update <map|category> (BL11 AC16)', () => {
+  test("update <map> processes every category's demos of the map folder and its Success folders", (t) => {
+    const { sb, mapDir, f } = mapFolderSandbox(t);
+    const r = cli(sb, ['update', 'strg04', '--jobs', '2'], { scenarioPath: f.scenarioPath });
     assert.equal(r.code, 0, r.stderr);
-    assert.deepEqual(outLines(r.stdout), [
-      NEW_PB_189,
-      'strg04m-00189.lmp  already indexed',
-      'strg04m-00201.lmp  finished 6:20.00',
-    ]);
-    assert.deepEqual(f.launches(), [F189, F201]);
-    assert.equal(readFileSync(join(catDir, 'category.json'), 'utf8'), DEFAULT_TEXT());
-    assert.deepEqual(sources(join(catDir, 'index.csv')), [`${DIR}/${F189}`, `${DIR}/Success/strg04m/${F201}`]);
-    assert.deepEqual(readdirSync(join(sb.paths.data, 'strg', 'strg04')), ['strg04m']);
+    assert.deepEqual(outLines(r.stdout), LISTING_STDOUT);
+    assert.deepEqual(f.launches(), LISTING_LAUNCHES);
+    assert.deepEqual(sources(join(mapDir, 'index.csv')), LISTING_SOURCES);
+    assert.deepEqual(readdirSync(mapDir).sort(), ['attempts.csv', 'index.csv', 'runs', 'strg04', 'strg04m', 'strg04o']);
+    assert.equal(readJson(join(mapDir, 'strg04o', 'analysis', 'pb.json')).number, 9);
   });
 
-  test('update with no category.json and no matching demos writes only the default category.json', (t) => {
-    const { sb, catDir } = setup(t, { [`${DIR}/strg04-00257.lmp`]: demoBuf({ tics: 400 }) });
+  test('update of a category or an upper-case name processes the same list as its map', (t) => {
+    for (const name of ['strg04m', 'STRG04']) {
+      const { sb, mapDir, f } = mapFolderSandbox(t);
+      const r = cli(sb, ['update', name, '--jobs', '2'], { scenarioPath: f.scenarioPath });
+      assert.equal(r.code, 0, `${name}: ${r.stderr}`);
+      assert.deepEqual(outLines(r.stdout), LISTING_STDOUT, name);
+      assert.deepEqual(f.launches(), LISTING_LAUNCHES, name);
+      assert.deepEqual(sources(join(mapDir, 'index.csv')), LISTING_SOURCES, name);
+    }
+  });
+
+  test('update of a map without demos prints nothing, exits 0 and writes nothing', (t) => {
+    const { sb } = setup(t, { [`${DIR}/notes.txt`]: 'notes\n' });
     const f = fake(sb);
     const r = cli(sb, ['update', 'strg04m'], { scenarioPath: f.scenarioPath });
     assert.equal(r.code, 0, r.stderr);
     assert.equal(r.stdout, '');
-    assert.deepEqual(walk(sb.paths.data), ['strg/strg04/strg04m/category.json', 'wads.json']);
-    assert.equal(readFileSync(join(catDir, 'category.json'), 'utf8'), DEFAULT_TEXT());
+    nothingWritten(sb);
     assert.deepEqual(f.launches(), []);
   });
 
-  test('update uses a hand-edited category.json as written and leaves it untouched', (t) => {
-    const { sb, catDir } = setup(t, {
-      'custom/place/strg04m-00101.lmp': demoBuf({ tics: 400 }),
-      // outside the hand-edited pattern strg04m-001*.lmp (strg04m-00189 would match it)
-      'custom/place/strg04m-00200.lmp': demoBuf({ tics: 403 }),
-      'custom/place/Success/strg04m/strg04m-00150.lmp': demoBuf({ tics: 401 }),
-    });
+  test("update ignores a view's category.json for the demo list and leaves it as written", (t) => {
+    const { sb, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
     const hand = {
-      ...ordered(defaultCategory('strg04m', { folderExists: () => true })),
-      source: 'custom/place', pattern: 'strg04m-001*.lmp', note: 'hand-edited',
+      ...defaultCategory({ wad: 'strg', mapFolder: 'strg04', map: 'MAP04', code: 'm' }),
+      source: 'custom/missing', pattern: 'strg04m-001*.lmp', note: 'hand-edited',
     };
     const text = JSON.stringify(hand, null, 4) + '\n';
-    const catJson = join(catDir, 'category.json');
-    mkdirSync(catDir, { recursive: true });
+    const catJson = join(mapDir, 'strg04m', 'category.json');
+    mkdirSync(dirname(catJson), { recursive: true });
     writeFileSync(catJson, text);
     setMtime(catJson, T_OLD);
     const mtimeBefore = statSync(catJson).mtimeMs;
-    assert.equal(existsSync(join(sb.paths.demos, 'strg')), false);
-
-    const f = fake(sb, { 'strg04m-00101.lmp': FINISH({ time: '6:30.00' }), 'strg04m-00150.lmp': FINISH() });
+    const f = fake(sb, { [F189]: FINISH() });
     const r = cli(sb, ['update', 'strg04m'], { scenarioPath: f.scenarioPath });
     assert.equal(r.code, 0, r.stderr);
-    assert.deepEqual(outLines(r.stdout), [
-      'strg04m-00101.lmp  finished 6:30.00',
-      'strg04m-00150.lmp  finished 6:10.17  NEW PB',
-    ]);
-    assert.deepEqual(f.launches(), ['strg04m-00101.lmp', 'strg04m-00150.lmp']);
+    assert.deepEqual(outLines(r.stdout), [NEW_PB_189]);
     assert.equal(readFileSync(catJson, 'utf8'), text);
     assert.equal(statSync(catJson).mtimeMs, mtimeBefore);
-    assert.deepEqual(sources(join(catDir, 'index.csv')),
-      ['custom/place/strg04m-00101.lmp', 'custom/place/Success/strg04m/strg04m-00150.lmp']);
+    assert.deepEqual(sources(join(mapDir, 'index.csv')), [`${DIR}/${F189}`]);
   });
 
-  test('update of an unknown category exits 1 naming the folder it looked for and creates nothing', (t) => {
+  // Replaces the B-15 missing-source regression (R4 item 4): the demo list now comes from resolveMap, not from a
+  // category.json source, and a missing demo folder must still fail.
+  test('regression: update with a missing demo folder exited 0 as if the map had no demos', (t) => {
+    const { sb } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
+    const text = JSON.stringify(defaultCategory({ wad: 'strg', mapFolder: 'strg05', map: 'MAP05', code: 'm' }), null, 2)
+      + '\n';
+    const catJson = join(sb.paths.data, 'strg', 'strg05', 'strg05m', 'category.json');
+    mkdirSync(dirname(catJson), { recursive: true });
+    writeFileSync(catJson, text);
+    setMtime(catJson, T_OLD);
+    const mtimeBefore = statSync(catJson).mtimeMs;
+    const f = fake(sb, { [F189]: FINISH() });
+    const r = cli(sb, ['update', 'strg05m'], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 1, `exit code (stdout: ${r.stdout}, stderr: ${r.stderr})`);
+    assert.match(r.stderr, /strg[\\/]strg05/);
+    assert.doesNotMatch(r.stderr, /category\.json/);
+    assert.equal(r.stdout, '');
+    assert.deepEqual(f.launches(), []);
+    assert.deepEqual(walk(sb.paths.data), ['strg/strg05/strg05m/category.json', 'wads.json']);
+    assert.equal(readFileSync(catJson, 'utf8'), text);
+    assert.equal(statSync(catJson).mtimeMs, mtimeBefore);
+  });
+
+  test('update of an unknown map exits 1 naming the folder it looked for and creates nothing', (t) => {
     const { sb } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
     const f = fake(sb);
     const r = cli(sb, ['update', 'nosuch04m'], { scenarioPath: f.scenarioPath });
@@ -340,33 +396,13 @@ describe('scripts/category.mjs update (AC21)', () => {
   test('update of a name without a DSDA category code exits 1 and creates nothing', (t) => {
     const { sb } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
     const f = fake(sb);
-    const r = cli(sb, ['update', 'strg04q'], { scenarioPath: f.scenarioPath });
-    assert.equal(r.code, 1, r.stderr);
-    assert.ok(r.stderr.includes('strg04q'), r.stderr);
-    assert.equal(r.stdout, '');
+    for (const name of ['strg04q', 'strg04col']) {
+      const r = cli(sb, ['update', name], { scenarioPath: f.scenarioPath });
+      assert.equal(r.code, 1, `${name}: ${r.stderr}`);
+      assert.ok(r.stderr.includes(name), `${name}: ${r.stderr}`);
+      assert.equal(r.stdout, '');
+    }
     assert.deepEqual(f.launches(), []);
     nothingWritten(sb);
-  });
-
-  // From the B-15 code review (R4 item 4): a category.json whose source folder is missing (renamed, typo)
-  // ran as an empty category and exited 0.
-  test('regression: update with a missing source folder exited 0 as if the category had no demos', (t) => {
-    const { sb, catDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
-    const cat = { ...ordered(defaultCategory('strg04m', { folderExists: () => true })), source: 'custom/missing' };
-    const text = JSON.stringify(cat, null, 2) + '\n';
-    const catJson = join(catDir, 'category.json');
-    mkdirSync(catDir, { recursive: true });
-    writeFileSync(catJson, text);
-    setMtime(catJson, T_OLD);
-    const mtimeBefore = statSync(catJson).mtimeMs;
-    const f = fake(sb, { [F189]: FINISH() });
-    const r = cli(sb, ['update', 'strg04m'], { scenarioPath: f.scenarioPath });
-    assert.equal(r.code, 1, `exit code (stdout: ${r.stdout}, stderr: ${r.stderr})`);
-    assert.match(r.stderr, /custom[\\/]missing/);
-    assert.equal(r.stdout, '');
-    assert.deepEqual(f.launches(), []);
-    assert.deepEqual(walk(sb.paths.data), ['strg/strg04/strg04m/category.json', 'wads.json']);
-    assert.equal(readFileSync(catJson, 'utf8'), text);
-    assert.equal(statSync(catJson).mtimeMs, mtimeBefore);
   });
 });

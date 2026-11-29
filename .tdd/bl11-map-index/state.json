@@ -4,7 +4,7 @@
   "backlogId": "BL11",
   "status": "building",
   "created": "2026-11-28T01:21:00.289Z",
-  "updated": "2026-11-28T01:45:47.753Z",
+  "updated": "2026-11-29T10:08:04.857Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -96,57 +96,175 @@
     {
       "id": "AC6",
       "title": "Demo placed on its map with its intended code",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/demo.test.mjs"
+      ],
+      "redEvidence": "two files: 319 tests, 226 pass, 93 fail; npm test: only these two files fail",
+      "greenEvidence": "npm test 647/647, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/demo.mjs"
+      ]
     },
     {
       "id": "AC7",
       "title": "Map-level index rows with file, intended, satisfied",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/demo.test.mjs"
+      ],
+      "redEvidence": "two files: 319 tests, 226 pass, 93 fail; npm test: only these two files fail",
+      "greenEvidence": "npm test 647/647, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/demo.mjs"
+      ]
     },
     {
       "id": "AC8",
       "title": "Run folder name from the file stem; run.json codes + flags",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/demo.test.mjs"
+      ],
+      "redEvidence": "two files: 319 tests, 226 pass, 93 fail; npm test: only these two files fail",
+      "greenEvidence": "npm test 647/647, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/demo.mjs"
+      ]
     },
     {
       "id": "AC9",
       "title": "Flat map-level attempts.csv rows",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/demo.test.mjs"
+      ],
+      "redEvidence": "two files: 319 tests, 226 pass, 93 fail; npm test: only these two files fail",
+      "greenEvidence": "npm test 647/647, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/demo.mjs"
+      ]
     },
     {
       "id": "AC10",
       "title": "Which views exist and what counts for each",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/demo.test.mjs"
+      ],
+      "redEvidence": "two files: 319 tests, 226 pass, 93 fail; npm test: only these two files fail",
+      "greenEvidence": "npm test 647/647, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/demo.mjs"
+      ]
     },
     {
       "id": "AC11",
       "title": "PB and progress per view (per-view cutoff)",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/demo.test.mjs"
+      ],
+      "redEvidence": "two files: 319 tests, 226 pass, 93 fail; npm test: only these two files fail",
+      "greenEvidence": "npm test 647/647, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/demo.mjs"
+      ]
     },
     {
       "id": "AC12",
       "title": "Resolve a map or category name; view category.json",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/demo.test.mjs"
+      ],
+      "redEvidence": "two files: 319 tests, 226 pass, 93 fail; npm test: only these two files fail",
+      "greenEvidence": "npm test 647/647, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/demo.mjs"
+      ]
     },
     {
       "id": "AC13",
       "title": "processDemos writes the map level",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category-run.test.mjs",
+        "test/unit/category-cli.test.mjs",
+        "test/unit/category.test.mjs"
+      ],
+      "redEvidence": "647 tests, 593 pass, 54 fail (32 run, 14 cli, 8 mapDemos), all assertions",
+      "greenEvidence": "npm test 647/647, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/category-run.mjs",
+        "scripts/lib/category.mjs",
+        "scripts/category.mjs"
+      ]
     },
     {
       "id": "AC14",
       "title": "processDemos recomputes every view of a touched map",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category-run.test.mjs",
+        "test/unit/category-cli.test.mjs",
+        "test/unit/category.test.mjs"
+      ],
+      "redEvidence": "647 tests, 593 pass, 54 fail (32 run, 14 cli, 8 mapDemos), all assertions",
+      "greenEvidence": "npm test 647/647, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/category-run.mjs",
+        "scripts/lib/category.mjs",
+        "scripts/category.mjs"
+      ]
     },
     {
       "id": "AC15",
       "title": "Unchanged guarantees at the map level",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category-run.test.mjs",
+        "test/unit/category-cli.test.mjs",
+        "test/unit/category.test.mjs"
+      ],
+      "redEvidence": "647 tests, 593 pass, 54 fail (32 run, 14 cli, 8 mapDemos), all assertions",
+      "greenEvidence": "npm test 647/647, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/category-run.mjs",
+        "scripts/lib/category.mjs",
+        "scripts/category.mjs"
+      ]
     },
     {
       "id": "AC16",
       "title": "CLI update <map|category>, add unchanged",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category-run.test.mjs",
+        "test/unit/category-cli.test.mjs",
+        "test/unit/category.test.mjs"
+      ],
+      "redEvidence": "647 tests, 593 pass, 54 fail (32 run, 14 cli, 8 mapDemos), all assertions",
+      "greenEvidence": "npm test 647/647, hashes unchanged",
+      "changedFiles": [
+        "scripts/lib/category-run.mjs",
+        "scripts/lib/category.mjs",
+        "scripts/category.mjs"
+      ]
     },
     {
       "id": "AC17",
@@ -194,6 +312,30 @@
     {
       "at": "2026-11-28T01:45:47.753Z",
       "event": "AC1-AC5 done"
+    },
+    {
+      "at": "2026-11-28T01:54:38.440Z",
+      "event": "AC6-AC12 test planned (97 cases); AC6-AC16 to be committed together; unnumbered stem = <name>-00000"
+    },
+    {
+      "at": "2026-11-28T02:00:21.853Z",
+      "event": "AC6-AC12 RED verified"
+    },
+    {
+      "at": "2026-11-28T02:05:27.513Z",
+      "event": "AC6-AC12 green on their files; commit deferred to AC16"
+    },
+    {
+      "at": "2026-11-28T02:10:25.780Z",
+      "event": "AC13-AC16 test planned (60 tests)"
+    },
+    {
+      "at": "2026-11-29T10:03:33.346Z",
+      "event": "AC13-AC16 RED verified (test-implementer resumed after usage limit)"
+    },
+    {
+      "at": "2026-11-29T10:08:04.857Z",
+      "event": "AC6-AC16 done (one commit); integration category test awaits AC18"
     }
   ]
 }

@@ -1,5 +1,6 @@
-// Category folders and their demo index (pure functions: no fs, no clock, no env).
-// A category is one <wad><map#><code> folder, e.g. data/strg/strg04/strg04m/ (see docs/data-layout.html).
+// Map-level demo index with categories as views (pure functions: no fs, no clock, no env).
+// A map folder (data/strg/strg04/) holds every demo of the map; a view is one category of it, e.g.
+// data/strg/strg04/strg04m/ (see docs/data-layout.html).
 import { createHash } from 'node:crypto';
 import { parseDemo, parseCmdline, demoCategory, demoNumber, parseHeader, findEndMarker, formatTics } from './demo.mjs';
 import { identifyWad } from './wads-registry.mjs';
@@ -9,33 +10,46 @@ export const CATEGORIES = {
   '': { name: 'UV Speed', skill: 4 }, m: { name: 'UV Max', skill: 4 }, f: { name: 'UV Fast', skill: 4 },
   r: { name: 'UV Respawn', skill: 4 }, t: { name: 'UV Tyson', skill: 4 }, p: { name: 'Pacifist', skill: 4 },
   n: { name: 'NM Speed', skill: 5 }, s: { name: 'NM 100S', skill: 5 }, o: { name: 'NoMo', skill: 4 },
-  os: { name: 'NoMo 100S', skill: 4 }, str: { name: 'Stroller', skill: 4 }, col: { name: 'Collector', skill: 4 },
+  os: { name: 'NoMo 100S', skill: 4 }, str: { name: 'Stroller', skill: 4 },
 };
 
-export const INDEX_COLUMNS = ['number', 'source', 'sha1', 'recorded', 'tics', 'finished', 'time', 'timeTics',
-  'kills', 'items', 'secrets', 'category', 'error'];
+export const INDEX_COLUMNS = ['number', 'file', 'intended', 'source', 'sha1', 'recorded', 'tics', 'finished', 'time',
+  'timeTics', 'kills', 'items', 'secrets', 'category', 'satisfied', 'error'];
 
-// category.json keys, in the order they are written
-export const CATEGORY_KEYS = ['name', 'wad', 'mapFolder', 'map', 'category', 'categoryName', 'skill',
-  'source', 'pattern', 'attemptMinTics'];
+// view category.json keys, in the order they are written
+export const CATEGORY_KEYS = ['name', 'wad', 'mapFolder', 'map', 'category', 'categoryName', 'skill', 'source',
+  'attemptMinTics'];
 
-const ATTEMPT_MIN_TICS = 350;
+const ATTEMPT_MIN_TICS = 350; // cap of the automatic attempt cutoff (10 s)
 const baseName = p => String(p).split(/[\\/]/).pop();
 const isCategory = code => typeof code === 'string' && Object.hasOwn(CATEGORIES, code);
+
+// Demo number from a file name: '-<digits>.lmp' → that number, no '-' at all ('strg04m.lmp') → 0, else null.
+function fileNumber(file) {
+  const n = demoNumber(file);
+  if (n !== null) return n;
+  return file.includes('-') ? null : 0;
+}
+
+// Lower-case stem of a file name, stem or path; an unnumbered name is normalised to '<name>-00000'.
+function fileStem(stemOrFile) {
+  const stem = baseName(stemOrFile).replace(/\.lmp$/i, '').toLowerCase();
+  return stem.includes('-') ? stem : `${stem}-00000`;
+}
 
 // MAP04 → '04', E1M1 → 'e1m1' (the part after the WAD id in a map folder name)
 const mapSuffix = map => /^MAP(\d+)$/i.test(map) ? map.slice(3) : map.toLowerCase();
 
-// Which category folder a demo belongs to. The map comes from the lmp (not the file name), the WAD id from the
-// footer via the registry; the category code from the file name. retry is true only for an unknown WAD (adding
-// it to data/wads.json fixes the demo); every other error is final.
+// Which map folder a demo belongs to. The map comes from the lmp (not the file name), the WAD id from the
+// footer via the registry; the intended category code from the file name. retry is true only for an unknown WAD
+// (adding it to data/wads.json fixes the demo); every other error is final.
 export function demoTarget(fileName, buf, registry) {
   const fail = (error, retry = false) => ({ error, retry });
   const file = baseName(fileName);
-  const number = demoNumber(file);
+  const number = fileNumber(file);
   if (number === null) return fail(`no demo number in file name ${file}`);
-  const code = demoCategory(file);
-  if (!isCategory(code)) return fail(`unsupported category in file name ${file}`);
+  const intended = demoCategory(file);
+  if (!isCategory(intended)) return fail(`unsupported category in file name ${file}`);
   const d = parseDemo(buf);
   if (d.error) return fail(d.error);
   if (!d.cmdline) return fail('no dsda-doom footer (cannot tell the WAD)');
@@ -46,12 +60,11 @@ export function demoTarget(fileName, buf, registry) {
   // folder names are always lower case (registry ids are kept as written elsewhere)
   const wad = w.id.toLowerCase();
   const mapFolder = wad + mapSuffix(d.map);
-  const name = mapFolder + code;
-  return { number, wad, mapFolder, map: d.map, code, name, dir: `${wad}/${mapFolder}/${name}` };
+  return { wad, mapFolder, map: d.map, intended, stem: fileStem(file), number, dir: `${wad}/${mapFolder}` };
 }
 
-// Split demoTarget results into category groups (first-seen order) and errors; items are kept as given.
-export function groupByCategory(items) {
+// Split demoTarget results into groups by dir (first-seen order) and errors; items are kept as given.
+function groupByDir(items) {
   const byDir = new Map(), errors = [];
   for (const it of items) {
     if (it.error) { errors.push(it); continue; }
@@ -61,7 +74,10 @@ export function groupByCategory(items) {
   return { groups: [...byDir.values()], errors };
 }
 
-// Candidate { wad, mapFolder, map, code } splits of a category name such as 'strg04m' or 'doome1m1m':
+// One group per map folder.
+export const groupByMap = groupByDir;
+
+// Candidate { wad, mapFolder, map, code } splits of a name such as 'strg04m' or 'doome1m1m':
 // the code is the trailing letters, the rest ends in two digits (MAPxx) or e<d>m<d> (ExMy).
 function splitName(name) {
   const m = /^(.*?)([a-z]*)$/i.exec(name);
@@ -74,48 +90,60 @@ function splitName(name) {
   return out;
 }
 
-function categoryJson({ wad, mapFolder, map, code }) {
+// The map (and view code) of a name: 'strg04' → UV Speed of strg/strg04, 'strg04m' → its UV Max view. The WAD id
+// is ambiguous (scythe201 = scythe2 + 01), so each split is checked with folderExists('<wad>/<mapFolder>').
+export function resolveMap(name, { folderExists } = {}) {
+  name = String(name).toLowerCase(); // names and folders are always lower case
+  const cands = splitName(name);
+  if (!cands.length) return { error: `cannot read a map number from '${name}'` };
+  if (!isCategory(cands[0].code)) return { error: `unsupported category '${cands[0].code}' in '${name}'` };
+  const tried = [];
+  for (const { wad, mapFolder, map, code } of cands) {
+    const dir = `${wad}/${mapFolder}`;
+    tried.push(dir);
+    if (folderExists?.(dir)) return { wad, mapFolder, map, code, dir };
+  }
+  return { error: `no demo folder for '${name}' (tried ${tried.join(', ')})` };
+}
+
+// Default view category.json for a map and a code (a resolveMap result works; other keys are ignored).
+// attemptMinTics null = automatic cutoff (attemptCutoff); a number written by the user overrides it.
+export function defaultCategory({ wad, mapFolder, map, code }) {
   if (!isCategory(code)) return { error: `unsupported category '${code}'` };
-  const name = mapFolder + code;
   return {
-    name, wad, mapFolder, map, category: code, categoryName: CATEGORIES[code].name, skill: CATEGORIES[code].skill,
-    source: `${wad}/${mapFolder}`, pattern: `${name}-*.lmp`, attemptMinTics: ATTEMPT_MIN_TICS,
+    name: mapFolder + code, wad, mapFolder, map, category: code, categoryName: CATEGORIES[code].name,
+    skill: CATEGORIES[code].skill, source: `${wad}/${mapFolder}`, attemptMinTics: null,
   };
 }
 
-// Default category.json, from a demoTarget result or from a name ('strg04m'). For a name, the WAD id is
-// ambiguous (scythe201 = scythe2 + 01), so each split is checked with folderExists('<wad>/<mapFolder>').
-export function defaultCategory(target, { folderExists } = {}) {
-  if (typeof target !== 'string') return categoryJson(target);
-  target = target.toLowerCase(); // category names and folders are always lower case
-  const cands = splitName(target);
-  if (!cands.length) return { error: `cannot read a map number from '${target}'` };
-  if (!isCategory(cands[0].code)) return { error: `unsupported category '${cands[0].code}' in '${target}'` };
-  const tried = [];
-  for (const c of cands) {
-    const rel = `${c.wad}/${c.mapFolder}`;
-    tried.push(rel);
-    if (folderExists?.(rel)) return categoryJson(c);
-  }
-  return { error: `no demo folder for '${target}' (tried ${tried.join(', ')})` };
+// View code of a demo file of the map ('strg04m-00002.lmp' -> 'm'), else null. Case-insensitive.
+function mapFileCode(file, mapFolder) {
+  const name = file.toLowerCase();
+  if (!name.startsWith(mapFolder) || !name.endsWith('.lmp')) return null;
+  const code = name.slice(mapFolder.length, -4).split('-')[0];
+  return viewCodes().includes(code) ? code : null;
 }
 
-// Glob with '*' only → case-insensitive anchored regex
-const globRe = glob => new RegExp(`^${glob.split('*').map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i');
-
-// The category's demo files (relative to the demo dir, '/' separators) from the base names in its source folder
-// and in <source>/Success/<name>/. Sorted by demo number, source copy before Success copy; unnumbered last.
-export function categoryDemos(category, { source = [], success = [] } = {}) {
-  const re = globRe(category.pattern);
-  const keep = f => re.test(f) && demoCategory(f) === category.category;
-  const items = [
-    ...source.filter(keep).map(f => ({ f, rank: 0, path: `${category.source}/${f}` })),
-    ...success.filter(keep).map(f => ({ f, rank: 1, path: `${category.source}/Success/${category.name}/${f}` })),
-  ].map(it => ({ ...it, n: demoNumber(it.f) }));
+// Every demo file of a map (a resolveMap result; its code is ignored), relative to the demo dir with '/' separators:
+// source = base names in <dir>/, success = { <folder>: [base names] } for the subfolders of <dir>/Success/.
+// Only <mapFolder><code>[-*].lmp files and Success folders named <mapFolder><code> count (code = a view code).
+// Sorted: numbered first by code (view code order), number, source before Success, path; unnumbered last by name.
+export function mapDemos(map, { source = [], success = {} } = {}) {
+  const { mapFolder, dir } = map;
+  const items = [];
+  const add = (f, rank, path) => {
+    const code = mapFileCode(f, mapFolder);
+    if (code !== null) items.push({ f, rank, path, code, n: fileNumber(f) });
+  };
+  for (const f of source) add(f, 0, `${dir}/${f}`);
+  for (const [folder, files] of Object.entries(success)) {
+    if (mapFileCode(`${folder}.lmp`, mapFolder) === null || folder.includes('-')) continue;
+    for (const f of files) add(f, 1, `${dir}/Success/${folder}/${f}`);
+  }
   const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   items.sort((a, b) => {
     if (a.n === null || b.n === null) return (a.n === null) - (b.n === null) || cmp(a.f, b.f) || a.rank - b.rank;
-    return a.n - b.n || a.rank - b.rank || cmp(a.f, b.f);
+    return rankCmp(a.code, b.code) || a.n - b.n || a.rank - b.rank || cmp(a.path, b.path);
   });
   return items.map(it => it.path);
 }
@@ -123,25 +151,32 @@ export function categoryDemos(category, { source = [], success = [] } = {}) {
 const str = v => v == null ? '' : String(v);
 
 // index.csv row for a demo file, before replay. Every value is a string so rows survive a CSV round trip.
+// file keeps the name as written; intended is the code from the file name ('' when unsupported, with an error).
 export function indexRow({ path, buf, mtime }) {
-  const number = demoNumber(baseName(path));
+  const file = baseName(path);
+  const number = fileNumber(file);
+  const code = demoCategory(file);
+  const intended = isCategory(code) ? code : '';
   const d = parseDemo(buf);
   const row = Object.fromEntries(INDEX_COLUMNS.map(c => [c, '']));
   return Object.assign(row, {
-    number: str(number), source: path, sha1: createHash('sha1').update(buf).digest('hex'),
+    number: str(number), file, intended, source: path, sha1: createHash('sha1').update(buf).digest('hex'),
     recorded: mtime.toISOString(), tics: str(d.tics),
-    error: d.error || (number === null ? 'no demo number in file name' : ''),
+    error: d.error || (number === null ? 'no demo number in file name' : '')
+      || (isCategory(code) ? '' : 'unsupported category in file name'),
   });
 }
 
 const REPLAY_COLUMNS = ['finished', 'time', 'timeTics', 'kills', 'items', 'secrets', 'category'];
 
-// Copy of row with the playDemo result filled in.
+// Copy of row with the playDemo result filled in; satisfied = the lettered codes a finished run satisfies
+// (from play.analysis and the level totals in play.kills / play.secrets), joined with ';'.
 export function withReplay(row, play) {
   const out = { ...row };
   for (const c of REPLAY_COLUMNS) out[c] = str(play[c]);
   // dsda-doom's -analysis label means nothing for a run that did not finish
   if (!play.finished) out.category = '';
+  out.satisfied = play.finished ? satisfiedCategories(play.analysis, play).join(';') : '';
   return out;
 }
 
@@ -151,13 +186,19 @@ export function newDemos(candidates, index) {
   return candidates.filter(r => !seen.has(r.sha1) && seen.add(r.sha1));
 }
 
-// Index + new rows, one row per SHA1 (an existing row wins), sorted by number then source; unnumbered last.
+// Position of a code in view code order ('' first, then CODE_ORDER); unknown codes last.
+const viewRank = code => { const i = viewCodes().indexOf(code); return i === -1 ? Infinity : i; };
+const rankCmp = (a, b) => { const x = viewRank(a), y = viewRank(b); return x === y ? 0 : x < y ? -1 : 1; };
+
+// Index + new rows, one row per SHA1 (an existing row wins), sorted by intended code (view code order), number,
+// then source; unnumbered last.
 export function mergeIndex(index, newRows) {
   const bySha = new Map();
   for (const r of [...index, ...newRows]) if (!bySha.has(r.sha1)) bySha.set(r.sha1, r);
   const none = r => r.number === '';
   return [...bySha.values()].sort((a, b) =>
-    none(a) - none(b) || (none(a) ? 0 : Number(a.number) - Number(b.number))
+    none(a) - none(b) || rankCmp(a.intended ?? '', b.intended ?? '')
+    || (none(a) ? 0 : Number(a.number) - Number(b.number))
     || (a.source < b.source ? -1 : a.source > b.source ? 1 : 0));
 }
 
@@ -171,10 +212,10 @@ export function stillRecording({ buf, mtimeMs, now, graceMs = 60000 }) {
 }
 
 // attempts/attempts.csv columns, run.json key order, analysis/progress.csv columns
-export const ATTEMPT_COLUMNS = ['number', 'sha1', 'endTic', 'endTime', 'endSector', 'health', 'cause',
-  'kills', 'items', 'secrets'];
-export const RUN_KEYS = ['source', 'number', 'sha1', 'recorded', 'time', 'timeTics', 'kills', 'items',
-  'secrets', 'category', 'port', 'traceBuild', 'tags'];
+export const ATTEMPT_COLUMNS = ['number', 'file', 'intended', 'sha1', 'endTic', 'endTime', 'endSector', 'health',
+  'cause', 'kills', 'items', 'secrets'];
+export const RUN_KEYS = ['source', 'file', 'intended', 'number', 'sha1', 'recorded', 'time', 'timeTics', 'kills',
+  'items', 'secrets', 'category', 'satisfied', 'analysis', 'port', 'traceBuild', 'tags'];
 export const PROGRESS_COLUMNS = ['date', 'attempts', 'finishes', 'finishRate', 'bestTime', 'pbSoFar'];
 
 const SUMMARY_FIELDS = ['sector', 'health', 'kills', 'items', 'secrets'];
@@ -199,51 +240,95 @@ export function attemptSummary(traceText) {
   };
 }
 
+const ROW_FIELDS = new Set(['number', 'file', 'intended', 'sha1']);
+
 // attempts.csv row (all strings) from an index row and its attemptSummary.
 export function attemptRow(row, summary) {
-  return Object.fromEntries(ATTEMPT_COLUMNS.map(c =>
-    [c, c === 'number' || c === 'sha1' ? str(row[c]) : str(summary[c])]));
+  return Object.fromEntries(ATTEMPT_COLUMNS.map(c => [c, str(ROW_FIELDS.has(c) ? row[c] : summary[c])]));
 }
 
-// runs/ folder name: 'm:ss.cc' + number → 'mmss.cc_nnnnn' (padded, never truncated).
-export function runFolderName(time, number) {
+// runs/ folder name: 'm:ss.cc' + demo stem → 'mmss.cc_<stem>' (time padded, never truncated). The second argument
+// may be a stem, a file name or a path; the stem is lower case and an unnumbered one becomes '<name>-00000'.
+export function runFolderName(time, stemOrFile) {
   const [m, s] = String(time).split(':');
-  return `${m.padStart(2, '0')}${s.padStart(5, '0')}_${String(Number(number)).padStart(5, '0')}`;
+  return `${m.padStart(2, '0')}${s.padStart(5, '0')}_${fileStem(stemOrFile)}`;
 }
 
 // run.json: standard keys in RUN_KEYS order (fresh values win over the existing file), then the existing
 // file's own (user) keys in their original order. Only tags survive from the standard keys.
 export function runJson(row, play, { traceBuild, port = '', existing } = {}) {
   const out = {
-    source: row.source, number: Number(row.number), sha1: row.sha1, recorded: row.recorded,
-    time: play.time, timeTics: play.timeTics, kills: play.kills, items: play.items, secrets: play.secrets,
-    category: play.category, port, traceBuild,
+    source: row.source, file: row.file, intended: row.intended, number: Number(row.number), sha1: row.sha1,
+    recorded: row.recorded, time: play.time, timeTics: play.timeTics, kills: play.kills, items: play.items,
+    secrets: play.secrets, category: play.category, satisfied: satisfiedOf(row),
+    analysis: play.analysis ? structuredClone(play.analysis) : null, port, traceBuild,
     tags: Array.isArray(existing?.tags) ? structuredClone(existing.tags) : [],
   };
   for (const [k, v] of Object.entries(existing ?? {})) if (!RUN_KEYS.includes(k)) out[k] = structuredClone(v);
   return out;
 }
 
-// Finished runs of the category's own name with a time (a UV Speed finish is not a UV Max run).
-const isFinish = (r, category) => r.finished === 'true' && r.category === category.categoryName && r.timeTics !== '';
-// Faster first; a tie goes to the lower demo number.
-const faster = (a, b) => Number(a.timeTics) - Number(b.timeTics) || Number(a.number) - Number(b.number);
+// ---- views (BL11): a view is one category code of a map; '' = UV Speed ----
 
-export function pickPb(rows, category) {
-  const best = rows.filter(r => isFinish(r, category)).sort(faster)[0];
+// Codes that are never UV Speed runs (NoMo, -fast, -respawn, nightmare)
+const NOT_SPEED = new Set(['o', 'os', 'f', 'r', 'n', 's']);
+function satisfiedOf(row) { return str(row.satisfied).split(';').filter(Boolean); }
+
+// Does an index row count for the view `code`? Only finished runs count. UV Speed: dsda-doom labelled the run
+// (not 'Other') and it satisfied no NoMo/fast/respawn/nightmare code. Lettered codes: listed in satisfied.
+export function countsFor(row, code) {
+  if (row.finished !== 'true' || !viewCodes().includes(code)) return false;
+  const sat = satisfiedOf(row);
+  if (code === '') return row.category !== '' && row.category !== 'Other' && !sat.some(c => NOT_SPEED.has(c));
+  return sat.includes(code);
+}
+
+// The map's views in view code order: every intended code, every satisfied code of a finished run, and UV Speed
+// when any run counts for it. Unknown codes are ignored. Does not mutate the index.
+export function mapViews(index) {
+  const set = new Set();
+  for (const r of index) {
+    set.add(r.intended);
+    if (r.finished === 'true') for (const c of satisfiedOf(r)) set.add(c);
+    if (countsFor(r, '')) set.add('');
+  }
+  return viewCodes().filter(c => set.has(c));
+}
+
+// Faster first; a tie goes to the lower demo number, then to the file name.
+const faster = (a, b) => Number(a.timeTics) - Number(b.timeTics) || Number(a.number) - Number(b.number)
+  || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
+
+// The view's PB: the fastest error-free run with a time that counts for the view (any intent).
+export function pickPb(index, view) {
+  const best = index.filter(r => r.error === '' && r.timeTics !== '' && countsFor(r, view.category)).sort(faster)[0];
   if (!best) return { pb: null };
   return {
-    pb: `runs/${runFolderName(best.time, best.number)}`, number: Number(best.number), sha1: best.sha1,
+    pb: `runs/${runFolderName(best.time, best.file)}`, file: best.file, number: Number(best.number), sha1: best.sha1,
     time: best.time, timeTics: Number(best.timeTics),
   };
 }
 
+// Minimum length (tics) of an unfinished demo to count as an attempt of the view. A number in category.json
+// (attemptMinTics) wins; else 25% of the view's PB or, without a PB, of the longest error-free demo intended for
+// the view (0 when there is none), capped at 10 s.
+export function attemptCutoff(index, view) {
+  if (typeof view.attemptMinTics === 'number') return view.attemptMinTics;
+  const pb = pickPb(index, view);
+  const reference = pb.pb !== null ? pb.timeTics : Math.max(0, ...index
+    .filter(r => r.intended === view.category && r.error === '' && r.tics !== '').map(r => Number(r.tics)));
+  return Math.min(ATTEMPT_MIN_TICS, Math.floor(reference * 0.25));
+}
+
 // One progress.csv row per local day (in timeZone) with at least one counted run. A run counts when it has no
-// error and finished or lasted at least attemptMinTics. finishes = category finishes only (approval decision).
-export function progressRows(rows, category, { timeZone } = {}) {
+// error and counts for the view (a finish of any intent), or was intended for the view and finished or lasted at
+// least the attempt cutoff (computed once from the whole index). finishes = runs counting for the view.
+export function progressRows(index, view, { timeZone } = {}) {
+  const code = view.category;
+  const cutoff = attemptCutoff(index, view);
   const day = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
-  const counted = rows.filter(r => r.error === ''
-    && (r.finished === 'true' || (r.tics !== '' && Number(r.tics) >= category.attemptMinTics)));
+  const counted = index.filter(r => r.error === '' && (countsFor(r, code) || (r.intended === code
+    && (r.finished === 'true' || (r.tics !== '' && Number(r.tics) >= cutoff)))));
   const byDate = new Map();
   for (const r of counted) {
     const d = day.format(new Date(r.recorded));
@@ -253,8 +338,8 @@ export function progressRows(rows, category, { timeZone } = {}) {
   let pb = null;
   return [...byDate.keys()].sort().map(date => {
     const dayRows = byDate.get(date);
-    const finishes = dayRows.filter(r => isFinish(r, category));
-    const best = finishes.sort(faster)[0];
+    const finishes = dayRows.filter(r => countsFor(r, code));
+    const best = finishes.filter(r => r.timeTics !== '').sort(faster)[0];
     if (best && (!pb || faster(best, pb) < 0)) pb = best;
     return {
       date, attempts: String(dayRows.length), finishes: String(finishes.length),
@@ -263,14 +348,20 @@ export function progressRows(rows, category, { timeZone } = {}) {
   });
 }
 
+// '  (recorded as <X>, counts as <Y>)' when a finished run does not count for its intended code
+function countsNote(o) {
+  if (!Array.isArray(o.counts) || o.counts.includes(o.intended)) return '';
+  const letters = o.counts.filter(c => c !== '');
+  const as = letters.length ? letters.join(', ') : o.counts.includes('') ? 'speed only' : 'nothing';
+  return `  (recorded as ${o.intended === '' ? 'speed' : o.intended}, counts as ${as})`;
+}
+
 // One console line per demo: '<base name>  <text>'. Newlines inside messages become spaces.
 export function reportLine(outcome) {
   const o = outcome;
   const texts = {
-    // a finish in another category than the folder's is noted (approval decision)
-    finished: () => `finished ${o.time}`
-      + (o.category && o.categoryName && o.category !== o.categoryName ? `  (${o.category}, not ${o.categoryName})` : '')
-      + (o.newPb ? '  NEW PB' : ''),
+    finished: () => `finished ${o.time}${countsNote(o)}`
+      + (Array.isArray(o.newPb) && o.newPb.length ? `  NEW PB: ${o.newPb.join(', ')}` : ''),
     attempt: () => `attempt  ended ${o.endTime}  sector ${o.endSector}  hp ${o.health}  ${o.cause}`,
     short: () => `short ${o.time}`,
     indexed: () => 'already indexed',
@@ -287,6 +378,8 @@ export function reportLine(outcome) {
 
 // Lettered DSDA codes in index order. UV Speed has no letter and is never listed: see countsForSpeed.
 export const CODE_ORDER = ['m', 't', 'str', 'p', 'f', 'r', 'o', 'os', 'n', 's'];
+// View code order: UV Speed first, then the lettered codes (a function: CODE_ORDER is defined after its users).
+function viewCodes() { return ['', ...CODE_ORDER]; }
 const LABEL_CODE = { 'UV Max': 'm', 'UV Tyson': 't', Stroller: 'str', Pacifist: 'p', 'UV Fast': 'f', 'UV Respawn': 'r',
   NoMo: 'o', 'NoMo 100S': 'os', 'NM Speed': 'n', 'NM 100S': 's' };
 const total = v => {

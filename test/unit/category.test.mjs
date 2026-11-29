@@ -9,10 +9,10 @@ import { buildDemo } from '../helpers/build-demo.mjs';
 
 const {
   CATEGORIES, INDEX_COLUMNS, CATEGORY_KEYS,
-  demoTarget, groupByCategory, defaultCategory, categoryDemos,
+  demoTarget, groupByMap, defaultCategory, resolveMap, mapDemos,
   indexRow, withReplay, newDemos, mergeIndex, stillRecording,
   ATTEMPT_COLUMNS, RUN_KEYS, PROGRESS_COLUMNS, attemptSummary, attemptRow, runFolderName, runJson, pickPb,
-  progressRows, reportLine,
+  attemptCutoff, progressRows, reportLine, countsFor, mapViews,
   satisfiedCategories, countsForSpeed, CODE_ORDER,
 } = category;
 
@@ -29,22 +29,35 @@ const demo = ({
   cmdline = '-iwad "DOOM2.WAD" -file "STRG.wad" ', map = 4, episode = 1, tics = 40, marker = true, footer = true,
 } = {}) => buildDemo({ version: 109, skill: 3, episode, map, tics, marker, footer: footer ? { cmdline } : undefined });
 
+// demoTarget result: the map a demo belongs to (BL11 AC6)
 const STRG04M = {
-  number: 189, wad: 'strg', mapFolder: 'strg04', map: 'MAP04', code: 'm', name: 'strg04m', dir: 'strg/strg04/strg04m',
+  wad: 'strg', mapFolder: 'strg04', map: 'MAP04', intended: 'm', stem: 'strg04m-00189', number: 189, dir: 'strg/strg04',
 };
 
-const STRG04M_CATEGORY = {
+// view category.json (BL11 AC12)
+const STRG04M_VIEW = {
   name: 'strg04m', wad: 'strg', mapFolder: 'strg04', map: 'MAP04', category: 'm', categoryName: 'UV Max', skill: 4,
-  source: 'strg/strg04', pattern: 'strg04m-*.lmp', attemptMinTics: 350,
+  source: 'strg/strg04', attemptMinTics: null,
 };
 
-const COLUMNS = ['number', 'source', 'sha1', 'recorded', 'tics', 'finished', 'time', 'timeTics',
-  'kills', 'items', 'secrets', 'category', 'error'];
-const KEYS = ['name', 'wad', 'mapFolder', 'map', 'category', 'categoryName', 'skill',
-  'source', 'pattern', 'attemptMinTics'];
+const COLUMNS = ['number', 'file', 'intended', 'source', 'sha1', 'recorded', 'tics', 'finished', 'time', 'timeTics',
+  'kills', 'items', 'secrets', 'category', 'satisfied', 'error'];
+const KEYS = ['name', 'wad', 'mapFolder', 'map', 'category', 'categoryName', 'skill', 'source', 'attemptMinTics'];
 
 const row = over => ({ ...Object.fromEntries(INDEX_COLUMNS.map(c => [c, ''])), ...over });
 const sha1hex = buf => createHash('sha1').update(buf).digest('hex');
+
+const pad = n => String(n).padStart(5, '0');
+const fileOf = (intended, n) => `strg04${intended}-${pad(n)}.lmp`;
+// finished / unfinished map-level rows (all strings); sha1 's<intended><n>'
+const fin = ({ intended = 'm', n, ...over }) => row({ number: String(n), file: fileOf(intended, n), intended,
+  source: `strg/strg04/${fileOf(intended, n)}`, sha1: `s${intended}${n}`, finished: 'true', category: 'UV Max',
+  satisfied: 'm', tics: '13331', ...over });
+const unf = ({ intended = 'm', n, ...over }) => row({ number: String(n), file: fileOf(intended, n), intended,
+  source: `strg/strg04/${fileOf(intended, n)}`, sha1: `s${intended}${n}`, finished: 'false', ...over });
+const FLAGS_189 = parseAnalysis(readFileSync(new URL('../fixtures/analysis-189.txt', import.meta.url), 'latin1'));
+// view codes in order: UV Speed ('') then the lettered codes
+const VIEW_CODES = ['', ...CODE_ORDER];
 
 // folderExists stub: true for the listed paths; records every call
 function exists(...paths) {
@@ -55,12 +68,12 @@ function exists(...paths) {
 }
 
 const E1M1_TARGET = {
-  number: 12, wad: 'e1pwad', mapFolder: 'e1pwade1m1', map: 'E1M1', code: '', name: 'e1pwade1m1',
-  dir: 'e1pwad/e1pwade1m1/e1pwade1m1',
+  wad: 'e1pwad', mapFolder: 'e1pwade1m1', map: 'E1M1', intended: '', stem: 'e1pwade1m1-00012', number: 12,
+  dir: 'e1pwad/e1pwade1m1',
 };
 
-describe('demoTarget (AC1)', () => {
-  test('demoTarget resolves a PWAD demo to its category folder', () => {
+describe('demoTarget (BL11 AC6)', () => {
+  test('demoTarget places a PWAD demo on its map with its intended code', () => {
     assert.deepEqual(demoTarget('strg04m-00189.lmp', demo(), REG), STRG04M);
   });
 
@@ -88,9 +101,32 @@ describe('demoTarget (AC1)', () => {
   test('demoTarget uses the IWAD id for an IWAD-only demo', () => {
     const buf = demo({ cmdline: '-iwad "DOOM2.WAD"', map: 1 });
     assert.deepEqual(demoTarget('doom201os-00007.lmp', buf, REG), {
-      number: 7, wad: 'doom2', mapFolder: 'doom201', map: 'MAP01', code: 'os', name: 'doom201os',
-      dir: 'doom2/doom201/doom201os',
+      wad: 'doom2', mapFolder: 'doom201', map: 'MAP01', intended: 'os', stem: 'doom201os-00007', number: 7,
+      dir: 'doom2/doom201',
     });
+  });
+
+  test('demoTarget places a UV Speed demo with an empty intended code', () => {
+    assert.deepEqual(demoTarget('strg04-00012.lmp', demo(), REG),
+      { ...STRG04M, intended: '', stem: 'strg04-00012', number: 12 });
+  });
+
+  test('demoTarget places every category of a map in the same map dir', () => {
+    const r = demoTarget('strg04os-00007.lmp', demo(), REG);
+    assert.deepEqual(r, { ...STRG04M, intended: 'os', stem: 'strg04os-00007', number: 7 });
+    assert.equal(r.dir, 'strg/strg04');
+  });
+
+  test('demoTarget lower-cases the stem', () => {
+    assert.deepEqual(demoTarget('STRG04M-00189.LMP', demo(), REG), STRG04M);
+  });
+
+  // Decision at approval: an unnumbered demo is normalised to '<name>-00000' (the file keeps its name)
+  test('demoTarget numbers a demo without a number 0', () => {
+    const buf = demo();
+    assert.deepEqual(demoTarget('strg04m.lmp', buf, REG), { ...STRG04M, stem: 'strg04m-00000', number: 0 });
+    assert.deepEqual(demoTarget('strg04.lmp', buf, REG),
+      { ...STRG04M, intended: '', stem: 'strg04-00000', number: 0 });
   });
 
   test('demoTarget rejects an unsupported demo version', () => {
@@ -134,35 +170,43 @@ describe('demoTarget (AC1)', () => {
       assert.equal(r.retry, false, name);
     }
   });
-
   test('demoTarget rejects a file name without a demo number', () => {
-    const buf = demo();
-    for (const name of ['strg04m.lmp', 'strg04m-final.lmp']) {
-      const r = demoTarget(name, buf, REG);
-      assert.match(r.error, /number/i, name);
-      assert.equal(r.retry, false, name);
-    }
+    const r = demoTarget('strg04m-final.lmp', demo(), REG);
+    assert.match(r.error, /number/i);
+    assert.equal(r.retry, false);
+  });
+
+  test('demoTarget rejects the legacy col code', () => {
+    const r = demoTarget('strg04col-00001.lmp', demo(), REG);
+    assert.match(r.error, /category/i);
+    assert.equal(r.retry, false);
+    assert.ok(!('dir' in r));
   });
 });
 
-describe('groupByCategory (AC2)', () => {
-  const m = n => ({ path: `a/strg04m-${String(n).padStart(5, '0')}.lmp`, ...STRG04M, number: n });
-  const os = n => ({
-    path: `a/strg04os-${String(n).padStart(5, '0')}.lmp`, ...STRG04M, code: 'os', name: 'strg04os',
-    dir: 'strg/strg04/strg04os', number: n,
+describe('groupByMap (BL11 AC6)', () => {
+  const at = (intended, n, mapFolder = 'strg04') => ({
+    path: `a/${mapFolder}${intended}-${pad(n)}.lmp`, wad: 'strg', mapFolder, map: 'MAP' + mapFolder.slice(4), intended,
+    stem: `${mapFolder}${intended}-${pad(n)}`, number: n, dir: `strg/${mapFolder}`,
   });
 
-  test('groupByCategory groups by dir in first-seen order', () => {
-    const { groups, errors } = groupByCategory([m(1), os(2), m(3), os(4)]);
-    assert.deepEqual(groups.map(g => g.dir), ['strg/strg04/strg04m', 'strg/strg04/strg04os']);
-    assert.deepEqual(groups.map(g => g.demos.map(d => d.number)), [[1, 3], [2, 4]]);
+  test('groupByMap puts every category of a map in one group', () => {
+    const { groups, errors } = groupByMap([at('m', 1), at('os', 2), at('', 3), at('m', 4)]);
+    assert.deepEqual(groups.map(g => g.dir), ['strg/strg04']);
+    assert.deepEqual(groups.map(g => g.demos.map(d => d.number)), [[1, 2, 3, 4]]);
     assert.deepEqual(errors, []);
   });
 
-  test('groupByCategory returns errored demos separately', () => {
+  test('groupByMap keeps maps apart in first-seen order', () => {
+    const { groups } = groupByMap([at('m', 1, 'strg05'), at('', 2), at('o', 3, 'strg05')]);
+    assert.deepEqual(groups.map(g => g.dir), ['strg/strg05', 'strg/strg04']);
+    assert.deepEqual(groups.map(g => g.demos.map(d => d.number)), [[1, 3], [2]]);
+  });
+
+  test('groupByMap returns errored demos separately', () => {
     const e1 = { path: 'x.lmp', error: 'bad', retry: false };
     const e2 = { path: 'y.lmp', error: 'u', retry: true };
-    const { groups, errors } = groupByCategory([os(1), e1, m(2), e2]);
+    const { groups, errors } = groupByMap([at('os', 1, 'strg05'), e1, at('m', 2), e2]);
     assert.equal(errors.length, 2);
     assert.equal(errors[0], e1);
     assert.equal(errors[1], e2);
@@ -170,48 +214,93 @@ describe('groupByCategory (AC2)', () => {
       assert.ok(!g.demos.includes(e1));
       assert.ok(!g.demos.includes(e2));
     }
-    assert.deepEqual(groups.map(g => g.dir), ['strg/strg04/strg04os', 'strg/strg04/strg04m']);
+    assert.deepEqual(groups.map(g => g.dir), ['strg/strg05', 'strg/strg04']);
   });
 
-  test('groupByCategory keeps the items as given', () => {
-    const items = [m(1), os(2)];
-    const { groups } = groupByCategory(items);
+  test('groupByMap keeps the items as given', () => {
+    const items = [at('m', 1), at('os', 2)];
+    const { groups } = groupByMap(items);
     assert.equal(groups[0].demos[0], items[0]);
-    assert.equal(groups[1].demos[0], items[1]);
+    assert.equal(groups[0].demos[1], items[1]);
     assert.equal(groups[0].demos[0].path, 'a/strg04m-00001.lmp');
   });
 
-  test('groupByCategory of an empty list is empty', () => {
-    assert.deepEqual(groupByCategory([]), { groups: [], errors: [] });
+  test('groupByMap of an empty list is empty', () => {
+    assert.deepEqual(groupByMap([]), { groups: [], errors: [] });
   });
 });
 
-describe('defaultCategory (AC3)', () => {
+describe('resolveMap (BL11 AC12)', () => {
+  test('resolveMap resolves a map name', () => {
+    assert.deepEqual(resolveMap('strg04', { folderExists: exists('strg/strg04') }),
+      { wad: 'strg', mapFolder: 'strg04', map: 'MAP04', code: '', dir: 'strg/strg04' });
+  });
+
+  test('resolveMap resolves a category name to its map', () => {
+    assert.deepEqual(resolveMap('strg04m', { folderExists: exists('strg/strg04') }),
+      { wad: 'strg', mapFolder: 'strg04', map: 'MAP04', code: 'm', dir: 'strg/strg04' });
+  });
+
+  test('resolveMap resolves an E1M1 name', () => {
+    assert.deepEqual(resolveMap('doome1m1m', { folderExists: exists('doom/doome1m1') }),
+      { wad: 'doom', mapFolder: 'doome1m1', map: 'E1M1', code: 'm', dir: 'doom/doome1m1' });
+  });
+
+  test('resolveMap splits a WAD id that ends in a digit', () => {
+    const folderExists = exists('scythe2/scythe201');
+    assert.deepEqual(resolveMap('scythe201', { folderExists }),
+      { wad: 'scythe2', mapFolder: 'scythe201', map: 'MAP01', code: '', dir: 'scythe2/scythe201' });
+    assert.ok(folderExists.calls.includes('scythe2/scythe201'), JSON.stringify(folderExists.calls));
+  });
+
+  test('resolveMap refuses a name with no demo folder', () => {
+    const r = resolveMap('strg05m', { folderExists: exists() });
+    assert.equal(typeof r.error, 'string');
+    assert.ok(r.error.includes('strg/strg05'), r.error);
+    assert.ok(!('dir' in r));
+  });
+
+  test('resolveMap refuses a code outside the DSDA table, including col', () => {
+    for (const name of ['strg04zz', 'strg04mx', 'strg04col']) {
+      const r = resolveMap(name, { folderExists: exists('strg/strg04') });
+      assert.match(r.error, /category/i, name);
+    }
+  });
+
+  test('resolveMap refuses a name without a map number', () => {
+    for (const name of ['strg', '']) {
+      const r = resolveMap(name, { folderExists: exists('strg/strg') });
+      assert.equal(typeof r.error, 'string', JSON.stringify(name));
+      assert.ok(r.error.length > 0, JSON.stringify(name));
+    }
+  });
+});
+
+describe('defaultCategory (BL11 AC12)', () => {
   const TABLE = {
     '': { name: 'UV Speed', skill: 4 }, m: { name: 'UV Max', skill: 4 }, f: { name: 'UV Fast', skill: 4 },
     r: { name: 'UV Respawn', skill: 4 }, t: { name: 'UV Tyson', skill: 4 }, p: { name: 'Pacifist', skill: 4 },
     n: { name: 'NM Speed', skill: 5 }, s: { name: 'NM 100S', skill: 5 }, o: { name: 'NoMo', skill: 4 },
-    os: { name: 'NoMo 100S', skill: 4 }, str: { name: 'Stroller', skill: 4 }, col: { name: 'Collector', skill: 4 },
+    os: { name: 'NoMo 100S', skill: 4 }, str: { name: 'Stroller', skill: 4 },
   };
+  const MAP = { wad: 'strg', mapFolder: 'strg04', map: 'MAP04' };
 
-  test('defaultCategory builds category.json from a target', () => {
-    const r = defaultCategory(STRG04M);
-    assert.deepEqual(r, STRG04M_CATEGORY);
+  test("defaultCategory builds a view's category.json", () => {
+    const r = defaultCategory({ ...MAP, code: 'm' });
+    assert.deepEqual(r, STRG04M_VIEW);
     assert.deepEqual(Object.keys(r), CATEGORY_KEYS);
     assert.deepEqual(CATEGORY_KEYS, KEYS);
   });
 
-  test('defaultCategory of an E1M1 speed target', () => {
-    assert.deepEqual(defaultCategory(E1M1_TARGET), {
-      name: 'e1pwade1m1', wad: 'e1pwad', mapFolder: 'e1pwade1m1', map: 'E1M1', category: '', categoryName: 'UV Speed',
-      skill: 4, source: 'e1pwad/e1pwade1m1', pattern: 'e1pwade1m1-*.lmp', attemptMinTics: 350,
-    });
+  test('the UV Speed view is named like the map folder', () => {
+    const r = defaultCategory({ ...MAP, code: '' });
+    assert.deepEqual(r, { ...STRG04M_VIEW, name: 'strg04', category: '', categoryName: 'UV Speed' });
+    assert.equal(`${r.wad}/${r.mapFolder}/${r.name}`, 'strg/strg04/strg04');
   });
 
   test('defaultCategory takes names and skills from the DSDA table', () => {
     for (const [code, { name, skill }] of Object.entries(TABLE)) {
-      const t = { ...STRG04M, code, name: 'strg04' + code, dir: `strg/strg04/strg04${code}` };
-      const r = defaultCategory(t);
+      const r = defaultCategory({ ...MAP, code });
       assert.equal(r.categoryName, name, `code '${code}'`);
       assert.equal(r.skill, skill, `code '${code}'`);
       assert.equal(r.category, code, `code '${code}'`);
@@ -219,62 +308,22 @@ describe('defaultCategory (AC3)', () => {
     assert.deepEqual(CATEGORIES, TABLE);
   });
 
-  test('defaultCategory from a name matches the target form', () => {
-    const r = defaultCategory('strg04m', { folderExists: exists('strg/strg04') });
-    assert.deepEqual(r, STRG04M_CATEGORY);
-    assert.deepEqual(Object.keys(r), CATEGORY_KEYS);
+  test('defaultCategory of an E1M1 speed view', () => {
+    assert.deepEqual(defaultCategory({ wad: 'e1pwad', mapFolder: 'e1pwade1m1', map: 'E1M1', code: '' }), {
+      name: 'e1pwade1m1', wad: 'e1pwad', mapFolder: 'e1pwade1m1', map: 'E1M1', category: '', categoryName: 'UV Speed',
+      skill: 4, source: 'e1pwad/e1pwade1m1', attemptMinTics: null,
+    });
   });
 
-  test('defaultCategory splits a WAD id that ends in a digit', () => {
-    const folderExists = exists('scythe2/scythe201');
-    const r = defaultCategory('scythe201', { folderExists });
-    assert.equal(r.wad, 'scythe2');
-    assert.equal(r.mapFolder, 'scythe201');
-    assert.equal(r.map, 'MAP01');
-    assert.equal(r.category, '');
-    assert.equal(r.categoryName, 'UV Speed');
-    assert.equal(r.source, 'scythe2/scythe201');
-    assert.equal(r.pattern, 'scythe201-*.lmp');
-    assert.ok(folderExists.calls.includes('scythe2/scythe201'), JSON.stringify(folderExists.calls));
+  test('defaultCategory accepts a resolveMap result', () => {
+    const r = defaultCategory(resolveMap('strg04m', { folderExists: exists('strg/strg04') }));
+    assert.deepEqual(r, STRG04M_VIEW);
   });
 
-  test('defaultCategory from a plain name', () => {
-    const r = defaultCategory('sunlust03', { folderExists: exists('sunlust/sunlust03') });
-    assert.equal(r.wad, 'sunlust');
-    assert.equal(r.map, 'MAP03');
-    assert.equal(r.source, 'sunlust/sunlust03');
-  });
-
-  test('defaultCategory from an E1M1 name', () => {
-    const r = defaultCategory('doome1m1m', { folderExists: exists('doom/doome1m1') });
-    assert.equal(r.wad, 'doom');
-    assert.equal(r.mapFolder, 'doome1m1');
-    assert.equal(r.map, 'E1M1');
-    assert.equal(r.category, 'm');
-    assert.equal(r.source, 'doom/doome1m1');
-  });
-
-  test('defaultCategory refuses a name with no demo folder', () => {
-    const r = defaultCategory('strg05m', { folderExists: exists() });
-    assert.equal(typeof r.error, 'string');
-    assert.ok(r.error.includes('strg/strg05'), r.error);
-    assert.ok(!('name' in r));
-  });
-
-  test('defaultCategory refuses a code outside the DSDA table', () => {
-    for (const name of ['strg04zz', 'strg04mx']) {
-      const r = defaultCategory(name, { folderExists: exists('strg/strg04') });
-      assert.match(r.error, /category/i, name);
-    }
-    const r = defaultCategory({ ...STRG04M, code: 'zz', name: 'strg04zz' });
-    assert.match(r.error, /category/i);
-  });
-
-  test('defaultCategory refuses a name without a map number', () => {
-    for (const name of ['strg', '']) {
-      const r = defaultCategory(name, { folderExists: exists('strg/strg') });
-      assert.equal(typeof r.error, 'string', JSON.stringify(name));
-      assert.ok(r.error.length > 0, JSON.stringify(name));
+  test('defaultCategory refuses a code outside the DSDA table, including col', () => {
+    for (const code of ['zz', 'col']) {
+      const r = defaultCategory({ ...MAP, code });
+      assert.match(r.error, /category/i, code);
     }
   });
 });
@@ -282,15 +331,12 @@ describe('defaultCategory (AC3)', () => {
 // From the B-15 code review (R4 item 2): names kept their case, so 'STRG04M' and a registry id 'STRG' made
 // folders and patterns that did not match the lower-case ones. Every name is now lower case.
 describe('regression: category names kept upper case from file names and registry ids', () => {
-  test('regression: defaultCategory kept the case of an upper-case name', () => {
+  test('regression: resolveMap must lower-case an upper-case name', () => {
     const folderExists = exists('strg/strg04');
-    const r = defaultCategory('STRG04M', { folderExists });
+    const r = resolveMap('STRG04OS', { folderExists });
     assert.ok(!r.error, r.error);
-    assert.equal(r.name, 'strg04m');
-    assert.equal(r.wad, 'strg');
-    assert.equal(r.mapFolder, 'strg04');
-    assert.equal(r.pattern, 'strg04m-*.lmp');
-    assert.equal(r.source, 'strg/strg04');
+    assert.equal(r.code, 'os');
+    assert.equal(r.dir, 'strg/strg04');
     assert.ok(folderExists.calls.length > 0, 'folderExists was called');
     for (const p of folderExists.calls) assert.equal(p, p.toLowerCase(), `folderExists('${p}') is lower case`);
   });
@@ -299,63 +345,88 @@ describe('regression: category names kept upper case from file names and registr
     const reg = loadRegistry({ wads: { STRG: { files: ['strg.wad'] } } });
     const r = demoTarget('strg04m-00189.lmp', demo(), reg);
     assert.ok(!r.error, r.error);
+    assert.equal(r.dir, 'strg/strg04');
     assert.equal(r.wad, 'strg');
     assert.equal(r.mapFolder, 'strg04');
-    assert.equal(r.name, 'strg04m');
-    assert.equal(r.dir, 'strg/strg04/strg04m');
+    assert.equal(r.intended, 'm');
+    assert.equal(r.stem, 'strg04m-00189');
+    assert.ok(!('name' in r));
   });
 });
 
-describe('categoryDemos (AC4)', () => {
-  test("categoryDemos picks the category's lmp files in number order", () => {
+describe('mapDemos (BL11 AC16)', () => {
+  const M = { wad: 'strg', mapFolder: 'strg04', map: 'MAP04', code: 'm', dir: 'strg/strg04' };
+  const p = f => 'strg/strg04/' + f;
+  const SRC38 = ['strg04m-00002.lmp', 'strg04m-00100.lmp'];
+  const SUCCESS38 = {
+    strg04m: ['strg04m-00050.lmp', 'strg04m-00002.lmp', 'strg04o-00008.lmp'], strg04: ['strg04-00009.lmp'],
+    strg04os: ['strg04os-00001.lmp'],
+  };
+  const RESULT38 = [p('Success/strg04/strg04-00009.lmp'), p('strg04m-00002.lmp'), p('Success/strg04m/strg04m-00002.lmp'),
+    p('Success/strg04m/strg04m-00050.lmp'), p('strg04m-00100.lmp'), p('Success/strg04m/strg04o-00008.lmp'),
+    p('Success/strg04os/strg04os-00001.lmp')];
+
+  test('mapDemos lists every category of the map in code, then number order', () => {
     const source = ['strg04m-01000.lmp', 'strg04-00005.lmp', 'strg04os-00003.lmp', 'strg04m-999.lmp',
-      'strg04m-00002.lmp', 'notes.txt', 'strg04m-00011.txt', 'strg04m-00012.lmp.bak'];
-    assert.deepEqual(categoryDemos(STRG04M_CATEGORY, { source }), [
-      'strg/strg04/strg04m-00002.lmp', 'strg/strg04/strg04m-999.lmp', 'strg/strg04/strg04m-01000.lmp',
-    ]);
+      'strg04m-00002.lmp', 'strg04o-00003.lmp', 'strg04str-00001.lmp', 'strg04t-00004.lmp'];
+    assert.deepEqual(mapDemos(M, { source }), [p('strg04-00005.lmp'), p('strg04m-00002.lmp'), p('strg04m-999.lmp'),
+      p('strg04m-01000.lmp'), p('strg04t-00004.lmp'), p('strg04str-00001.lmp'), p('strg04o-00003.lmp'),
+      p('strg04os-00003.lmp')]);
   });
 
-  test('categoryDemos adds the Success subfolder', () => {
-    const source = ['strg04m-00002.lmp', 'strg04m-00100.lmp'];
-    const success = ['strg04m-00050.lmp', 'strg04m-00002.lmp', 'strg04os-00001.lmp', 'strg04-00009.lmp'];
-    assert.deepEqual(categoryDemos(STRG04M_CATEGORY, { source, success }), [
-      'strg/strg04/strg04m-00002.lmp',
-      'strg/strg04/Success/strg04m/strg04m-00002.lmp',
-      'strg/strg04/Success/strg04m/strg04m-00050.lmp',
-      'strg/strg04/strg04m-00100.lmp',
-    ]);
+  test('mapDemos includes an unnumbered <map><code>.lmp as number 0', () => {
+    const source = ['strg04m-00001.lmp', 'strg04m.lmp', 'strg04.lmp', 'strg04os.lmp'];
+    assert.deepEqual(mapDemos(M, { source }),
+      [p('strg04.lmp'), p('strg04m.lmp'), p('strg04m-00001.lmp'), p('strg04os.lmp')]);
   });
 
-  test('categoryDemos filters by category code beyond the pattern', () => {
-    const cat = { ...STRG04M_CATEGORY, source: 'other/place', pattern: '*.lmp' };
-    const source = ['strg04-00001.lmp', 'strg04m-00002.lmp', 'strg04os-00003.lmp', 'strg04mx-00004.lmp'];
-    assert.deepEqual(categoryDemos(cat, { source }), ['other/place/strg04m-00002.lmp']);
+  test("mapDemos adds every Success folder of the map's categories, source copy first", () => {
+    assert.deepEqual(mapDemos(M, { source: SRC38, success: SUCCESS38 }), RESULT38);
   });
 
-  test('categoryDemos matches the pattern case-insensitively', () => {
-    assert.deepEqual(categoryDemos(STRG04M_CATEGORY, { source: ['STRG04M-00007.LMP'] }),
-      ['strg/strg04/STRG04M-00007.LMP']);
+  test('mapDemos ignores other maps, unsupported codes, other files and other folders', () => {
+    const source = ['strg05m-00001.lmp', 'strg040-00001.lmp', 'strg04mx-00004.lmp', 'strg04zz-00005.lmp',
+      'strg04col-00006.lmp', 'notes.txt', 'strg04m-00011.txt', 'strg04m-00012.lmp.bak', 'xstrg04m-00013.lmp'];
+    const success = { other: ['strg04m-00500.lmp'], strg05m: ['strg04m-00002.lmp'], strg04zz: ['strg04m-00003.lmp'],
+      strg04col: ['strg04m-00004.lmp'] };
+    assert.deepEqual(mapDemos(M, { source, success }), []);
   });
 
-  test('categoryDemos lists files without a demo number last', () => {
-    assert.deepEqual(categoryDemos(STRG04M_CATEGORY, { source: ['strg04m-final.lmp', 'strg04m-00003.lmp'] }),
-      ['strg/strg04/strg04m-00003.lmp', 'strg/strg04/strg04m-final.lmp']);
+  test('mapDemos matches names case-insensitively and keeps them as written', () => {
+    const source = ['STRG04M-00007.LMP', 'Strg04-00003.lmp'];
+    const success = { STRG04M: ['strg04m-00001.lmp'] };
+    assert.deepEqual(mapDemos(M, { source, success }),
+      [p('Strg04-00003.lmp'), p('Success/STRG04M/strg04m-00001.lmp'), p('STRG04M-00007.LMP')]);
   });
 
-  test('categoryDemos works without a Success list', () => {
-    assert.deepEqual(categoryDemos(STRG04M_CATEGORY, { source: ['strg04m-00001.lmp'] }),
-      ['strg/strg04/strg04m-00001.lmp']);
-    assert.deepEqual(categoryDemos(STRG04M_CATEGORY, { source: ['strg04m-00001.lmp'], success: [] }),
-      ['strg/strg04/strg04m-00001.lmp']);
-    assert.deepEqual(categoryDemos(STRG04M_CATEGORY, {}), []);
+  test('mapDemos lists files without a demo number last', () => {
+    const source = ['strg04m-final.lmp', 'strg04m-00003.lmp', 'strg04-final.lmp'];
+    assert.deepEqual(mapDemos(M, { source }),
+      [p('strg04m-00003.lmp'), p('strg04-final.lmp'), p('strg04m-final.lmp')]);
+  });
+
+  test('mapDemos works without lists', () => {
+    assert.deepEqual(mapDemos(M, { source: ['strg04m-00001.lmp'] }), [p('strg04m-00001.lmp')]);
+    assert.deepEqual(mapDemos(M, { source: ['strg04m-00001.lmp'], success: {} }), [p('strg04m-00001.lmp')]);
+    assert.deepEqual(mapDemos(M, {}), []);
+    assert.deepEqual(mapDemos(M), []);
+  });
+
+  test('mapDemos gives a map and its category names the same list', () => {
+    assert.deepEqual(mapDemos({ ...M, code: '' }, { source: SRC38, success: SUCCESS38 }), RESULT38);
+    assert.deepEqual(mapDemos({ ...M, code: 'os' }, { source: SRC38, success: SUCCESS38 }), RESULT38);
   });
 });
 
-describe('indexRow / withReplay (AC5)', () => {
+describe('indexRow / withReplay / mergeIndex (BL11 AC7)', () => {
   const B = demo({ tics: 400 });
   const P = 'C:\\demos\\strg\\strg04\\strg04m-00189.lmp';
   const mtime = new Date('2026-11-23T23:37:24.656Z');
   const REPLAY_FIELDS = ['finished', 'time', 'timeTics', 'kills', 'items', 'secrets', 'category'];
+  const PLAY_189 = {
+    file: 'strg04m-00189.lmp', finished: true, map: 'MAP04', time: '6:10.17', timeTics: 12956,
+    kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max', message: '',
+  };
 
   test('INDEX_COLUMNS lists the index.csv columns in order', () => {
     assert.deepEqual(INDEX_COLUMNS, COLUMNS);
@@ -364,9 +435,45 @@ describe('indexRow / withReplay (AC5)', () => {
   test('indexRow builds a row from a readable demo', () => {
     const r = indexRow({ path: P, buf: B, mtime });
     assert.deepEqual(r, row({
-      number: '189', source: P, sha1: sha1hex(B), recorded: '2026-11-23T23:37:24.656Z', tics: '400',
+      number: '189', file: 'strg04m-00189.lmp', intended: 'm', source: P, sha1: sha1hex(B),
+      recorded: '2026-11-23T23:37:24.656Z', tics: '400',
     }));
     assert.deepEqual(Object.keys(r), INDEX_COLUMNS);
+  });
+
+  test('indexRow records the file and intended code of every category', () => {
+    const os = indexRow({ path: 'strg/strg04/strg04os-00007.lmp', buf: B, mtime });
+    assert.equal(os.file, 'strg04os-00007.lmp');
+    assert.equal(os.intended, 'os');
+    assert.equal(os.number, '7');
+    assert.equal(os.error, '');
+    const speed = indexRow({ path: 'strg/strg04/strg04-00012.lmp', buf: B, mtime });
+    assert.equal(speed.file, 'strg04-00012.lmp');
+    assert.equal(speed.intended, '');
+    assert.equal(speed.number, '12');
+    assert.equal(speed.error, '');
+  });
+
+  test('indexRow keeps the file name as written', () => {
+    const r = indexRow({ path: 'C:\\demos\\STRG04M-00189.LMP', buf: B, mtime });
+    assert.equal(r.file, 'STRG04M-00189.LMP');
+    assert.equal(r.intended, 'm');
+    assert.equal(r.number, '189');
+  });
+
+  test('indexRow numbers a demo without a number 0', () => {
+    const r = indexRow({ path: 'strg/strg04/strg04m.lmp', buf: B, mtime });
+    assert.equal(r.number, '0');
+    assert.equal(r.file, 'strg04m.lmp');
+    assert.equal(r.intended, 'm');
+    assert.equal(r.error, '');
+  });
+
+  test('indexRow flags an unsupported category code', () => {
+    const r = indexRow({ path: 'strg/strg04/strg04col-00001.lmp', buf: B, mtime });
+    assert.equal(r.intended, '');
+    assert.match(r.error, /category/i);
+    assert.equal(r.number, '1');
   });
 
   test('indexRow records the error of an unreadable demo', () => {
@@ -395,11 +502,7 @@ describe('indexRow / withReplay (AC5)', () => {
   test('withReplay fills in a finished replay', () => {
     const r = indexRow({ path: P, buf: B, mtime });
     const before = structuredClone(r);
-    const play = {
-      file: 'strg04m-00189.lmp', finished: true, map: 'MAP04', time: '6:10.17', timeTics: 12956,
-      kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max', message: '',
-    };
-    const out = withReplay(r, play);
+    const out = withReplay(r, PLAY_189);
     assert.deepEqual(out, {
       ...before, finished: 'true', time: '6:10.17', timeTics: '12956', kills: '224/224', items: '43/114',
       secrets: '3/3', category: 'UV Max',
@@ -417,6 +520,58 @@ describe('indexRow / withReplay (AC5)', () => {
       // R4 item 3 (B-15 review): an unfinished replay records no category
       ...r, finished: 'false', time: '', timeTics: '', kills: '', items: '', secrets: '', category: '',
     });
+  });
+
+  test('withReplay records the satisfied code of a finished UV Max replay', () => {
+    const r = indexRow({ path: P, buf: B, mtime });
+    const before = structuredClone(r);
+    const out = withReplay(r, { ...PLAY_189, analysis: FLAGS_189 });
+    assert.equal(out.satisfied, 'm');
+    assert.equal(out.category, 'UV Max');
+    assert.equal(out.finished, 'true');
+    assert.deepEqual(Object.keys(out), INDEX_COLUMNS);
+    assert.deepEqual(r, before);
+  });
+
+  test("withReplay joins several satisfied codes with ';'", () => {
+    const r = indexRow({ path: P, buf: B, mtime });
+    assert.equal(withReplay(r, { ...PLAY_189, analysis: { ...FLAGS_189, tyson_weapons: 1 } }).satisfied, 'm;t');
+    const nomo = {
+      ...PLAY_189, category: 'NoMo 100S', kills: '0/0', secrets: '3/3',
+      analysis: { ...FLAGS_189, nomonsters: 1, category: 'NoMo 100S' },
+    };
+    assert.equal(withReplay(r, nomo).satisfied, 'o;os');
+  });
+
+  test('withReplay leaves satisfied empty for an unfinished, an Other and a flagless replay', () => {
+    const r = indexRow({ path: P, buf: B, mtime });
+    const a = withReplay(r, {
+      ...PLAY_189, finished: false, time: '', timeTics: null, analysis: FLAGS_189, category: 'UV Max',
+    });
+    assert.equal(a.satisfied, '');
+    assert.equal(a.category, '');
+    const b = withReplay(r, { ...PLAY_189, category: 'Other', analysis: { ...FLAGS_189, turbo: 1, category: 'Other' } });
+    assert.equal(b.satisfied, '');
+    assert.equal(b.category, 'Other');
+    const c = withReplay(r, { ...PLAY_189, analysis: null });
+    assert.equal(c.satisfied, '');
+  });
+
+  test("mergeIndex keeps one map's categories and sorts by intended code, number, source", () => {
+    const rows = [
+      fin({ intended: 'o', n: 189, category: 'NoMo', satisfied: 'o' }),
+      fin({ n: 189 }),
+      unf({ intended: '', n: 12 }),
+      unf({ n: 5 }),
+      unf({ intended: 'os', n: 7 }),
+      unf({ n: 0, file: 'strg04m.lmp', sha1: 'sm0' }),
+      row({ number: '', file: 'strg04m-final.lmp', intended: 'm', sha1: 'zz', error: 'no demo number in file name' }),
+    ];
+    const shuffled = [rows[3], rows[6], rows[0], rows[5], rows[2], rows[4], rows[1]];
+    const merged = mergeIndex([], shuffled);
+    assert.deepEqual(merged.map(r => [r.intended, r.number]),
+      [['', '12'], ['m', '0'], ['m', '5'], ['m', '189'], ['o', '189'], ['os', '7'], ['m', '']]);
+    assert.equal(merged.filter(r => r.number === '189').length, 2);
   });
 });
 
@@ -568,8 +723,6 @@ const traceLine = ({ tic, type = 'tic', sector = 0, health = 100, kills = 0, ite
 
 const trace = (lines, eol = '\n') => [TRACE_HEADER, ...lines].join(eol) + eol;
 
-const done = over => row({ finished: 'true', category: 'UV Max', tics: '13331', ...over });
-const open = over => row({ finished: 'false', ...over });
 
 const DEATH_LINES = [
   traceLine({ tic: 0, health: 100, sector: 0 }),
@@ -673,26 +826,39 @@ describe('attemptSummary (AC8)', () => {
   });
 
   test('attemptRow builds an attempts.csv row of strings', () => {
-    const r = row({ number: '100', sha1: 'ab12', source: 'strg/strg04/strg04m-00100.lmp', tics: '500', finished: 'false' });
+    const r = row({
+      number: '100', file: 'strg04m-00100.lmp', intended: 'm', sha1: 'ab12', source: 'strg/strg04/strg04m-00100.lmp',
+      tics: '500', finished: 'false',
+    });
     const x = attemptRow(r, { ...DEATH_SUMMARY });
     assert.deepEqual(Object.keys(x), ATTEMPT_COLUMNS);
     assert.deepEqual(x, {
-      number: '100', sha1: 'ab12', endTic: '499', endTime: '0:14.29', endSector: '412', health: '0', cause: 'death',
-      kills: '7', items: '3', secrets: '1',
+      number: '100', file: 'strg04m-00100.lmp', intended: 'm', sha1: 'ab12', endTic: '499', endTime: '0:14.29',
+      endSector: '412', health: '0', cause: 'death', kills: '7', items: '3', secrets: '1',
     });
     assert.deepEqual(parseCsv(toCsv([x], ATTEMPT_COLUMNS)), [x]);
-    assert.deepEqual(ATTEMPT_COLUMNS, ['number', 'sha1', 'endTic', 'endTime', 'endSector', 'health', 'cause',
-      'kills', 'items', 'secrets']);
+    assert.deepEqual(ATTEMPT_COLUMNS, ['number', 'file', 'intended', 'sha1', 'endTic', 'endTime', 'endSector', 'health',
+      'cause', 'kills', 'items', 'secrets']);
+  });
+
+  test('attempt rows of different intents with the same number stay distinct', () => {
+    const xs = [unf({ n: 100 }), unf({ intended: 'o', n: 100 }), unf({ intended: '', n: 100 })]
+      .map(r => attemptRow(r, { ...DEATH_SUMMARY }));
+    assert.deepEqual(xs.map(x => x.file), ['strg04m-00100.lmp', 'strg04o-00100.lmp', 'strg04-00100.lmp']);
+    assert.deepEqual(xs.map(x => x.intended), ['m', 'o', '']);
+    assert.deepEqual(xs.map(x => x.number), ['100', '100', '100']);
+    assert.deepEqual(parseCsv(toCsv(xs, ATTEMPT_COLUMNS)), xs);
   });
 });
 
-describe('runFolderName / runJson (AC9)', () => {
+describe('runFolderName / runJson (BL11 AC8)', () => {
   const R = row({
-    number: '189', source: 'strg/strg04/strg04m-00189.lmp', sha1: 'c0ffee', recorded: '2026-11-23T23:37:24.656Z', tics: '13331',
+    number: '189', file: 'strg04m-00189.lmp', intended: 'm', source: 'strg/strg04/strg04m-00189.lmp', sha1: 'c0ffee',
+    recorded: '2026-11-23T23:37:24.656Z', tics: '13331', satisfied: 'm',
   });
   const P = {
     file: 'strg04m-00189.lmp', finished: true, map: 'MAP04', time: '6:10.17', timeTics: 12956,
-    kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max', message: '',
+    kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max', message: '', analysis: FLAGS_189,
   };
   // scratch-era run.json shape (no sha1) plus user keys after tags
   const EXISTING = () => ({
@@ -701,31 +867,57 @@ describe('runFolderName / runJson (AC9)', () => {
     traceBuild: 'run-trace 506ee5e', tags: ['x'], rating: 5, comment: 'clean',
   });
 
-  test('runFolderName pads minutes, seconds and number', () => {
-    assert.equal(runFolderName('6:10.17', 189), '0610.17_00189');
-    assert.equal(runFolderName('0:58.20', 7), '0058.20_00007');
+  test('runFolderName pads the time and appends the file stem', () => {
+    assert.equal(runFolderName('6:10.17', 'strg04m-00189'), '0610.17_strg04m-00189');
+    assert.equal(runFolderName('0:58.20', 'strg04-00007'), '0058.20_strg04-00007');
   });
 
-  test('runFolderName accepts the number as a string', () => {
-    assert.equal(runFolderName('6:10.17', '189'), '0610.17_00189');
-    assert.equal(runFolderName('6:10.17', '00189'), '0610.17_00189');
+  test('runFolderName takes a file name or path and lower-cases the stem', () => {
+    for (const f of ['STRG04M-00189.LMP', 'strg/strg04/Success/strg04m/strg04m-00189.lmp', 'C:\\demos\\strg04m-00189.lmp'])
+      assert.equal(runFolderName('6:10.17', f), '0610.17_strg04m-00189', f);
   });
 
-  test('runFolderName never truncates long times or numbers', () => {
-    assert.equal(runFolderName('61:02.03', 5), '6102.03_00005');
-    assert.equal(runFolderName('6:10.17', 123456), '0610.17_123456');
+  // Decision at approval: an unnumbered demo is normalised to '<name>-00000'
+  test('runFolderName of a demo without a number uses <name>-00000', () => {
+    assert.equal(runFolderName('6:10.17', 'strg04m.lmp'), '0610.17_strg04m-00000');
+  });
+
+  test('runFolderName never truncates long times', () => {
+    assert.equal(runFolderName('61:02.03', 'strg04m-00005'), '6102.03_strg04m-00005');
   });
 
   test('runJson builds a new run.json in key order', () => {
     const j = runJson(R, P, { traceBuild: 'run-trace abc1234', port: 'dsda-doom 0.29.4' });
     assert.deepEqual(j, {
-      source: 'strg/strg04/strg04m-00189.lmp', number: 189, sha1: 'c0ffee', recorded: '2026-11-23T23:37:24.656Z',
-      time: '6:10.17', timeTics: 12956, kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max',
-      port: 'dsda-doom 0.29.4', traceBuild: 'run-trace abc1234', tags: [],
+      source: 'strg/strg04/strg04m-00189.lmp', file: 'strg04m-00189.lmp', intended: 'm', number: 189, sha1: 'c0ffee',
+      recorded: '2026-11-23T23:37:24.656Z', time: '6:10.17', timeTics: 12956, kills: '224/224', items: '43/114',
+      secrets: '3/3', category: 'UV Max', satisfied: ['m'], analysis: FLAGS_189, port: 'dsda-doom 0.29.4',
+      traceBuild: 'run-trace abc1234', tags: [],
     });
     assert.deepEqual(Object.keys(j), RUN_KEYS);
-    assert.deepEqual(RUN_KEYS, ['source', 'number', 'sha1', 'recorded', 'time', 'timeTics', 'kills', 'items',
-      'secrets', 'category', 'port', 'traceBuild', 'tags']);
+    assert.deepEqual(RUN_KEYS, ['source', 'file', 'intended', 'number', 'sha1', 'recorded', 'time', 'timeTics', 'kills',
+      'items', 'secrets', 'category', 'satisfied', 'analysis', 'port', 'traceBuild', 'tags']);
+  });
+
+  test('runJson stores satisfied as a list, empty for speed only', () => {
+    assert.deepEqual(runJson({ ...R, satisfied: 'm;t' }, P, { traceBuild: 't' }).satisfied, ['m', 't']);
+    assert.deepEqual(runJson({ ...R, satisfied: '' }, P, { traceBuild: 't' }).satisfied, []);
+  });
+
+  test('runJson stores null analysis when the replay had none', () => {
+    const { analysis: _omit, ...noAnalysis } = P;
+    assert.strictEqual(runJson(R, noAnalysis, { traceBuild: 't' }).analysis, null);
+    assert.strictEqual(runJson(R, { ...P, analysis: null }, { traceBuild: 't' }).analysis, null);
+  });
+
+  test('runJson replaces stale file, intended, satisfied and analysis from the existing file', () => {
+    const existing = { ...EXISTING(), file: 'old.lmp', intended: 'x', satisfied: ['zz'], analysis: { skill: 1 } };
+    const j = runJson(R, P, { traceBuild: 'run-trace abc1234', port: 'p', existing });
+    assert.equal(j.file, 'strg04m-00189.lmp');
+    assert.equal(j.intended, 'm');
+    assert.deepEqual(j.satisfied, ['m']);
+    assert.deepEqual(j.analysis, FLAGS_189);
+    assert.deepEqual(Object.keys(j), [...RUN_KEYS, 'rating', 'comment']);
   });
 
   test("runJson keeps the user's tags and extra keys", () => {
@@ -758,6 +950,10 @@ describe('runFolderName / runJson (AC9)', () => {
     assert.deepEqual(p, P);
     assert.deepEqual(existing, copy);
     assert.deepEqual(existing.tags, ['x']);
+    assert.ok(j.analysis, 'run.json has the analysis');
+    j.analysis.skill = 9;
+    assert.equal(p.analysis.skill, 4);
+    assert.equal(P.analysis.skill, 4);
   });
 
   test("runJson uses empty tags when the existing tags are not a list, and '' for a missing port", () => {
@@ -767,130 +963,336 @@ describe('runFolderName / runJson (AC9)', () => {
   });
 });
 
-describe('pickPb (AC10)', () => {
-  const SPEED = done({ number: '79', sha1: 's79', time: '5:00.00', timeTics: '10500', category: 'UV Speed' });
-  const OPEN = open({ number: '5', sha1: 's5', tics: '9000' });
-  const ERR = row({ number: '6', sha1: 's6', error: 'unsupported demo version 255' });
-  const ROWS = [
-    SPEED,
-    done({ number: '250', sha1: 's250', time: '6:10.17', timeTics: '12956' }),
-    done({ number: '189', sha1: 's189', time: '6:10.17', timeTics: '12956' }),
-    done({ number: '300', sha1: 's300', time: '6:20.00', timeTics: '13300' }),
-    OPEN,
-    ERR,
-  ];
+describe('countsFor / mapViews (BL11 AC10)', () => {
+  const only = r => VIEW_CODES.filter(c => countsFor(r, c));
 
-  test('pickPb picks the fastest run of the category, ties to the lower number', () => {
-    const pb = pickPb(ROWS, STRG04M_CATEGORY);
-    assert.deepEqual(pb, { pb: 'runs/0610.17_00189', number: 189, sha1: 's189', time: '6:10.17', timeTics: 12956 });
-    assert.deepEqual(Object.keys(pb), ['pb', 'number', 'sha1', 'time', 'timeTics']);
+  test('a finished UV Max run counts for UV Speed, m and its other codes', () => {
+    assert.deepEqual(only(fin({ n: 189, satisfied: 'm;t' })), ['', 'm', 't']);
+  });
+
+  test('an unfinished run counts for nothing', () => {
+    assert.deepEqual(only(unf({ n: 100 })), []);
+  });
+
+  test('a run that missed its intended category counts for speed only', () => {
+    assert.deepEqual(only(fin({ n: 79, category: 'UV Speed', satisfied: '' })), ['']);
+  });
+
+  test('a Pacifist run counts for speed and p', () => {
+    assert.deepEqual(only(fin({ intended: 'p', n: 3, category: 'Pacifist', satisfied: 'p' })), ['', 'p']);
+  });
+
+  test('NoMo and nightmare runs count for their codes, not for speed', () => {
+    assert.deepEqual(only(fin({ intended: 'o', n: 7, category: 'NoMo 100S', satisfied: 'o;os' })), ['o', 'os']);
+    assert.deepEqual(only(fin({ intended: '', n: 8, category: 'NM 100S', satisfied: 'n;s' })), ['n', 's']);
+    assert.deepEqual(only(fin({ intended: 'f', n: 9, category: 'UV Fast', satisfied: 'f' })), ['f']);
+  });
+
+  test('an Other run counts for nothing', () => {
+    assert.deepEqual(only(fin({ n: 5, category: 'Other', satisfied: '' })), []);
+  });
+
+  test("a finished run without dsda-doom's label counts for nothing", () => {
+    assert.deepEqual(only(fin({ n: 6, category: '', satisfied: '' })), []);
+  });
+
+  test('countsFor is false for a code that is not a view', () => {
+    const r = fin({ n: 189, satisfied: 'm' });
+    for (const code of ['col', 'zz', 'mx']) assert.strictEqual(countsFor(r, code), false, code);
+  });
+
+  test('mapViews lists every intended code and every satisfied code of finished runs in code order', () => {
+    assert.deepEqual(mapViews([
+      unf({ intended: '', n: 1 }), unf({ n: 2 }), unf({ intended: 'o', n: 3 }), fin({ n: 4, satisfied: 'm;t' }),
+      fin({ intended: 'r', n: 5, category: 'Other', satisfied: '' }),
+    ]), ['', 'm', 't', 'r', 'o']);
+  });
+
+  test('a finished run counting for speed creates the speed view', () => {
+    assert.deepEqual(mapViews([unf({ n: 1 }), fin({ n: 2 })]), ['', 'm']);
+  });
+
+  test('no speed view without a speed intent or a run counting for speed', () => {
+    assert.deepEqual(mapViews([
+      unf({ intended: 'o', n: 1 }), fin({ intended: 'o', n: 2, category: 'NoMo 100S', satisfied: 'o;os' }),
+    ]), ['o', 'os']);
+  });
+
+  test('an Other run adds only its intended code', () => {
+    assert.deepEqual(mapViews([fin({ intended: 'f', n: 1, category: 'Other', satisfied: '' })]), ['f']);
+  });
+
+  test('mapViews of unfinished and error rows lists their intended codes only', () => {
+    assert.deepEqual(mapViews([]), []);
+    assert.deepEqual(mapViews([
+      unf({ n: 1 }), unf({ intended: 'os', n: 2 }),
+      row({ intended: 's', number: '3', sha1: 'e3', error: 'unsupported demo version 255' }),
+    ]), ['m', 'os', 's']);
+  });
+
+  test('mapViews ignores unknown codes and does not mutate the index', () => {
+    const index = [unf({ n: 1 }), row({ intended: 'col', number: '2', sha1: 'c2' })];
+    const copy = structuredClone(index);
+    assert.deepEqual(mapViews(index), ['m']);
+    assert.deepEqual(index, copy);
+  });
+});
+
+describe('pickPb / attemptCutoff (BL11 AC11)', () => {
+  const S79 = fin({ intended: '', n: 79, category: 'UV Speed', satisfied: '', time: '5:00.00', timeTics: '10500' });
+  const M250 = fin({ n: 250, time: '6:10.17', timeTics: '12956' });
+  const M189 = fin({ n: 189, time: '6:10.17', timeTics: '12956' });
+  const M300 = fin({ n: 300, time: '6:20.00', timeTics: '13300' });
+  const O7 = fin({ intended: 'o', n: 7, category: 'NoMo', satisfied: 'o', time: '2:00.00', timeTics: '4200' });
+  const X5 = fin({ n: 5, category: 'Other', satisfied: '', time: '1:00.00', timeTics: '2100' });
+  const OPEN = unf({ n: 6, tics: '9000' });
+  const ERR = row({ number: '8', file: 'strg04m-00008.lmp', intended: 'm', sha1: 'e8', error: 'unsupported demo version 255' });
+  const PB_ROWS = [S79, M250, M189, M300, O7, X5, OPEN, ERR];
+
+  test('pickPb picks the fastest run counting for the view, ties to the lower number', () => {
+    const pb = pickPb(PB_ROWS, { category: 'm' });
+    assert.deepEqual(pb, {
+      pb: 'runs/0610.17_strg04m-00189', file: 'strg04m-00189.lmp', number: 189, sha1: 'sm189', time: '6:10.17',
+      timeTics: 12956,
+    });
+    assert.deepEqual(Object.keys(pb), ['pb', 'file', 'number', 'sha1', 'time', 'timeTics']);
+  });
+
+  test("the UV Speed view's PB may be a UV Max run", () => {
+    const pb = pickPb([
+      fin({ intended: '', n: 80, category: 'UV Speed', satisfied: '', time: '6:30.00', timeTics: '13650' }), M189,
+    ], { category: '' });
+    assert.equal(pb.number, 189);
+    assert.equal(pb.file, 'strg04m-00189.lmp');
+    assert.equal(pb.pb, 'runs/0610.17_strg04m-00189');
+  });
+
+  test('an Other or NoMo run is never a UV Speed PB', () => {
+    const pb = pickPb(PB_ROWS, { category: '' });
+    assert.equal(pb.pb, 'runs/0500.00_strg04-00079');
+    assert.equal(pb.number, 79);
+    assert.deepEqual(pickPb([X5, OPEN, ERR], { category: '' }), { pb: null });
+    assert.deepEqual(pickPb([X5, OPEN, ERR], { category: 'm' }), { pb: null });
+    assert.deepEqual(pickPb([], { category: 'm' }), { pb: null });
+  });
+
+  test('a NoMo run is the PB of its own views only', () => {
+    const pb = pickPb(PB_ROWS, { category: 'o' });
+    assert.equal(pb.file, 'strg04o-00007.lmp');
+    assert.equal(pb.pb, 'runs/0200.00_strg04o-00007');
+    assert.deepEqual(pickPb(PB_ROWS, { category: 'os' }), { pb: null });
   });
 
   test('pickPb compares times as numbers', () => {
     const pb = pickPb([
-      done({ number: '2', time: '6:10.17', timeTics: '12956' }),
-      done({ number: '3', time: '4:45.69', timeTics: '9999' }),
-    ], STRG04M_CATEGORY);
+      fin({ n: 2, time: '6:10.17', timeTics: '12956' }),
+      fin({ n: 3, time: '4:45.69', timeTics: '9999' }),
+    ], { category: 'm' });
     assert.equal(pb.number, 3);
-    assert.equal(pb.pb, 'runs/0445.69_00003');
-  });
-
-  test("pickPb uses the category's own name", () => {
-    const pb = pickPb(ROWS, { ...STRG04M_CATEGORY, category: '', categoryName: 'UV Speed', name: 'strg04' });
-    assert.equal(pb.number, 79);
-    assert.equal(pb.pb, 'runs/0500.00_00079');
-  });
-
-  test('pickPb returns null without a matching finished run', () => {
-    assert.deepEqual(pickPb([], STRG04M_CATEGORY), { pb: null });
-    assert.deepEqual(pickPb([SPEED, OPEN, ERR], STRG04M_CATEGORY), { pb: null });
+    assert.equal(pb.pb, 'runs/0445.69_strg04m-00003');
   });
 
   test('pickPb skips finished rows without a time', () => {
     const pb = pickPb([
-      done({ number: '1', time: '', timeTics: '' }),
-      done({ number: '2', time: '6:20.00', timeTics: '13300' }),
-    ], STRG04M_CATEGORY);
+      fin({ n: 1, time: '', timeTics: '' }),
+      fin({ n: 2, time: '6:20.00', timeTics: '13300' }),
+    ], { category: 'm' });
     assert.equal(pb.number, 2);
+  });
+
+  test('pickPb breaks a tie of equal numbers by file', () => {
+    const pb = pickPb([
+      fin({ n: 189, time: '6:10.17', timeTics: '12956' }),
+      fin({ intended: '', n: 189, category: 'UV Speed', satisfied: '', time: '6:10.17', timeTics: '12956' }),
+    ], { category: '' });
+    assert.equal(pb.file, 'strg04-00189.lmp');
+  });
+
+  // Decision at approval: an unnumbered demo is normalised to '<name>-00000' (the file keeps its name)
+  test('pickPb names the run folder of a demo without a number', () => {
+    const pb = pickPb([fin({ n: 0, file: 'strg04m.lmp', time: '6:10.17', timeTics: '12956' })], { category: 'm' });
+    assert.equal(pb.pb, 'runs/0610.17_strg04m-00000');
+    assert.equal(pb.number, 0);
+    assert.equal(pb.file, 'strg04m.lmp');
+  });
+
+  test("the cutoff is 10 s when the view's PB is long", () => {
+    assert.equal(attemptCutoff(PB_ROWS, { category: 'm' }), 350);
+  });
+
+  test('the cutoff is 25% of a short PB, rounded down', () => {
+    const got = ['1000', '1001', '1403', '1404']
+      .map(T => attemptCutoff([fin({ n: 1, time: '0:28.57', timeTics: T })], { category: 'm' }));
+    assert.deepEqual(got, [250, 250, 350, 350]);
+  });
+
+  test("the cutoff uses the view's PB even when another intent set it", () => {
+    const rows = [fin({ n: 1, time: '0:28.57', timeTics: '1000' }), unf({ intended: '', n: 2, tics: '9000' })];
+    assert.equal(attemptCutoff(rows, { category: '' }), 250);
+  });
+
+  test('without a PB the cutoff is 25% of the longest demo intended for the view', () => {
+    const rows = [
+      unf({ n: 1, tics: '800' }), unf({ n: 2, tics: '400' }), unf({ intended: '', n: 3, tics: '9000' }),
+      unf({ n: 4, tics: '9000', error: 'no end marker (truncated?)' }),
+    ];
+    assert.equal(attemptCutoff(rows, { category: 'm' }), 200);
+    // a finished run that missed m is still a demo intended for m
+    const missed = fin({ n: 5, category: 'UV Speed', satisfied: '', tics: '1000', time: '0:28.00', timeTics: '980' });
+    assert.equal(attemptCutoff([...rows, missed], { category: 'm' }), 250);
+  });
+
+  test('without a PB the cutoff is capped at 10 s', () => {
+    assert.equal(attemptCutoff([unf({ n: 1, tics: '5000' })], { category: 'm' }), 350);
+  });
+
+  test('a view with no PB and no intended demo has cutoff 0', () => {
+    assert.equal(attemptCutoff([], { category: 't' }), 0);
+    assert.equal(attemptCutoff([unf({ n: 1, tics: '5000' })], { category: 't' }), 0);
+  });
+
+  test('an explicit attemptMinTics in category.json overrides the cutoff', () => {
+    assert.equal(attemptCutoff(PB_ROWS, { category: 'm', attemptMinTics: 1000 }), 1000);
+    assert.equal(attemptCutoff(PB_ROWS, { category: 'm', attemptMinTics: 0 }), 0);
+    assert.equal(attemptCutoff(PB_ROWS, { category: 'm', attemptMinTics: null }), 350);
   });
 });
 
-describe('progressRows (AC11)', () => {
+describe('progressRows (BL11 AC11)', () => {
   const NY = 'America/New_York';
-  const a1 = open({ number: '1', tics: '400', recorded: '2026-11-23T23:30:00.000Z' });
-  const a2 = done({ number: '2', time: '6:30.00', timeTics: '13650', recorded: '2026-11-24T01:00:00.000Z' });
-  const a3 = open({ number: '3', tics: '200', recorded: '2026-11-24T02:00:00.000Z' });
-  const a4 = row({ number: '4', tics: '5000', error: 'no end marker (truncated?)', recorded: '2026-11-24T03:00:00.000Z' });
-  const a5 = open({ number: '5', tics: '350', recorded: '2026-11-24T04:59:59.000Z' });
-  const b1 = open({ number: '6', tics: '349', recorded: '2026-11-24T05:00:00.000Z' });
-  const b2 = open({ number: '7', tics: '5000', recorded: '2026-11-24T15:00:00.000Z' });
-  const b3 = open({ number: '8', tics: '1000', recorded: '2026-11-24T16:00:00.000Z' });
-  const d1 = open({ number: '9', tics: '100', recorded: '2026-11-25T17:00:00.000Z' });
-  const c1 = done({ number: '10', time: '6:00.00', timeTics: '12600', category: 'UV Speed', recorded: '2026-11-26T17:00:00.000Z' });
-  const c2 = done({ number: '11', time: '6:10.17', timeTics: '12956', recorded: '2026-11-26T18:00:00.000Z' });
-  const c3 = done({ number: '12', time: '6:20.00', timeTics: '13300', recorded: '2026-11-26T19:00:00.000Z' });
-  const c4 = open({ number: '13', tics: '800', recorded: '2026-11-26T20:00:00.000Z' });
-  const DAYS = () => [a1, a2, a3, a4, a5, b1, b2, b3, d1, c1, c2, c3, c4];
-  const SHUFFLED = () => DAYS().reverse();
-  // Decision at approval: finishes = finished runs of the category (c1, UV Speed, is an attempt, not a finish)
-  const EXPECTED = [
-    { date: '2026-11-23', attempts: '3', finishes: '1', finishRate: '0.333', bestTime: '6:30.00', pbSoFar: '6:30.00' },
-    { date: '2026-11-24', attempts: '2', finishes: '0', finishRate: '0.000', bestTime: '', pbSoFar: '6:30.00' },
-    { date: '2026-11-26', attempts: '4', finishes: '2', finishRate: '0.500', bestTime: '6:10.17', pbSoFar: '6:10.17' },
+  const at = (r, recorded) => ({ ...r, recorded });
+  const a4 = at(unf({ n: 4, tics: '5000', error: 'no end marker (truncated?)' }), '2026-11-24T03:00:00.000Z');
+  const d2 = at(unf({ intended: 'o', n: 13, tics: '5000' }), '2026-11-25T18:00:00.000Z');
+  const DAYS = () => [
+    at(unf({ n: 1, tics: '400' }), '2026-11-23T23:30:00.000Z'), // a1
+    at(fin({ n: 2, time: '6:30.00', timeTics: '13650' }), '2026-11-24T01:00:00.000Z'), // a2
+    at(unf({ n: 3, tics: '200' }), '2026-11-24T02:00:00.000Z'), // a3
+    a4,
+    at(unf({ n: 5, tics: '350' }), '2026-11-24T04:59:59.000Z'), // a5
+    at(unf({ intended: '', n: 6, tics: '5000' }), '2026-11-23T20:00:00.000Z'), // a6
+    at(fin({ intended: '', n: 7, time: '6:40.00', timeTics: '14000' }), '2026-11-23T21:00:00.000Z'), // a7 (UV Max)
+    at(unf({ n: 8, tics: '349' }), '2026-11-24T05:00:00.000Z'), // b1
+    at(unf({ n: 9, tics: '5000' }), '2026-11-24T15:00:00.000Z'), // b2
+    at(unf({ n: 10, tics: '1000' }), '2026-11-24T16:00:00.000Z'), // b3
+    at(fin({ n: 11, category: 'UV Speed', satisfied: '', time: '6:00.00', timeTics: '12600' }), '2026-11-24T17:00:00.000Z'), // b4
+    at(unf({ n: 12, tics: '100' }), '2026-11-25T17:00:00.000Z'), // d1
+    d2,
+    at(fin({ n: 14, time: '6:10.17', timeTics: '12956' }), '2026-11-26T18:00:00.000Z'), // c2
+    at(fin({ n: 15, time: '6:20.00', timeTics: '13300' }), '2026-11-26T19:00:00.000Z'), // c3
+    at(unf({ n: 16, tics: '800' }), '2026-11-26T20:00:00.000Z'), // c4
+    at(fin({ n: 17, category: 'Other', satisfied: '', tics: '2200', time: '1:00.00', timeTics: '2100' }), '2026-11-26T21:00:00.000Z'), // c5
   ];
+  const SHUFFLED = () => DAYS().reverse();
+  const day = (date, attempts, finishes, finishRate, bestTime, pbSoFar) =>
+    ({ date, attempts, finishes, finishRate, bestTime, pbSoFar });
 
-  test('progressRows gives one row per local day in date order', () => {
-    const out = progressRows(SHUFFLED(), STRG04M_CATEGORY, { timeZone: NY });
-    assert.deepEqual(out, EXPECTED);
+  test('progressRows counts demos intended for the view plus finishes of other intents', () => {
+    const out = progressRows(SHUFFLED(), { category: 'm' }, { timeZone: NY });
+    assert.deepEqual(out, [
+      day('2026-11-23', '4', '2', '0.500', '6:30.00', '6:30.00'), // a1 a2 a5 a7
+      day('2026-11-24', '3', '0', '0.000', '', '6:30.00'), // b2 b3 b4
+      day('2026-11-26', '4', '2', '0.500', '6:10.17', '6:10.17'), // c2 c3 c4 c5
+    ]);
     for (const r of out) assert.deepEqual(Object.keys(r), PROGRESS_COLUMNS);
     assert.deepEqual(PROGRESS_COLUMNS, ['date', 'attempts', 'finishes', 'finishRate', 'bestTime', 'pbSoFar']);
   });
 
+  test('in the speed view a missed-intent run is a finish and m attempts are not counted', () => {
+    assert.deepEqual(progressRows(SHUFFLED(), { category: '' }, { timeZone: NY }), [
+      day('2026-11-23', '3', '2', '0.667', '6:30.00', '6:30.00'), // a6 a7 a2
+      day('2026-11-24', '1', '1', '1.000', '6:00.00', '6:00.00'), // b4
+      day('2026-11-26', '2', '2', '1.000', '6:10.17', '6:00.00'), // c2 c3
+    ]);
+  });
+
+  test('a view without a PB counts its own intended demos', () => {
+    assert.deepEqual(progressRows(SHUFFLED(), { category: 'o' }, { timeZone: NY }), [
+      day('2026-11-25', '1', '0', '0.000', '', ''),
+    ]);
+  });
+
+  test('without a PB the attempt cutoff is 25% of the longest intended demo; nothing countable gives no rows', () => {
+    const rows = [
+      unf({ intended: 'os', n: 20, tics: '800', recorded: '2026-11-23T17:00:00.000Z' }),
+      unf({ intended: 'os', n: 21, tics: '200', recorded: '2026-11-23T18:00:00.000Z' }),
+      unf({ intended: 'os', n: 22, tics: '199', recorded: '2026-11-23T19:00:00.000Z' }),
+    ];
+    assert.deepEqual(progressRows(rows, { category: 'os' }, { timeZone: NY }), [
+      day('2026-11-23', '2', '0', '0.000', '', ''),
+    ]);
+    assert.deepEqual(progressRows([], { category: 'm' }, { timeZone: NY }), []);
+    assert.deepEqual(progressRows([a4, d2], { category: 'm' }, { timeZone: NY }), []);
+  });
+
+  test('progressRows honours an explicit attemptMinTics', () => {
+    assert.deepEqual(progressRows(SHUFFLED(), { category: 'm', attemptMinTics: 1000 }, { timeZone: NY }), [
+      day('2026-11-23', '2', '2', '1.000', '6:30.00', '6:30.00'),
+      day('2026-11-24', '3', '0', '0.000', '', '6:30.00'),
+      day('2026-11-26', '3', '2', '0.667', '6:10.17', '6:10.17'),
+    ]);
+  });
+
+  test('finished runs count whatever the cutoff', () => {
+    const rows = [
+      fin({ n: 1, tics: '200', time: '0:05.00', timeTics: '175', recorded: '2026-11-23T17:00:00.000Z' }),
+      fin({ n: 2, category: 'UV Speed', satisfied: '', tics: '100', time: '0:02.50', timeTics: '88',
+        recorded: '2026-11-23T18:00:00.000Z' }),
+    ];
+    assert.deepEqual(progressRows(rows, { category: 'm', attemptMinTics: 1000 }, { timeZone: NY }), [
+      day('2026-11-23', '2', '1', '0.500', '0:05.00', '0:05.00'),
+    ]);
+  });
+
   test('progressRows groups by the given time zone', () => {
-    const out = progressRows(SHUFFLED(), STRG04M_CATEGORY, { timeZone: 'UTC' });
+    const out = progressRows(SHUFFLED(), { category: 'm' }, { timeZone: 'UTC' });
     const d23 = out.find(r => r.date === '2026-11-23');
     const d24 = out.find(r => r.date === '2026-11-24');
-    assert.equal(d23.attempts, '1');
-    assert.equal(d23.finishes, '0');
-    assert.equal(d24.attempts, '4');
+    assert.equal(d23.attempts, '2'); // a1 a7
+    assert.equal(d23.finishes, '1');
+    assert.equal(d24.attempts, '5'); // a2 a5 b2 b3 b4
     assert.equal(d24.finishes, '1');
-  });
-
-  test('progressRows counts finished runs under the attempt minimum', () => {
-    const rows = [done({ number: '1', tics: '200', time: '0:05.00', timeTics: '175', recorded: '2026-11-23T17:00:00.000Z' })];
-    assert.deepEqual(progressRows(rows, STRG04M_CATEGORY, { timeZone: NY }), [
-      { date: '2026-11-23', attempts: '1', finishes: '1', finishRate: '1.000', bestTime: '0:05.00', pbSoFar: '0:05.00' },
-    ]);
-  });
-
-  test("progressRows honours the category's attemptMinTics", () => {
-    const out = progressRows([a1, b2], { ...STRG04M_CATEGORY, attemptMinTics: 1000 }, { timeZone: NY });
-    assert.deepEqual(out, [
-      { date: '2026-11-24', attempts: '1', finishes: '0', finishRate: '0.000', bestTime: '', pbSoFar: '' },
-    ]);
   });
 
   test('progressRows defaults to the system time zone', () => {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    assert.deepEqual(progressRows(DAYS(), STRG04M_CATEGORY), progressRows(DAYS(), STRG04M_CATEGORY, { timeZone: zone }));
-  });
-
-  test('progressRows of no countable rows is empty', () => {
-    assert.deepEqual(progressRows([], STRG04M_CATEGORY, { timeZone: NY }), []);
-    assert.deepEqual(progressRows([a3, a4, b1, d1], STRG04M_CATEGORY, { timeZone: NY }), []);
+    assert.deepEqual(progressRows(DAYS(), { category: 'm' }), progressRows(DAYS(), { category: 'm' }, { timeZone: zone }));
   });
 
   test('progressRows output survives a CSV round trip', () => {
-    const out = progressRows(SHUFFLED(), STRG04M_CATEGORY, { timeZone: NY });
+    const out = progressRows(SHUFFLED(), { category: 'm' }, { timeZone: NY });
     assert.deepEqual(parseCsv(toCsv(out, PROGRESS_COLUMNS)), out);
   });
 });
 
-describe('reportLine (AC12)', () => {
-  test('reportLine reports a finished run and a new PB', () => {
-    const o = { file: 'strg04m-00189.lmp', status: 'finished', time: '6:10.17' };
-    assert.equal(reportLine({ ...o, newPb: true }), 'strg04m-00189.lmp  finished 6:10.17  NEW PB');
-    assert.equal(reportLine({ ...o, newPb: false }), 'strg04m-00189.lmp  finished 6:10.17');
+describe('reportLine (AC12, BL11 finished outcome)', () => {
+  const F189 = { file: 'strg04m-00189.lmp', status: 'finished', time: '6:10.17' };
+  const F79 = { file: 'strg04m-00079.lmp', status: 'finished', time: '6:30.60' };
+
+  test('reportLine names the views where a finished run set a new PB', () => {
+    assert.equal(reportLine({ ...F189, intended: 'm', counts: ['', 'm'], newPb: ['strg04m', 'strg04'] }),
+      'strg04m-00189.lmp  finished 6:10.17  NEW PB: strg04m, strg04');
+  });
+
+  test('reportLine prints no PB and no note when the run counts for its intent', () => {
+    const line = 'strg04m-00189.lmp  finished 6:10.17';
+    assert.equal(reportLine({ ...F189, intended: 'm', counts: ['', 'm'], newPb: [] }), line);
+    assert.equal(reportLine({ ...F189, intended: '', counts: ['', 'm'], newPb: [] }), line);
+    assert.equal(reportLine({ ...F189, intended: 'm', counts: ['', 'm', 't'], newPb: [] }), line);
+    assert.equal(reportLine({ ...F189, intended: 'm' }), line);
+  });
+
+  test('reportLine notes a run that missed its intent as speed only', () => {
+    assert.equal(reportLine({ ...F79, intended: 'm', counts: [''], newPb: ['strg04'] }),
+      'strg04m-00079.lmp  finished 6:30.60  (recorded as m, counts as speed only)  NEW PB: strg04');
+  });
+
+  test('reportLine lists what a missed-intent run counts as', () => {
+    assert.equal(reportLine({ ...F79, intended: 'p', counts: ['', 'm', 't'], newPb: [] }),
+      'strg04m-00079.lmp  finished 6:30.60  (recorded as p, counts as m, t)');
+    assert.equal(reportLine({ ...F79, intended: '', counts: ['o', 'os'] }),
+      'strg04m-00079.lmp  finished 6:30.60  (recorded as speed, counts as o, os)');
+    assert.equal(reportLine({ ...F79, intended: 'm', counts: [] }),
+      'strg04m-00079.lmp  finished 6:30.60  (recorded as m, counts as nothing)');
   });
 
   test("reportLine reports an attempt's end", () => {
@@ -928,15 +1330,6 @@ describe('reportLine (AC12)', () => {
     assert.equal(line, 'x-00003.lmp  replay failed: exit 3: boom at line 2 end');
   });
 
-  // Decision at approval: a finish in another category is noted on the finished line.
-  // outcome carries the replay's category and the category folder's categoryName.
-  test('reportLine notes a finish in another category', () => {
-    const o = {
-      file: 'strg04m-00079.lmp', status: 'finished', time: '6:30.60', newPb: false, category: 'UV Speed', categoryName: 'UV Max',
-    };
-    assert.equal(reportLine(o), 'strg04m-00079.lmp  finished 6:30.60  (UV Speed, not UV Max)');
-    assert.equal(reportLine({ ...o, category: 'UV Max' }), 'strg04m-00079.lmp  finished 6:30.60');
-  });
 
   // Decision at approval: unknown status -> '<file>  <status>'
   test('reportLine prints an unknown status as is', () => {
@@ -945,7 +1338,6 @@ describe('reportLine (AC12)', () => {
 });
 
 describe('satisfiedCategories / countsForSpeed (BL11 AC1-AC4)', () => {
-  const FLAGS_189 = parseAnalysis(readFileSync(new URL('../fixtures/analysis-189.txt', import.meta.url), 'latin1'));
   const F = (over = {}) => ({ ...FLAGS_189, ...over }); // 189 flags with overrides
   const T = (k, s) => ({ kills: `${k}/${k}`, secrets: `${s}/${s}` });
   // test-local, not CATEGORIES: the label dsda-doom prints -> lettered code

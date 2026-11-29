@@ -1,6 +1,7 @@
-// AC13-AC19: the core routine processDemos (scripts/lib/category-run.mjs), run in-process in a sandbox with the
-// fake dsda-doom (test/helpers/fake-dsda.mjs) as DRA_TRACE_EXE. DRA_DSDA_EXE stays at the sandbox's missing exe,
-// so a replay that does not use the trace exe fails. Nothing outside the sandbox and os.tmpdir() is touched.
+// BL11 AC13-AC15: the core routine processDemos (scripts/lib/category-run.mjs) at the map level, run in-process in a
+// sandbox with the fake dsda-doom (test/helpers/fake-dsda.mjs) as DRA_TRACE_EXE. DRA_DSDA_EXE stays at the sandbox's
+// missing exe, so a replay that does not use the trace exe fails. Nothing outside the sandbox and os.tmpdir() is
+// touched. Layout: data/<wad>/<mapFolder>/{index.csv, attempts.csv, runs/, <view>/{category.json, analysis/}}.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -12,10 +13,9 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 
 import {
-  defaultCategory, demoTarget, pickPb, runJson, reportLine, INDEX_COLUMNS, ATTEMPT_COLUMNS, RUN_KEYS,
-  CATEGORY_KEYS,
+  defaultCategory, runJson, reportLine, INDEX_COLUMNS, ATTEMPT_COLUMNS, RUN_KEYS, PROGRESS_COLUMNS,
 } from '../../scripts/lib/category.mjs';
-import { parseCsv, formatTics } from '../../scripts/lib/demo.mjs';
+import { parseAnalysis, parseCsv, formatTics } from '../../scripts/lib/demo.mjs';
 import { loadRegistry } from '../../scripts/lib/wads-registry.mjs';
 import { buildDemo, DEFAULT_PORT } from '../helpers/build-demo.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
@@ -31,25 +31,26 @@ const HOUR = 3600_000;
 const DAY = 86400_000;
 const CMD = '-iwad "DOOM2.WAD" -file "STRG.wad" ';
 const DIR = 'strg/strg04';
-const CAT = 'strg/strg04/strg04m';
-const CAT_OS = 'strg/strg04/strg04os';
+const MAP = 'strg/strg04';
+const REC = new Date(T0 - HOUR).toISOString();
 
 const F189 = 'strg04m-00189.lmp';
 const A100 = 'strg04m-00100.lmp';
 const S002 = 'strg04m-00002.lmp';
 const O007 = 'strg04os-00007.lmp';
 const F200 = 'strg04m-00200.lmp';
+const F201 = 'strg04m-00201.lmp';
 const R300 = 'strg04m-00300.lmp';
 const T301 = 'strg04m-00301.lmp';
 const V050 = 'strg04m-00050.lmp';
 const U060 = 'strg04m-00060.lmp';
 const X008 = 'strg04os-00008.lmp';
 
-// MAP04 of DOOM2 + STRG.wad, PORTNAME = DEFAULT_PORT
-const demoBuf = ({ tics = 400, marker = true, footer = true, cmdline = CMD } = {}) =>
-  buildDemo({ version: 109, skill: 3, episode: 1, map: 4, tics, marker, footer: footer ? { cmdline } : undefined });
+// MAP04 (or `map`) of DOOM2 + STRG.wad, PORTNAME = DEFAULT_PORT
+const demoBuf = ({ tics = 400, marker = true, footer = true, cmdline = CMD, map = 4 } = {}) =>
+  buildDemo({ version: 109, skill: 3, episode: 1, map, tics, marker, footer: footer ? { cmdline } : undefined });
 
-// index.csv / run.json source: path relative to the configured demo dir, '/' separators (approval decision 5)
+// index.csv / run.json source: path relative to the configured demo dir, '/' separators
 const src = (name, dir = DIR) => `${dir}/${name}`;
 
 const setMtime = (p, ms) => utimesSync(p, ms / 1000, ms / 1000);
@@ -67,10 +68,10 @@ function setup(t, demos = {}, { wads = {} } = {}) {
   for (const [name, spec] of Object.entries(demos)) put(name, spec);
   const tmp = join(sb.root, 'tmp');
   mkdirSync(tmp, { recursive: true });
-  const catDir = (name, wadMap = DIR) => join(sb.paths.data, ...wadMap.split('/'), name);
-  return { sb, tmp, demo, put, catDir };
+  return { sb, tmp, demo, put };
 }
 
+// Top level exits 98, so an unplanned replay fails loudly; every byDemo entry sets exitCode 0 (or its own code).
 function useFake(t, sb, byDemo = {}, top = { exitCode: 98, stderr: 'fake-dsda: no scenario for this demo\n' }) {
   const dir = join(sb.root, 'fake-dsda');
   const argsDir = join(dir, 'args');
@@ -104,11 +105,22 @@ const trace = (lines, eol = '\n') => [TRACE_HEADER, ...lines].join(eol) + eol;
 const START_LINES = [0, 1, 2].map(tic => traceLine({ tic }));
 const FINISH_TRACE = trace([...START_LINES, traceLine({ tic: 2, type: 'exit', detail: 'map=MAP04' })]);
 
-const FINISH = ({ time = '6:10.17', kills = '224/224', items = '43/114', secrets = '3/3', category = 'UV Max', delayMs } = {}) => ({
+const ANALYSIS_189 = readFileSync(new URL('../fixtures/analysis-189.txt', import.meta.url), 'latin1');
+// analysis.txt with some flags replaced: analysisText({ nomonsters: 1, category: 'NoMo 100S' })
+const analysisText = (over = {}) => ANALYSIS_189.split(/\r?\n/).filter(Boolean)
+  .map(l => { const k = l.split(' ')[0]; return Object.hasOwn(over, k) ? `${k} ${over[k]}` : l; }).join('\n') + '\n';
+const NOMO_100S = { nomonsters: 1, category: 'NoMo 100S' };                       // -> o;os
+const NOMO = { nomonsters: 1, '100s': 0, missed_secrets: 3, category: 'NoMo' };   // -> o
+const TYSON = { tyson_weapons: 1 };                                               // -> m;t (label UV Max)
+const SPEED_ONLY = { missed_monsters: 3, '100k': 0, category: 'UV Speed' };       // -> '' (speed only)
+const OTHER = { turbo: 1, category: 'Other' };                                    // -> counts for nothing
+
+const FINISH = ({ time = '6:10.17', kills = '224/224', items = '43/114', secrets = '3/3', analysis = {}, delayMs,
+  map = 'MAP04' } = {}) => ({
   exitCode: 0, // overrides useFake's top-level 'unplanned demo' exit 98
   files: {
-    'levelstat.txt': `MAP04 - ${time} (${time.slice(0, -3)})  K: ${kills}  I: ${items}  S: ${secrets} \n`,
-    'analysis.txt': `category ${category}\n`,
+    'levelstat.txt': `${map} - ${time} (${time.slice(0, -3)})  K: ${kills}  I: ${items}  S: ${secrets} \n`,
+    'analysis.txt': analysisText(analysis),
     'trace.csv': FINISH_TRACE,
   },
   ...(delayMs ? { delayMs } : {}),
@@ -117,17 +129,32 @@ const ATTEMPT = ({ health = 0, sector = 12, lastTic = 399 } = {}) => ({
   exitCode: 0,
   files: { 'trace.csv': trace([...START_LINES, traceLine({ tic: lastTic, sector, health, kills: 5, items: 2, secrets: 1 })]) },
 });
+const NO_TIC_ROWS = { exitCode: 0, files: { 'trace.csv': TRACE_HEADER + '\n' } };
 const FAIL = { exitCode: 3, stderr: 'boom: bad wad\n' };
 
 // ---- small helpers ----
 const run = async (ctx, paths, extra = {}) => (await loadRun()).processDemos(paths, {
   now: T0, jobs: 1, traceBuild: 'run-trace abc1234', registry: REG, timeZone: 'UTC', tmpDir: ctx.tmp, ...extra,
 });
-const readCsv = p => parseCsv(readFileSync(p, 'utf8'));
-const readJson = p => JSON.parse(readFileSync(p, 'utf8'));
+const shortPath = p => p.split(/[\\/]data[\\/]/).pop().split(/[\\/]/).join('/');
+// a missing file is an AssertionError naming it, not ENOENT
+const readCsv = p => { assert.ok(existsSync(p), `missing ${shortPath(p)}`); return parseCsv(readFileSync(p, 'utf8')); };
+const readJson = p => { assert.ok(existsSync(p), `missing ${shortPath(p)}`); return JSON.parse(readFileSync(p, 'utf8')); };
 const sha1hex = buf => createHash('sha1').update(buf).digest('hex');
-const firstLine = p => readFileSync(p, 'utf8').split(/\r?\n/)[0];
+const firstLine = p => { assert.ok(existsSync(p), `missing ${shortPath(p)}`); return readFileSync(p, 'utf8').split(/\r?\n/)[0]; };
 const numbers = p => readCsv(p).map(r => r.number);
+const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
+const lsSorted = p => { assert.ok(existsSync(p), `missing ${shortPath(p)}`); return readdirSync(p).sort(); };
+
+const mapDir = (sb, mapFolder = 'strg04') => join(sb.paths.data, 'strg', mapFolder);
+const viewDir = (sb, name, mapFolder = 'strg04') => join(mapDir(sb, mapFolder), name);
+const defaultText = (code, mapFolder = 'strg04') => JSON.stringify(defaultCategory({ wad: 'strg', mapFolder,
+  map: 'MAP' + mapFolder.slice(4), code }), null, 2) + '\n';
+const day = (attempts, finishes, finishRate, bestTime, pbSoFar) =>
+  ({ date: '2026-11-20', attempts, finishes, finishRate, bestTime, pbSoFar });
+const pbJson = (sb, view) => readJson(join(viewDir(sb, view), 'analysis', 'pb.json'));
+const progress = (sb, view) => readCsv(join(viewDir(sb, view), 'analysis', 'progress.csv'));
+const idxRow = over => ({ ...Object.fromEntries(INDEX_COLUMNS.map(c => [c, ''])), ...over });
 
 function walk(dir, base = dir, out = []) {
   if (!existsSync(dir)) return out;
@@ -154,6 +181,7 @@ function sameFiles(before, after, label = 'files') {
     .filter(k => JSON.stringify(before.get(k)) !== JSON.stringify(after.get(k)));
   assert.deepEqual(after, before, `${label} changed: ${diff.join(', ')}`);
 }
+const only = (snap, keep) => new Map([...snap].filter(([k]) => keep(k)));
 
 function ageAll(dir, ms) {
   for (const rel of walk(dir)) setMtime(join(dir, ...rel.split('/')), ms);
@@ -168,85 +196,231 @@ const valueAfter = (args, flag) => {
   return i === -1 ? undefined : args[i + 1];
 };
 
-// ---- AC13 ----
-describe('processDemos: one finished demo (AC13)', () => {
-  const given = (t) => {
-    const buf = demoBuf();
-    const ctx = setup(t, { [F189]: { buf } });
-    const fake = useFake(t, ctx.sb, { [F189]: FINISH() });
-    return { ...ctx, fake, buf };
+// ---- the AC13 sandbox: one map, demos of two categories, a finish, an attempt and a short demo each ----
+function givenMap(t) {
+  const bufs = {
+    [F189]: demoBuf({ tics: 400 }), [A100]: demoBuf({ tics: 401 }), [O007]: demoBuf({ tics: 402 }),
+    [S002]: demoBuf({ tics: 100 }),
   };
+  const ctx = setup(t, Object.fromEntries(Object.entries(bufs).map(([k, buf]) => [k, { buf }])));
+  const fake = useFake(t, ctx.sb, {
+    [F189]: FINISH({ delayMs: 300 }),
+    [A100]: ATTEMPT(),
+    [O007]: FINISH({ time: '7:00.00', kills: '0/0', analysis: NOMO_100S }),
+    [S002]: ATTEMPT({ health: 50, lastTic: 99 }),
+  });
+  const paths = [ctx.demo(F189), ctx.demo(A100), ctx.demo(O007), ctx.demo(S002)];
+  const PB189 = { pb: 'runs/0610.17_strg04m-00189', file: F189, number: 189, sha1: sha1hex(bufs[F189]), time: '6:10.17',
+    timeTics: 12956 };
+  const PB007 = { pb: 'runs/0700.00_strg04os-00007', file: O007, number: 7, sha1: sha1hex(bufs[O007]), time: '7:00.00',
+    timeTics: 14700 };
+  return { ...ctx, fake, bufs, paths, PB189, PB007 };
+}
 
-  test('processDemos writes category.json and one index row for a finished demo', async (t) => {
-    const { demo, catDir, buf, ...ctx } = given(t);
-    assert.equal(existsSync(join(ctx.sb.paths.data, 'strg')), false);
-    await run(ctx, [demo(F189)]);
-    const dir = catDir('strg04m');
-    const cat = readJson(join(dir, 'category.json'));
-    assert.deepEqual(cat, defaultCategory(demoTarget(F189, buf, REG)));
-    assert.deepEqual(Object.keys(cat), CATEGORY_KEYS);
-    const idx = join(dir, 'index.csv');
-    assert.deepEqual(readCsv(idx), [{
-      number: '189', source: src(F189), sha1: sha1hex(buf), recorded: new Date(T0 - HOUR).toISOString(),
-      tics: '400', finished: 'true', time: '6:10.17', timeTics: '12956', kills: '224/224', items: '43/114',
-      secrets: '3/3', category: 'UV Max', error: '',
-    }]);
+async function afterFirst(t) {
+  const g = givenMap(t);
+  const res1 = await run(g, g.paths, { jobs: 2 });
+  g.fake.clear();
+  ageAll(g.sb.paths.data, T0 - DAY);
+  return { ...g, res1 };
+}
+
+const VIEWS4 = ['strg04', 'strg04m', 'strg04o', 'strg04os'];
+const MAP_LIST4 = ['attempts.csv', 'index.csv', 'runs', ...VIEWS4];
+
+// ---- AC13 ----
+describe('processDemos: map level (BL11 AC13)', () => {
+  test('processDemos writes one map-level index.csv for demos of every category', async (t) => {
+    const g = givenMap(t);
+    await run(g, g.paths, { jobs: 2 });
+    const viewFiles = VIEWS4.flatMap(v => [`${v}/category.json`, `${v}/analysis/pb.json`, `${v}/analysis/progress.csv`]);
+    const runFiles = ['0610.17_strg04m-00189', '0700.00_strg04os-00007']
+      .flatMap(r => ['demo.lmp', 'run.json', 'trace.csv'].map(f => `runs/${r}/${f}`));
+    const expected = ['index.csv', 'attempts.csv', ...runFiles, ...viewFiles].map(f => `${MAP}/${f}`).sort();
+    assert.equal(expected.length, 20);
+    assert.deepEqual(walk(g.sb.paths.data).sort(), expected);
+    const idx = join(mapDir(g.sb), 'index.csv');
     assert.equal(firstLine(idx), INDEX_COLUMNS.join(','));
-    // approval: a written category always has attempts/attempts.csv (header only when there are no attempts)
-    const att = join(dir, 'attempts', 'attempts.csv');
-    assert.ok(existsSync(att), 'attempts/attempts.csv is written');
-    assert.equal(firstLine(att), ATTEMPT_COLUMNS.join(','));
-    assert.deepEqual(readCsv(att), []);
+    const sha = f => sha1hex(g.bufs[f]);
+    assert.deepEqual(readCsv(idx), [
+      idxRow({ number: '2', file: S002, intended: 'm', source: src(S002), sha1: sha(S002), recorded: REC, tics: '100',
+        finished: 'false' }),
+      idxRow({ number: '100', file: A100, intended: 'm', source: src(A100), sha1: sha(A100), recorded: REC, tics: '401',
+        finished: 'false' }),
+      { number: '189', file: F189, intended: 'm', source: 'strg/strg04/strg04m-00189.lmp', sha1: sha(F189),
+        recorded: '2026-11-20T11:00:00.000Z', tics: '400', finished: 'true', time: '6:10.17', timeTics: '12956',
+        kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max', satisfied: 'm', error: '' },
+      { number: '7', file: O007, intended: 'os', source: src(O007), sha1: sha(O007), recorded: REC, tics: '402',
+        finished: 'true', time: '7:00.00', timeTics: '14700', kills: '0/0', items: '43/114', secrets: '3/3',
+        category: 'NoMo 100S', satisfied: 'o;os', error: '' },
+    ]);
   });
 
-  test('processDemos builds the run folder of a finished demo', async (t) => {
-    const { demo, catDir, buf, ...ctx } = given(t);
-    await run(ctx, [demo(F189)]);
-    const runs = join(catDir('strg04m'), 'runs');
-    assert.deepEqual(readdirSync(runs), ['0610.17_00189']);
-    const folder = join(runs, '0610.17_00189');
-    assert.ok(readFileSync(join(folder, 'demo.lmp')).equals(buf), 'demo.lmp is a byte copy of the source');
-    const rj = readJson(join(folder, 'run.json'));
+  test('processDemos builds run folders at the map level named by time and file stem', async (t) => {
+    const g = givenMap(t);
+    await run(g, g.paths, { jobs: 2 });
+    const runs = join(mapDir(g.sb), 'runs');
+    assert.deepEqual(lsSorted(runs), ['0610.17_strg04m-00189', '0700.00_strg04os-00007']);
+    const f189 = join(runs, '0610.17_strg04m-00189'), f007 = join(runs, '0700.00_strg04os-00007');
+    assert.ok(readFileSync(join(f189, 'demo.lmp')).equals(g.bufs[F189]), 'demo.lmp is a byte copy of the source');
+    assert.ok(readFileSync(join(f007, 'demo.lmp')).equals(g.bufs[O007]), 'demo.lmp is a byte copy of the source');
+    const rj = readJson(join(f189, 'run.json'));
     assert.deepEqual(rj, {
-      source: src(F189), number: 189, sha1: sha1hex(buf), recorded: new Date(T0 - HOUR).toISOString(),
-      time: '6:10.17', timeTics: 12956, kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max',
-      port: DEFAULT_PORT, traceBuild: 'run-trace abc1234', tags: [],
+      source: 'strg/strg04/strg04m-00189.lmp', file: F189, intended: 'm', number: 189, sha1: sha1hex(g.bufs[F189]),
+      recorded: REC, time: '6:10.17', timeTics: 12956, kills: '224/224', items: '43/114', secrets: '3/3',
+      category: 'UV Max', satisfied: ['m'], analysis: parseAnalysis(ANALYSIS_189), port: DEFAULT_PORT,
+      traceBuild: 'run-trace abc1234', tags: [],
     });
     assert.deepEqual(Object.keys(rj), RUN_KEYS);
-    assert.equal(readFileSync(join(folder, 'trace.csv'), 'utf8'), FINISH_TRACE);
+    const os = readJson(join(f007, 'run.json'));
+    assert.equal(os.intended, 'os');
+    assert.deepEqual(os.satisfied, ['o', 'os']);
+    assert.equal(os.analysis.nomonsters, 1);
+    assert.equal(readFileSync(join(f189, 'trace.csv'), 'utf8'), FINISH_TRACE);
+    assert.equal(readFileSync(join(f007, 'trace.csv'), 'utf8'), FINISH_TRACE);
   });
 
-  test('processDemos sets the first finish as the PB and reports NEW PB', async (t) => {
-    const { demo, catDir, buf, ...ctx } = given(t);
-    const res = await run(ctx, [demo(F189)]);
-    const dir = catDir('strg04m');
-    assert.deepEqual(readJson(join(dir, 'analysis', 'pb.json')),
-      { pb: 'runs/0610.17_00189', number: 189, sha1: sha1hex(buf), time: '6:10.17', timeTics: 12956 });
-    assert.deepEqual(readCsv(join(dir, 'analysis', 'progress.csv')), [
-      { date: '2026-11-20', attempts: '1', finishes: '1', finishRate: '1.000', bestTime: '6:10.17', pbSoFar: '6:10.17' },
+  test('processDemos traces every unfinished demo into the flat attempts.csv', async (t) => {
+    const g = givenMap(t);
+    await run(g, g.paths, { jobs: 2 });
+    const att = join(mapDir(g.sb), 'attempts.csv');
+    assert.equal(firstLine(att), ATTEMPT_COLUMNS.join(','));
+    assert.deepEqual(readCsv(att), [
+      { number: '2', file: S002, intended: 'm', sha1: sha1hex(g.bufs[S002]), endTic: '99', endTime: '0:02.86',
+        endSector: '12', health: '50', cause: 'reset', kills: '5', items: '2', secrets: '1' },
+      { number: '100', file: A100, intended: 'm', sha1: sha1hex(g.bufs[A100]), endTic: '399', endTime: '0:11.43',
+        endSector: '12', health: '0', cause: 'death', kills: '5', items: '2', secrets: '1' },
     ]);
-    assert.equal(res.outcomes.length, 1);
-    assert.deepEqual(res.categories, [CAT]);
+    const traces = walk(g.sb.paths.data).filter(p => basename(p) === 'trace.csv' && !p.includes('/runs/'));
+    assert.deepEqual(traces, []);
+    assert.deepEqual(readdirSync(g.tmp), []);
+  });
+
+  test("processDemos writes every view's category.json, pb.json and progress.csv", async (t) => {
+    const g = givenMap(t);
+    await run(g, g.paths, { jobs: 2 });
+    for (const [view, code] of [['strg04', ''], ['strg04m', 'm'], ['strg04o', 'o'], ['strg04os', 'os']]) {
+      const p = join(viewDir(g.sb, view), 'category.json');
+      assert.ok(existsSync(p), `missing ${shortPath(p)}`);
+      assert.equal(readFileSync(p, 'utf8'), defaultText(code), `${view}/category.json`);
+    }
+    assert.deepEqual(pbJson(g.sb, 'strg04'), g.PB189);
+    assert.deepEqual(pbJson(g.sb, 'strg04m'), g.PB189);
+    assert.deepEqual(pbJson(g.sb, 'strg04o'), g.PB007);
+    assert.deepEqual(pbJson(g.sb, 'strg04os'), g.PB007);
+    for (const v of VIEWS4) {
+      assert.equal(firstLine(join(viewDir(g.sb, v), 'analysis', 'progress.csv')), PROGRESS_COLUMNS.join(','));
+    }
+    assert.deepEqual(progress(g.sb, 'strg04'), [day('1', '1', '1.000', '6:10.17', '6:10.17')]);
+    // 100 is counted, 2 is under the 350-tic cutoff
+    assert.deepEqual(progress(g.sb, 'strg04m'), [day('2', '1', '0.500', '6:10.17', '6:10.17')]);
+    assert.deepEqual(progress(g.sb, 'strg04o'), [day('1', '1', '1.000', '7:00.00', '7:00.00')]);
+    assert.deepEqual(progress(g.sb, 'strg04os'), [day('1', '1', '1.000', '7:00.00', '7:00.00')]);
+  });
+
+  test('processDemos reports what each finish counts for and the views where it set a PB', async (t) => {
+    const g = givenMap(t);
+    const res = await run(g, g.paths, { jobs: 2 });
+    assert.deepEqual(res.maps, [MAP]);
     assert.equal(res.failed, false);
-    const o = res.outcomes[0];
-    assert.equal(o.status, 'finished');
-    assert.equal(o.file, F189);
-    assert.equal(o.dir, CAT);
-    assert.equal(o.newPb, true);
-    assert.equal(o.run, 'runs/0610.17_00189');
-    assert.equal(o.failed, false);
-    assert.equal(reportLine(o), 'strg04m-00189.lmp  finished 6:10.17  NEW PB');
-    assert.deepEqual(await run(ctx, []), { outcomes: [], categories: [], failed: false });
+    assert.equal(res.outcomes.length, 4);
+    const [o189, o100, o007, o002] = res.outcomes;
+    const KEYS = ['file', 'path', 'dir', 'status', 'failed', 'time', 'timeTics', 'category', 'intended', 'counts',
+      'newPb', 'run', 'sha1'];
+    assert.deepEqual(pick(o189, KEYS), {
+      file: F189, path: g.demo(F189), dir: MAP, status: 'finished', failed: false, time: '6:10.17', timeTics: 12956,
+      category: 'UV Max', intended: 'm', counts: ['', 'm'], newPb: ['strg04m', 'strg04'],
+      run: 'runs/0610.17_strg04m-00189', sha1: sha1hex(g.bufs[F189]),
+    });
+    assert.equal(o007.status, 'finished');
+    assert.equal(o007.intended, 'os');
+    assert.deepEqual(o007.counts, ['o', 'os']);
+    assert.deepEqual(o007.newPb, ['strg04os', 'strg04o']);
+    assert.equal(o100.status, 'attempt');
+    assert.equal(o100.endTime, '0:11.43');
+    assert.equal(o100.endSector, 12);
+    assert.equal(o100.health, 0);
+    assert.equal(o100.cause, 'death');
+    assert.equal(o002.status, 'short');
+    assert.equal(o002.time, formatTics(100));
+    assert.deepEqual(res.outcomes.map(reportLine), [
+      'strg04m-00189.lmp  finished 6:10.17  NEW PB: strg04m, strg04',
+      'strg04m-00100.lmp  attempt  ended 0:11.43  sector 12  hp 0  death',
+      'strg04os-00007.lmp  finished 7:00.00  NEW PB: strg04os, strg04o',
+      'strg04m-00002.lmp  short 0:02.86',
+    ]);
+  });
+
+  test('processDemos names the run of a demo without a number <name>-00000', async (t) => {
+    const name = 'strg04m.lmp';
+    const buf = demoBuf({ tics: 400 });
+    const ctx = setup(t, { [name]: { buf } });
+    useFake(t, ctx.sb, { [name]: FINISH() });
+    const res = await run(ctx, [ctx.demo(name)]);
+    assert.deepEqual(lsSorted(join(mapDir(ctx.sb), 'runs')), ['0610.17_strg04m-00000']);
+    const rows = readCsv(join(mapDir(ctx.sb), 'index.csv'));
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].number, '0');
+    assert.equal(rows[0].file, 'strg04m.lmp');
+    const pb = pbJson(ctx.sb, 'strg04m');
+    assert.equal(pb.pb, 'runs/0610.17_strg04m-00000');
+    assert.equal(pb.file, 'strg04m.lmp');
+    assert.equal(pb.number, 0);
+    assert.equal(res.outcomes[0].run, 'runs/0610.17_strg04m-00000');
+  });
+
+  test('processDemos lower-cases folder names of an upper-case demo file', async (t) => {
+    const name = 'STRG04M-00189.LMP';
+    const ctx = setup(t, { [name]: { buf: demoBuf({ tics: 400 }) } });
+    useFake(t, ctx.sb, { [name]: FINISH() });
+    const res = await run(ctx, [ctx.demo(name)]);
+    // readdirSync, not existsSync: the file system may not care about case (Windows)
+    assert.deepEqual(readdirSync(ctx.sb.paths.data), ['strg']);
+    assert.deepEqual(readdirSync(join(ctx.sb.paths.data, 'strg')), ['strg04']);
+    assert.deepEqual(lsSorted(join(mapDir(ctx.sb), 'runs')), ['0610.17_strg04m-00189']);
+    const rows = readCsv(join(mapDir(ctx.sb), 'index.csv'));
+    assert.equal(rows[0].file, 'STRG04M-00189.LMP');
+    assert.equal(rows[0].intended, 'm');
+    assert.equal(res.outcomes[0].dir, MAP);
+  });
+
+  test('processDemos writes each touched map and lists them in first-seen order', async (t) => {
+    const N5 = 'strg05-00001.lmp';
+    const ctx = setup(t, { [F189]: { buf: demoBuf({ tics: 400 }) } });
+    const p5 = ctx.put(N5, { buf: demoBuf({ tics: 400, map: 5 }), dir: 'strg/strg05' });
+    useFake(t, ctx.sb, { [N5]: FINISH({ time: '5:00.00', map: 'MAP05' }), [F189]: FINISH() });
+    const m3 = mapDir(ctx.sb, 'strg03');
+    mkdirSync(join(m3, 'strg03m'), { recursive: true });
+    writeFileSync(join(m3, 'index.csv'), INDEX_COLUMNS.join(',') + '\n');
+    writeFileSync(join(m3, 'strg03m', 'category.json'), defaultText('m', 'strg03'));
+    ageAll(m3, T0 - 2 * DAY);
+    const before3 = snapshot(m3);
+    const res = await run(ctx, [p5, ctx.demo(F189)]);
+    assert.deepEqual(res.maps, ['strg/strg05', 'strg/strg04']);
+    sameFiles(before3, snapshot(m3), 'strg03/');
+    const m5 = mapDir(ctx.sb, 'strg05');
+    const rows = readCsv(join(m5, 'index.csv'));
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].intended, '');
+    assert.equal(rows[0].satisfied, 'm');
+    assert.equal(firstLine(join(m5, 'attempts.csv')), ATTEMPT_COLUMNS.join(','));
+    assert.deepEqual(readCsv(join(m5, 'attempts.csv')), []);
+    assert.deepEqual(lsSorted(m5), ['attempts.csv', 'index.csv', 'runs', 'strg05', 'strg05m']);
+    assert.equal(readFileSync(join(m5, 'strg05', 'category.json'), 'utf8'), defaultText('', 'strg05'));
+    assert.equal(readFileSync(join(m5, 'strg05m', 'category.json'), 'utf8'), defaultText('m', 'strg05'));
+    assert.deepEqual(lsSorted(join(m5, 'runs')), ['0500.00_strg05-00001']);
+    assert.deepEqual(res.outcomes[0].newPb, ['strg05', 'strg05m']);
   });
 
   test('processDemos replays with the trace build in its own work folder', async (t) => {
-    const { demo, fake, ...ctx } = given(t);
-    const res = await run(ctx, [demo(F189)]);
+    const ctx = setup(t, { [F189]: { buf: demoBuf() } });
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH() });
+    const res = await run(ctx, [ctx.demo(F189)]);
     const l = fake.launches();
     assert.equal(l.length, 1);
     assert.equal(l[0].demo, F189);
     assert.ok(l[0].args.includes('-trace'), '-trace is passed');
-    assert.equal(valueAfter(l[0].args, '-fastdemo'), demo(F189));
+    assert.equal(valueAfter(l[0].args, '-fastdemo'), ctx.demo(F189));
     for (const flag of ['-config', '-data', '-save']) {
       assert.ok(inside(l[0].cwd, valueAfter(l[0].args, flag)), `${flag} inside the work folder`);
     }
@@ -255,390 +429,396 @@ describe('processDemos: one finished demo (AC13)', () => {
     assert.equal(res.outcomes[0].status, 'finished', 'only the trace exe can finish');
     assert.deepEqual(readdirSync(ctx.tmp), []);
   });
+
+  test('processDemos of an empty list returns no outcomes and no maps', async (t) => {
+    const ctx = setup(t);
+    useFake(t, ctx.sb, {});
+    assert.deepEqual(await run(ctx, []), { outcomes: [], maps: [], failed: false });
+    assert.deepEqual(readdirSync(ctx.sb.paths.data), []);
+  });
 });
 
 // ---- AC14 ----
-describe('processDemos: unfinished attempts (AC14)', () => {
-  const given = (t) => {
-    const bufA = demoBuf({ tics: 400 }), bufS = demoBuf({ tics: 100 });
-    const ctx = setup(t, { [A100]: { buf: bufA }, [S002]: { buf: bufS } });
-    const fake = useFake(t, ctx.sb, { [A100]: ATTEMPT(), [S002]: ATTEMPT({ health: 50, lastTic: 99 }) });
-    return { ...ctx, fake, bufA, bufS };
-  };
+const NEW_MTIME = T0 - 30 * 60_000; // same UTC day as the first run's demos
 
-  test('processDemos records an unfinished demo of 10 s or more in attempts.csv', async (t) => {
-    const { demo, catDir, bufA, ...ctx } = given(t);
-    const res = await run(ctx, [demo(A100), demo(S002)]);
-    const att = join(catDir('strg04m'), 'attempts', 'attempts.csv');
-    assert.deepEqual(readCsv(att), [{
-      number: '100', sha1: sha1hex(bufA), endTic: '399', endTime: '0:11.43', endSector: '12', health: '0',
-      cause: 'death', kills: '5', items: '2', secrets: '1',
-    }]);
-    assert.equal(firstLine(att), ATTEMPT_COLUMNS.join(','));
-    const o = res.outcomes[0];
-    assert.equal(o.status, 'attempt');
-    assert.equal(o.endTime, '0:11.43');
-    assert.equal(o.endSector, 12);
-    assert.equal(o.health, 0);
-    assert.equal(o.cause, 'death');
-    assert.equal(reportLine(o), 'strg04m-00100.lmp  attempt  ended 0:11.43  sector 12  hp 0  death');
+describe('processDemos: views of a touched map (BL11 AC14)', () => {
+  test('a faster run satisfying m and t becomes the PB of m, speed and the new t view', async (t) => {
+    const g = await afterFirst(t);
+    const md = mapDir(g.sb);
+    const oldRows = readCsv(join(md, 'index.csv'));
+    const before = snapshot(g.sb.paths.data);
+    const buf = demoBuf({ tics: 403 });
+    const p200 = g.put(F200, { buf, mtimeMs: NEW_MTIME });
+    g.fake.set({ [F200]: FINISH({ time: '6:05.00', analysis: TYSON }) });
+    const res = await run(g, [...g.paths, p200], { jobs: 2 });
+    assert.deepEqual(g.fake.launches().map(l => l.demo), [F200]);
+    assert.deepEqual(res.outcomes.slice(0, 4).map(o => o.status), ['indexed', 'indexed', 'indexed', 'indexed']);
+    const o = res.outcomes[4];
+    assert.equal(o.status, 'finished');
+    assert.deepEqual(o.counts, ['', 'm', 't']);
+    assert.deepEqual(o.newPb, ['strg04m', 'strg04', 'strg04t']);
+    assert.equal(reportLine(o), 'strg04m-00200.lmp  finished 6:05.00  NEW PB: strg04m, strg04, strg04t');
+    assert.deepEqual(lsSorted(md), [...MAP_LIST4, 'strg04t']);
+    assert.equal(readFileSync(join(viewDir(g.sb, 'strg04t'), 'category.json'), 'utf8'), defaultText('t'));
+    const PB200 = { pb: 'runs/0605.00_strg04m-00200', file: F200, number: 200, sha1: sha1hex(buf), time: '6:05.00',
+      timeTics: 12775 };
+    for (const v of ['strg04', 'strg04m', 'strg04t']) assert.deepEqual(pbJson(g.sb, v), PB200, `${v} pb.json`);
+    assert.deepEqual(pbJson(g.sb, 'strg04o'), g.PB007);
+    assert.deepEqual(pbJson(g.sb, 'strg04os'), g.PB007);
+    const rows = readCsv(join(md, 'index.csv'));
+    assert.deepEqual(rows.map(r => r.intended + r.number), ['m2', 'm100', 'm189', 'm200', 'os7']);
+    assert.deepEqual(rows.filter(r => r.number !== '200'), oldRows);
+    assert.deepEqual(progress(g.sb, 'strg04m'), [day('3', '2', '0.667', '6:05.00', '6:05.00')]);
+    assert.deepEqual(progress(g.sb, 'strg04'), [day('2', '2', '1.000', '6:05.00', '6:05.00')]);
+    assert.deepEqual(progress(g.sb, 'strg04t'), [day('1', '1', '1.000', '6:05.00', '6:05.00')]);
+    const keep = k => k.startsWith(`${MAP}/runs/0610.17_strg04m-00189/`) || k.startsWith(`${MAP}/runs/0700.00_strg04os-00007/`)
+      || k === `${MAP}/attempts.csv` || VIEWS4.some(v => k === `${MAP}/${v}/category.json`);
+    assert.equal(only(before, keep).size, 11, 'snapshot covers both old runs, attempts.csv and four category.json');
+    sameFiles(only(before, keep), only(snapshot(g.sb.paths.data), keep), 'unchanged files');
+    assert.deepEqual(res.maps, [MAP]);
   });
 
-  test('processDemos keeps a short unfinished demo in index.csv only', async (t) => {
-    const { demo, catDir, fake, sb, ...ctx } = given(t);
-    const res = await run({ ...ctx }, [demo(A100), demo(S002)]);
-    const rows = readCsv(join(catDir('strg04m'), 'index.csv'));
-    assert.deepEqual(rows.map(r => r.number), ['2', '100']);
-    for (const r of rows) {
-      assert.equal(r.finished, 'false');
-      assert.equal(r.error, '');
+  test('a run that missed its intended category counts as speed only', async (t) => {
+    const g = await afterFirst(t);
+    const name = 'strg04m-00079.lmp';
+    const p = g.put(name, { buf: demoBuf({ tics: 404 }), mtimeMs: NEW_MTIME });
+    g.fake.set({ [name]: FINISH({ time: '6:00.00', kills: '221/224', analysis: SPEED_ONLY }) });
+    const res = await run(g, [...g.paths, p], { jobs: 2 });
+    const o = res.outcomes[4];
+    assert.deepEqual(o.counts, ['']);
+    assert.deepEqual(o.newPb, ['strg04']);
+    assert.equal(reportLine(o), 'strg04m-00079.lmp  finished 6:00.00  (recorded as m, counts as speed only)  NEW PB: strg04');
+    const row = readCsv(join(mapDir(g.sb), 'index.csv')).find(r => r.number === '79');
+    assert.ok(row, 'row 79 indexed');
+    assert.equal(row.category, 'UV Speed');
+    assert.equal(row.satisfied, '');
+    assert.ok(lsSorted(join(mapDir(g.sb), 'runs')).includes('0600.00_strg04m-00079'), 'run folder for 79');
+    assert.equal(pbJson(g.sb, 'strg04').pb, 'runs/0600.00_strg04m-00079');
+    assert.deepEqual(pbJson(g.sb, 'strg04m'), g.PB189);
+    // a finished m-intended demo is an m attempt
+    assert.deepEqual(progress(g.sb, 'strg04m'), [day('3', '1', '0.333', '6:10.17', '6:10.17')]);
+    assert.deepEqual(progress(g.sb, 'strg04'), [day('2', '2', '1.000', '6:00.00', '6:00.00')]);
+    assert.deepEqual(lsSorted(mapDir(g.sb)), MAP_LIST4);
+  });
+
+  test('a finished run that counts for nothing gets its run folder and sets no PB', async (t) => {
+    const g = await afterFirst(t);
+    const name = 'strg04m-00090.lmp';
+    const p = g.put(name, { buf: demoBuf({ tics: 405 }), mtimeMs: NEW_MTIME });
+    g.fake.set({ [name]: FINISH({ time: '5:00.00', analysis: OTHER }) });
+    const res = await run(g, [...g.paths, p], { jobs: 2 });
+    const o = res.outcomes[4];
+    assert.deepEqual(o.counts, []);
+    assert.deepEqual(o.newPb, []);
+    assert.equal(reportLine(o), 'strg04m-00090.lmp  finished 5:00.00  (recorded as m, counts as nothing)');
+    assert.ok(lsSorted(join(mapDir(g.sb), 'runs')).includes('0500.00_strg04m-00090'), 'run folder for 90');
+    const row = readCsv(join(mapDir(g.sb), 'index.csv')).find(r => r.number === '90');
+    assert.ok(row, 'row 90 indexed');
+    assert.equal(row.category, 'Other');
+    assert.equal(row.satisfied, '');
+    assert.deepEqual(pbJson(g.sb, 'strg04'), g.PB189);
+    assert.deepEqual(pbJson(g.sb, 'strg04m'), g.PB189);
+    assert.deepEqual(pbJson(g.sb, 'strg04o'), g.PB007);
+    assert.deepEqual(pbJson(g.sb, 'strg04os'), g.PB007);
+    assert.deepEqual(lsSorted(mapDir(g.sb)), MAP_LIST4);
+    assert.deepEqual(progress(g.sb, 'strg04m'), [day('3', '1', '0.333', '6:10.17', '6:10.17')]);
+  });
+
+  test('processDemos recomputes every view of the touched map from the whole index', async (t) => {
+    const g = await afterFirst(t);
+    const md = mapDir(g.sb);
+    const oldAttempts = readCsv(join(md, 'attempts.csv'));
+    writeFileSync(join(viewDir(g.sb, 'strg04o'), 'analysis', 'pb.json'), '{"pb":null}\n');
+    writeFileSync(join(viewDir(g.sb, 'strg04o'), 'analysis', 'progress.csv'), PROGRESS_COLUMNS.join(',') + '\n');
+    writeFileSync(join(viewDir(g.sb, 'strg04m'), 'analysis', 'pb.json'), '{}');
+    const name = 'strg04o-00100.lmp';
+    const p = g.put(name, { buf: demoBuf({ tics: 406 }), mtimeMs: NEW_MTIME });
+    g.fake.set({ [name]: ATTEMPT() });
+    const res = await run(g, [...g.paths, p], { jobs: 2 });
+    assert.equal(res.outcomes[4].status, 'attempt');
+    assert.deepEqual(pbJson(g.sb, 'strg04o'), g.PB007);
+    assert.deepEqual(progress(g.sb, 'strg04o'), [day('2', '1', '0.500', '7:00.00', '7:00.00')]);
+    assert.deepEqual(pbJson(g.sb, 'strg04m'), g.PB189);
+    assert.deepEqual(progress(g.sb, 'strg04os'), [day('1', '1', '1.000', '7:00.00', '7:00.00')]);
+    const att = readCsv(join(md, 'attempts.csv'));
+    assert.deepEqual(att.map(r => [r.intended, r.number, r.file]),
+      [['m', '2', S002], ['m', '100', A100], ['o', '100', 'strg04o-00100.lmp']]);
+    assert.deepEqual(att.slice(0, 2), oldAttempts);
+    assert.deepEqual(lsSorted(md), MAP_LIST4);
+  });
+
+  test('an existing category.json is used as written and a missing one is written once', async (t) => {
+    const g = givenMap(t);
+    const own = JSON.stringify({ ...defaultCategory({ wad: 'strg', mapFolder: 'strg04', map: 'MAP04', code: 'm' }),
+      attemptMinTics: 1000, note: 'hand-edited' }, null, 4) + '\n';
+    const mCat = join(viewDir(g.sb, 'strg04m'), 'category.json');
+    const pCat = join(viewDir(g.sb, 'strg04p'), 'category.json');
+    mkdirSync(dirname(mCat), { recursive: true });
+    mkdirSync(dirname(pCat), { recursive: true });
+    writeFileSync(mCat, own);
+    writeFileSync(pCat, defaultText('p'));
+    ageAll(g.sb.paths.data, T0 - 2 * DAY);
+    const beforeP = snapshot(viewDir(g.sb, 'strg04p'));
+    const mMtime = statSync(mCat).mtimeMs;
+
+    const res1 = await run(g, g.paths, { jobs: 2 });
+    assert.equal(readFileSync(mCat, 'utf8'), own);
+    assert.equal(statSync(mCat).mtimeMs, mMtime);
+    assert.equal(res1.outcomes[1].status, 'short');
+    assert.equal(res1.outcomes[1].time, formatTics(401));
+    assert.deepEqual(numbers(join(mapDir(g.sb), 'attempts.csv')), ['2', '100']);
+    assert.deepEqual(progress(g.sb, 'strg04m'), [day('1', '1', '1.000', '6:10.17', '6:10.17')]);
+    assert.deepEqual(walk(viewDir(g.sb, 'strg04p')), ['category.json']);
+    sameFiles(beforeP, snapshot(viewDir(g.sb, 'strg04p')), 'strg04p/');
+    for (const [v, code] of [['strg04', ''], ['strg04o', 'o'], ['strg04os', 'os']]) {
+      assert.equal(readFileSync(join(viewDir(g.sb, v), 'category.json'), 'utf8'), defaultText(code), `${v}/category.json`);
     }
-    const runs = join(catDir('strg04m'), 'runs');
-    assert.ok(!existsSync(runs) || readdirSync(runs).length === 0, 'no run folder');
-    assert.deepEqual(fake.launches().map(l => l.demo).sort(), [S002, A100].sort());
-    assert.equal(res.outcomes[1].status, 'short');
-    assert.equal(res.outcomes[1].time, formatTics(100));
-    assert.equal(formatTics(100), '0:02.86');
-    const traces = walk(sb.root).filter(p => basename(p) === 'trace.csv' && !p.startsWith('fake-dsda/'));
-    assert.deepEqual(traces, []);
-    assert.deepEqual(readdirSync(ctx.tmp), []);
+
+    ageAll(g.sb.paths.data, T0 - DAY);
+    const isCat = k => k.endsWith('/category.json');
+    const before2 = only(snapshot(mapDir(g.sb)), isCat);
+    assert.equal(before2.size, 5, 'five category.json files');
+    const name = 'strg04m-00101.lmp';
+    const p = g.put(name, { buf: demoBuf({ tics: 407 }), mtimeMs: NEW_MTIME });
+    g.fake.set({ [name]: ATTEMPT() });
+    g.fake.clear();
+    const res2 = await run(g, [...g.paths, p], { jobs: 2 });
+    assert.equal(res2.outcomes[4].status, 'short');
+    sameFiles(before2, only(snapshot(mapDir(g.sb)), isCat), 'category.json files');
   });
 
-  test('processDemos counts only attempts of 10 s or more in progress.csv', async (t) => {
-    const { demo, catDir, ...ctx } = given(t);
-    const res = await run(ctx, [demo(A100), demo(S002)]);
-    const dir = catDir('strg04m');
-    assert.deepEqual(readCsv(join(dir, 'analysis', 'progress.csv')), [
-      { date: '2026-11-20', attempts: '1', finishes: '0', finishRate: '0.000', bestTime: '', pbSoFar: '' },
-    ]);
-    assert.deepEqual(readJson(join(dir, 'analysis', 'pb.json')), { pb: null });
-    assert.equal(res.failed, false);
-  });
-
-  test('processDemos uses an existing category.json as written', async (t) => {
-    const bufA = demoBuf({ tics: 400 });
-    const { demo, catDir, sb, ...ctx } = setup(t, { [A100]: { buf: bufA } });
-    useFake(t, sb, { [A100]: ATTEMPT() });
-    const dir = catDir('strg04m');
-    const own = JSON.stringify({ ...defaultCategory(demoTarget(A100, bufA, REG)), attemptMinTics: 1000 });
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'category.json'), own);
-    const res = await run(ctx, [demo(A100)]);
-    assert.equal(readFileSync(join(dir, 'category.json'), 'utf8'), own);
-    assert.equal(res.outcomes[0].status, 'short');
-    const att = join(dir, 'attempts', 'attempts.csv');
-    assert.ok(existsSync(att), 'attempts/attempts.csv is written (header only)');
-    assert.equal(firstLine(att), ATTEMPT_COLUMNS.join(','));
-    assert.deepEqual(readCsv(att), []);
-    assert.deepEqual(readCsv(join(dir, 'analysis', 'progress.csv')), []);
+  test('only the batch\'s final PB is reported as a new PB', async (t) => {
+    const ctx = setup(t, { [F201]: { buf: demoBuf({ tics: 410 }) }, [F200]: { buf: demoBuf({ tics: 403 }) } });
+    useFake(t, ctx.sb, { [F201]: FINISH({ time: '6:20.00' }), [F200]: FINISH({ time: '6:05.00' }) });
+    const res = await run(ctx, [ctx.demo(F201), ctx.demo(F200)], { jobs: 2 });
+    const [o201, o200] = res.outcomes;
+    assert.deepEqual(o201.newPb, []);
+    assert.equal(reportLine(o201), 'strg04m-00201.lmp  finished 6:20.00');
+    assert.deepEqual(o200.newPb, ['strg04m', 'strg04']);
+    assert.equal(pbJson(ctx.sb, 'strg04m').number, 200);
   });
 });
 
 // ---- AC15 ----
-const givenMixed = (t, { premade = false } = {}) => {
-  const bufs = { [F189]: demoBuf(), [O007]: demoBuf({ tics: 402 }), [A100]: demoBuf({ tics: 400, cmdline: CMD + ' ' }) };
-  const ctx = setup(t, Object.fromEntries(Object.entries(bufs).map(([k, buf]) => [k, { buf }])));
-  if (premade) {
-    const d = ctx.catDir('strg04');
-    mkdirSync(d, { recursive: true });
-    writeFileSync(join(d, 'category.json'), JSON.stringify(defaultCategory('strg04', { folderExists: () => true })));
-    writeFileSync(join(d, 'index.csv'), INDEX_COLUMNS.join(',') + '\n');
-    ageAll(d, T0 - 2 * DAY);
-  }
-  const fake = useFake(t, ctx.sb, {
-    [F189]: FINISH({ delayMs: 400 }),
-    [O007]: FINISH({ time: '7:00.00', category: 'NoMo 100S' }),
-    [A100]: ATTEMPT(),
-  });
-  const paths = [ctx.demo(F189), ctx.demo(O007), ctx.demo(A100)];
-  return { ...ctx, fake, bufs, paths };
-};
-
-describe('processDemos: mixed categories (AC15)', () => {
-  test('processDemos sends each demo to its own category folder', async (t) => {
-    const { catDir, paths, ...ctx } = givenMixed(t);
-    const res = await run(ctx, paths, { jobs: 2 });
-    assert.deepEqual(res.outcomes.map(o => [o.file, o.status, o.dir]), [
-      [F189, 'finished', CAT], [O007, 'finished', CAT_OS], [A100, 'attempt', CAT],
-    ]);
-    const m = catDir('strg04m'), os = catDir('strg04os');
-    assert.deepEqual(numbers(join(m, 'index.csv')), ['100', '189']);
-    assert.deepEqual(numbers(join(os, 'index.csv')), ['7']);
-    const osCat = readJson(join(os, 'category.json'));
-    assert.deepEqual(osCat, defaultCategory(demoTarget(O007, ctx.bufs[O007], REG)));
-    assert.equal(osCat.categoryName, 'NoMo 100S');
-    assert.equal(readJson(join(os, 'analysis', 'pb.json')).pb, 'runs/0700.00_00007');
-    assert.equal(readJson(join(m, 'analysis', 'pb.json')).pb, 'runs/0610.17_00189');
-    const pm = readCsv(join(m, 'analysis', 'progress.csv'));
-    assert.equal(pm.length, 1);
-    assert.equal(pm[0].attempts, '2');
-    assert.equal(pm[0].finishes, '1');
-    const po = readCsv(join(os, 'analysis', 'progress.csv'));
-    assert.equal(po.length, 1);
-    assert.equal(po[0].attempts, '1');
-    assert.equal(po[0].finishes, '1');
-    assert.deepEqual(readdirSync(join(os, 'runs')), ['0700.00_00007']);
-  });
-
-  test('processDemos leaves an untouched category alone', async (t) => {
-    const { catDir, paths, sb, ...ctx } = givenMixed(t, { premade: true });
-    const before = snapshot(catDir('strg04'));
-    const res = await run(ctx, paths, { jobs: 2 });
-    sameFiles(before, snapshot(catDir('strg04')), 'strg04/');
-    assert.deepEqual(readdirSync(join(sb.paths.data, 'strg', 'strg04')).sort(), ['strg04', 'strg04m', 'strg04os']);
-    assert.deepEqual(res.categories, [CAT, CAT_OS]);
-  });
-});
-
-// ---- AC16 ----
-describe('processDemos: incremental (AC16)', () => {
+describe('processDemos: unchanged guarantees (BL11 AC15)', () => {
   test('processDemos rerun on the same list replays nothing and rewrites nothing', async (t) => {
-    const { paths, fake, sb, ...ctx } = givenMixed(t);
-    await run(ctx, paths, { jobs: 2 });
-    fake.clear();
-    ageAll(sb.paths.data, T0 - DAY);
-    const before = snapshot(sb.paths.data);
-    assert.ok(before.has('strg/strg04/strg04m/index.csv') && before.has('strg/strg04/strg04os/index.csv'),
-      'the first run wrote both categories');
-    const res = await run(ctx, paths, { jobs: 2 });
-    assert.equal(res.outcomes.length, 3);
-    assert.deepEqual(fake.launches(), []);
+    const g = await afterFirst(t);
+    const before = snapshot(g.sb.paths.data);
+    assert.ok(before.has('strg/strg04/index.csv') && before.has('strg/strg04/strg04m/analysis/pb.json'),
+      'the first run wrote the map level');
+    const res = await run(g, g.paths, { jobs: 2 });
+    assert.equal(res.outcomes.length, 4);
     for (const o of res.outcomes) {
       assert.equal(o.status, 'indexed', `${o.file}: ${o.status}`);
       assert.equal(o.failed, false);
       assert.ok(reportLine(o).endsWith('already indexed'), reportLine(o));
     }
-    assert.deepEqual(res.categories, []);
-    sameFiles(before, snapshot(sb.paths.data), 'data/');
-  });
-
-  test('processDemos adds a faster finish and moves the PB to it', async (t) => {
-    const { paths, fake, sb, catDir, put, demo, ...ctx } = givenMixed(t);
-    await run(ctx, paths, { jobs: 2 });
-    const bufF200 = demoBuf({ tics: 401 });
-    put(F200, { buf: bufF200, mtimeMs: T0 - 30 * 60_000 });
-    fake.set({ [F200]: FINISH({ time: '6:05.00', items: '40/114' }) });
-    fake.clear();
-    ageAll(sb.paths.data, T0 - DAY);
-    const m = catDir('strg04m');
-    const oldRows = readCsv(join(m, 'index.csv'));
-    const before = snapshot(sb.paths.data);
-
-    const res = await run(ctx, [...paths, demo(F200)], { jobs: 2 });
-    assert.deepEqual(fake.launches().map(l => l.demo), [F200]);
-    assert.deepEqual(res.outcomes.slice(0, 3).map(o => o.status), ['indexed', 'indexed', 'indexed']);
-    const o = res.outcomes[3];
-    assert.equal(o.status, 'finished');
-    assert.equal(o.newPb, true);
-    assert.ok(reportLine(o).endsWith('finished 6:05.00  NEW PB'), reportLine(o));
-    assert.deepEqual(readJson(join(m, 'analysis', 'pb.json')),
-      { pb: 'runs/0605.00_00200', number: 200, sha1: sha1hex(bufF200), time: '6:05.00', timeTics: 12775 });
-    const rows = readCsv(join(m, 'index.csv'));
-    assert.deepEqual(rows.map(r => r.number), ['100', '189', '200']);
-    assert.deepEqual(rows.filter(r => r.number !== '200'), oldRows);
-    assert.deepEqual(readdirSync(join(m, 'runs')).sort(), ['0605.00_00200', '0610.17_00189']);
-    const after = snapshot(sb.paths.data);
-    const keep = k => k.startsWith('strg/strg04/strg04m/runs/0610.17_00189/')
-      || k === 'strg/strg04/strg04m/attempts/attempts.csv' || k.startsWith('strg/strg04/strg04os/');
-    const pick = snap => new Map([...snap].filter(([k]) => keep(k)));
-    assert.ok(pick(before).size >= 6, 'snapshot covers the old run, attempts.csv and strg04os/');
-    sameFiles(pick(before), pick(after), 'unchanged files');
-    assert.deepEqual(readCsv(join(m, 'analysis', 'progress.csv')), [
-      { date: '2026-11-20', attempts: '3', finishes: '2', finishRate: '0.667', bestTime: '6:05.00', pbSoFar: '6:05.00' },
-    ]);
-    assert.deepEqual(res.categories, [CAT]);
+    assert.equal(res.failed, false);
+    assert.deepEqual(g.fake.launches(), []);
+    assert.deepEqual(res.maps, []);
+    sameFiles(before, snapshot(g.sb.paths.data), 'data/');
   });
 
   test('processDemos replays a demo once when the list repeats it under another path', async (t) => {
     const buf = demoBuf();
-    const successDir = 'strg/strg04/Success/strg04m';
-    const { demo, catDir, sb, ...ctx } = setup(t, { [F189]: { buf } });
-    const copy = ctx.put(F189, { buf, dir: successDir });
-    const fake = useFake(t, sb, { [F189]: FINISH() });
-    const res = await run(ctx, [demo(F189), copy]);
+    const ctx = setup(t, { [F189]: { buf } });
+    const copy = ctx.put(F189, { buf, dir: 'strg/strg04/Success/strg04m' });
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH() });
+    const res = await run(ctx, [ctx.demo(F189), copy]);
     assert.equal(fake.launches().length, 1);
     assert.deepEqual(res.outcomes.map(o => o.status), ['finished', 'indexed']);
-    const rows = readCsv(join(catDir('strg04m'), 'index.csv'));
+    const rows = readCsv(join(mapDir(ctx.sb), 'index.csv'));
     assert.equal(rows.length, 1);
-    assert.equal(rows[0].source, src(F189));
+    assert.equal(rows[0].source, 'strg/strg04/strg04m-00189.lmp');
+    assert.deepEqual(lsSorted(join(mapDir(ctx.sb), 'runs')), ['0610.17_strg04m-00189']);
   });
 
   test('processDemos records an absolute source for a demo outside the demo dir', async (t) => {
     const buf = demoBuf();
-    const { catDir, sb, ...ctx } = setup(t);
-    mkdirSync(join(sb.paths.demos, 'strg', 'strg04'), { recursive: true });
-    const outside = join(sb.root, 'elsewhere', F189);
+    const ctx = setup(t);
+    mkdirSync(join(ctx.sb.paths.demos, 'strg', 'strg04'), { recursive: true });
+    const outside = join(ctx.sb.root, 'elsewhere', F189);
     mkdirSync(dirname(outside), { recursive: true });
     writeFileSync(outside, buf);
     setMtime(outside, T0 - HOUR);
-    useFake(t, sb, { [F189]: FINISH() });
+    useFake(t, ctx.sb, { [F189]: FINISH() });
     const res = await run(ctx, [outside]);
     assert.equal(res.outcomes[0].status, 'finished');
-    const rows = readCsv(join(catDir('strg04m'), 'index.csv'));
+    const rows = readCsv(join(mapDir(ctx.sb), 'index.csv'));
     assert.equal(rows.length, 1);
     assert.equal(normalize(rows[0].source), normalize(outside));
-    assert.equal(normalize(readJson(join(catDir('strg04m'), 'runs', '0610.17_00189', 'run.json')).source), normalize(outside));
+    const rj = readJson(join(mapDir(ctx.sb), 'runs', '0610.17_strg04m-00189', 'run.json'));
+    assert.equal(normalize(rj.source), normalize(outside));
   });
-});
 
-// ---- AC17 ----
-describe('processDemos: still recording (AC17)', () => {
-  const given = (t) => {
-    const bufR = demoBuf({ marker: false, footer: false });
-    const bufT = demoBuf({ tics: 410, marker: false, footer: false });
-    const ctx = setup(t, { [R300]: { buf: bufR, mtimeMs: T0 - 10_000 }, [T301]: { buf: bufT } });
+  const givenRecording = (t) => {
+    const ctx = setup(t, {
+      [R300]: { buf: demoBuf({ marker: false, footer: false }), mtimeMs: T0 - 10_000 },
+      [T301]: { buf: demoBuf({ tics: 410, marker: false, footer: false }) },
+    });
     const fake = useFake(t, ctx.sb, {});
-    return { ...ctx, fake, bufR, bufT };
+    return { ...ctx, fake };
   };
 
-  // R4 item 1 (user-approved requirement change): an old file with a valid header and no end marker is reported
-  // 'incomplete' and not indexed (it was indexed with a 'no end marker' error).
   test('processDemos skips a demo that is still being recorded and reports an old truncated one incomplete', async (t) => {
-    const { demo, catDir, fake, sb, ...ctx } = given(t);
-    const res = await run(ctx, [demo(R300), demo(T301)]);
-    assert.deepEqual(fake.launches(), []);
+    const ctx = givenRecording(t);
+    const res = await run(ctx, [ctx.demo(R300), ctx.demo(T301)]);
+    assert.deepEqual(ctx.fake.launches(), []);
     const [r, tr] = res.outcomes;
     assert.equal(r.status, 'recording');
     assert.equal(r.failed, false);
     assert.ok(reportLine(r).endsWith('still recording'), reportLine(r));
     assert.equal(tr.status, 'incomplete');
     assert.equal(tr.failed, false);
-    assert.equal(existsSync(catDir('strg04m')), false, 'no category folder: nothing was indexed');
-    assert.deepEqual(readdirSync(sb.paths.data), []);
-    assert.deepEqual(res.categories, []);
+    assert.deepEqual(readdirSync(ctx.sb.paths.data), []);
+    assert.deepEqual(res.maps, []);
     assert.equal(res.failed, false);
   });
 
   test('processDemos picks up the demo once its recording has finished', async (t) => {
-    const { demo, catDir, fake, put, ...ctx } = given(t);
-    await run(ctx, [demo(R300), demo(T301)]);
-    put(R300, { buf: demoBuf(), mtimeMs: T0 + 100_000 });
-    fake.set({ [R300]: FINISH({ time: '6:20.00' }) });
-    fake.clear();
-    const res = await run(ctx, [demo(R300), demo(T301)], { now: T0 + 120_000 });
-    assert.deepEqual(fake.launches().map(l => l.demo), [R300]);
+    const ctx = givenRecording(t);
+    await run(ctx, [ctx.demo(R300), ctx.demo(T301)]);
+    ctx.put(R300, { buf: demoBuf(), mtimeMs: T0 + 100_000 });
+    ctx.fake.set({ [R300]: FINISH({ time: '6:20.00' }) });
+    ctx.fake.clear();
+    const res = await run(ctx, [ctx.demo(R300), ctx.demo(T301)], { now: T0 + 120_000 });
+    assert.deepEqual(ctx.fake.launches().map(l => l.demo), [R300]);
     assert.deepEqual(res.outcomes.map(o => o.status), ['finished', 'incomplete']);
-    const rows = readCsv(join(catDir('strg04m'), 'index.csv'));
+    const rows = readCsv(join(mapDir(ctx.sb), 'index.csv'));
     assert.deepEqual(rows.map(r => r.number), ['300']);
     assert.equal(rows[0].finished, 'true');
     assert.equal(rows[0].error, '');
-    assert.ok(existsSync(join(catDir('strg04m'), 'runs', '0620.00_00300')), 'run folder for 300');
-  });
-});
-
-// ---- AC18 ----
-describe('processDemos: errors (AC18)', () => {
-  test('processDemos indexes an unsupported-format demo with its error and never replays it', async (t) => {
-    const buf = demoBuf();
-    buf[0] = 255;
-    const { demo, catDir, sb, ...ctx } = setup(t, { [V050]: { buf } });
-    const fake = useFake(t, sb, {});
-    const res1 = await run(ctx, [demo(V050)]);
-    assert.deepEqual(fake.launches(), []);
-    const o = res1.outcomes[0];
-    assert.equal(o.status, 'error');
-    assert.equal(o.failed, false);
-    assert.equal(o.message, 'unsupported demo version 255');
-    const rows = readCsv(join(catDir('strg04m'), 'index.csv'));
-    assert.equal(rows.length, 1);
-    assert.equal(rows[0].number, '50');
-    assert.equal(rows[0].sha1, sha1hex(buf));
-    assert.equal(rows[0].tics, '');
-    assert.equal(rows[0].error, 'unsupported demo version 255');
-    assert.deepEqual(readJson(join(catDir('strg04m'), 'analysis', 'pb.json')), { pb: null });
-    const res2 = await run(ctx, [demo(V050)]);
-    assert.deepEqual(fake.launches(), []);
-    assert.equal(res2.outcomes[0].status, 'indexed');
+    assert.ok(existsSync(join(mapDir(ctx.sb), 'runs', '0620.00_strg04m-00300')), 'run folder for 300');
   });
 
-  test('processDemos reports an unknown WAD as failed and retries it', async (t) => {
-    const buf = demoBuf({ cmdline: '-iwad "DOOM2.WAD" -file "mystery.wad" ' });
-    const { demo, sb, ...ctx } = setup(t, { [U060]: { buf } }, { wads: { 'mystery.wad': '' } });
-    const fake = useFake(t, sb, { [U060]: FINISH({ time: '5:00.00' }) });
-    const res1 = await run(ctx, [demo(U060)]);
-    const o = res1.outcomes[0];
-    assert.equal(o.status, 'error');
-    assert.equal(o.failed, true);
-    assert.ok(String(o.message).includes('mystery'), o.message);
-    assert.equal(res1.failed, true);
+  test('processDemos indexes an unreadable demo with its error on the map named by its file', async (t) => {
+    const b50 = demoBuf({ tics: 400 }), b51 = demoBuf({ tics: 401 });
+    b50[0] = 255;
+    b51[0] = 255;
+    const N51 = 'STRG04-00051.LMP';
+    const ctx = setup(t, { [V050]: { buf: b50 }, [N51]: { buf: b51 } });
+    const fake = useFake(t, ctx.sb, {});
+    const res1 = await run(ctx, [ctx.demo(V050), ctx.demo(N51)]);
     assert.deepEqual(fake.launches(), []);
-    assert.deepEqual(res1.categories, []);
-    assert.deepEqual(readdirSync(sb.paths.data), []);
-    const res2 = await run(ctx, [demo(U060)], { registry: REG_MYSTERY });
-    assert.equal(res2.outcomes[0].status, 'finished');
-    assert.equal(fake.launches().length, 1);
-    assert.ok(existsSync(join(sb.paths.data, 'mystery', 'mystery04', 'mystery04m', 'runs', '0500.00_00060')));
-    assert.equal(res2.failed, false);
-  });
-
-  test('processDemos reports a failed replay, keeps the good demo and retries the failure', async (t) => {
-    const buf = demoBuf(), bufX = demoBuf({ tics: 403 });
-    const { demo, catDir, sb, ...ctx } = setup(t, { [F189]: { buf }, [X008]: { buf: bufX } });
-    const fake = useFake(t, sb, { [F189]: FINISH(), [X008]: FAIL });
-    const res1 = await run(ctx, [demo(X008), demo(F189)]);
-    const o = res1.outcomes[0];
-    assert.equal(o.status, 'failed');
-    assert.equal(o.failed, true);
-    assert.equal(o.message, 'exit 3: boom: bad wad');
-    assert.equal(reportLine(o), 'strg04os-00008.lmp  replay failed: exit 3: boom: bad wad');
-    assert.equal(res1.failed, true);
-    const m = catDir('strg04m');
-    assert.deepEqual(numbers(join(m, 'index.csv')), ['189']);
-    assert.deepEqual(readdirSync(join(m, 'runs')), ['0610.17_00189']);
-    assert.equal(readJson(join(m, 'analysis', 'pb.json')).pb, 'runs/0610.17_00189');
-    assert.equal(existsSync(catDir('strg04os')), false, 'no folder for a category with no recorded demo');
-    assert.deepEqual(res1.categories, [CAT]);
-
-    fake.set({ [F189]: FINISH(), [X008]: FINISH({ time: '7:10.00', category: 'NoMo 100S' }) });
-    fake.clear();
-    const res2 = await run(ctx, [demo(X008), demo(F189)]);
-    assert.deepEqual(fake.launches().map(l => l.demo), [X008]);
-    assert.deepEqual(res2.outcomes.map(x => x.status), ['finished', 'indexed']);
-    const rows = readCsv(join(catDir('strg04os'), 'index.csv'));
-    const r8 = rows.find(r => r.number === '8');
-    assert.ok(r8, 'row 8 indexed');
-    assert.equal(r8.finished, 'true');
-    assert.equal(res2.failed, false);
-  });
-
-  test('processDemos reports a missing WAD file as a failed replay without launching', async (t) => {
-    const { demo, catDir, sb, ...ctx } = setup(t, { [F189]: { buf: demoBuf() } });
-    rmSync(join(sb.paths.wads, 'STRG.wad'));
-    const fake = useFake(t, sb, { [F189]: FINISH() });
-    const res = await run(ctx, [demo(F189)]);
-    const o = res.outcomes[0];
-    assert.equal(o.status, 'failed');
-    assert.equal(o.failed, true);
-    assert.match(o.message, /WAD not found: STRG\.wad/i);
+    for (const o of res1.outcomes) {
+      assert.equal(o.status, 'error', `${o.file}: ${o.status} ${o.message}`);
+      assert.equal(o.failed, false);
+      assert.equal(o.message, 'unsupported demo version 255');
+      assert.equal(o.dir, MAP);
+    }
+    const viewFiles = ['strg04', 'strg04m']
+      .flatMap(v => [`${v}/category.json`, `${v}/analysis/pb.json`, `${v}/analysis/progress.csv`]);
+    assert.deepEqual(walk(ctx.sb.paths.data).sort(),
+      ['attempts.csv', 'index.csv', ...viewFiles].map(f => `${MAP}/${f}`).sort());
+    const rows = readCsv(join(mapDir(ctx.sb), 'index.csv'));
+    const KEYS = ['intended', 'number', 'file', 'sha1', 'tics', 'finished', 'error'];
+    assert.deepEqual(rows.map(r => pick(r, KEYS)), [
+      { intended: '', number: '51', file: N51, sha1: sha1hex(b51), tics: '', finished: '',
+        error: 'unsupported demo version 255' },
+      { intended: 'm', number: '50', file: V050, sha1: sha1hex(b50), tics: '', finished: '',
+        error: 'unsupported demo version 255' },
+    ]);
+    assert.deepEqual(readCsv(join(mapDir(ctx.sb), 'attempts.csv')), []);
+    for (const v of ['strg04', 'strg04m']) {
+      assert.deepEqual(pbJson(ctx.sb, v), { pb: null });
+      assert.deepEqual(progress(ctx.sb, v), []);
+    }
+    const res2 = await run(ctx, [ctx.demo(V050), ctx.demo(N51)]);
     assert.deepEqual(fake.launches(), []);
-    assert.equal(existsSync(catDir('strg04m')), false);
+    assert.deepEqual(res2.outcomes.map(o => o.status), ['indexed', 'indexed']);
   });
 
   test('processDemos reports an unreadable demo with no matching demo folder and indexes nothing', async (t) => {
     const buf = demoBuf();
     buf[0] = 255;
     const name = 'strg05m-00001.lmp';
-    const { demo, sb, ...ctx } = setup(t, { [name]: { buf } });
-    const fake = useFake(t, sb, {});
+    const ctx = setup(t, { [name]: { buf } });
+    const fake = useFake(t, ctx.sb, {});
     for (let i = 0; i < 2; i++) {
-      const res = await run(ctx, [demo(name)]);
+      const res = await run(ctx, [ctx.demo(name)]);
       const o = res.outcomes[0];
       assert.equal(o.status, 'error', `run ${i + 1}`);
       assert.equal(o.failed, false);
       assert.match(o.message, /unsupported demo version 255/);
-      assert.deepEqual(readdirSync(sb.paths.data), []);
+      assert.deepEqual(readdirSync(ctx.sb.paths.data), []);
+      assert.deepEqual(res.maps, []);
       assert.equal(res.failed, false);
       assert.deepEqual(fake.launches(), []);
     }
   });
 
+  test('processDemos reports an unknown WAD as failed and retries it', async (t) => {
+    const buf = demoBuf({ cmdline: '-iwad "DOOM2.WAD" -file "mystery.wad" ' });
+    const ctx = setup(t, { [U060]: { buf } }, { wads: { 'mystery.wad': '' } });
+    const fake = useFake(t, ctx.sb, { [U060]: FINISH({ time: '5:00.00' }) });
+    const res1 = await run(ctx, [ctx.demo(U060)]);
+    const o = res1.outcomes[0];
+    assert.equal(o.status, 'error');
+    assert.equal(o.failed, true);
+    assert.ok(String(o.message).includes('mystery'), o.message);
+    assert.equal(res1.failed, true);
+    assert.deepEqual(fake.launches(), []);
+    assert.deepEqual(res1.maps, []);
+    assert.deepEqual(readdirSync(ctx.sb.paths.data), []);
+    const res2 = await run(ctx, [ctx.demo(U060)], { registry: REG_MYSTERY });
+    assert.equal(res2.outcomes[0].status, 'finished');
+    assert.equal(fake.launches().length, 1);
+    const md = join(ctx.sb.paths.data, 'mystery', 'mystery04');
+    assert.ok(existsSync(join(md, 'runs', '0500.00_strg04m-00060', 'run.json')), 'mystery04 run.json');
+    assert.equal(readCsv(join(md, 'index.csv')).length, 1);
+    assert.deepEqual(res2.maps, ['mystery/mystery04']);
+    assert.equal(res2.failed, false);
+  });
+
+  test('processDemos reports a failed replay, keeps the good demo and retries the failure', async (t) => {
+    const ctx = setup(t, { [F189]: { buf: demoBuf() }, [X008]: { buf: demoBuf({ tics: 403 }) } });
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH(), [X008]: FAIL });
+    const res1 = await run(ctx, [ctx.demo(X008), ctx.demo(F189)]);
+    const o = res1.outcomes[0];
+    assert.equal(o.status, 'failed');
+    assert.equal(o.failed, true);
+    assert.equal(o.message, 'exit 3: boom: bad wad');
+    assert.equal(reportLine(o), 'strg04os-00008.lmp  replay failed: exit 3: boom: bad wad');
+    assert.equal(res1.failed, true);
+    const md = mapDir(ctx.sb);
+    assert.deepEqual(numbers(join(md, 'index.csv')), ['189']);
+    assert.deepEqual(lsSorted(join(md, 'runs')), ['0610.17_strg04m-00189']);
+    assert.deepEqual(lsSorted(md), ['attempts.csv', 'index.csv', 'runs', 'strg04', 'strg04m']);
+    assert.deepEqual(res1.maps, [MAP]);
+
+    fake.set({ [F189]: FINISH(), [X008]: FINISH({ time: '7:10.00', kills: '0/0', analysis: NOMO_100S }) });
+    fake.clear();
+    const res2 = await run(ctx, [ctx.demo(X008), ctx.demo(F189)]);
+    assert.deepEqual(fake.launches().map(l => l.demo), [X008]);
+    assert.deepEqual(res2.outcomes.map(x => x.status), ['finished', 'indexed']);
+    const r8 = readCsv(join(md, 'index.csv')).find(r => r.number === '8');
+    assert.ok(r8, 'row 8 indexed');
+    assert.equal(r8.finished, 'true');
+    assert.deepEqual(lsSorted(md), ['attempts.csv', 'index.csv', 'runs', 'strg04', 'strg04m', 'strg04o', 'strg04os']);
+    assert.equal(res2.failed, false);
+  });
+
+  test('processDemos reports a missing WAD file as a failed replay without launching', async (t) => {
+    const ctx = setup(t, { [F189]: { buf: demoBuf() } });
+    rmSync(join(ctx.sb.paths.wads, 'STRG.wad'));
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH() });
+    const res = await run(ctx, [ctx.demo(F189)]);
+    const o = res.outcomes[0];
+    assert.equal(o.status, 'failed');
+    assert.equal(o.failed, true);
+    assert.match(o.message, /WAD not found: STRG\.wad/i);
+    assert.deepEqual(fake.launches(), []);
+    assert.deepEqual(readdirSync(ctx.sb.paths.data), []);
+    assert.deepEqual(res.maps, []);
+  });
+
   test('processDemos reports a missing or unreadable path as failed and indexes nothing', async (t) => {
-    const { demo, sb, ...ctx } = setup(t);
-    mkdirSync(join(sb.paths.demos, 'strg', 'strg04'), { recursive: true });
-    const missing = demo('strg04m-00999.lmp');
-    const folder = demo('strg04m-00998.lmp');
+    const ctx = setup(t);
+    mkdirSync(join(ctx.sb.paths.demos, 'strg', 'strg04'), { recursive: true });
+    const missing = ctx.demo('strg04m-00999.lmp');
+    const folder = ctx.demo('strg04m-00998.lmp');
     mkdirSync(folder); // a directory: exists but cannot be read as a file
-    const fake = useFake(t, sb, {});
+    const fake = useFake(t, ctx.sb, {});
     const res = await run(ctx, [missing, folder]);
     assert.equal(res.outcomes.length, 2);
     for (const o of res.outcomes) {
@@ -648,24 +828,50 @@ describe('processDemos: errors (AC18)', () => {
     }
     assert.deepEqual(res.outcomes.map(o => o.file), ['strg04m-00999.lmp', 'strg04m-00998.lmp']);
     assert.equal(res.failed, true);
-    assert.deepEqual(res.categories, []);
-    assert.deepEqual(readdirSync(sb.paths.data), []);
+    assert.deepEqual(res.maps, []);
+    assert.deepEqual(readdirSync(ctx.sb.paths.data), []);
     assert.deepEqual(fake.launches(), []);
   });
+
+  test('processDemos indexes an unfinished replay whose trace has no tic rows with its error and does not retry it',
+    async (t) => {
+      const name = 'strg04m-00042.lmp';
+      const buf = demoBuf({ tics: 400 });
+      const ctx = setup(t, { [name]: { buf } });
+      const fake = useFake(t, ctx.sb, { [name]: NO_TIC_ROWS });
+      const res1 = await run(ctx, [ctx.demo(name)]);
+      const o = res1.outcomes[0];
+      assert.equal(o.status, 'error', `${o.status}: ${o.message}`);
+      assert.equal(o.failed, false);
+      assert.match(String(o.message), /no tic rows/);
+      assert.equal(res1.failed, false);
+      const rows = readCsv(join(mapDir(ctx.sb), 'index.csv'));
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].sha1, sha1hex(buf));
+      assert.equal(rows[0].finished, 'false');
+      assert.match(rows[0].error, /no tic rows/);
+      assert.deepEqual(readCsv(join(mapDir(ctx.sb), 'attempts.csv')), []);
+      assert.equal(fake.launches().length, 1);
+      fake.clear();
+      const res2 = await run(ctx, [ctx.demo(name)]);
+      assert.deepEqual(fake.launches(), []);
+      assert.equal(res2.outcomes[0].status, 'indexed');
+      assert.equal(res2.failed, false);
+    });
 });
 
-// ---- AC19 ----
-describe('processDemos: safety (AC19)', () => {
+describe('processDemos: safety (BL11 AC15)', () => {
   const OLD_RUN = {
-    source: 'C:\\old\\strg04m-00189.lmp', number: 189, recorded: '2026-01-01T00:00:00.000Z', time: '6:10.17',
-    timeTics: 12956, kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max',
-    port: 'dsda-doom 0.29.4', traceBuild: 'run-trace 506ee5e', tags: ['x'], note: 'user key',
+    source: 'C:\\old\\strg04m-00189.lmp', file: 'OLD.lmp', intended: 'o', number: 189,
+    recorded: '2026-01-01T00:00:00.000Z', time: '6:10.17', timeTics: 12956, kills: '224/224', items: '43/114',
+    secrets: '3/3', category: 'UV Max', satisfied: ['p'], analysis: { stale: 1 }, port: 'dsda-doom 0.29.4',
+    traceBuild: 'run-trace 506ee5e', tags: ['x'], note: 'user key',
   };
   const given = (t) => {
     const buf = demoBuf();
     const ctx = setup(t, { [F189]: { buf } });
     const fake = useFake(t, ctx.sb, { [F189]: FINISH() });
-    const folder = join(ctx.catDir('strg04m'), 'runs', '0610.17_00189');
+    const folder = join(mapDir(ctx.sb), 'runs', '0610.17_strg04m-00189');
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, 'demo.lmp'), 'old');
     writeFileSync(join(folder, 'trace.csv'), 'old trace\n');
@@ -676,21 +882,21 @@ describe('processDemos: safety (AC19)', () => {
   };
 
   test('processDemos rebuilds an existing run folder in place and keeps the user\'s notes and tags', async (t) => {
-    const { demo, catDir, buf, folder, ...ctx } = given(t);
+    const { buf, folder, ...ctx } = given(t);
     const notesBefore = statSync(join(folder, 'notes.md')).mtimeMs;
-    await run(ctx, [demo(F189)]);
-    assert.deepEqual(readdirSync(join(catDir('strg04m'), 'runs')), ['0610.17_00189']);
+    await run(ctx, [ctx.demo(F189)]);
+    assert.deepEqual(lsSorted(join(mapDir(ctx.sb), 'runs')), ['0610.17_strg04m-00189']);
     assert.ok(readFileSync(join(folder, 'demo.lmp')).equals(buf), 'demo.lmp replaced by the source bytes');
     assert.equal(readFileSync(join(folder, 'trace.csv'), 'utf8'), FINISH_TRACE);
-    const rows = readCsv(join(catDir('strg04m'), 'index.csv'));
+    const rows = readCsv(join(mapDir(ctx.sb), 'index.csv'));
     assert.equal(rows.length, 1);
     const rj = readJson(join(folder, 'run.json'));
-    assert.deepEqual(rj, runJson(rows[0],
-      { time: '6:10.17', timeTics: 12956, kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max' },
-      { traceBuild: 'run-trace abc1234', port: DEFAULT_PORT, existing: OLD_RUN }));
+    assert.deepEqual(rj, runJson(rows[0], {
+      time: '6:10.17', timeTics: 12956, kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max',
+      analysis: parseAnalysis(ANALYSIS_189),
+    }, { traceBuild: 'run-trace abc1234', port: DEFAULT_PORT, existing: OLD_RUN }));
     assert.deepEqual(rj.tags, ['x']);
     assert.equal(rj.note, 'user key');
-    assert.equal(rj.traceBuild, 'run-trace abc1234');
     assert.equal(rj.sha1, sha1hex(buf));
     assert.equal(rj.source, src(F189));
     assert.deepEqual(Object.keys(rj), [...RUN_KEYS, 'note']);
@@ -698,23 +904,25 @@ describe('processDemos: safety (AC19)', () => {
     assert.equal(statSync(join(folder, 'notes.md')).mtimeMs, notesBefore);
   });
 
-  test('processDemos writes nothing outside the category folder and never touches the source demo', async (t) => {
-    const { demo, fake, buf, sb, ...ctx } = given(t);
+  test('processDemos writes nothing outside the map folder and never touches the source demo', async (t) => {
+    const { fake, buf, ...ctx } = given(t);
     const skip = rel => rel.startsWith('fake-dsda/') || rel.startsWith('tmp/');
-    const before = snapshot(sb.root, skip);
-    const srcPath = demo(F189);
+    const before = snapshot(ctx.sb.root, skip);
+    const srcPath = ctx.demo(F189);
     const srcMtime = statSync(srcPath).mtimeMs;
     const res = await run(ctx, [srcPath]);
     assert.equal(res.outcomes[0].status, 'finished');
-    assert.ok(existsSync(srcPath), 'source demo still exists');
     assert.ok(readFileSync(srcPath).equals(buf), 'source demo bytes unchanged');
     assert.equal(statSync(srcPath).mtimeMs, srcMtime);
-    const after = snapshot(sb.root, skip);
-    const own = 'data/strg/strg04/strg04m/';
-    const keepOut = snap => new Map([...snap].filter(([k]) => !k.startsWith(own)));
-    sameFiles(keepOut(before), keepOut(after), 'files outside the category');
+    const after = snapshot(ctx.sb.root, skip);
+    const own = 'data/strg/strg04/';
+    const outside = k => !k.startsWith(own);
+    sameFiles(only(before, outside), only(after, outside), 'files outside the map folder');
     const added = [...after.keys()].filter(k => !before.has(k));
-    assert.deepEqual(added.filter(k => !k.startsWith(own)), []);
+    assert.deepEqual(added.filter(outside), []);
+    assert.ok(added.includes('data/strg/strg04/runs/0610.17_strg04m-00189/run.json')
+      || after.has('data/strg/strg04/runs/0610.17_strg04m-00189/run.json'), 'run.json at the map level');
+    assert.ok(added.includes('data/strg/strg04/strg04m/analysis/pb.json'), `added: ${added.join(', ')}`);
     assert.deepEqual(readdirSync(ctx.tmp), []);
     const l = fake.launches();
     assert.ok(l.length >= 1, 'replayed');
@@ -722,52 +930,51 @@ describe('processDemos: safety (AC19)', () => {
   });
 });
 
-// ---- From the B-15 code review (R4) ----
-// Item 1: a demo with a valid header but no end marker is never indexed, however old it is; it is reported
-// 'incomplete' and picked up on a later run once complete. Unreadable demos (v255) are still indexed (AC18).
+// ---- From the B-15 code review (R4), adapted to the map level ----
 describe('regression: an old demo without an end marker was indexed with an error', () => {
   test('regression: an old incomplete demo got an index row and was never picked up again', async (t) => {
     const bufT = demoBuf({ tics: 410, marker: false, footer: false });
-    const { demo, catDir, put, sb, ...ctx } = setup(t, { [F189]: { buf: demoBuf() }, [T301]: { buf: bufT } });
-    const fake = useFake(t, sb, { [F189]: FINISH(), [T301]: ATTEMPT() });
-    const res1 = await run(ctx, [demo(F189), demo(T301)]);
+    const ctx = setup(t, { [F189]: { buf: demoBuf() }, [T301]: { buf: bufT } });
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH(), [T301]: ATTEMPT() });
+    const res1 = await run(ctx, [ctx.demo(F189), ctx.demo(T301)]);
     assert.deepEqual(fake.launches().map(l => l.demo), [F189]);
     const o = res1.outcomes[1];
     assert.equal(o.status, 'incomplete');
     assert.equal(o.failed, false);
     assert.equal(res1.failed, false);
-    const m = catDir('strg04m');
-    assert.deepEqual(numbers(join(m, 'index.csv')), ['189']);
-    assert.equal(readCsv(join(m, 'index.csv')).some(r => r.sha1 === sha1hex(bufT)), false);
-    assert.deepEqual(readCsv(join(m, 'attempts', 'attempts.csv')), []);
-    assert.deepEqual(readdirSync(join(m, 'runs')), ['0610.17_00189']);
+    const md = mapDir(ctx.sb);
+    assert.deepEqual(numbers(join(md, 'index.csv')), ['189']);
+    assert.equal(readCsv(join(md, 'index.csv')).some(r => r.sha1 === sha1hex(bufT)), false);
+    assert.deepEqual(readCsv(join(md, 'attempts.csv')), []);
 
     // completed later: processed normally (replayed, one index row, an attempt)
     const bufDone = demoBuf({ tics: 410 });
-    put(T301, { buf: bufDone, mtimeMs: T0 - 30 * 60_000 });
+    ctx.put(T301, { buf: bufDone, mtimeMs: T0 - 30 * 60_000 });
     fake.clear();
-    const res2 = await run(ctx, [demo(F189), demo(T301)]);
+    const res2 = await run(ctx, [ctx.demo(F189), ctx.demo(T301)]);
     assert.deepEqual(fake.launches().map(l => l.demo), [T301]);
     assert.deepEqual(res2.outcomes.map(x => x.status), ['indexed', 'attempt']);
-    const rows = readCsv(join(m, 'index.csv'));
+    const rows = readCsv(join(md, 'index.csv'));
     assert.deepEqual(rows.map(r => r.number), ['189', '301']);
-    assert.equal(rows.filter(r => r.number === '301').length, 1);
     assert.equal(rows[1].sha1, sha1hex(bufDone));
     assert.equal(rows[1].error, '');
-    assert.deepEqual(numbers(join(m, 'attempts', 'attempts.csv')), ['301']);
+    const att = readCsv(join(md, 'attempts.csv'));
+    assert.deepEqual(att.map(r => r.number), ['301']);
+    assert.equal(att[0].file, 'strg04m-00301.lmp');
   });
 
   test('regression: an unsupported-version demo must still be indexed with its error', async (t) => {
     const buf = demoBuf();
     buf[0] = 255;
-    const { demo, catDir, sb, ...ctx } = setup(t, { [V050]: { buf } });
-    const fake = useFake(t, sb, {});
-    const res = await run(ctx, [demo(V050)]);
+    const ctx = setup(t, { [V050]: { buf } });
+    const fake = useFake(t, ctx.sb, {});
+    const res = await run(ctx, [ctx.demo(V050)]);
     assert.deepEqual(fake.launches(), []);
     assert.equal(res.outcomes[0].status, 'error');
-    const rows = readCsv(join(catDir('strg04m'), 'index.csv'));
+    const rows = readCsv(join(ctx.sb.paths.data, 'strg', 'strg04', 'index.csv'));
     assert.equal(rows.length, 1);
     assert.equal(rows[0].error, 'unsupported demo version 255');
+    assert.equal(rows[0].intended, 'm');
   });
 
   test('regression: reportLine had no text for an incomplete demo', () => {
@@ -776,28 +983,30 @@ describe('regression: an old demo without an end marker was indexed with an erro
   });
 });
 
-// Item 2: names are lower case, so an upper-case file name and a lower-case one land in one category.
+// Names are lower case, so an upper-case file name and a lower-case one land in one map folder.
 describe('regression: an upper-case demo file name made a second category group', () => {
   test('regression: STRG04M-… and strg04m-… demos were written as two groups, one overwriting the other', async (t) => {
     const U750 = 'STRG04M-00750.lmp', L751 = 'strg04m-00751.lmp';
     const bufU = demoBuf();
     bufU[0] = 255; // unplaceable: falls back to its file name
     const bufL = demoBuf({ tics: 100 });
-    const { demo, catDir, sb, ...ctx } = setup(t, { [U750]: { buf: bufU }, [L751]: { buf: bufL } });
-    useFake(t, sb, { [L751]: ATTEMPT({ lastTic: 99 }) });
-    const res = await run(ctx, [demo(U750), demo(L751)]);
-    assert.deepEqual(res.outcomes.map(o => o.status), ['error', 'short']);
-    assert.deepEqual(res.outcomes.map(o => o.dir), [CAT, CAT]);
-    assert.deepEqual(res.categories, [CAT]);
+    const ctx = setup(t, { [U750]: { buf: bufU }, [L751]: { buf: bufL } });
+    useFake(t, ctx.sb, { [L751]: ATTEMPT({ lastTic: 99 }) });
+    const res = await run(ctx, [ctx.demo(U750), ctx.demo(L751)]);
+    // L751 is the only error-free m demo: cutoff = 25% of its own 100 tics, so it is an attempt
+    assert.deepEqual(res.outcomes.map(o => o.status), ['error', 'attempt']);
+    assert.deepEqual(res.outcomes.map(o => o.dir), [MAP, MAP]);
+    assert.deepEqual(res.maps, [MAP]);
     // readdirSync, not existsSync: the file system may not care about case (Windows)
-    assert.deepEqual(readdirSync(sb.paths.data), ['strg']);
-    assert.deepEqual(readdirSync(join(sb.paths.data, 'strg')), ['strg04']);
-    assert.deepEqual(readdirSync(join(sb.paths.data, 'strg', 'strg04')), ['strg04m']);
-    assert.deepEqual(numbers(join(catDir('strg04m'), 'index.csv')), ['750', '751']);
+    assert.deepEqual(readdirSync(ctx.sb.paths.data), ['strg']);
+    assert.deepEqual(readdirSync(join(ctx.sb.paths.data, 'strg')), ['strg04']);
+    assert.deepEqual(lsSorted(mapDir(ctx.sb)), ['attempts.csv', 'index.csv', 'strg04m']);
+    assert.deepEqual(numbers(join(mapDir(ctx.sb), 'index.csv')), ['750', '751']);
+    assert.deepEqual(numbers(join(mapDir(ctx.sb), 'attempts.csv')), ['751']);
   });
 });
 
-// Item 5: a file directly in the demo dir whose name starts with '..' is inside it (relative source).
+// A file directly in the demo dir whose name starts with '..' is inside it (relative source).
 describe("regression: a demo named '..…' in the demo dir got an absolute source", () => {
   const demoDir = join(tmpdir(), 'dra-demos-root');
 

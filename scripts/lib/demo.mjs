@@ -23,7 +23,7 @@ export function demoNumber(fileName) {
   return m ? Number(m[1]) : null;
 }
 
-const CATEGORY_RE = /^(|m|f|r|t|p|n|s|o|os|str|col)(x|c|reality|cspwn|sn|tu)*$/;
+const CATEGORY_RE = /^(|m|f|r|t|p|n|s|o|os|str)(x|c|reality|cspwn|sn|tu)*$/;
 
 // DSDA category code from the letters after the map number; '' = UV-Speed, null = unknown.
 // "strg04m-00189.lmp" → "m", "strg04-0257.lmp" → "", "kditd-01367.lmp" → null.

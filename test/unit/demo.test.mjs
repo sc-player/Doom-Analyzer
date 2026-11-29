@@ -671,9 +671,15 @@ describe('demoCategory', () => {
   });
 
   test('demoCategory accepts every DSDA category code', () => {
-    for (const code of ['', 'm', 'f', 'r', 't', 'p', 'n', 's', 'o', 'os', 'str', 'col']) {
+    for (const code of ['', 'm', 'f', 'r', 't', 'p', 'n', 's', 'o', 'os', 'str']) {
       assert.equal(demoLib.demoCategory(`map01${code}-00001.lmp`), code, `code ${JSON.stringify(code)}`);
     }
+  });
+
+  // BL11: Collector is not a DSDA category code any more
+  test('demoCategory rejects the legacy col code', () => {
+    assert.strictEqual(demoLib.demoCategory('map01col-00001.lmp'), null);
+    assert.strictEqual(demoLib.demoCategory('strg04col-00001.lmp'), null);
   });
 
   test('demoCategory accepts type modifiers after the category', () => {
