@@ -27,6 +27,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   B-05 rewritten to match what B-01 delivered. Follow-ups added as B-32 to B-40; movie runs folded into B-03.
 
 ### Added
+- Folder as map, intent.csv, review fixes (BL12 AC8-AC18): a demo in the demo dir belongs to its folder (map key =
+  relative path; data mirrors it); outside it, it is placed by its recorded WAD/map. index.csv gains recorded wad/map and
+  a report-line flag when a demo's map differs from its folder's. data/<map>/intent.csv (file,code) overrides the intent
+  from the name; views refresh without replays. Only error-free demos create views; one UV Speed rule; an invalid
+  category.json is reported and the default used.
 - Name as identifier (BL12 AC1-AC7): a demo's file name is its identity (run folders <mmss.cc>_<name as written>, no
   number column, rows ordered by recorded time); intended category = the letters after the map number (2 digits or
   ExMy), '?' when the name doesn't fit (attempt recorded, counted in no view); same file with new content is an error.

@@ -13,7 +13,8 @@ const {
   indexRow, withReplay, mergeIndex, stillRecording, intendedCode,
   ATTEMPT_COLUMNS, RUN_KEYS, PROGRESS_COLUMNS, attemptSummary, attemptRow, runFolderName, runJson, pickPb,
   attemptCutoff, progressRows, reportLine, countsFor, mapViews,
-  satisfiedCategories, countsForSpeed, CODE_ORDER,
+  satisfiedCategories, CODE_ORDER,
+  folderReference, mismatchOf, checkCategory, applyIntent,
 } = category;
 
 const REG = loadRegistry({
@@ -40,7 +41,7 @@ const STRG04M_VIEW = {
   source: 'strg/strg04', attemptMinTics: null,
 };
 
-const COLUMNS = ['file', 'intended', 'source', 'sha1', 'recorded', 'tics', 'finished', 'time', 'timeTics',
+const COLUMNS = ['file', 'intended', 'source', 'sha1', 'recorded', 'wad', 'map', 'tics', 'finished', 'time', 'timeTics',
   'kills', 'items', 'secrets', 'category', 'satisfied', 'error'];
 const KEYS = ['name', 'wad', 'mapFolder', 'map', 'category', 'categoryName', 'skill', 'source', 'attemptMinTics'];
 
@@ -211,6 +212,32 @@ describe('demoTarget (BL11 AC6)', () => {
   });
 });
 
+describe('demoTarget with a folder (BL12 AC8)', () => {
+  test('demoTarget takes the map key from the folder, even for an unknown WAD on another map', () => {
+    const buf = demo({ cmdline: '-iwad DOOM2.WAD -file Mystery.WAD', map: 5 });
+    const r = demoTarget('strg04m-00189.lmp', buf, REG, { folder: 'Strg/Strg04' });
+    assert.deepEqual(r, {
+      wad: 'mystery', mapFolder: 'strg04', map: 'MAP05', intended: 'm', stem: 'strg04m-00189', dir: 'strg/strg04',
+    });
+    assert.ok(!('error' in r), 'no error key');
+    assert.ok(!('retry' in r), 'no retry key');
+  });
+
+  test('demoTarget lower-cases a backslash folder, uses the registry id, and falls back without a folder', () => {
+    const buf = demo({ cmdline: '-iwad DOOM2.WAD -file STRG_v1.WAD' });
+    assert.deepEqual(demoTarget('strg04o-00009.lmp', buf, REG, { folder: 'Strg\\Strg04\\Success\\Strg04o\\' }), {
+      wad: 'strg', mapFolder: 'strg04o', map: 'MAP04', intended: 'o', stem: 'strg04o-00009',
+      dir: 'strg/strg04/success/strg04o',
+    });
+    const recorded = { ...STRG04M, intended: 'o', stem: 'strg04o-00009' };
+    assert.deepEqual(demoTarget('strg04o-00009.lmp', buf, REG, { folder: '' }), recorded);
+    assert.deepEqual(demoTarget('strg04o-00009.lmp', buf, REG), recorded);
+    const r = demoTarget('strg04m-00189.lmp', demo({ footer: false }), REG, { folder: 'strg/strg04' });
+    assert.match(r.error, /footer/i);
+    assert.equal(r.retry, false);
+  });
+});
+
 describe('groupByMap (BL11 AC6)', () => {
   const at = (intended, n, mapFolder = 'strg04') => ({
     path: `a/${mapFolder}${intended}-${pad(n)}.lmp`, wad: 'strg', mapFolder, map: 'MAP' + mapFolder.slice(4), intended,
@@ -347,6 +374,16 @@ describe('defaultCategory (BL11 AC12)', () => {
     assert.deepEqual(r, STRG04M_VIEW);
   });
 
+  // BL12 AC10
+  test('defaultCategory takes its source from the map key', () => {
+    assert.deepEqual(defaultCategory({
+      wad: 'strg', mapFolder: 'strg04o', map: 'MAP04', code: 'o', dir: 'strg/strg04/success/strg04o',
+    }), {
+      name: 'strg04oo', wad: 'strg', mapFolder: 'strg04o', map: 'MAP04', category: 'o', categoryName: 'NoMo',
+      skill: 4, source: 'strg/strg04/success/strg04o', attemptMinTics: null,
+    });
+  });
+
   test('defaultCategory refuses a code outside the DSDA table, including col', () => {
     for (const code of ['zz', 'col']) {
       const r = defaultCategory({ ...MAP, code });
@@ -466,6 +503,17 @@ describe('indexRow / withReplay / mergeIndex (BL11 AC7)', () => {
       recorded: '2026-11-23T23:37:24.656Z', tics: '400',
     }));
     assert.deepEqual(Object.keys(r), INDEX_COLUMNS);
+  });
+
+  // BL12 AC10
+  test('indexRow records the recorded WAD and map it is given', () => {
+    const r = indexRow({ path: P, buf: B, mtime, wad: 'strg', map: 'MAP04' });
+    assert.equal(r.wad, 'strg');
+    assert.equal(r.map, 'MAP04');
+    assert.deepEqual(Object.keys(r), INDEX_COLUMNS);
+    const none = indexRow({ path: P, buf: B, mtime });
+    assert.equal(none.wad, '');
+    assert.equal(none.map, '');
   });
 
   test('indexRow records the file and intended code of every category', () => {
@@ -592,6 +640,39 @@ describe('indexRow / withReplay / mergeIndex (BL11 AC7)', () => {
     const b = row({ file: 'b.lmp', intended: 'm', sha1: 'sb', recorded: '2026-11-20T10:00:00.000Z' });
     const c = row({ file: 'c.lmp', intended: 'o', sha1: 'sc', recorded: '2026-11-20T10:00:00.000Z' });
     assert.deepEqual(mergeIndex([a], [c, b]).map(r => r.file), ['b.lmp', 'c.lmp', 'a.lmp']);
+  });
+});
+
+describe('folderReference / mismatchOf (BL12 AC10)', () => {
+  const R = n => `2026-11-20T1${n}:00:00.000Z`;
+  const at = (n, wad, map, over = {}) => row({ file: `d${n}.lmp`, sha1: `s${n}`, recorded: R(n), wad, map, ...over });
+
+  test('folderReference is the most common recorded WAD/map among error-free rows', () => {
+    const rows = [
+      at(0, 'strg', 'MAP05'), at(1, 'strg', 'MAP04'), at(2, 'strg', 'MAP04'), at(3, 'strg', 'MAP04'),
+      at(4, 'strg', 'MAP05', { error: 'x' }), at(5, 'strg', 'MAP05', { error: 'x' }), at(6, '', ''),
+    ];
+    const copy = structuredClone(rows);
+    assert.deepEqual(folderReference(rows), { wad: 'strg', map: 'MAP04' });
+    assert.deepEqual(folderReference([...rows].reverse()), { wad: 'strg', map: 'MAP04' });
+    assert.deepEqual(rows, copy);
+  });
+
+  test('folderReference breaks a tie by the earliest recorded and is null without usable rows', () => {
+    assert.deepEqual(folderReference([at(1, 'strg', 'MAP04'), at(0, 'strg', 'MAP05')]), { wad: 'strg', map: 'MAP05' });
+    assert.strictEqual(folderReference([]), null);
+    assert.strictEqual(folderReference([at(1, 'strg', 'MAP04', { error: 'x' })]), null);
+  });
+
+  test('mismatchOf flags only an error-free row recorded elsewhere', () => {
+    const ref = { wad: 'strg', map: 'MAP04' };
+    assert.deepEqual([
+      at(1, 'strg', 'MAP04'), at(2, 'strg', 'MAP05'), at(3, 'mystery', 'MAP04'), at(4, 'strg', 'MAP05', { error: 'x' }),
+      at(5, '', ''),
+    ].map(r => mismatchOf(r, ref)), [
+      '', 'recorded strg MAP05; folder is strg MAP04', 'recorded mystery MAP04; folder is strg MAP04', '', '',
+    ]);
+    assert.equal(mismatchOf(at(2, 'strg', 'MAP05'), null), '');
   });
 });
 
@@ -1014,12 +1095,21 @@ describe('countsFor / mapViews (BL11 AC10)', () => {
     assert.deepEqual(mapViews([fin({ intended: 'f', n: 1, category: 'Other', satisfied: '' })]), ['f']);
   });
 
-  test('mapViews of unfinished and error rows lists their intended codes only', () => {
+  test('mapViews of unfinished rows lists their intended codes; error rows add nothing', () => {
     assert.deepEqual(mapViews([]), []);
     assert.deepEqual(mapViews([
       unf({ n: 1 }), unf({ intended: 'os', n: 2 }),
       row({ intended: 's', sha1: 'e3', error: 'unsupported demo version 255' }),
-    ]), ['m', 'os', 's']);
+    ]), ['m', 'os']);
+  });
+
+  // BL12 AC12
+  test('mapViews ignores rows with an error, even finished ones', () => {
+    assert.deepEqual(mapViews([
+      unf({ n: 1 }),
+      row({ file: 'strg04o-00002.lmp', intended: 'o', sha1: 'e2', finished: 'true', category: 'NoMo 100S',
+        satisfied: 'o;os', error: 'unsupported demo version 255' }),
+    ]), ['m']);
   });
 
   test('mapViews ignores unknown codes and does not mutate the index', () => {
@@ -1299,6 +1389,18 @@ describe('reportLine (AC12, BL11 finished outcome)', () => {
       'strg04m-00079.lmp  finished 6:30.60  (recorded as m, counts as nothing)');
   });
 
+  // BL12 AC11
+  test('reportLine ends the line with a recorded WAD/map mismatch', () => {
+    const M = 'recorded strg MAP05; folder is strg MAP04';
+    assert.equal(reportLine({ ...F189, intended: 'm', counts: ['', 'm'], newPb: ['strg04m'], mismatch: M }),
+      'strg04m-00189.lmp  finished 6:10.17  NEW PB: strg04m  (recorded strg MAP05; folder is strg MAP04)');
+    assert.equal(reportLine({ file: 'x.lmp', status: 'attempt', endTime: '0:11.43', endSector: 12, health: 0,
+      cause: 'death', intended: 'm', mismatch: M }),
+    'x.lmp  attempt  ended 0:11.43  sector 12  hp 0  death  (recorded strg MAP05; folder is strg MAP04)');
+    assert.equal(reportLine({ ...F189, intended: 'm', counts: ['', 'm'], newPb: ['strg04m'], mismatch: '' }),
+      'strg04m-00189.lmp  finished 6:10.17  NEW PB: strg04m');
+  });
+
   test("reportLine reports an attempt's end", () => {
     const o = { file: 'strg04m-00100.lmp', status: 'attempt', endTime: '1:58.80', endSector: 412, health: 0, cause: 'death' };
     assert.equal(reportLine(o), 'strg04m-00100.lmp  attempt  ended 1:58.80  sector 412  hp 0  death');
@@ -1357,7 +1459,7 @@ describe('reportLine (AC12, BL11 finished outcome)', () => {
   });
 });
 
-describe('satisfiedCategories / countsForSpeed (BL11 AC1-AC4)', () => {
+describe('satisfiedCategories (BL11 AC1-AC4)', () => {
   const F = (over = {}) => ({ ...FLAGS_189, ...over }); // 189 flags with overrides
   const T = (k, s) => ({ kills: `${k}/${k}`, secrets: `${s}/${s}` });
   // test-local, not CATEGORIES: the label dsda-doom prints -> lettered code
@@ -1366,8 +1468,12 @@ describe('satisfiedCategories / countsForSpeed (BL11 AC1-AC4)', () => {
     'UV Respawn': 'r', NoMo: 'o', 'NoMo 100S': 'os', 'NM Speed': 'n', 'NM 100S': 's',
   };
   const { category: _omit, ...FLAGS_NO_CATEGORY } = FLAGS_189;
+  // BL12 AC13: the one UV Speed rule is countsFor(row, '') on the finished row the flags would give
+  const speedOf = c => countsFor(row({
+    finished: 'true', category: c.flags?.category ?? '', satisfied: satisfiedCategories(c.flags, c.totals).join(';'),
+  }), '');
 
-  // speed: expected countsForSpeed(flags); omitted where the plan asserts the set only.
+  // speed: expected speedOf(c); omitted where the plan asserts the set only.
   const CASES = [
     // AC1
     { name: 'a UV Max run satisfies m and counts for UV Speed', flags: F(), totals: T(224, 3), want: ['m'], speed: true },
@@ -1451,7 +1557,7 @@ describe('satisfiedCategories / countsForSpeed (BL11 AC1-AC4)', () => {
       name: `missing flags (${label}) satisfy nothing`, flags, totals: T(224, 3), want: [], speed: false,
     })),
     { name: 'flags without a category line are judged from the flags alone',
-      flags: { ...FLAGS_NO_CATEGORY }, totals: T(224, 3), want: ['m'], speed: true },
+      flags: { ...FLAGS_NO_CATEGORY }, totals: T(224, 3), want: ['m'] },
     { name: 'the printed label adds its code when totals are missing', flags: F(), totals: undefined, want: ['m'], speed: true },
   ];
 
@@ -1459,11 +1565,20 @@ describe('satisfiedCategories / countsForSpeed (BL11 AC1-AC4)', () => {
     assert.deepEqual(CODE_ORDER, ['m', 't', 'str', 'p', 'f', 'r', 'o', 'os', 'n', 's']);
   });
 
+  // BL12 AC13
+  test("countsForSpeed is gone: countsFor(row, '') is the only UV Speed rule", () => {
+    assert.strictEqual(category.countsForSpeed, undefined);
+    for (const f of ['category.mjs', 'category-run.mjs']) {
+      const text = readFileSync(new URL(`../../scripts/lib/${f}`, import.meta.url), 'utf8');
+      assert.ok(!text.includes('countsForSpeed'), `scripts/lib/${f} mentions countsForSpeed`);
+    }
+  });
+
   for (const c of CASES) {
     test(c.name, () => {
       const before = c.checkNotMutated ? structuredClone(c.flags) : null;
       assert.deepEqual(satisfiedCategories(c.flags, c.totals), c.want);
-      if (c.speed !== undefined) assert.equal(countsForSpeed(c.flags), c.speed);
+      if (c.speed !== undefined) assert.equal(speedOf(c), c.speed);
       if (before) assert.deepEqual(c.flags, before, 'flags must not be mutated');
     });
   }
@@ -1477,14 +1592,93 @@ describe('satisfiedCategories / countsForSpeed (BL11 AC1-AC4)', () => {
         assert.ok(got.includes(LABEL_CODE[label]), `${c.name}: label ${label} -> ${LABEL_CODE[label]} not in ${JSON.stringify(got)}`);
         checked++;
       } else if (label === 'UV Speed') {
-        assert.equal(countsForSpeed(c.flags), true, `${c.name}: UV Speed label must count for speed`);
+        assert.equal(speedOf(c), true, `${c.name}: UV Speed label must count for speed`);
         checked++;
       } else if (label === 'Other') {
         assert.deepEqual(satisfiedCategories(c.flags, c.totals), [], `${c.name}: Other gives []`);
-        assert.equal(countsForSpeed(c.flags), false, `${c.name}: Other does not count for speed`);
+        assert.equal(speedOf(c), false, `${c.name}: Other does not count for speed`);
         checked++;
       }
     }
     assert.ok(checked > 30, `only ${checked} rows checked`);
+  });
+});
+
+describe('checkCategory (BL12 AC14)', () => {
+  const V = defaultCategory({ wad: 'strg', mapFolder: 'strg04', map: 'MAP04', code: 'm' });
+
+  test('checkCategory accepts a valid view, including user edits', () => {
+    const { attemptMinTics: _omit, ...noTics } = V;
+    const cases = [
+      [{ ...V, name: 'my max', attemptMinTics: 200 }, 'm'], [V, 'm'], [{ ...V, attemptMinTics: 0 }, 'm'],
+      [defaultCategory({ wad: 'strg', mapFolder: 'strg04', map: 'MAP04', code: '' }), ''], [noTics, 'm'],
+    ];
+    for (const [obj, code] of cases) {
+      const copy = structuredClone(obj);
+      assert.deepEqual(checkCategory(obj, code), [], JSON.stringify(obj));
+      assert.deepEqual(obj, copy);
+    }
+  });
+
+  test("checkCategory reports a category that is not the view's code", () => {
+    assert.deepEqual(checkCategory({ ...V, category: 'o' }, 'm'), ['category must be "m" (got "o")']);
+  });
+
+  test('checkCategory reports each unknown key', () => {
+    assert.deepEqual(checkCategory({ ...V, pattern: 'x', note: 'y' }, 'm'), ['unknown key "pattern"', 'unknown key "note"']);
+  });
+
+  test('checkCategory reports an attemptMinTics that is not a whole number >= 0', () => {
+    assert.deepEqual([-1, '350', 1.5].map(v => checkCategory({ ...V, attemptMinTics: v }, 'm')), [
+      ['attemptMinTics must be null or a whole number >= 0 (got -1)'],
+      ['attemptMinTics must be null or a whole number >= 0 (got "350")'],
+      ['attemptMinTics must be null or a whole number >= 0 (got 1.5)'],
+    ]);
+  });
+
+  test('checkCategory lists several faults in check order', () => {
+    assert.deepEqual(checkCategory({ ...V, attemptMinTics: -1, category: 'o', pattern: 1 }, 'm'), [
+      'category must be "m" (got "o")', 'unknown key "pattern"',
+      'attemptMinTics must be null or a whole number >= 0 (got -1)',
+    ]);
+  });
+
+  test('checkCategory refuses a value that is not an object', () => {
+    for (const v of [null, [], 'm']) assert.deepEqual(checkCategory(v, 'm'), ['must be a JSON object'], JSON.stringify(v));
+  });
+});
+
+describe('applyIntent (BL12 AC16)', () => {
+  // the c2 row carries a stale override; its name gives '?'
+  const IDX = [
+    row({ file: 'a.lmp', intended: '?', sha1: 'a1' }), row({ file: 'strg04m-00002.lmp', intended: 'm', sha1: 'b2' }),
+    row({ file: 'c2.lmp', intended: 'o', sha1: 'c3' }),
+  ];
+
+  test('applyIntent overrides intents by file name and warns about unknown files and codes', () => {
+    const rows = [
+      { file: 'A.LMP', code: 'o' }, { file: 'STRG04M-00002', code: '' }, { file: 'c.lmp', code: 'm' },
+      { file: 'a.lmp', code: 'zz' },
+    ];
+    const idxCopy = structuredClone(IDX), rowsCopy = structuredClone(rows);
+    const { index, warnings } = applyIntent(IDX, rows);
+    assert.deepEqual(index.map(r => r.intended), ['o', '', '?']);
+    assert.deepEqual(warnings, ['no demo named c.lmp', 'unknown category code "zz" for a.lmp (ignored)']);
+    const rest = r => { const { intended: _omit, ...o } = r; return o; };
+    assert.deepEqual(index.map(rest), IDX.map(rest));
+    assert.deepEqual(IDX, idxCopy);
+    assert.deepEqual(rows, rowsCopy);
+  });
+
+  test('applyIntent without intent rows restores every intent from the file name', () => {
+    const { index, warnings } = applyIntent(IDX, []);
+    assert.deepEqual(index.map(r => r.intended), ['?', 'm', '?']);
+    assert.deepEqual(warnings, []);
+  });
+
+  test('the last valid intent line for a file wins', () => {
+    const { index, warnings } = applyIntent(IDX, [{ file: 'a', code: 'o' }, { file: 'a.lmp', code: 'm' }]);
+    assert.equal(index[0].intended, 'm');
+    assert.deepEqual(warnings, []);
   });
 });

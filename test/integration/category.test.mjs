@@ -9,16 +9,15 @@ import { makeSandbox } from '../helpers/sandbox.mjs';
 import { parseCsv } from '../../scripts/lib/demo.mjs';
 import { realPaths, realSandboxSpec, skipUnless, need, snapshotUserDsda, insideUserDsda, userDsdaDirs } from '../helpers/paths.mjs';
 
-// BL11 AC18: copies of four fixed strg04m demos (strg/strg04/) and one fixed strg04o Success demo
-// (strg/strg04/Success/strg04o/) in a sandbox demo dir, data dir sandboxed (with a copy of data/wads.json).
+// BL11 AC18: copies of four fixed strg04m demos and one fixed strg04o demo (strg04o-00141, BL12 AC9: in the map
+// folder strg/strg04/) in a sandbox demo dir, data dir sandboxed (with a copy of data/wads.json).
 // `category.mjs add <copy of 00189>`, then `update strg04` twice and `update strg04m` once, replayed with the
 // analyzer's fork. Everything lands at the map level strg/strg04/ (index.csv, attempts.csv, runs/, views).
 // The user's dsda-doom folder (cfg, data, the source demos) and the repo's data/ must stay untouched.
 const CATEGORY_CLI = fileURLToPath(new URL('../../scripts/category.mjs', import.meta.url));
 const REPO_DATA = fileURLToPath(new URL('../../data', import.meta.url));
 const M_DEMOS = ['strg04m-00189.lmp', 'strg04m-00079.lmp', 'strg04m-00100.lmp', 'strg04m-00002.lmp'];
-const O_DEMO = 'strg04o-0137.lmp'; // fixed: in the user's demos/strg/strg04/Success/strg04o/
-const O_REL = ['Success', 'strg04o', O_DEMO];
+const O_DEMO = 'strg04o-00141.lmp'; // fixed: in the user's demos/strg/strg04/ (a copy of Success/strg04o-0141)
 const ALL = [...M_DEMOS, O_DEMO];
 const MAP_REL = ['strg', 'strg04'];
 const RUN_189 = 'runs/0610.17_strg04m-00189';
@@ -57,10 +56,7 @@ const show = (r) => `exit ${r.code}${r.error ? ` (${r.error.message})` : ''}\nst
 describe('category.mjs on a real strg04 subset at the map level (BL11 AC18): add 00189, update strg04 twice, update strg04m', () => {
   const p = realPaths();
   const spec = realSandboxSpec();
-  const src = Object.fromEntries([
-    ...M_DEMOS.map((f) => [f, p.demo(f)]),
-    [O_DEMO, join(p.strg04Dir, ...O_REL)],
-  ]);
+  const src = Object.fromEntries(ALL.map((f) => [f, p.demo(f)]));
   const needed = need({ exe: spec.traceExe, iwad: p.wad('DOOM2.WAD'), pwad: p.wad('STRG.wad'), demos: Object.values(src) });
   const usesUserBuild = () => [spec.dsdaExe, spec.traceExe].some((e) => !!e && insideUserDsda(e));
   let refused = null; // set when an exe is the user's build: every replaying test skips
@@ -94,8 +90,7 @@ describe('category.mjs on a real strg04 subset at the map level (BL11 AC18): add
       const st = statSync(from);
       utimesSync(to, st.atime, st.mtime);
     };
-    for (const f of M_DEMOS) copy(src[f], join(demoDir, f));
-    copy(src[O_DEMO], join(demoDir, ...O_REL));
+    for (const f of ALL) copy(src[f], join(demoDir, f));
     mapDir = join(sb.paths.data, ...MAP_REL);
 
     add = cli(sb, ['add', join(demoDir, 'strg04m-00189.lmp')]);
@@ -164,10 +159,10 @@ describe('category.mjs on a real strg04 subset at the map level (BL11 AC18): add
     );
   });
 
-  test('map-level runs include 0610.17_strg04m-00189 and the strg04o-0137 run', (t) => {
+  test('map-level runs include 0610.17_strg04m-00189 and the strg04o-00141 run', (t) => {
     if (!ready(t)) return;
     assert.ok(afterUp1.runs.includes('0610.17_strg04m-00189'), `runs: ${afterUp1.runs.join(', ')}`);
-    assert.ok(afterUp1.runs.some((r) => /^\d{4}\.\d{2}_strg04o-0137$/.test(r)), `runs: ${afterUp1.runs.join(', ')}`);
+    assert.ok(afterUp1.runs.some((r) => /^\d{4}\.\d{2}_strg04o-00141$/.test(r)), `runs: ${afterUp1.runs.join(', ')}`);
   });
 
   test('pb.json of strg04m/ and of the UV Speed view strg04/ point at 00189; an strg04o/ view exists', (t) => {
@@ -175,7 +170,7 @@ describe('category.mjs on a real strg04 subset at the map level (BL11 AC18): add
     assert.equal(afterUp1.pbM?.pb, RUN_189, `strg04m pb.json: ${JSON.stringify(afterUp1.pbM)}`);
     assert.equal(afterUp1.pbSpeed?.pb, RUN_189, `strg04 pb.json: ${JSON.stringify(afterUp1.pbSpeed)}`);
     assert.ok(afterUp1.oCategory, 'strg/strg04/strg04o/category.json missing or unreadable');
-    assert.match(afterUp1.pbO?.pb ?? '', /^runs\/\d{4}\.\d{2}_strg04o-0137$/, `strg04o pb.json: ${JSON.stringify(afterUp1.pbO)}`);
+    assert.match(afterUp1.pbO?.pb ?? '', /^runs\/\d{4}\.\d{2}_strg04o-00141$/, `strg04o pb.json: ${JSON.stringify(afterUp1.pbO)}`);
   });
 
   test('the map-level attempts.csv holds 00002 and 00100', (t) => {

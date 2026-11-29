@@ -72,6 +72,8 @@ async function main() {
 
   const result = await processDemos(paths, { jobs, traceBuild: traceBuild() });
   for (const o of result.outcomes) console.log(reportLine(o));
+  // warnings (an invalid category.json, intent.csv lines) never change the exit code
+  for (const w of result.warnings ?? []) console.error(`warning: ${w}`);
   process.exit(result.failed ? 1 : 0);
 }
 

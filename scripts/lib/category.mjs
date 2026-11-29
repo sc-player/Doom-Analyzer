@@ -13,8 +13,8 @@ export const CATEGORIES = {
   os: { name: 'NoMo 100S', skill: 4 }, str: { name: 'Stroller', skill: 4 },
 };
 
-export const INDEX_COLUMNS = ['file', 'intended', 'source', 'sha1', 'recorded', 'tics', 'finished', 'time', 'timeTics',
-  'kills', 'items', 'secrets', 'category', 'satisfied', 'error'];
+export const INDEX_COLUMNS = ['file', 'intended', 'source', 'sha1', 'recorded', 'wad', 'map', 'tics', 'finished', 'time',
+  'timeTics', 'kills', 'items', 'secrets', 'category', 'satisfied', 'error'];
 
 // view category.json keys, in the order they are written
 export const CATEGORY_KEYS = ['name', 'wad', 'mapFolder', 'map', 'category', 'categoryName', 'skill', 'source',
@@ -39,10 +39,16 @@ export function intendedCode(name) {
 // MAP04 → '04', E1M1 → 'e1m1' (the part after the WAD id in a map folder name)
 const mapSuffix = map => /^MAP(\d+)$/i.test(map) ? map.slice(3) : map.toLowerCase();
 
-// Which map folder a demo belongs to. The map comes from the lmp (not the file name), the WAD id from the
-// footer via the registry; the intended category code from the file name ('?' when unknown: the name never fails).
-// retry is true only for an unknown WAD (adding it to data/wads.json fixes the demo); every other error is final.
-export function demoTarget(fileName, buf, registry) {
+// Map key of a demo folder relative to the demo dir: lower case, '/' separators, no leading or trailing '/'
+// ('Strg\Strg04\' → 'strg/strg04'). '' for no folder.
+export const folderKey = folder => String(folder ?? '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').toLowerCase();
+
+// Which map folder a demo belongs to. With a folder (relative to the demo dir) the folder is the map key; the WAD/map
+// recorded in the demo are only a check (wad = the identified id, known or not). Without a folder the map comes from
+// the lmp, the WAD id from the footer via the registry. The intended category code comes from the file name ('?' when
+// unknown: the name never fails). retry is true only for an unknown WAD without a folder (adding it to data/wads.json
+// fixes the demo); every other error is final.
+export function demoTarget(fileName, buf, registry, { folder } = {}) {
   const fail = (error, retry = false) => ({ error, retry });
   const file = baseName(fileName);
   const intended = intendedCode(file) ?? '?';
@@ -52,6 +58,10 @@ export function demoTarget(fileName, buf, registry) {
   const { iwad, files } = parseCmdline(d.cmdline);
   const w = identifyWad({ iwad, pwads: files }, registry);
   if (!w.id) return fail('footer names no WAD');
+  const key = folderKey(folder);
+  if (key) {
+    return { wad: w.id.toLowerCase(), mapFolder: key.split('/').pop(), map: d.map, intended, stem: fileStem(file), dir: key };
+  }
   if (!w.known) return fail(`unknown WAD ${w.id} (add it to data/wads.json)`, true);
   // folder names are always lower case (registry ids are kept as written elsewhere)
   const wad = w.id.toLowerCase();
@@ -104,11 +114,12 @@ export function resolveMap(name, { folderExists } = {}) {
 
 // Default view category.json for a map and a code (a resolveMap result works; other keys are ignored).
 // attemptMinTics null = automatic cutoff (attemptCutoff); a number written by the user overrides it.
-export function defaultCategory({ wad, mapFolder, map, code }) {
+// source = the map key (dir) when given, else '<wad>/<mapFolder>'.
+export function defaultCategory({ wad, mapFolder, map, code, dir }) {
   if (!isCategory(code)) return { error: `unsupported category '${code}'` };
   return {
     name: mapFolder + code, wad, mapFolder, map, category: code, categoryName: CATEGORIES[code].name,
-    skill: CATEGORIES[code].skill, source: `${wad}/${mapFolder}`, attemptMinTics: null,
+    skill: CATEGORIES[code].skill, source: dir ?? `${wad}/${mapFolder}`, attemptMinTics: null,
   };
 }
 
@@ -149,14 +160,15 @@ export function mapDemos(map, { source = [], success = {} } = {}) {
 const str = v => v == null ? '' : String(v);
 
 // index.csv row for a demo file, before replay. Every value is a string so rows survive a CSV round trip.
-// file keeps the name as written; intended is the code from the file name ('?' when unknown).
-export function indexRow({ path, buf, mtime }) {
+// file keeps the name as written; intended is the code from the file name ('?' when unknown); wad/map are the WAD id
+// and map recorded in the demo, as given ('' when they could not be read).
+export function indexRow({ path, buf, mtime, wad = '', map = '' }) {
   const file = baseName(path);
   const d = parseDemo(buf);
   const row = Object.fromEntries(INDEX_COLUMNS.map(c => [c, '']));
   return Object.assign(row, {
     file, intended: intendedCode(file) ?? '?', source: path, sha1: createHash('sha1').update(buf).digest('hex'),
-    recorded: mtime.toISOString(), tics: str(d.tics), error: d.error || '',
+    recorded: mtime.toISOString(), wad: str(wad), map: str(map), tics: str(d.tics), error: d.error || '',
   });
 }
 
@@ -182,6 +194,50 @@ export const demoKey = file => baseName(file).toLowerCase();
 const cmpStr = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 // recorded time (ISO strings), then file as written
 export const recordedOrder = (a, b) => cmpStr(str(a.recorded), str(b.recorded)) || cmpStr(str(a.file), str(b.file));
+
+// The folder's reference recorded WAD/map: the most common (wad, map) among error-free rows that have both; a tie
+// goes to the pair recorded earliest. null when no row qualifies. Does not mutate.
+export function folderReference(rows) {
+  const pairs = new Map();
+  for (const r of rows) {
+    if (r.error !== '' || !r.wad || !r.map) continue;
+    const k = JSON.stringify([r.wad, r.map]);
+    const p = pairs.get(k) ?? { wad: r.wad, map: r.map, n: 0, first: str(r.recorded) };
+    p.n++;
+    if (str(r.recorded) < p.first) p.first = str(r.recorded);
+    pairs.set(k, p);
+  }
+  const best = [...pairs.values()]
+    .sort((a, b) => b.n - a.n || cmpStr(a.first, b.first) || cmpStr(a.wad, b.wad) || cmpStr(a.map, b.map))[0];
+  return best ? { wad: best.wad, map: best.map } : null;
+}
+
+// Report text when an error-free row was recorded on another WAD/map than its folder's reference, else ''.
+export function mismatchOf(row, reference) {
+  if (!reference || row.error !== '' || !row.wad || !row.map) return '';
+  if (row.wad === reference.wad && row.map === reference.map) return '';
+  return `recorded ${row.wad} ${row.map}; folder is ${reference.wad} ${reference.map}`;
+}
+
+// Index rows with intent.csv overrides ({ file, code } rows): every row's intended is recomputed from its file name,
+// then the last valid line for the file wins (code '' = UV Speed). A line matches a file case-insensitively, with or
+// without '.lmp'. Returns { index, warnings }; inputs are not mutated.
+export function applyIntent(index, intentRows) {
+  const keys = new Set(index.map(r => demoKey(r.file)));
+  const override = new Map(), warnings = [];
+  for (const line of intentRows) {
+    const file = str(line.file).trim(), code = str(line.code).trim().toLowerCase();
+    const key = [demoKey(file), demoKey(file + '.lmp')].find(k => keys.has(k));
+    if (key === undefined) { warnings.push(`no demo named ${file}`); continue; }
+    if (!isCategory(code)) { warnings.push(`unknown category code "${code}" for ${file} (ignored)`); continue; }
+    override.set(key, code);
+  }
+  const out = index.map(r => {
+    const k = demoKey(r.file);
+    return { ...r, intended: override.has(k) ? override.get(k) : intendedCode(r.file) ?? '?' };
+  });
+  return { index: out, warnings };
+}
 
 // Index + new rows, one row per file (an existing row wins, then the first new row with that file), sorted by
 // recorded time, then file. Inputs are not mutated.
@@ -274,10 +330,11 @@ export function countsFor(row, code) {
 }
 
 // The map's views in view code order: every intended code, every satisfied code of a finished run, and UV Speed
-// when any run counts for it. Unknown codes are ignored. Does not mutate the index.
+// when any run counts for it; rows with an error add nothing. Unknown codes are ignored. Does not mutate the index.
 export function mapViews(index) {
   const set = new Set();
   for (const r of index) {
+    if (r.error !== '') continue;
     set.add(r.intended);
     if (r.finished === 'true') for (const c of satisfiedOf(r)) set.add(c);
     if (countsFor(r, '')) set.add('');
@@ -363,13 +420,14 @@ export function reportLine(outcome) {
     error: () => `error: ${o.message}`,
     failed: () => `replay failed: ${o.message}`,
   };
-  const text = Object.hasOwn(texts, o.status) ? texts[o.status]() : str(o.status);
+  const text = (Object.hasOwn(texts, o.status) ? texts[o.status]() : str(o.status))
+    + (typeof o.mismatch === 'string' && o.mismatch ? `  (${o.mismatch})` : '');
   return `${baseName(o.file)}  ${text}`.replace(/\r\n|[\r\n]/g, ' ');
 }
 
 // ---- satisfied categories (BL11) ----
 
-// Lettered DSDA codes in index order. UV Speed has no letter and is never listed: see countsForSpeed.
+// Lettered DSDA codes in index order. UV Speed has no letter and is never listed: see countsFor(row, '').
 export const CODE_ORDER = ['m', 't', 'str', 'p', 'f', 'r', 'o', 'os', 'n', 's'];
 // View code order: UV Speed first, then the lettered codes (a function: CODE_ORDER is defined after its users).
 function viewCodes() { return ['', ...CODE_ORDER]; }
@@ -417,9 +475,16 @@ export function satisfiedCategories(flags, totals = {}) {
   return CODE_ORDER.filter(c => set.has(c));
 }
 
-// UV Speed is implicit: a finished run counts for it when played on UV without -nomonsters/-fast/-respawn and not
-// "Other" (whether it finished is the caller's concern).
-export function countsForSpeed(flags) {
-  if (!flags || !Object.keys(flags).length || isOther(flags)) return false;
-  return flags.skill === 4 && !flags.nomonsters && !flags.fast && !flags.respawn;
+// Problems of a view's category.json for the view code (one readable string each; [] when valid). Missing keys are
+// allowed (a missing attemptMinTics = automatic); only the code, unknown keys and attemptMinTics are checked.
+export function checkCategory(obj, code) {
+  if (obj === null || typeof obj !== 'object' || Array.isArray(obj)) return ['must be a JSON object'];
+  const out = [];
+  if (obj.category !== code) out.push(`category must be "${code}" (got ${JSON.stringify(obj.category)})`);
+  for (const k of Object.keys(obj)) if (!CATEGORY_KEYS.includes(k)) out.push(`unknown key "${k}"`);
+  const t = obj.attemptMinTics;
+  if (t !== undefined && t !== null && !(Number.isInteger(t) && t >= 0)) {
+    out.push(`attemptMinTics must be null or a whole number >= 0 (got ${JSON.stringify(t)})`);
+  }
+  return out;
 }

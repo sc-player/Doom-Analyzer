@@ -156,18 +156,22 @@ function mapFolderSandbox(t) {
   });
   return { ...ctx, f };
 }
+// BL12 AC9: each Success folder is a map of its own (until AC19 stops listing them). The Success copy of 00012 is a
+// new file in strg/strg04/success/strg04, where the only '' demo makes the cutoff 100; 00009 is alone in
+// strg/strg04/success/strg04o, whose o view is strg04oo.
 const LISTING_STDOUT = [
   'strg04-00012.lmp  attempt  ended 0:11.43  sector 12  hp 0  death',
-  'strg04-00012.lmp  already indexed',
+  'strg04-00012.lmp  attempt  ended 0:11.43  sector 12  hp 0  death',
   'strg04m.lmp  short 0:02.86',
   NEW_PB_189,
-  'strg04o-00003.lmp  finished 7:00.00',
-  'strg04o-00009.lmp  finished 6:50.00  NEW PB: strg04o',
+  'strg04o-00003.lmp  finished 7:00.00  NEW PB: strg04o',
+  'strg04o-00009.lmp  finished 6:50.00  NEW PB: strg04oo',
 ];
-const LISTING_LAUNCHES = ['strg04-00012.lmp', 'strg04m-00189.lmp', 'strg04m.lmp', 'strg04o-00003.lmp', 'strg04o-00009.lmp'];
+const LISTING_LAUNCHES = ['strg04-00012.lmp', 'strg04-00012.lmp', 'strg04m-00189.lmp', 'strg04m.lmp',
+  'strg04o-00003.lmp', 'strg04o-00009.lmp'];
 // BL12 AC6: recording-time order (all T_OLD), then file; '-' < '.' puts strg04m-00189 before strg04m.lmp
 const LISTING_SOURCES = ['strg/strg04/strg04-00012.lmp', 'strg/strg04/strg04m-00189.lmp', 'strg/strg04/strg04m.lmp',
-  'strg/strg04/strg04o-00003.lmp', 'strg/strg04/Success/strg04o/strg04o-00009.lmp'];
+  'strg/strg04/strg04o-00003.lmp'];
 
 describe('scripts/category.mjs add (BL11 AC16)', () => {
   test('add prints one report line per demo in input order and exits 0', (t) => {
@@ -306,17 +310,39 @@ describe('scripts/category.mjs add (BL11 AC16)', () => {
   });
 });
 
-describe('scripts/category.mjs update <map|category> (BL11 AC16)', () => {
-  test("update <map> processes every category's demos of the map folder and its Success folders", (t) => {
-    const { sb, mapDir, f } = mapFolderSandbox(t);
-    const r = cli(sb, ['update', 'strg04', '--jobs', '2'], { scenarioPath: f.scenarioPath });
+describe('scripts/category.mjs warnings (BL12 AC15)', () => {
+  test('add prints a category.json warning on stderr and exits 0', (t) => {
+    const { sb, demo, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf() });
+    const text = JSON.stringify({
+      ...defaultCategory({ wad: 'strg', mapFolder: 'strg04', map: 'MAP04', code: 'm' }), attemptMinTics: '350',
+    }, null, 2) + '\n';
+    const catJson = join(mapDir, 'strg04m', 'category.json');
+    mkdirSync(dirname(catJson), { recursive: true });
+    writeFileSync(catJson, text);
+    const f = fake(sb, { [F189]: FINISH() });
+    const r = cli(sb, ['add', demo(`${DIR}/${F189}`)], { scenarioPath: f.scenarioPath });
     assert.equal(r.code, 0, r.stderr);
-    assert.deepEqual(outLines(r.stdout), LISTING_STDOUT);
-    assert.deepEqual(f.launches(), LISTING_LAUNCHES);
-    assert.deepEqual(sources(join(mapDir, 'index.csv')), LISTING_SOURCES);
-    assert.deepEqual(readdirSync(mapDir).sort(), ['attempts.csv', 'index.csv', 'runs', 'strg04', 'strg04m', 'strg04o']);
-    assert.equal(readJson(join(mapDir, 'strg04o', 'analysis', 'pb.json')).file, 'strg04o-00009.lmp');
+    assert.deepEqual(outLines(r.stdout), [NEW_PB_189], r.stderr);
+    assert.ok(outLines(r.stderr).includes(
+      'warning: strg/strg04/strg04m/category.json: attemptMinTics must be null or a whole number >= 0 (got "350")'),
+    r.stderr);
+    assert.equal(readFileSync(catJson, 'utf8'), text);
   });
+});
+
+describe('scripts/category.mjs update <map|category> (BL11 AC16)', () => {
+  test("update <map> processes every category's demos of the map folder; its Success folders are maps of their own",
+    (t) => {
+      const { sb, mapDir, f } = mapFolderSandbox(t);
+      const r = cli(sb, ['update', 'strg04', '--jobs', '2'], { scenarioPath: f.scenarioPath });
+      assert.equal(r.code, 0, r.stderr);
+      assert.deepEqual(outLines(r.stdout), LISTING_STDOUT);
+      assert.deepEqual(f.launches(), LISTING_LAUNCHES);
+      assert.deepEqual(sources(join(mapDir, 'index.csv')), LISTING_SOURCES);
+      assert.deepEqual(readdirSync(mapDir).sort(),
+        ['attempts.csv', 'index.csv', 'runs', 'strg04', 'strg04m', 'strg04o', 'success']);
+      assert.equal(readJson(join(mapDir, 'strg04o', 'analysis', 'pb.json')).file, 'strg04o-00003.lmp');
+    });
 
   test('update of a category or an upper-case name processes the same list as its map', (t) => {
     for (const name of ['strg04m', 'STRG04']) {

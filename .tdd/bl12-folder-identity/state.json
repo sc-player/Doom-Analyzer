@@ -4,7 +4,7 @@
   "backlogId": "BL12",
   "status": "building",
   "created": "2026-11-29T10:55:34.781Z",
-  "updated": "2026-11-29T11:25:00.342Z",
+  "updated": "2026-11-29T21:21:47.819Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -57,47 +57,69 @@
     },
     {
       "id": "AC8",
-      "status": "pending"
+      "status": "done",
+      "redEvidence": "705 tests, 667 pass, 38 fail",
+      "greenEvidence": "unit 705/705, integration 24/24, hashes unchanged"
     },
     {
       "id": "AC9",
-      "status": "pending"
+      "status": "done",
+      "redEvidence": "705 tests, 667 pass, 38 fail",
+      "greenEvidence": "unit 705/705, integration 24/24, hashes unchanged"
     },
     {
       "id": "AC10",
-      "status": "pending"
+      "status": "done",
+      "redEvidence": "705 tests, 667 pass, 38 fail",
+      "greenEvidence": "unit 705/705, integration 24/24, hashes unchanged"
     },
     {
       "id": "AC11",
-      "status": "pending"
+      "status": "done",
+      "redEvidence": "705 tests, 667 pass, 38 fail",
+      "greenEvidence": "unit 705/705, integration 24/24, hashes unchanged"
     },
     {
       "id": "AC12",
-      "status": "pending"
+      "status": "done",
+      "redEvidence": "705 tests, 667 pass, 38 fail",
+      "greenEvidence": "unit 705/705, integration 24/24, hashes unchanged"
     },
     {
       "id": "AC13",
-      "status": "pending"
+      "status": "done",
+      "redEvidence": "705 tests, 667 pass, 38 fail",
+      "greenEvidence": "unit 705/705, integration 24/24, hashes unchanged"
     },
     {
       "id": "AC14",
-      "status": "pending"
+      "status": "done",
+      "redEvidence": "705 tests, 667 pass, 38 fail",
+      "greenEvidence": "unit 705/705, integration 24/24, hashes unchanged"
     },
     {
       "id": "AC15",
-      "status": "pending"
+      "status": "done",
+      "redEvidence": "705 tests, 667 pass, 38 fail",
+      "greenEvidence": "unit 705/705, integration 24/24, hashes unchanged"
     },
     {
       "id": "AC16",
-      "status": "pending"
+      "status": "done",
+      "redEvidence": "705 tests, 667 pass, 38 fail",
+      "greenEvidence": "unit 705/705, integration 24/24, hashes unchanged"
     },
     {
       "id": "AC17",
-      "status": "pending"
+      "status": "done",
+      "redEvidence": "705 tests, 667 pass, 38 fail",
+      "greenEvidence": "unit 705/705, integration 24/24, hashes unchanged"
     },
     {
       "id": "AC18",
-      "status": "pending"
+      "status": "done",
+      "redEvidence": "705 tests, 667 pass, 38 fail",
+      "greenEvidence": "unit 705/705, integration 24/24, hashes unchanged"
     },
     {
       "id": "AC19",
@@ -145,6 +167,18 @@
     {
       "at": "2026-11-29T11:25:00.342Z",
       "event": "AC1-AC7 done"
+    },
+    {
+      "at": "2026-11-29T11:34:13.679Z",
+      "event": "AC8-AC18 test planned (38 new tests)"
+    },
+    {
+      "at": "2026-11-29T21:17:06.634Z",
+      "event": "AC8-AC18 RED verified (test-implementer resumed after usage limit)"
+    },
+    {
+      "at": "2026-11-29T21:21:47.819Z",
+      "event": "AC8-AC18 done"
     }
   ]
 }
