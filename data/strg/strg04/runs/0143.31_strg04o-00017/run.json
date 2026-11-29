@@ -1,0 +1,42 @@
+{
+  "source": "strg/strg04/strg04o-00017.lmp",
+  "file": "strg04o-00017.lmp",
+  "intended": "o",
+  "number": 17,
+  "sha1": "d25f15ea4b151d1114d965409761ea531c8a5d92",
+  "recorded": "2026-11-14T19:24:29.535Z",
+  "time": "1:43.31",
+  "timeTics": 3616,
+  "kills": "0/0",
+  "items": "20/114",
+  "secrets": "0/3",
+  "category": "NoMo",
+  "satisfied": [
+    "o"
+  ],
+  "analysis": {
+    "skill": 4,
+    "nomonsters": 1,
+    "respawn": 0,
+    "fast": 0,
+    "pacifist": 1,
+    "stroller": 0,
+    "reality": 1,
+    "almost_reality": 0,
+    "reborn": 0,
+    "100k": 1,
+    "100s": 0,
+    "missed_monsters": 0,
+    "missed_secrets": 3,
+    "weapon_collector": 0,
+    "tyson_weapons": 1,
+    "turbo": 0,
+    "solo_net": 0,
+    "coop_spawns": 0,
+    "category": "NoMo",
+    "signature": 1
+  },
+  "port": "dsda-doom 0.29.4",
+  "traceBuild": "run-trace 506ee5e",
+  "tags": []
+}

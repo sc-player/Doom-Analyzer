@@ -1,0 +1,11 @@
+{
+  "name": "strg04os",
+  "wad": "strg",
+  "mapFolder": "strg04",
+  "map": "MAP04",
+  "category": "os",
+  "categoryName": "NoMo 100S",
+  "skill": 4,
+  "source": "strg/strg04",
+  "attemptMinTics": null
+}

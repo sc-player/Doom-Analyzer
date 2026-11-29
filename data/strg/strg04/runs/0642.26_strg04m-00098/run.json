@@ -1,0 +1,42 @@
+{
+  "source": "strg/strg04/strg04m-00098.lmp",
+  "file": "strg04m-00098.lmp",
+  "intended": "m",
+  "number": 98,
+  "sha1": "40330c139cd50c172bb66daf43e9d236c96639b4",
+  "recorded": "2026-11-23T08:12:30.776Z",
+  "time": "6:42.26",
+  "timeTics": 14079,
+  "kills": "224/224",
+  "items": "52/114",
+  "secrets": "3/3",
+  "category": "UV Max",
+  "satisfied": [
+    "m"
+  ],
+  "analysis": {
+    "skill": 4,
+    "nomonsters": 0,
+    "respawn": 0,
+    "fast": 0,
+    "pacifist": 0,
+    "stroller": 0,
+    "reality": 0,
+    "almost_reality": 0,
+    "reborn": 0,
+    "100k": 1,
+    "100s": 1,
+    "missed_monsters": 0,
+    "missed_secrets": 0,
+    "weapon_collector": 0,
+    "tyson_weapons": 0,
+    "turbo": 0,
+    "solo_net": 0,
+    "coop_spawns": 0,
+    "category": "UV Max",
+    "signature": 1
+  },
+  "port": "dsda-doom 0.29.4",
+  "traceBuild": "run-trace 506ee5e",
+  "tags": []
+}
