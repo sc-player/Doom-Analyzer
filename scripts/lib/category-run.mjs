@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import {
   demoTarget, groupByMap, resolveMap, defaultCategory, indexRow, withReplay, mergeIndex, stillRecording,
   attemptSummary, attemptRow, runFolderName, runJson, pickPb, progressRows, countsFor, mapViews, attemptCutoff,
-  INDEX_COLUMNS, ATTEMPT_COLUMNS, PROGRESS_COLUMNS, CODE_ORDER,
+  demoKey, recordedOrder, INDEX_COLUMNS, ATTEMPT_COLUMNS, PROGRESS_COLUMNS, CODE_ORDER,
 } from './category.mjs';
 import { parseDemo, parseCsv, toCsv, formatTics, parseHeader, findEndMarker } from './demo.mjs';
 import { playDemo, mapPool } from './dsda.mjs';
@@ -91,10 +91,8 @@ function writeRun(dir, job, traceBuild) {
   writeFile(join(folder, 'trace.csv'), job.traceText);
 }
 
-// view code order (unknown codes last); attempts.csv order: intended, number, file
+// view code order (unknown codes last)
 const rank = c => { const i = VIEW_CODES.indexOf(c); return i === -1 ? VIEW_CODES.length : i; };
-const attemptOrder = (a, b) => rank(a.intended) - rank(b.intended) || Number(a.number) - Number(b.number)
-  || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
 
 // Write one map that got new index rows: runs, attempts.csv, index.csv and every view of the merged index.
 function writeMap(g, cfg, { traceBuild, timeZone }) {
@@ -102,12 +100,15 @@ function writeMap(g, cfg, { traceBuild, timeZone }) {
   mkdirSync(dir, { recursive: true });
   for (const job of g.finished) writeRun(dir, job, traceBuild);
 
-  // attempts.csv: always present; rewritten only when there is something new
+  // attempts.csv: always present; rewritten only when there is something new. One row per file, ordered by the
+  // recorded time of the file's index row, then file.
   const attPath = join(dir, 'attempts.csv');
   if (g.attempts.length || !existsSync(attPath)) {
-    const bySha = new Map(readCsvFile(attPath).map(r => [r.sha1, r]));
-    for (const r of g.attempts) if (!bySha.has(r.sha1)) bySha.set(r.sha1, r);
-    writeFile(attPath, toCsv([...bySha.values()].sort(attemptOrder), ATTEMPT_COLUMNS));
+    const byFile = new Map(readCsvFile(attPath).map(r => [demoKey(r.file), r]));
+    for (const r of g.attempts) if (!byFile.has(demoKey(r.file))) byFile.set(demoKey(r.file), r);
+    const recorded = new Map(g.merged.map(r => [demoKey(r.file), r.recorded]));
+    const keyed = [...byFile.values()].map(r => ({ r, recorded: recorded.get(demoKey(r.file)) ?? '', file: r.file }));
+    writeFile(attPath, toCsv(keyed.sort(recordedOrder).map(k => k.r), ATTEMPT_COLUMNS));
   }
 
   writeFile(join(dir, 'index.csv'), toCsv(g.merged, INDEX_COLUMNS));
@@ -140,7 +141,8 @@ export async function processDemos(paths, opts = {}) {
     else items.push(r.item);
   });
 
-  // 4: per map, load index.csv; skip SHA1s already indexed (or repeated)
+  // 4: per map, load index.csv; a demo is identified by its file: skip files already indexed (or repeated) with the
+  // same bytes, and report a known file whose bytes changed
   const { groups } = groupByMap(items);
   const replays = [];
   for (const g of groups) {
@@ -150,12 +152,18 @@ export async function processDemos(paths, opts = {}) {
     g.viewOf = code => views.get(code) ?? views.set(code, loadView(dir, g.map, code)).get(code);
     g.index = readCsvFile(join(dir, 'index.csv'));
     Object.assign(g, { newRows: [], finished: [], unfinished: [], attempts: [] });
-    const seen = new Set(g.index.map(r => r.sha1));
+    const seen = new Map(g.index.map(r => [demoKey(r.file), r.sha1]));
     for (const it of g.demos) {
       const row = indexRow({ path: sourceOf(it.abs, cfg.demoDir), buf: it.buf, mtime: it.stat.mtime });
       const base = { ...it.base, dir: g.dir };
-      if (seen.has(row.sha1)) { outcomes[it.i] = { ...base, status: 'indexed', failed: false }; continue; }
-      seen.add(row.sha1);
+      const key = demoKey(row.file);
+      if (seen.has(key)) {
+        outcomes[it.i] = seen.get(key) === row.sha1
+          ? { ...base, status: 'indexed', failed: false }
+          : { ...base, status: 'error', failed: false, message: 'changed since it was indexed' };
+        continue;
+      }
+      seen.set(key, row.sha1);
       if (it.problem) {
         // unreadable but placed by its file name: indexed with its error, never replayed
         g.newRows.push({ ...row, error: row.error || it.problem });
@@ -202,23 +210,27 @@ export async function processDemos(paths, opts = {}) {
   for (const g of groups) {
     if (!g.newRows.length) continue;
     g.merged = mergeIndex(g.index, g.newRows);
-    // every unfinished demo goes into attempts.csv; 'attempt' only from its intended view's cutoff on
+    // every unfinished demo goes into attempts.csv; 'attempt' only from its intended view's cutoff on (an unknown
+    // intent has no view, so it is always an attempt, counted nowhere)
     for (const { row, summary, base, item } of g.unfinished) {
       g.attempts.push(attemptRow(row, summary));
       const tics = Number(row.tics);
-      outcomes[item.i] = row.tics !== '' && tics >= attemptCutoff(g.merged, g.viewOf(row.intended).view)
-        ? { ...base, status: 'attempt', failed: false, ...summary }
+      const attempt = row.intended === '?'
+        || (row.tics !== '' && tics >= attemptCutoff(g.merged, g.viewOf(row.intended).view));
+      outcomes[item.i] = attempt
+        ? { ...base, status: 'attempt', failed: false, intended: row.intended, ...summary }
         : { ...base, status: 'short', failed: false, time: formatTics(tics) };
     }
-    // newPb: views whose PB changed to a demo of this batch; intended view first, then view code order
+    // newPb: views whose PB changed to a demo of this batch (compared by file: two names may share a SHA1);
+    // intended view first, then view code order
     const pbs = [];
     for (const code of mapViews(g.merged)) {
       const { view } = g.viewOf(code);
       const before = pickPb(g.index, view), after = pickPb(g.merged, view);
-      if (after.pb && after.sha1 !== before.sha1) pbs.push([code, after.sha1]);
+      if (after.pb && (!before.pb || demoKey(after.file) !== demoKey(before.file))) pbs.push([code, demoKey(after.file)]);
     }
     for (const { row, play, base, item } of g.finished) {
-      const hits = pbs.filter(([, sha]) => sha === row.sha1).map(([c]) => c)
+      const hits = pbs.filter(([, file]) => file === demoKey(row.file)).map(([c]) => c)
         .sort((a, b) => (b === row.intended) - (a === row.intended) || rank(a) - rank(b));
       outcomes[item.i] = {
         ...base, status: 'finished', failed: false, time: play.time, timeTics: play.timeTics, category: play.category,

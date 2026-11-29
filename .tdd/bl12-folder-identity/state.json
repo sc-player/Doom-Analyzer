@@ -1,0 +1,150 @@
+{
+  "feature": "Folder-based demo identity",
+  "slug": "bl12-folder-identity",
+  "backlogId": "BL12",
+  "status": "building",
+  "created": "2026-11-29T10:55:34.781Z",
+  "updated": "2026-11-29T11:25:00.342Z",
+  "settings": {
+    "commitPerAC": true,
+    "approveEachStep": false,
+    "mode": "fast",
+    "testCommand": "npm test",
+    "integrationCommand": "npm run test:integration"
+  },
+  "acceptanceCriteria": [
+    {
+      "id": "AC1",
+      "status": "done",
+      "redEvidence": "676 tests, 625 pass, 51 fail",
+      "greenEvidence": "unit 676/676, integration 24/24, hashes unchanged"
+    },
+    {
+      "id": "AC2",
+      "status": "done",
+      "redEvidence": "676 tests, 625 pass, 51 fail",
+      "greenEvidence": "unit 676/676, integration 24/24, hashes unchanged"
+    },
+    {
+      "id": "AC3",
+      "status": "done",
+      "redEvidence": "676 tests, 625 pass, 51 fail",
+      "greenEvidence": "unit 676/676, integration 24/24, hashes unchanged"
+    },
+    {
+      "id": "AC4",
+      "status": "done",
+      "redEvidence": "676 tests, 625 pass, 51 fail",
+      "greenEvidence": "unit 676/676, integration 24/24, hashes unchanged"
+    },
+    {
+      "id": "AC5",
+      "status": "done",
+      "redEvidence": "676 tests, 625 pass, 51 fail",
+      "greenEvidence": "unit 676/676, integration 24/24, hashes unchanged"
+    },
+    {
+      "id": "AC6",
+      "status": "done",
+      "redEvidence": "676 tests, 625 pass, 51 fail",
+      "greenEvidence": "unit 676/676, integration 24/24, hashes unchanged"
+    },
+    {
+      "id": "AC7",
+      "status": "done",
+      "redEvidence": "676 tests, 625 pass, 51 fail",
+      "greenEvidence": "unit 676/676, integration 24/24, hashes unchanged"
+    },
+    {
+      "id": "AC8",
+      "status": "pending"
+    },
+    {
+      "id": "AC9",
+      "status": "pending"
+    },
+    {
+      "id": "AC10",
+      "status": "pending"
+    },
+    {
+      "id": "AC11",
+      "status": "pending"
+    },
+    {
+      "id": "AC12",
+      "status": "pending"
+    },
+    {
+      "id": "AC13",
+      "status": "pending"
+    },
+    {
+      "id": "AC14",
+      "status": "pending"
+    },
+    {
+      "id": "AC15",
+      "status": "pending"
+    },
+    {
+      "id": "AC16",
+      "status": "pending"
+    },
+    {
+      "id": "AC17",
+      "status": "pending"
+    },
+    {
+      "id": "AC18",
+      "status": "pending"
+    },
+    {
+      "id": "AC19",
+      "status": "pending"
+    },
+    {
+      "id": "AC20",
+      "status": "pending"
+    },
+    {
+      "id": "AC21",
+      "status": "pending"
+    },
+    {
+      "id": "AC22",
+      "status": "pending"
+    },
+    {
+      "id": "AC23",
+      "status": "pending"
+    }
+  ],
+  "followUps": [],
+  "log": [
+    {
+      "at": "2026-11-29T10:55:34.781Z",
+      "event": "Setup from backlog BL12"
+    },
+    {
+      "at": "2026-11-29T11:00:51.548Z",
+      "event": "Interview confirmed"
+    },
+    {
+      "at": "2026-11-29T11:09:15.371Z",
+      "event": "Plan approved (23 ACs, 7 batches); 3 Success demos copied into the map folder at the user request"
+    },
+    {
+      "at": "2026-11-29T11:16:28.607Z",
+      "event": "AC1-AC7 test planned (23 new tests)"
+    },
+    {
+      "at": "2026-11-29T11:21:52.970Z",
+      "event": "AC1-AC7 RED verified"
+    },
+    {
+      "at": "2026-11-29T11:25:00.342Z",
+      "event": "AC1-AC7 done"
+    }
+  ]
+}

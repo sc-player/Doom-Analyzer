@@ -142,7 +142,7 @@ const readCsv = p => { assert.ok(existsSync(p), `missing ${shortPath(p)}`); retu
 const readJson = p => { assert.ok(existsSync(p), `missing ${shortPath(p)}`); return JSON.parse(readFileSync(p, 'utf8')); };
 const sha1hex = buf => createHash('sha1').update(buf).digest('hex');
 const firstLine = p => { assert.ok(existsSync(p), `missing ${shortPath(p)}`); return readFileSync(p, 'utf8').split(/\r?\n/)[0]; };
-const numbers = p => readCsv(p).map(r => r.number);
+const files = p => readCsv(p).map(r => r.file);
 const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
 const lsSorted = p => { assert.ok(existsSync(p), `missing ${shortPath(p)}`); return readdirSync(p).sort(); };
 
@@ -210,9 +210,9 @@ function givenMap(t) {
     [S002]: ATTEMPT({ health: 50, lastTic: 99 }),
   });
   const paths = [ctx.demo(F189), ctx.demo(A100), ctx.demo(O007), ctx.demo(S002)];
-  const PB189 = { pb: 'runs/0610.17_strg04m-00189', file: F189, number: 189, sha1: sha1hex(bufs[F189]), time: '6:10.17',
+  const PB189 = { pb: 'runs/0610.17_strg04m-00189', file: F189, sha1: sha1hex(bufs[F189]), time: '6:10.17',
     timeTics: 12956 };
-  const PB007 = { pb: 'runs/0700.00_strg04os-00007', file: O007, number: 7, sha1: sha1hex(bufs[O007]), time: '7:00.00',
+  const PB007 = { pb: 'runs/0700.00_strg04os-00007', file: O007, sha1: sha1hex(bufs[O007]), time: '7:00.00',
     timeTics: 14700 };
   return { ...ctx, fake, bufs, paths, PB189, PB007 };
 }
@@ -243,14 +243,14 @@ describe('processDemos: map level (BL11 AC13)', () => {
     assert.equal(firstLine(idx), INDEX_COLUMNS.join(','));
     const sha = f => sha1hex(g.bufs[f]);
     assert.deepEqual(readCsv(idx), [
-      idxRow({ number: '2', file: S002, intended: 'm', source: src(S002), sha1: sha(S002), recorded: REC, tics: '100',
+      idxRow({ file: S002, intended: 'm', source: src(S002), sha1: sha(S002), recorded: REC, tics: '100',
         finished: 'false' }),
-      idxRow({ number: '100', file: A100, intended: 'm', source: src(A100), sha1: sha(A100), recorded: REC, tics: '401',
+      idxRow({ file: A100, intended: 'm', source: src(A100), sha1: sha(A100), recorded: REC, tics: '401',
         finished: 'false' }),
-      { number: '189', file: F189, intended: 'm', source: 'strg/strg04/strg04m-00189.lmp', sha1: sha(F189),
+      { file: F189, intended: 'm', source: 'strg/strg04/strg04m-00189.lmp', sha1: sha(F189),
         recorded: '2026-11-20T11:00:00.000Z', tics: '400', finished: 'true', time: '6:10.17', timeTics: '12956',
         kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max', satisfied: 'm', error: '' },
-      { number: '7', file: O007, intended: 'os', source: src(O007), sha1: sha(O007), recorded: REC, tics: '402',
+      { file: O007, intended: 'os', source: src(O007), sha1: sha(O007), recorded: REC, tics: '402',
         finished: 'true', time: '7:00.00', timeTics: '14700', kills: '0/0', items: '43/114', secrets: '3/3',
         category: 'NoMo 100S', satisfied: 'o;os', error: '' },
     ]);
@@ -266,7 +266,7 @@ describe('processDemos: map level (BL11 AC13)', () => {
     assert.ok(readFileSync(join(f007, 'demo.lmp')).equals(g.bufs[O007]), 'demo.lmp is a byte copy of the source');
     const rj = readJson(join(f189, 'run.json'));
     assert.deepEqual(rj, {
-      source: 'strg/strg04/strg04m-00189.lmp', file: F189, intended: 'm', number: 189, sha1: sha1hex(g.bufs[F189]),
+      source: 'strg/strg04/strg04m-00189.lmp', file: F189, intended: 'm', sha1: sha1hex(g.bufs[F189]),
       recorded: REC, time: '6:10.17', timeTics: 12956, kills: '224/224', items: '43/114', secrets: '3/3',
       category: 'UV Max', satisfied: ['m'], analysis: parseAnalysis(ANALYSIS_189), port: DEFAULT_PORT,
       traceBuild: 'run-trace abc1234', tags: [],
@@ -286,9 +286,9 @@ describe('processDemos: map level (BL11 AC13)', () => {
     const att = join(mapDir(g.sb), 'attempts.csv');
     assert.equal(firstLine(att), ATTEMPT_COLUMNS.join(','));
     assert.deepEqual(readCsv(att), [
-      { number: '2', file: S002, intended: 'm', sha1: sha1hex(g.bufs[S002]), endTic: '99', endTime: '0:02.86',
+      { file: S002, intended: 'm', sha1: sha1hex(g.bufs[S002]), endTic: '99', endTime: '0:02.86',
         endSector: '12', health: '50', cause: 'reset', kills: '5', items: '2', secrets: '1' },
-      { number: '100', file: A100, intended: 'm', sha1: sha1hex(g.bufs[A100]), endTic: '399', endTime: '0:11.43',
+      { file: A100, intended: 'm', sha1: sha1hex(g.bufs[A100]), endTic: '399', endTime: '0:11.43',
         endSector: '12', health: '0', cause: 'death', kills: '5', items: '2', secrets: '1' },
     ]);
     const traces = walk(g.sb.paths.data).filter(p => basename(p) === 'trace.csv' && !p.includes('/runs/'));
@@ -351,22 +351,23 @@ describe('processDemos: map level (BL11 AC13)', () => {
     ]);
   });
 
-  test('processDemos names the run of a demo without a number <name>-00000', async (t) => {
+  // BL12 AC3: the run folder comes from the name as written
+  test('processDemos names the run of a demo without a number after its name', async (t) => {
     const name = 'strg04m.lmp';
     const buf = demoBuf({ tics: 400 });
     const ctx = setup(t, { [name]: { buf } });
     useFake(t, ctx.sb, { [name]: FINISH() });
     const res = await run(ctx, [ctx.demo(name)]);
-    assert.deepEqual(lsSorted(join(mapDir(ctx.sb), 'runs')), ['0610.17_strg04m-00000']);
+    assert.deepEqual(lsSorted(join(mapDir(ctx.sb), 'runs')), ['0610.17_strg04m']);
     const rows = readCsv(join(mapDir(ctx.sb), 'index.csv'));
     assert.equal(rows.length, 1);
-    assert.equal(rows[0].number, '0');
+    assert.ok(!('number' in rows[0]), 'no number column');
     assert.equal(rows[0].file, 'strg04m.lmp');
     const pb = pbJson(ctx.sb, 'strg04m');
-    assert.equal(pb.pb, 'runs/0610.17_strg04m-00000');
+    assert.equal(pb.pb, 'runs/0610.17_strg04m');
     assert.equal(pb.file, 'strg04m.lmp');
-    assert.equal(pb.number, 0);
-    assert.equal(res.outcomes[0].run, 'runs/0610.17_strg04m-00000');
+    assert.ok(!('number' in pb), 'no number in pb.json');
+    assert.equal(res.outcomes[0].run, 'runs/0610.17_strg04m');
   });
 
   test('processDemos lower-cases folder names of an upper-case demo file', async (t) => {
@@ -460,14 +461,14 @@ describe('processDemos: views of a touched map (BL11 AC14)', () => {
     assert.equal(reportLine(o), 'strg04m-00200.lmp  finished 6:05.00  NEW PB: strg04m, strg04, strg04t');
     assert.deepEqual(lsSorted(md), [...MAP_LIST4, 'strg04t']);
     assert.equal(readFileSync(join(viewDir(g.sb, 'strg04t'), 'category.json'), 'utf8'), defaultText('t'));
-    const PB200 = { pb: 'runs/0605.00_strg04m-00200', file: F200, number: 200, sha1: sha1hex(buf), time: '6:05.00',
+    const PB200 = { pb: 'runs/0605.00_strg04m-00200', file: F200, sha1: sha1hex(buf), time: '6:05.00',
       timeTics: 12775 };
     for (const v of ['strg04', 'strg04m', 'strg04t']) assert.deepEqual(pbJson(g.sb, v), PB200, `${v} pb.json`);
     assert.deepEqual(pbJson(g.sb, 'strg04o'), g.PB007);
     assert.deepEqual(pbJson(g.sb, 'strg04os'), g.PB007);
     const rows = readCsv(join(md, 'index.csv'));
-    assert.deepEqual(rows.map(r => r.intended + r.number), ['m2', 'm100', 'm189', 'm200', 'os7']);
-    assert.deepEqual(rows.filter(r => r.number !== '200'), oldRows);
+    assert.deepEqual(rows.map(r => r.file), [S002, A100, F189, O007, F200]);
+    assert.deepEqual(rows.filter(r => r.file !== F200), oldRows);
     assert.deepEqual(progress(g.sb, 'strg04m'), [day('3', '2', '0.667', '6:05.00', '6:05.00')]);
     assert.deepEqual(progress(g.sb, 'strg04'), [day('2', '2', '1.000', '6:05.00', '6:05.00')]);
     assert.deepEqual(progress(g.sb, 'strg04t'), [day('1', '1', '1.000', '6:05.00', '6:05.00')]);
@@ -488,7 +489,7 @@ describe('processDemos: views of a touched map (BL11 AC14)', () => {
     assert.deepEqual(o.counts, ['']);
     assert.deepEqual(o.newPb, ['strg04']);
     assert.equal(reportLine(o), 'strg04m-00079.lmp  finished 6:00.00  (recorded as m, counts as speed only)  NEW PB: strg04');
-    const row = readCsv(join(mapDir(g.sb), 'index.csv')).find(r => r.number === '79');
+    const row = readCsv(join(mapDir(g.sb), 'index.csv')).find(r => r.file === 'strg04m-00079.lmp');
     assert.ok(row, 'row 79 indexed');
     assert.equal(row.category, 'UV Speed');
     assert.equal(row.satisfied, '');
@@ -512,7 +513,7 @@ describe('processDemos: views of a touched map (BL11 AC14)', () => {
     assert.deepEqual(o.newPb, []);
     assert.equal(reportLine(o), 'strg04m-00090.lmp  finished 5:00.00  (recorded as m, counts as nothing)');
     assert.ok(lsSorted(join(mapDir(g.sb), 'runs')).includes('0500.00_strg04m-00090'), 'run folder for 90');
-    const row = readCsv(join(mapDir(g.sb), 'index.csv')).find(r => r.number === '90');
+    const row = readCsv(join(mapDir(g.sb), 'index.csv')).find(r => r.file === 'strg04m-00090.lmp');
     assert.ok(row, 'row 90 indexed');
     assert.equal(row.category, 'Other');
     assert.equal(row.satisfied, '');
@@ -541,8 +542,8 @@ describe('processDemos: views of a touched map (BL11 AC14)', () => {
     assert.deepEqual(pbJson(g.sb, 'strg04m'), g.PB189);
     assert.deepEqual(progress(g.sb, 'strg04os'), [day('1', '1', '1.000', '7:00.00', '7:00.00')]);
     const att = readCsv(join(md, 'attempts.csv'));
-    assert.deepEqual(att.map(r => [r.intended, r.number, r.file]),
-      [['m', '2', S002], ['m', '100', A100], ['o', '100', 'strg04o-00100.lmp']]);
+    assert.deepEqual(att.map(r => [r.intended, r.file]),
+      [['m', S002], ['m', A100], ['o', 'strg04o-00100.lmp']]);
     assert.deepEqual(att.slice(0, 2), oldAttempts);
     assert.deepEqual(lsSorted(md), MAP_LIST4);
   });
@@ -566,7 +567,7 @@ describe('processDemos: views of a touched map (BL11 AC14)', () => {
     assert.equal(statSync(mCat).mtimeMs, mMtime);
     assert.equal(res1.outcomes[1].status, 'short');
     assert.equal(res1.outcomes[1].time, formatTics(401));
-    assert.deepEqual(numbers(join(mapDir(g.sb), 'attempts.csv')), ['2', '100']);
+    assert.deepEqual(files(join(mapDir(g.sb), 'attempts.csv')), [S002, A100]);
     assert.deepEqual(progress(g.sb, 'strg04m'), [day('1', '1', '1.000', '6:10.17', '6:10.17')]);
     assert.deepEqual(walk(viewDir(g.sb, 'strg04p')), ['category.json']);
     sameFiles(beforeP, snapshot(viewDir(g.sb, 'strg04p')), 'strg04p/');
@@ -595,7 +596,7 @@ describe('processDemos: views of a touched map (BL11 AC14)', () => {
     assert.deepEqual(o201.newPb, []);
     assert.equal(reportLine(o201), 'strg04m-00201.lmp  finished 6:20.00');
     assert.deepEqual(o200.newPb, ['strg04m', 'strg04']);
-    assert.equal(pbJson(ctx.sb, 'strg04m').number, 200);
+    assert.equal(pbJson(ctx.sb, 'strg04m').file, F200);
   });
 });
 
@@ -685,7 +686,7 @@ describe('processDemos: unchanged guarantees (BL11 AC15)', () => {
     assert.deepEqual(ctx.fake.launches().map(l => l.demo), [R300]);
     assert.deepEqual(res.outcomes.map(o => o.status), ['finished', 'incomplete']);
     const rows = readCsv(join(mapDir(ctx.sb), 'index.csv'));
-    assert.deepEqual(rows.map(r => r.number), ['300']);
+    assert.deepEqual(rows.map(r => r.file), [R300]);
     assert.equal(rows[0].finished, 'true');
     assert.equal(rows[0].error, '');
     assert.ok(existsSync(join(mapDir(ctx.sb), 'runs', '0620.00_strg04m-00300')), 'run folder for 300');
@@ -711,11 +712,11 @@ describe('processDemos: unchanged guarantees (BL11 AC15)', () => {
     assert.deepEqual(walk(ctx.sb.paths.data).sort(),
       ['attempts.csv', 'index.csv', ...viewFiles].map(f => `${MAP}/${f}`).sort());
     const rows = readCsv(join(mapDir(ctx.sb), 'index.csv'));
-    const KEYS = ['intended', 'number', 'file', 'sha1', 'tics', 'finished', 'error'];
+    const KEYS = ['intended', 'file', 'sha1', 'tics', 'finished', 'error'];
     assert.deepEqual(rows.map(r => pick(r, KEYS)), [
-      { intended: '', number: '51', file: N51, sha1: sha1hex(b51), tics: '', finished: '',
+      { intended: '', file: N51, sha1: sha1hex(b51), tics: '', finished: '',
         error: 'unsupported demo version 255' },
-      { intended: 'm', number: '50', file: V050, sha1: sha1hex(b50), tics: '', finished: '',
+      { intended: 'm', file: V050, sha1: sha1hex(b50), tics: '', finished: '',
         error: 'unsupported demo version 255' },
     ]);
     assert.deepEqual(readCsv(join(mapDir(ctx.sb), 'attempts.csv')), []);
@@ -781,7 +782,7 @@ describe('processDemos: unchanged guarantees (BL11 AC15)', () => {
     assert.equal(reportLine(o), 'strg04os-00008.lmp  replay failed: exit 3: boom: bad wad');
     assert.equal(res1.failed, true);
     const md = mapDir(ctx.sb);
-    assert.deepEqual(numbers(join(md, 'index.csv')), ['189']);
+    assert.deepEqual(files(join(md, 'index.csv')), [F189]);
     assert.deepEqual(lsSorted(join(md, 'runs')), ['0610.17_strg04m-00189']);
     assert.deepEqual(lsSorted(md), ['attempts.csv', 'index.csv', 'runs', 'strg04', 'strg04m']);
     assert.deepEqual(res1.maps, [MAP]);
@@ -791,7 +792,7 @@ describe('processDemos: unchanged guarantees (BL11 AC15)', () => {
     const res2 = await run(ctx, [ctx.demo(X008), ctx.demo(F189)]);
     assert.deepEqual(fake.launches().map(l => l.demo), [X008]);
     assert.deepEqual(res2.outcomes.map(x => x.status), ['finished', 'indexed']);
-    const r8 = readCsv(join(md, 'index.csv')).find(r => r.number === '8');
+    const r8 = readCsv(join(md, 'index.csv')).find(r => r.file === X008);
     assert.ok(r8, 'row 8 indexed');
     assert.equal(r8.finished, 'true');
     assert.deepEqual(lsSorted(md), ['attempts.csv', 'index.csv', 'runs', 'strg04', 'strg04m', 'strg04o', 'strg04os']);
@@ -930,6 +931,101 @@ describe('processDemos: safety (BL11 AC15)', () => {
   });
 });
 
+// ---- BL12 AC5-AC7 ----
+const sortedBy = (rows, key) => [...rows].sort((a, b) => (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0));
+
+describe('processDemos: unknown intent (BL12 AC5)', () => {
+  test('a demo with unknown intent is indexed and its attempt recorded but counted in no view', async (t) => {
+    const MY = 'mydemo.lmp', OT = 'other.lmp', O1 = 'strg04o-00001.lmp', TINY = 'tiny.lmp';
+    const bufs = {
+      [MY]: demoBuf({ tics: 5000 }), [OT]: demoBuf({ tics: 400 }), [O1]: demoBuf({ tics: 200 }),
+      [TINY]: demoBuf({ tics: 20 }),
+    };
+    const ctx = setup(t, Object.fromEntries(Object.entries(bufs).map(([k, buf]) => [k, { buf }])));
+    useFake(t, ctx.sb, { [MY]: ATTEMPT(), [OT]: FINISH(), [O1]: ATTEMPT(), [TINY]: ATTEMPT({ lastTic: 19 }) });
+    const res = await run(ctx, [ctx.demo(MY), ctx.demo(OT), ctx.demo(O1), ctx.demo(TINY)]);
+    const md = mapDir(ctx.sb);
+    const idx = sortedBy(readCsv(join(md, 'index.csv')), 'file');
+    assert.deepEqual(idx.map(r => [r.file, r.intended]), [[MY, '?'], [OT, '?'], [O1, 'o'], [TINY, '?']]);
+    for (const r of idx) assert.equal(r.error, '', r.file);
+    const att = sortedBy(readCsv(join(md, 'attempts.csv')), 'file');
+    assert.deepEqual(att.map(r => r.file), [MY, O1, TINY]);
+    assert.deepEqual(att.map(r => r.intended), ['?', 'o', '?']);
+    assert.deepEqual(res.outcomes.map(o => o.status), ['attempt', 'finished', 'attempt', 'attempt']);
+    assert.equal(res.outcomes[0].intended, '?');
+    assert.deepEqual(res.outcomes.map(reportLine), [
+      'mydemo.lmp  attempt  ended 0:11.43  sector 12  hp 0  death  (intended unknown: not counted)',
+      'other.lmp  finished 6:10.17  (intended unknown, counts as m)  NEW PB: strg04, strg04m',
+      'strg04o-00001.lmp  attempt  ended 0:11.43  sector 12  hp 0  death',
+      'tiny.lmp  attempt  ended 0:00.57  sector 12  hp 0  death  (intended unknown: not counted)',
+    ]);
+    assert.deepEqual(lsSorted(md), ['attempts.csv', 'index.csv', 'runs', 'strg04', 'strg04m', 'strg04o']);
+    assert.deepEqual(progress(ctx.sb, 'strg04'), [day('1', '1', '1.000', '6:10.17', '6:10.17')]);
+    assert.deepEqual(progress(ctx.sb, 'strg04m'), [day('1', '1', '1.000', '6:10.17', '6:10.17')]);
+    // the o cutoff is 25% of 200 = 50, not raised by mydemo's 5000 tics
+    assert.deepEqual(progress(ctx.sb, 'strg04o'), [day('1', '0', '0.000', '', '')]);
+    assert.deepEqual(pbJson(ctx.sb, 'strg04m'),
+      { pb: 'runs/0610.17_other', file: OT, sha1: sha1hex(bufs[OT]), time: '6:10.17', timeTics: 12956 });
+    assert.deepEqual(lsSorted(join(md, 'runs')), ['0610.17_other']);
+  });
+});
+
+describe('processDemos: recording-time order (BL12 AC6)', () => {
+  test('index.csv and attempts.csv are ordered by recorded time, then file, with no number column', async (t) => {
+    const ctx = setup(t, {
+      'b.lmp': { buf: demoBuf({ tics: 400 }), mtimeMs: T0 - 2 * HOUR },
+      'a.lmp': { buf: demoBuf({ tics: 401 }), mtimeMs: T0 - HOUR },
+    });
+    const fake = useFake(t, ctx.sb, { 'a.lmp': ATTEMPT(), 'b.lmp': ATTEMPT() });
+    await run(ctx, [ctx.demo('a.lmp'), ctx.demo('b.lmp')]);
+    const md = mapDir(ctx.sb);
+    const idx = join(md, 'index.csv'), att = join(md, 'attempts.csv');
+    assert.deepEqual(files(idx), ['b.lmp', 'a.lmp']);
+    assert.deepEqual(files(att), ['b.lmp', 'a.lmp']);
+    assert.equal(firstLine(idx), INDEX_COLUMNS.join(','));
+    assert.ok(!firstLine(idx).split(',').includes('number'), firstLine(idx));
+    assert.equal(firstLine(att), ATTEMPT_COLUMNS.join(','));
+    assert.ok(!firstLine(att).split(',').includes('number'), firstLine(att));
+
+    ctx.put('c.lmp', { buf: demoBuf({ tics: 402 }), mtimeMs: T0 - 3 * HOUR });
+    fake.set({ 'a.lmp': ATTEMPT(), 'b.lmp': ATTEMPT(), 'c.lmp': ATTEMPT() });
+    await run(ctx, [ctx.demo('a.lmp'), ctx.demo('b.lmp'), ctx.demo('c.lmp')]);
+    assert.deepEqual(files(idx), ['c.lmp', 'b.lmp', 'a.lmp']);
+    assert.deepEqual(files(att), ['c.lmp', 'b.lmp', 'a.lmp']);
+  });
+});
+
+describe('processDemos: identity by file (BL12 AC7)', () => {
+  test('a demo is identified by its file: same bytes indexed, new bytes an error, another name its own row',
+    async (t) => {
+      const X = demoBuf({ tics: 400 }), Y = demoBuf({ tics: 401 });
+      const ctx = setup(t, { 'a.lmp': { buf: X } });
+      const fake = useFake(t, ctx.sb, { 'a.lmp': ATTEMPT(), 'b.lmp': ATTEMPT() });
+      await run(ctx, [ctx.demo('a.lmp')]);
+      fake.clear();
+      const md = mapDir(ctx.sb);
+      const saved = readCsv(join(md, 'index.csv')).find(r => r.file === 'a.lmp');
+      assert.ok(saved, 'a.lmp indexed by run 1');
+      ctx.put('b.lmp', { buf: X, mtimeMs: T0 - 30 * 60_000 });
+      // same name, other bytes, outside the demo dir: placed on strg/strg04 by its footer
+      const outsideA = join(ctx.sb.root, 'elsewhere', 'a.lmp');
+      mkdirSync(dirname(outsideA), { recursive: true });
+      writeFileSync(outsideA, Y);
+      setMtime(outsideA, T0 - HOUR);
+      const res = await run(ctx, [ctx.demo('a.lmp'), outsideA, ctx.demo('b.lmp')]);
+      assert.deepEqual(res.outcomes.map(o => o.status), ['indexed', 'error', 'attempt']);
+      assert.equal(res.outcomes[1].message, 'changed since it was indexed');
+      assert.equal(res.outcomes[1].failed, false);
+      assert.equal(res.failed, false);
+      assert.equal(reportLine(res.outcomes[1]), 'a.lmp  error: changed since it was indexed');
+      assert.deepEqual(fake.launches().map(l => l.demo), ['b.lmp']);
+      const idx = sortedBy(readCsv(join(md, 'index.csv')), 'file');
+      assert.deepEqual(idx.map(r => r.file), ['a.lmp', 'b.lmp']);
+      assert.deepEqual(idx[0], saved);
+      assert.deepEqual(sortedBy(readCsv(join(md, 'attempts.csv')), 'file').map(r => r.file), ['a.lmp', 'b.lmp']);
+    });
+});
+
 // ---- From the B-15 code review (R4), adapted to the map level ----
 describe('regression: an old demo without an end marker was indexed with an error', () => {
   test('regression: an old incomplete demo got an index row and was never picked up again', async (t) => {
@@ -943,7 +1039,7 @@ describe('regression: an old demo without an end marker was indexed with an erro
     assert.equal(o.failed, false);
     assert.equal(res1.failed, false);
     const md = mapDir(ctx.sb);
-    assert.deepEqual(numbers(join(md, 'index.csv')), ['189']);
+    assert.deepEqual(files(join(md, 'index.csv')), [F189]);
     assert.equal(readCsv(join(md, 'index.csv')).some(r => r.sha1 === sha1hex(bufT)), false);
     assert.deepEqual(readCsv(join(md, 'attempts.csv')), []);
 
@@ -955,11 +1051,11 @@ describe('regression: an old demo without an end marker was indexed with an erro
     assert.deepEqual(fake.launches().map(l => l.demo), [T301]);
     assert.deepEqual(res2.outcomes.map(x => x.status), ['indexed', 'attempt']);
     const rows = readCsv(join(md, 'index.csv'));
-    assert.deepEqual(rows.map(r => r.number), ['189', '301']);
+    assert.deepEqual(rows.map(r => r.file), [F189, T301]);
     assert.equal(rows[1].sha1, sha1hex(bufDone));
     assert.equal(rows[1].error, '');
     const att = readCsv(join(md, 'attempts.csv'));
-    assert.deepEqual(att.map(r => r.number), ['301']);
+    assert.deepEqual(att.map(r => r.file), [T301]);
     assert.equal(att[0].file, 'strg04m-00301.lmp');
   });
 
@@ -1001,8 +1097,8 @@ describe('regression: an upper-case demo file name made a second category group'
     assert.deepEqual(readdirSync(ctx.sb.paths.data), ['strg']);
     assert.deepEqual(readdirSync(join(ctx.sb.paths.data, 'strg')), ['strg04']);
     assert.deepEqual(lsSorted(mapDir(ctx.sb)), ['attempts.csv', 'index.csv', 'strg04m']);
-    assert.deepEqual(numbers(join(mapDir(ctx.sb), 'index.csv')), ['750', '751']);
-    assert.deepEqual(numbers(join(mapDir(ctx.sb), 'attempts.csv')), ['751']);
+    assert.deepEqual(files(join(mapDir(ctx.sb), 'index.csv')), [U750, L751]);
+    assert.deepEqual(files(join(mapDir(ctx.sb), 'attempts.csv')), [L751]);
   });
 });
 

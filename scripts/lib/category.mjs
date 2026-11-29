@@ -2,7 +2,7 @@
 // A map folder (data/strg/strg04/) holds every demo of the map; a view is one category of it, e.g.
 // data/strg/strg04/strg04m/ (see docs/data-layout.html).
 import { createHash } from 'node:crypto';
-import { parseDemo, parseCmdline, demoCategory, demoNumber, parseHeader, findEndMarker, formatTics } from './demo.mjs';
+import { parseDemo, parseCmdline, demoNumber, parseHeader, findEndMarker, formatTics } from './demo.mjs';
 import { identifyWad } from './wads-registry.mjs';
 
 // DSDA base categories (docs/data-layout.html). Type modifiers (x, c, tu …) are not supported yet.
@@ -13,8 +13,8 @@ export const CATEGORIES = {
   os: { name: 'NoMo 100S', skill: 4 }, str: { name: 'Stroller', skill: 4 },
 };
 
-export const INDEX_COLUMNS = ['number', 'file', 'intended', 'source', 'sha1', 'recorded', 'tics', 'finished', 'time',
-  'timeTics', 'kills', 'items', 'secrets', 'category', 'satisfied', 'error'];
+export const INDEX_COLUMNS = ['file', 'intended', 'source', 'sha1', 'recorded', 'tics', 'finished', 'time', 'timeTics',
+  'kills', 'items', 'secrets', 'category', 'satisfied', 'error'];
 
 // view category.json keys, in the order they are written
 export const CATEGORY_KEYS = ['name', 'wad', 'mapFolder', 'map', 'category', 'categoryName', 'skill', 'source',
@@ -24,32 +24,28 @@ const ATTEMPT_MIN_TICS = 350; // cap of the automatic attempt cutoff (10 s)
 const baseName = p => String(p).split(/[\\/]/).pop();
 const isCategory = code => typeof code === 'string' && Object.hasOwn(CATEGORIES, code);
 
-// Demo number from a file name: '-<digits>.lmp' → that number, no '-' at all ('strg04m.lmp') → 0, else null.
-function fileNumber(file) {
-  const n = demoNumber(file);
-  if (n !== null) return n;
-  return file.includes('-') ? null : 0;
-}
+// Lower-case stem of a file name, stem or path ('.lmp' stripped, the name otherwise as written).
+const fileStem = stemOrFile => baseName(stemOrFile).replace(/\.lmp$/i, '').toLowerCase();
 
-// Lower-case stem of a file name, stem or path; an unnumbered name is normalised to '<name>-00000'.
-function fileStem(stemOrFile) {
-  const stem = baseName(stemOrFile).replace(/\.lmp$/i, '').toLowerCase();
-  return stem.includes('-') ? stem : `${stem}-00000`;
+// Intended category code of a demo from its name: the letters after the map number (two digits or ExMy) at the end
+// of the part before the first '-' ('strg04m-00189' → 'm', 'strg04' → ''). null when there is no map number or the
+// letters are not a DSDA code (type modifiers, the legacy 'col').
+export function intendedCode(name) {
+  const part = fileStem(name).split('-')[0];
+  const m = /(?:\d\d|e\dm\d)([a-z]*)$/.exec(part);
+  return m && isCategory(m[1]) ? m[1] : null;
 }
 
 // MAP04 → '04', E1M1 → 'e1m1' (the part after the WAD id in a map folder name)
 const mapSuffix = map => /^MAP(\d+)$/i.test(map) ? map.slice(3) : map.toLowerCase();
 
 // Which map folder a demo belongs to. The map comes from the lmp (not the file name), the WAD id from the
-// footer via the registry; the intended category code from the file name. retry is true only for an unknown WAD
-// (adding it to data/wads.json fixes the demo); every other error is final.
+// footer via the registry; the intended category code from the file name ('?' when unknown: the name never fails).
+// retry is true only for an unknown WAD (adding it to data/wads.json fixes the demo); every other error is final.
 export function demoTarget(fileName, buf, registry) {
   const fail = (error, retry = false) => ({ error, retry });
   const file = baseName(fileName);
-  const number = fileNumber(file);
-  if (number === null) return fail(`no demo number in file name ${file}`);
-  const intended = demoCategory(file);
-  if (!isCategory(intended)) return fail(`unsupported category in file name ${file}`);
+  const intended = intendedCode(file) ?? '?';
   const d = parseDemo(buf);
   if (d.error) return fail(d.error);
   if (!d.cmdline) return fail('no dsda-doom footer (cannot tell the WAD)');
@@ -60,7 +56,7 @@ export function demoTarget(fileName, buf, registry) {
   // folder names are always lower case (registry ids are kept as written elsewhere)
   const wad = w.id.toLowerCase();
   const mapFolder = wad + mapSuffix(d.map);
-  return { wad, mapFolder, map: d.map, intended, stem: fileStem(file), number, dir: `${wad}/${mapFolder}` };
+  return { wad, mapFolder, map: d.map, intended, stem: fileStem(file), dir: `${wad}/${mapFolder}` };
 }
 
 // Split demoTarget results into groups by dir (first-seen order) and errors; items are kept as given.
@@ -130,6 +126,8 @@ function mapFileCode(file, mapFolder) {
 // Sorted: numbered first by code (view code order), number, source before Success, path; unnumbered last by name.
 export function mapDemos(map, { source = [], success = {} } = {}) {
   const { mapFolder, dir } = map;
+  // demo number: '-<digits>.lmp' → that number, no '-' at all ('strg04m.lmp') → 0, else null
+  const fileNumber = f => demoNumber(f) ?? (f.includes('-') ? null : 0);
   const items = [];
   const add = (f, rank, path) => {
     const code = mapFileCode(f, mapFolder);
@@ -151,19 +149,14 @@ export function mapDemos(map, { source = [], success = {} } = {}) {
 const str = v => v == null ? '' : String(v);
 
 // index.csv row for a demo file, before replay. Every value is a string so rows survive a CSV round trip.
-// file keeps the name as written; intended is the code from the file name ('' when unsupported, with an error).
+// file keeps the name as written; intended is the code from the file name ('?' when unknown).
 export function indexRow({ path, buf, mtime }) {
   const file = baseName(path);
-  const number = fileNumber(file);
-  const code = demoCategory(file);
-  const intended = isCategory(code) ? code : '';
   const d = parseDemo(buf);
   const row = Object.fromEntries(INDEX_COLUMNS.map(c => [c, '']));
   return Object.assign(row, {
-    number: str(number), file, intended, source: path, sha1: createHash('sha1').update(buf).digest('hex'),
-    recorded: mtime.toISOString(), tics: str(d.tics),
-    error: d.error || (number === null ? 'no demo number in file name' : '')
-      || (isCategory(code) ? '' : 'unsupported category in file name'),
+    file, intended: intendedCode(file) ?? '?', source: path, sha1: createHash('sha1').update(buf).digest('hex'),
+    recorded: mtime.toISOString(), tics: str(d.tics), error: d.error || '',
   });
 }
 
@@ -180,26 +173,22 @@ export function withReplay(row, play) {
   return out;
 }
 
-// Candidates whose SHA1 is not indexed yet (first of any repeated SHA1 only), in input order.
-export function newDemos(candidates, index) {
-  const seen = new Set(index.map(r => r.sha1));
-  return candidates.filter(r => !seen.has(r.sha1) && seen.add(r.sha1));
-}
-
 // Position of a code in view code order ('' first, then CODE_ORDER); unknown codes last.
 const viewRank = code => { const i = viewCodes().indexOf(code); return i === -1 ? Infinity : i; };
 const rankCmp = (a, b) => { const x = viewRank(a), y = viewRank(b); return x === y ? 0 : x < y ? -1 : 1; };
 
-// Index + new rows, one row per SHA1 (an existing row wins), sorted by intended code (view code order), number,
-// then source; unnumbered last.
+// Identity of a demo: its lower-case base name ('a.lmp' and 'A.LMP' are the same demo).
+export const demoKey = file => baseName(file).toLowerCase();
+const cmpStr = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+// recorded time (ISO strings), then file as written
+export const recordedOrder = (a, b) => cmpStr(str(a.recorded), str(b.recorded)) || cmpStr(str(a.file), str(b.file));
+
+// Index + new rows, one row per file (an existing row wins, then the first new row with that file), sorted by
+// recorded time, then file. Inputs are not mutated.
 export function mergeIndex(index, newRows) {
-  const bySha = new Map();
-  for (const r of [...index, ...newRows]) if (!bySha.has(r.sha1)) bySha.set(r.sha1, r);
-  const none = r => r.number === '';
-  return [...bySha.values()].sort((a, b) =>
-    none(a) - none(b) || rankCmp(a.intended ?? '', b.intended ?? '')
-    || (none(a) ? 0 : Number(a.number) - Number(b.number))
-    || (a.source < b.source ? -1 : a.source > b.source ? 1 : 0));
+  const byFile = new Map();
+  for (const r of [...index, ...newRows]) if (!byFile.has(demoKey(r.file))) byFile.set(demoKey(r.file), r);
+  return [...byFile.values()].sort(recordedOrder);
 }
 
 // True while dsda-doom is probably still writing the demo: modified within graceMs and no end marker yet.
@@ -212,10 +201,10 @@ export function stillRecording({ buf, mtimeMs, now, graceMs = 60000 }) {
 }
 
 // attempts/attempts.csv columns, run.json key order, analysis/progress.csv columns
-export const ATTEMPT_COLUMNS = ['number', 'file', 'intended', 'sha1', 'endTic', 'endTime', 'endSector', 'health',
-  'cause', 'kills', 'items', 'secrets'];
-export const RUN_KEYS = ['source', 'file', 'intended', 'number', 'sha1', 'recorded', 'time', 'timeTics', 'kills',
-  'items', 'secrets', 'category', 'satisfied', 'analysis', 'port', 'traceBuild', 'tags'];
+export const ATTEMPT_COLUMNS = ['file', 'intended', 'sha1', 'endTic', 'endTime', 'endSector', 'health', 'cause',
+  'kills', 'items', 'secrets'];
+export const RUN_KEYS = ['source', 'file', 'intended', 'sha1', 'recorded', 'time', 'timeTics', 'kills', 'items',
+  'secrets', 'category', 'satisfied', 'analysis', 'port', 'traceBuild', 'tags'];
 export const PROGRESS_COLUMNS = ['date', 'attempts', 'finishes', 'finishRate', 'bestTime', 'pbSoFar'];
 
 const SUMMARY_FIELDS = ['sector', 'health', 'kills', 'items', 'secrets'];
@@ -240,7 +229,7 @@ export function attemptSummary(traceText) {
   };
 }
 
-const ROW_FIELDS = new Set(['number', 'file', 'intended', 'sha1']);
+const ROW_FIELDS = new Set(['file', 'intended', 'sha1']);
 
 // attempts.csv row (all strings) from an index row and its attemptSummary.
 export function attemptRow(row, summary) {
@@ -248,23 +237,24 @@ export function attemptRow(row, summary) {
 }
 
 // runs/ folder name: 'm:ss.cc' + demo stem → 'mmss.cc_<stem>' (time padded, never truncated). The second argument
-// may be a stem, a file name or a path; the stem is lower case and an unnumbered one becomes '<name>-00000'.
+// may be a stem, a file name or a path; the stem is the name as written, lower case, without '.lmp'.
 export function runFolderName(time, stemOrFile) {
   const [m, s] = String(time).split(':');
   return `${m.padStart(2, '0')}${s.padStart(5, '0')}_${fileStem(stemOrFile)}`;
 }
 
 // run.json: standard keys in RUN_KEYS order (fresh values win over the existing file), then the existing
-// file's own (user) keys in their original order. Only tags survive from the standard keys.
+// file's own (user) keys in their original order. Only tags survive from the standard keys; a legacy 'number' key
+// (a standard key before BL12) is dropped.
 export function runJson(row, play, { traceBuild, port = '', existing } = {}) {
   const out = {
-    source: row.source, file: row.file, intended: row.intended, number: Number(row.number), sha1: row.sha1,
+    source: row.source, file: row.file, intended: row.intended, sha1: row.sha1,
     recorded: row.recorded, time: play.time, timeTics: play.timeTics, kills: play.kills, items: play.items,
     secrets: play.secrets, category: play.category, satisfied: satisfiedOf(row),
     analysis: play.analysis ? structuredClone(play.analysis) : null, port, traceBuild,
     tags: Array.isArray(existing?.tags) ? structuredClone(existing.tags) : [],
   };
-  for (const [k, v] of Object.entries(existing ?? {})) if (!RUN_KEYS.includes(k)) out[k] = structuredClone(v);
+  for (const [k, v] of Object.entries(existing ?? {})) if (!RUN_KEYS.includes(k) && k !== 'number') out[k] = structuredClone(v);
   return out;
 }
 
@@ -295,16 +285,15 @@ export function mapViews(index) {
   return viewCodes().filter(c => set.has(c));
 }
 
-// Faster first; a tie goes to the lower demo number, then to the file name.
-const faster = (a, b) => Number(a.timeTics) - Number(b.timeTics) || Number(a.number) - Number(b.number)
-  || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
+// Faster first; a tie goes to the earlier recorded run, then to the file name.
+const faster = (a, b) => Number(a.timeTics) - Number(b.timeTics) || recordedOrder(a, b);
 
 // The view's PB: the fastest error-free run with a time that counts for the view (any intent).
 export function pickPb(index, view) {
   const best = index.filter(r => r.error === '' && r.timeTics !== '' && countsFor(r, view.category)).sort(faster)[0];
   if (!best) return { pb: null };
   return {
-    pb: `runs/${runFolderName(best.time, best.file)}`, file: best.file, number: Number(best.number), sha1: best.sha1,
+    pb: `runs/${runFolderName(best.time, best.file)}`, file: best.file, sha1: best.sha1,
     time: best.time, timeTics: Number(best.timeTics),
   };
 }
@@ -348,12 +337,15 @@ export function progressRows(index, view, { timeZone } = {}) {
   });
 }
 
-// '  (recorded as <X>, counts as <Y>)' when a finished run does not count for its intended code
+// '  (recorded as <X>, counts as <Y>)' when a finished run does not count for its intended code;
+// '  (intended unknown, counts as <Y>)' always for an unknown intent ('?').
 function countsNote(o) {
-  if (!Array.isArray(o.counts) || o.counts.includes(o.intended)) return '';
-  const letters = o.counts.filter(c => c !== '');
-  const as = letters.length ? letters.join(', ') : o.counts.includes('') ? 'speed only' : 'nothing';
-  return `  (recorded as ${o.intended === '' ? 'speed' : o.intended}, counts as ${as})`;
+  const unknown = o.intended === '?';
+  if (!unknown && (!Array.isArray(o.counts) || o.counts.includes(o.intended))) return '';
+  const counts = Array.isArray(o.counts) ? o.counts : [];
+  const letters = counts.filter(c => c !== '');
+  const as = letters.length ? letters.join(', ') : counts.includes('') ? 'speed only' : 'nothing';
+  return `  (${unknown ? 'intended unknown' : `recorded as ${o.intended === '' ? 'speed' : o.intended}`}, counts as ${as})`;
 }
 
 // One console line per demo: '<base name>  <text>'. Newlines inside messages become spaces.
@@ -362,7 +354,8 @@ export function reportLine(outcome) {
   const texts = {
     finished: () => `finished ${o.time}${countsNote(o)}`
       + (Array.isArray(o.newPb) && o.newPb.length ? `  NEW PB: ${o.newPb.join(', ')}` : ''),
-    attempt: () => `attempt  ended ${o.endTime}  sector ${o.endSector}  hp ${o.health}  ${o.cause}`,
+    attempt: () => `attempt  ended ${o.endTime}  sector ${o.endSector}  hp ${o.health}  ${o.cause}`
+      + (o.intended === '?' ? '  (intended unknown: not counted)' : ''),
     short: () => `short ${o.time}`,
     indexed: () => 'already indexed',
     recording: () => 'still recording',

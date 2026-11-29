@@ -113,7 +113,7 @@ const shortPath = p => p.split(/[\\/]data[\\/]/).pop().split(/[\\/]/).join('/');
 // a missing file is an AssertionError naming it, not ENOENT
 const readCsv = p => { assert.ok(existsSync(p), `missing ${shortPath(p)}`); return parseCsv(readFileSync(p, 'utf8')); };
 const readJson = p => { assert.ok(existsSync(p), `missing ${shortPath(p)}`); return JSON.parse(readFileSync(p, 'utf8')); };
-const numbers = p => readCsv(p).map(r => r.number);
+const files = p => readCsv(p).map(r => r.file);
 const sources = p => readCsv(p).map(r => r.source);
 
 function walk(dir, base = dir, out = []) {
@@ -165,7 +165,8 @@ const LISTING_STDOUT = [
   'strg04o-00009.lmp  finished 6:50.00  NEW PB: strg04o',
 ];
 const LISTING_LAUNCHES = ['strg04-00012.lmp', 'strg04m-00189.lmp', 'strg04m.lmp', 'strg04o-00003.lmp', 'strg04o-00009.lmp'];
-const LISTING_SOURCES = ['strg/strg04/strg04-00012.lmp', 'strg/strg04/strg04m.lmp', 'strg/strg04/strg04m-00189.lmp',
+// BL12 AC6: recording-time order (all T_OLD), then file; '-' < '.' puts strg04m-00189 before strg04m.lmp
+const LISTING_SOURCES = ['strg/strg04/strg04-00012.lmp', 'strg/strg04/strg04m-00189.lmp', 'strg/strg04/strg04m.lmp',
   'strg/strg04/strg04o-00003.lmp', 'strg/strg04/Success/strg04o/strg04o-00009.lmp'];
 
 describe('scripts/category.mjs add (BL11 AC16)', () => {
@@ -185,7 +186,7 @@ describe('scripts/category.mjs add (BL11 AC16)', () => {
     ], r.stderr);
     assert.equal(r.code, 0, r.stderr);
     assert.deepEqual(f.launches(), [S002, A100, F189].sort());
-    assert.deepEqual(numbers(join(mapDir, 'index.csv')), ['2', '100', '189']);
+    assert.deepEqual(files(join(mapDir, 'index.csv')), [S002, A100, F189]);
   });
 
   test('add exits 1 when a replay fails, after recording the demos that worked', (t) => {
@@ -200,7 +201,7 @@ describe('scripts/category.mjs add (BL11 AC16)', () => {
     assert.equal(lines[0], NEW_PB_189, r.stderr);
     assert.ok(lines[1]?.startsWith('strg04m-00200.lmp  replay failed: '), `line 1: ${lines[1]}\n${r.stderr}`);
     assert.equal(r.code, 1, r.stderr);
-    assert.deepEqual(numbers(join(mapDir, 'index.csv')), ['189']);
+    assert.deepEqual(files(join(mapDir, 'index.csv')), [F189]);
   });
 
   test('add exits 1 for a missing demo file and still records the others', (t) => {
@@ -211,7 +212,7 @@ describe('scripts/category.mjs add (BL11 AC16)', () => {
     assert.ok(lines[0]?.startsWith('strg04m-00999.lmp  error: '), `line 0: ${lines[0]}\n${r.stderr}`);
     assert.equal(lines[1], NEW_PB_189, r.stderr);
     assert.equal(r.code, 1, r.stderr);
-    assert.deepEqual(numbers(join(mapDir, 'index.csv')), ['189']);
+    assert.deepEqual(files(join(mapDir, 'index.csv')), [F189]);
   });
 
   test('add exits 0 when every demo is already indexed', (t) => {
@@ -314,7 +315,7 @@ describe('scripts/category.mjs update <map|category> (BL11 AC16)', () => {
     assert.deepEqual(f.launches(), LISTING_LAUNCHES);
     assert.deepEqual(sources(join(mapDir, 'index.csv')), LISTING_SOURCES);
     assert.deepEqual(readdirSync(mapDir).sort(), ['attempts.csv', 'index.csv', 'runs', 'strg04', 'strg04m', 'strg04o']);
-    assert.equal(readJson(join(mapDir, 'strg04o', 'analysis', 'pb.json')).number, 9);
+    assert.equal(readJson(join(mapDir, 'strg04o', 'analysis', 'pb.json')).file, 'strg04o-00009.lmp');
   });
 
   test('update of a category or an upper-case name processes the same list as its map', (t) => {

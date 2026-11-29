@@ -153,14 +153,14 @@ describe('category.mjs on a real strg04 subset at the map level (BL11 AC18): add
     const row = afterUp1.index?.find((r) => r.file === 'strg04m-00189.lmp');
     assert.ok(row, 'no index row for strg04m-00189.lmp');
     assert.deepEqual(
-      { number: row.number, intended: row.intended, finished: row.finished, time: row.time, category: row.category, satisfied: row.satisfied },
-      { number: '189', intended: 'm', finished: 'true', time: '6:10.17', category: 'UV Max', satisfied: 'm' },
+      { intended: row.intended, finished: row.finished, time: row.time, category: row.category, satisfied: row.satisfied },
+      { intended: 'm', finished: 'true', time: '6:10.17', category: 'UV Max', satisfied: 'm' },
     );
     const rj = afterUp1.run189;
     assert.ok(rj, `${RUN_189}/run.json missing or unreadable`);
     assert.deepEqual(
-      { file: rj.file, number: rj.number, time: rj.time, kills: rj.kills, items: rj.items, secrets: rj.secrets, category: rj.category },
-      { file: 'strg04m-00189.lmp', number: 189, time: '6:10.17', kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max' },
+      { file: rj.file, time: rj.time, kills: rj.kills, items: rj.items, secrets: rj.secrets, category: rj.category },
+      { file: 'strg04m-00189.lmp', time: '6:10.17', kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max' },
     );
   });
 
