@@ -1,7 +1,6 @@
 {
-  "pb": "runs/0148.40_strg04os-0148",
-  "file": "strg04os-0148.lmp",
-  "number": 148,
+  "pb": "runs/0148.40_strg04os-00148",
+  "file": "strg04os-00148.lmp",
   "sha1": "fda5c0521d67aae8d2438747e7f6c256c7eac238",
   "time": "1:48.40",
   "timeTics": 3794

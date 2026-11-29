@@ -4,7 +4,7 @@
   "backlogId": "BL12",
   "status": "building",
   "created": "2026-11-29T10:55:34.781Z",
-  "updated": "2026-11-29T21:29:09.473Z",
+  "updated": "2026-11-29T21:31:10.837Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -138,7 +138,8 @@
     },
     {
       "id": "AC22",
-      "status": "pending"
+      "status": "done",
+      "greenEvidence": "update strg/strg04: 926 demos (923 + 3 copied from Success), 43 finished, 0 errors, 0 mismatches; PBs unchanged (strg04 2:57.86, strg04m 6:10.17 = 00189, strg04o 1:37.20, strg04os 1:48.40); run folders unchanged except the 3 copied demos; second update: 0 new, no file mtimes changed"
     },
     {
       "id": "AC23",
@@ -186,6 +187,10 @@
     {
       "at": "2026-11-29T21:29:09.473Z",
       "event": "AC19-AC21 done"
+    },
+    {
+      "at": "2026-11-29T21:31:10.837Z",
+      "event": "AC22 done"
     }
   ]
 }

@@ -15,6 +15,7 @@ data/**
 !data/**/splits.csv
 !data/**/pb.json
 !data/**/run.json
+!data/**/intent.csv
 !data/**/notes.md
 !data/**/*.html
 !data/wads.json
