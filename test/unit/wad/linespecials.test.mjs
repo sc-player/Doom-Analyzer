@@ -224,3 +224,198 @@ test('special 0 has no description and no tag use', () => {
   assert.ok(!usesTag(null));
   assert.ok(!usesTag(undefined));
 });
+
+// ---- BL4: 78, 85 and the Boom extended specials (142-272)
+
+// Body of the C function starting at `signature`, up to its closing `}` at column 0 (sources are CRLF).
+function functionBody(src, signature) {
+  const start = src.indexOf(signature);
+  if (start < 0) throw new Error(`marker not found in engine source: ${signature}`);
+  const m = /\r?\n\}\r?\n/.exec(src.slice(start));
+  if (!m) throw new Error(`end of function not found in engine source: ${signature}`);
+  return src.slice(start, start + m.index + m[0].length);
+}
+
+const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+
+// Where each special sits in the engine: W1/WR/G1 blocks of P_CrossCompatibleSpecialLine /
+// P_ShootCompatibleSpecialLine (p_spec.c), S1/SR blocks of P_UseSpecialLine (p_switch.c), and '-' for
+// the static spawn functions (p_spec.c P_SpawnCompatible*, p_setup.c P_PostProcessCompatibleLineSpecial).
+const TRIGGER_BLOCKS = {
+  W1: "p_spec.c 'Extended walk once triggers' .. 'end of added W1 linedef types'",
+  WR: "p_spec.c 'Extended walk many retriggerable' .. 'end of added WR linedef types'",
+  G1: "p_spec.c 'added new gun linedefs here' .. 'end addition of new gun linedefs'",
+  S1: "p_switch.c 'added linedef types to fill all functions out' .. 'end of added S1 linedef types'",
+  SR: "p_switch.c 'end of added S1 linedef types' .. 'end of added SR linedef types'",
+  '-': 'p_spec.c P_SpawnCompatibleExtra/Scroller/Friction/Pusher, p_setup.c P_PostProcessCompatibleLineSpecial',
+};
+let triggersCache = null;
+function engineTriggers() {
+  if (triggersCache) return triggersCache;
+  const spec = engineSource('p_spec.c');
+  const sw = engineSource('p_switch.c');
+  const setup = engineSource('p_setup.c');
+  const out = new Map();
+  const add = (nums, trig) => { for (const n of nums) if (!out.has(n)) out.set(n, trig); };
+  add(caseNumbers(between(spec, 'Extended walk once triggers', 'end of added W1 linedef types')), 'W1');
+  add(caseNumbers(between(spec, 'Extended walk many retriggerable', 'end of added WR linedef types')), 'WR');
+  add(caseNumbers(between(spec, 'added new gun linedefs here', 'end addition of new gun linedefs')), 'G1');
+  add(caseNumbers(between(sw, 'added linedef types to fill all functions out so that', 'end of added S1 linedef types')), 'S1');
+  add(caseNumbers(between(sw, 'end of added S1 linedef types', 'end of added SR linedef types')), 'SR');
+  const scroller = functionBody(spec, 'void P_SpawnCompatibleScroller(');
+  const friction = functionBody(spec, 'void P_SpawnCompatibleFriction(');
+  add([
+    ...caseNumbers(functionBody(spec, 'void P_SpawnCompatibleExtra(')),
+    ...caseNumbers(scroller),
+    ...caseNumbers(functionBody(spec, 'void P_SpawnCompatiblePusher(')),
+    ...caseNumbers(functionBody(setup, 'void P_PostProcessCompatibleLineSpecial(')),
+  ], '-');
+  for (const [marker, lo, hi] of [['special >= 245 && special <= 249', 245, 249], ['special >= 214 && special <= 218', 214, 218]]) {
+    if (!scroller.includes(marker)) throw new Error(`marker not found in engine source: ${marker}`);
+    for (let n = lo; n <= hi; n++) add([n], '-');
+  }
+  if (!friction.includes('l->special == 223')) throw new Error('marker not found in engine source: l->special == 223');
+  add([223], '-');
+  triggersCache = out;
+  return out;
+}
+
+// The EV_* / ev_teleport calls of the first `case n:` that has calls in the engine's line dispatchers
+// (comments stripped, whitespace removed, joined by a space); null when no case of n has calls.
+let dispatchCache = null;
+function engineCalls(n) {
+  if (!dispatchCache) {
+    const spec = engineSource('p_spec.c');
+    const sw = engineSource('p_switch.c');
+    dispatchCache = [
+      functionBody(spec, 'void P_CrossCompatibleSpecialLine('),
+      functionBody(spec, 'void P_ShootCompatibleSpecialLine('),
+      between(sw, '\nP_UseSpecialLine', 'dboolean Heretic_P_UseSpecialLine'),
+    ].map(stripComments).join('\n');
+  }
+  const src = dispatchCache;
+  const caseRe = new RegExp(`\\bcase\\s+${n}\\s*:`, 'g');
+  const endRe = /\bcase\s+\d+\s*:|\bdefault\s*:|\bbreak\s*;|\breturn\s+[^;\s][^;]*;/g;
+  const callRe = /\b(?:EV_\w+|ev_teleport)\s*\((?:[^()]|\([^()]*\))*\)/g;
+  for (const m of src.matchAll(caseRe)) {
+    const from = m.index + m[0].length;
+    endRe.lastIndex = from;
+    const end = endRe.exec(src);
+    const body = src.slice(from, end ? end.index : undefined);
+    const calls = [...body.matchAll(callRe)].map((c) => c[0].replace(/\s+/g, ''));
+    if (calls.length) return calls.join(' ');
+  }
+  return null;
+}
+
+const range = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+const BOOM = range(142, 272);
+const zeroTagAllowed = () => new Set(caseNumbers(between(engineSource('p_spec.c'), 'int P_CheckTag(line_t *line)', 'zero tag not allowed')));
+const LINE_TELEPORTS = [243, 244, 262, 263, 264, 265, 266, 267];
+
+test('special 78 is a repeatable switch that changes texture/type of tagged sectors', () => {
+  assert.equal(engineTriggers().get(78), 'SR', `78 not in ${TRIGGER_BLOCKS.SR}`);
+  const s = d(78);
+  assert.equal(s.trigger, 'SR');
+  assert.equal(s.category, 'texture');
+  assert.equal(usesTag(s), true);
+});
+
+test('special 85 scrolls its wall right and ignores its tag', () => {
+  assert.ok(zeroTagAllowed().has(85), "85 not in P_CheckTag's zero-tag list");
+  const s = d(85);
+  assert.equal(s.trigger, '-');
+  assert.equal(s.category, 'scroll');
+  assert.ok(String(s.action).includes('right'), `action: ${s.action}`);
+  assert.ok(!usesTag(s), '85 usesTag');
+});
+
+test('every special 142-272 the engine handles is described, the rest stay unknown', () => {
+  const t = engineTriggers();
+  const unhandled = BOOM.filter((n) => !t.has(n));
+  assert.deepEqual(unhandled, [270], 'engine source changed: unhandled numbers in 142-272');
+  for (const n of BOOM) {
+    const s = d(n);
+    if (t.has(n)) {
+      assert.notEqual(s.category, 'unknown', `special ${n} category`);
+      assert.equal(typeof s.action, 'string', `special ${n} action`);
+      assert.ok(s.action.length > 0, `special ${n} action non-empty`);
+    } else {
+      assert.equal(s.category, 'unknown', `special ${n} category`);
+    }
+  }
+});
+
+test('Boom extended triggers match the engine dispatcher they sit in', () => {
+  const t = engineTriggers();
+  for (const n of [...BOOM.filter((x) => t.has(x)), 78, 85]) {
+    const want = t.get(n);
+    assert.equal(d(n).trigger, want, `special ${n} trigger: engine has it in ${TRIGGER_BLOCKS[want]}`);
+  }
+});
+
+test('Boom specials doing the same engine call as a vanilla special share its category and action', () => {
+  const pairs = [
+    [142, 140], [147, 140], [178, 140], [143, 66], [148, 66], [144, 67], [149, 67], [145, 41], [152, 41],
+    [146, 9], [155, 9], [191, 9], [150, 141], [165, 141], [185, 141], [156, 17], [172, 17], [193, 17],
+    [157, 104], [173, 104], [194, 104], [158, 30], [176, 30], [159, 37], [177, 37], [160, 59], [179, 59],
+    [161, 58], [180, 58], [162, 53], [181, 53], [163, 54], [182, 54], [164, 6], [183, 6], [184, 25],
+    [167, 44], [187, 44], [168, 57], [188, 57], [169, 12], [192, 12], [170, 35], [171, 13], [174, 39],
+    [195, 39], [175, 16], [196, 16], [256, 8], [258, 8], [257, 100], [259, 100],
+  ];
+  for (const [n, twin] of pairs) {
+    const calls = engineCalls(n);
+    assert.ok(calls, `no engine call found for special ${n}`);
+    assert.equal(calls, engineCalls(twin), `engine: ${n} and ${twin} do different calls`);
+    assert.equal(d(n).category, d(twin).category, `special ${n} category (twin ${twin})`);
+    assert.equal(d(n).action, d(twin).action, `special ${n} action (twin ${twin})`);
+  }
+});
+
+test('Boom extended categories follow the table', () => {
+  const expected = [
+    [[153, 154, 189, 190, 239, 240, 241], 'texture'],
+    [range(199, 206), 'ceiling'],
+    [[...range(207, 210), 243, 244, ...range(262, 269)], 'teleport'],
+    [[211, 212, ...range(219, 222)], 'floor'],
+    [range(227, 238), 'lift'],
+    [[197, 198], 'exit'],
+    [[...range(250, 255), ...range(245, 249), ...range(214, 218)], 'scroll'],
+    [[213, 261], 'light'],
+    [[242, 271, 272], 'transfer'],
+    [[223], 'friction'],
+    [range(224, 226), 'pusher'],
+    [[260], 'translucent'],
+  ];
+  for (const [nums, cat] of expected) {
+    for (const n of nums) assert.equal(d(n).category, cat, `special ${n} category`);
+  }
+});
+
+test('Boom teleports that monsters can use are marked, monster-only ones too', () => {
+  const cross = caseNumbers(between(engineSource('p_spec.c'), 'teleporters are blocked for boss actions', 'ok = 1;'));
+  const use = caseNumbers(between(engineSource('p_switch.c'), 'never open secret doors', 'default:'));
+  const listed = [...new Set([...cross, ...use])].filter((n) => n >= 142).sort((a, b) => a - b);
+  assert.deepEqual(listed, [174, 195, 207, 208, 209, 210, 243, 244, ...range(262, 269)], 'engine monster-usable lists changed');
+  const monsterOnly = range(264, 269);
+  for (const n of monsterOnly) assert.equal(d(n).monstersOnly, true, `special ${n} monstersOnly`);
+  for (const n of BOOM.filter((x) => !monsterOnly.includes(x))) {
+    assert.ok(!d(n).monstersOnly, `special ${n} is not monster-only`);
+  }
+  for (const n of listed.filter((x) => !monsterOnly.includes(x))) {
+    assert.equal(d(n).monsters, true, `special ${n} monsters`);
+  }
+});
+
+test('Boom specials use their tag when they act on tagged sectors', () => {
+  const yes = [142, 147, 151, 153, 156, 169, 174, 199, 207, 211, 219, 227, 235, 239, 256, 268,
+    213, 223, 224, 226, 242, 245, 250, 251, 252, 253, 214, 261, 271, 272];
+  const no = [197, 198, 243, 244, 262, 263, 264, 265, 266, 267, 249, 254, 218, 255, 260];
+  for (const n of yes) assert.equal(usesTag(d(n)), true, `special ${n} usesTag`);
+  for (const n of no) assert.equal(usesTag(d(n)), false, `special ${n} usesTag`);
+  const allowed = zeroTagAllowed();
+  const t = engineTriggers();
+  const odd = BOOM.filter((n) => t.has(n) && d(n).trigger !== '-' && !usesTag(d(n)))
+    .filter((n) => !allowed.has(n) && !LINE_TELEPORTS.includes(n));
+  assert.deepEqual(odd, [], `triggered specials ignoring their tag but not allowed tag 0: ${odd.join(', ')}`);
+});

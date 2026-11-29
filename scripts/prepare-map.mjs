@@ -182,3 +182,4 @@ console.log(`  kills ${stats.totalKills}, items ${stats.totalItems}, secrets ${s
 console.log(`  DEHACKED: ${stats.dehacked.join(', ') || 'none'}`);
 console.log('  monsters:', Object.entries(stats.monsters).map(([n, c]) => `${n} ${c}`).join(', '));
 for (const c of validation.checks) console.log(`  [${c.ok ? 'ok' : 'FAIL'}] ${c.name} — ${c.detail}`);
+if (validation.checks.some(c => c.ok !== true)) process.exitCode = 1;

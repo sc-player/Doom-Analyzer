@@ -177,3 +177,15 @@ test('checkTrace reports non-drop pickups away from placed things as unexplained
   assert.equal(c.ok, false);
   assert.equal(c.detail, '6 pickups: 1 placed, 3 drops, 2 unexplained (STIM,STIM)');
 });
+
+// ---- empty traces (BL2)
+
+test('parseTrace returns no events for an empty or header-only trace', () => {
+  for (const text of ['', '\r\n', HEADER, HEADER + '\r\n\r\n']) {
+    assert.deepEqual(parseTrace(text), [], `parseTrace(${JSON.stringify(text)})`);
+  }
+});
+
+test("checkTrace reports a failed 'trace has events' check for a trace without events", () => {
+  assert.deepEqual(checkTrace([], ctx()), [{ name: 'trace has events', ok: false, detail: '0 events' }]);
+});

@@ -1,9 +1,10 @@
 // dsda-doom fork -trace CSV: parsing and cross-checks against prepared map data (pure functions).
 
 // Trace CSV text → events [{ tic, type, sector, kills, items, secrets, detail: { key: string } }].
-// Columns are found by header name; LF or CRLF; blank lines skipped.
+// Columns are found by header name; LF or CRLF; blank lines skipped. Empty or header-only text → [].
 export function parseTrace(text) {
-  const rows = text.split(/\r?\n/).filter(Boolean);
+  const rows = text.split(/\r?\n/).filter(r => r.trim());
+  if (rows.length < 2) return [];
   const header = rows.shift().split(',');
   const col = Object.fromEntries(header.map((h, i) => [h, i]));
   return rows.map(r => {
@@ -16,8 +17,11 @@ export function parseTrace(text) {
 
 // Checks a run's trace events against the map: stats (totalKills, totalSecrets), things (with spawns,
 // countKill, mtIndex, x, y), sectors (indexed by id, with secret), lines (id, special, tag) and the engine
-// mobjinfo entries (index = trace "type"). Returns [{ name, ok, detail }].
-export function checkTrace(ev, { stats, things, sectors, lines, entries }) {
+// mobjinfo entries (index = trace "type"). Returns [{ name, ok, detail }]; a trace without events gives
+// only a failed 'trace has events' check.
+export function checkTrace(ev, ctx) {
+  if (!ev.length) return [{ name: 'trace has events', ok: false, detail: '0 events' }];
+  const { stats, things, sectors, lines, entries } = ctx;
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok, detail });
   const uv = things.filter(t => t.spawns);

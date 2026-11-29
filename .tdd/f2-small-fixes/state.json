@@ -1,0 +1,56 @@
+{
+  "feature": "Small fixes: prepare-map traces/exit code, DEHACKED renames across patches, missing Boom line specials",
+  "slug": "f2-small-fixes",
+  "backlogId": "BL2 BL3 BL4",
+  "status": "done",
+  "created": "2026-11-29T10:20:31.862Z",
+  "updated": "2026-11-29T10:50:36.850Z",
+  "settings": {
+    "commitPerAC": true,
+    "approveEachStep": false,
+    "mode": "fast",
+    "testCommand": "npm test"
+  },
+  "acceptanceCriteria": [
+    {
+      "id": "AC1",
+      "title": "BL2 empty traces and exit code",
+      "status": "done",
+      "redEvidence": "666 tests, 647 pass, 19 fail",
+      "greenEvidence": "unit 666/666, integration 24/24 (STRG MAP04 byte-identical), hashes unchanged"
+    },
+    {
+      "id": "AC2",
+      "title": "BL3 DEHACKED accumulates across patches",
+      "status": "done",
+      "redEvidence": "666 tests, 647 pass, 19 fail",
+      "greenEvidence": "unit 666/666, integration 24/24 (STRG MAP04 byte-identical), hashes unchanged"
+    },
+    {
+      "id": "AC3",
+      "title": "BL4 Boom line specials 78, 85, 142-272",
+      "status": "done",
+      "redEvidence": "666 tests, 647 pass, 19 fail",
+      "greenEvidence": "unit 666/666, integration 24/24 (STRG MAP04 byte-identical), hashes unchanged"
+    }
+  ],
+  "followUps": [],
+  "log": [
+    {
+      "at": "2026-11-29T10:20:31.862Z",
+      "event": "Setup (BL plan feature 2)"
+    },
+    {
+      "at": "2026-11-29T10:28:15.280Z",
+      "event": "Test plan approved (24 tests)"
+    },
+    {
+      "at": "2026-11-29T10:46:27.194Z",
+      "event": "RED verified (19 tests)"
+    },
+    {
+      "at": "2026-11-29T10:50:36.850Z",
+      "event": "Feature done; BL2-BL4 removed from backlog"
+    }
+  ]
+}

@@ -61,10 +61,11 @@ function traceCsv(extraRows = []) {
   return rows.join('\r\n') + '\r\n';
 }
 
-function prepare(sb, extraArgs = []) {
-  const tracePath = sb.write('trace.csv', traceCsv());
-  const r = spawnSync(process.execPath, [PREPARE_MAP, '--iwad', 'DOOM2.WAD', '--pwad', 'Synth.wad',
-    '--map', 'MAP01', '--trace', tracePath, ...extraArgs], {
+// trace: CSV text written to trace.csv (null omits --trace); pwads: the --pwad list.
+function prepare(sb, extraArgs = [], { trace = traceCsv(), pwads = ['Synth.wad'] } = {}) {
+  const traceArgs = trace === null ? [] : ['--trace', sb.write('trace.csv', trace)];
+  const r = spawnSync(process.execPath, [PREPARE_MAP, '--iwad', 'DOOM2.WAD', ...pwads.flatMap((f) => ['--pwad', f]),
+    '--map', 'MAP01', ...traceArgs, ...extraArgs], {
     cwd: sb.root,
     env: { ...process.env, ...sb.env },
     encoding: 'utf8',
@@ -237,4 +238,71 @@ test('regression: prepare-map filed data under a registry id with capitals as wr
   assert.deepEqual(listDir(sb6.paths.data), ['myset', 'wads.json']);
   assert.equal(readJson(join(sb6.paths.data, 'myset', 'wad.json')).wad, 'myset');
   assert.deepEqual(listDir(join(sb6.paths.data, 'myset')), ['myset01', 'wad.json']);
+});
+
+// ---- BL2: empty traces and the exit code
+
+const UNKNOWN_PWAD = buildWad({
+  lumps: mapLumps('MAP01', { ...twoRoomMap(), THINGS: encodeThings([...SYNTH_THINGS, { x: 64, y: 32, type: 7777, flags: 7 }]) }),
+});
+const checkNamed = (v, name) => {
+  const c = v.checks.find((x) => x.name === name);
+  assert.ok(c, `check '${name}' missing; got ${v.checks.map((x) => x.name).join(' | ')}`);
+  return c;
+};
+const MAP_CHECKS = ['no unknown thing types', 'no unknown line specials', 'every thing located in a sector'];
+const STACK = /TypeError|\n\s+at /;
+
+describe('prepare-map with an empty trace or a failing check', () => {
+  test("prepare-map writes the map files and a failed 'trace has events' check for a header-only trace, and exits 1", (t) => {
+    const sb = withSandbox(t, { wads: WADS });
+    const out = join(sb.root, 'out');
+    const r = prepare(sb, ['--out', out], { trace: TRACE_HEADER + '\r\n' });
+    assert.ok(existsSync(out), `${out} missing; stderr: ${r.stderr}`);
+    assert.deepEqual(listDir(out), MAP_FILES, `stderr: ${r.stderr}`);
+    const v = readJson(out, 'validation.json');
+    assert.equal(checkNamed(v, 'trace has events').ok, false);
+    for (const name of MAP_CHECKS) assert.equal(checkNamed(v, name).ok, true, `${name}: ${checkNamed(v, name).detail}`);
+    assert.ok(r.stdout.includes('[FAIL] trace has events'), `stdout: ${r.stdout}`);
+    assert.doesNotMatch(r.stderr, STACK);
+    assert.equal(r.code, 1, r.stderr);
+  });
+
+  test('prepare-map treats an empty trace file like a header-only one', (t) => {
+    const sb = withSandbox(t, { wads: WADS });
+    const out = join(sb.root, 'out');
+    const r = prepare(sb, ['--out', out], { trace: '' });
+    assert.deepEqual(listDir(out), MAP_FILES, `stderr: ${r.stderr}`);
+    assert.equal(checkNamed(readJson(out, 'validation.json'), 'trace has events').ok, false);
+    assert.equal(r.code, 1, r.stderr);
+  });
+
+  test('prepare-map writes its files but exits 1 when a validation check fails', (t) => {
+    const sb = withSandbox(t, { wads: { 'DOOM2.WAD': IWAD, 'Unknown.wad': UNKNOWN_PWAD } });
+    const out = join(sb.root, 'out');
+    const r = prepare(sb, ['--out', out], { trace: null, pwads: ['Unknown.wad'] });
+    assert.deepEqual(listDir(out), MAP_FILES, `stderr: ${r.stderr}`);
+    const c = checkNamed(readJson(out, 'validation.json'), 'no unknown thing types');
+    assert.equal(c.ok, false);
+    assert.equal(c.detail, '7777');
+    assert.ok(r.stdout.includes('[FAIL] no unknown thing types'), `stdout: ${r.stdout}`);
+    assert.doesNotMatch(r.stderr, STACK);
+    assert.equal(r.code, 1, r.stderr);
+  });
+});
+
+// ---- BL3: DEHACKED lumps accumulate
+
+const dehPwad = (text) => buildWad({ lumps: [{ name: 'DEHACKED', data: `Patch File for DeHackEd v3.0\n${text}` }] });
+const RENAME_PWAD = dehPwad('Thing 2 (Rifleman)\n');
+const TWEAK_PWAD = dehPwad('Thing 3\nHit points = 50\n');
+
+test('regression: prepare-map lost thing names from an earlier DEHACKED lump', (t) => {
+  const sb = withSandbox(t, { wads: { ...WADS, 'Rename.wad': RENAME_PWAD, 'Tweak.wad': TWEAK_PWAD } });
+  const out = join(sb.root, 'out');
+  const r = prepare(sb, ['--out', out], { pwads: ['Synth.wad', 'Rename.wad', 'Tweak.wad'] });
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(readJson(out, 'validation.json').stats.dehacked, ['Rename.wad:DEHACKED', 'Tweak.wad:DEHACKED']);
+  assert.deepEqual(readJson(out, 'things.json').map((x) => x.name),
+    ['Player 1 start', 'Clip', 'Rifleman', 'Shotgun guy', 'Chaingunner']);
 });

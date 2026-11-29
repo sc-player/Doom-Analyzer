@@ -8,6 +8,7 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Done
+- **Small fixes BL2, BL3, BL4** (`.tdd/f2-small-fixes/`): removed from the backlog.
 - **BL11 Map-level demo index; categories as views** (`.tdd/bl11-map-index/`, 20 ACs; absorbs BL10): demos stored per
   map with every category they satisfy; category folders are views. strg04 rebuilt: 927 demos, views strg04 (UV Speed
   2:57.86), strg04m (6:10.17), strg04o (1:37.20), strg04os (1:48.40). Removed BL11 and BL10 from the backlog.
@@ -107,6 +108,12 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   real exe; tests for `resolveWad`, `footerWads`, `mapPool` (B-01 AC5).
 
 ### Fixed
+- prepare-map (BL2): an empty or header-only trace gives a failed "trace has events" check instead of a crash; a
+  failed check still writes every file but exits 1.
+- DEHACKED (BL3): thing names, stats and frame sprites from an earlier patch survive later patches (only what a later
+  patch sets is replaced).
+- Line specials (BL4): 78, 85 and the 130 Boom extended specials 142-272 the engine handles are described (270 stays
+  unknown); usesTag is false for line-to-line teleports and true for static specials that act on tagged sectors.
 - B-15 code review (R4): a readable demo without its end marker is reported `incomplete` and never indexed (picked up
   once complete); category and data folder names are always lower case (category.mjs, prepare-map); unfinished
   replays get no category label (cleared in the strg04m index); `update` stops when the source folder is missing;
@@ -233,5 +240,6 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   unexplained pickups. (`82ba577`)
 
 ### Removed
+- `scripts/migrate-map-index.mjs` and its test (BL11 one-off migration, run on strg04 and removed afterwards).
 - `scripts/Get-DemoInfo.ps1` and `scripts/Invoke-DemoPlayback.ps1`, replaced by
   `scripts/demo.mjs`. (`3aac86d`)

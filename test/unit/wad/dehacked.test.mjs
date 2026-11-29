@@ -153,3 +153,64 @@ test('regression: a block header with a trailing comment still starts its block'
   assert.equal(p.things.get(12).name, 'Imp');
   assert.equal(p.frames.get(3).sprite, 5);
 });
+
+// ---- BL3: patches from several DEH sources accumulate (prepare-map chains them in load order)
+
+// Apply A on the real engine, then B on { ...engine, entries: A } the way prepare-map does.
+function patchedTwice(textA, textB) {
+  const { engine, spriteNames } = realEngine();
+  const first = applyDehacked(engine, parseDehacked(textA), spriteNames);
+  const entries = applyDehacked({ ...engine, entries: first }, parseDehacked(textB), spriteNames);
+  const byMt = (mt) => entries.find((e) => e.mt === mt);
+  return { engine, first, entries, byMt };
+}
+
+const A1 = 'Thing 15 (Spectrocaco)\nHit points = 999\n';
+const B1 = 'Thing 2 (Trooper)\nHit points = 30\n';
+const A2 = 'Thing 12 (Fast Imp)\nHit points = 100\nSpeed = 20\n';
+const B2 = 'Thing 12\nHit points = 200\n';
+const A3 = 'Thing 12 (Fast Imp)\nThing 15 (Spectrocaco)\n';
+const B3 = 'Thing 12 (Slow Imp)\n';
+const A4 = 'Frame 502\nSprite number = 42\n';
+
+describe('applyDehacked accumulates patches', () => {
+  test('regression: a later DEH patch dropped the thing names of an earlier one', () => {
+    const { engine, first, byMt } = patchedTwice(A1, B1);
+    assertHeadPreconditions(engine);
+    assert.equal(engine.entries[1].mt, 'MT_POSSESSED', 'test assumes DEH Thing 2 is MT_POSSESSED');
+    assert.equal(byMt('MT_HEAD').dehName, 'Spectrocaco');
+    assert.equal(byMt('MT_HEAD').health, 999);
+    assert.equal(byMt('MT_HEAD').dehModified, true);
+    assert.equal(byMt('MT_POSSESSED').health, 30);
+    assert.equal(first.find((e) => e.mt === 'MT_HEAD').dehName, 'Spectrocaco', "the first patch's result was mutated");
+  });
+
+  test('a later patch overrides only the fields it sets and keeps the earlier name', () => {
+    const { engine, byMt } = patchedTwice(A2, B2);
+    assert.equal(engine.entries[11].mt, 'MT_TROOP', 'test assumes DEH Thing 12 is MT_TROOP');
+    const imp = byMt('MT_TROOP');
+    assert.equal(imp.health, 200);
+    assert.equal(imp.speed, 20);
+    assert.equal(imp.dehName, 'Fast Imp');
+    assert.equal(imp.dehModified, true);
+  });
+
+  test("a later rename replaces only that thing's name", () => {
+    const { engine, byMt } = patchedTwice(A3, B3);
+    assertHeadPreconditions(engine);
+    assert.equal(engine.entries[11].mt, 'MT_TROOP', 'test assumes DEH Thing 12 is MT_TROOP');
+    assert.equal(byMt('MT_TROOP').dehName, 'Slow Imp');
+    assert.equal(byMt('MT_HEAD').dehName, 'Spectrocaco');
+  });
+
+  test('a Frame sprite override survives a later patch that does not touch the frame', () => {
+    const { engine, byMt } = patchedTwice(A4, B1);
+    const { spriteNames } = realEngine();
+    assertHeadPreconditions(engine);
+    assert.equal(engine.entries[14].spawnstate, 502, 'test assumes MT_HEAD spawnstate 502');
+    assert.equal(engine.entries[14].sprite, 'HEAD', 'test assumes MT_HEAD sprite HEAD');
+    assert.equal(spriteNames[42], 'BOSS', 'test assumes sprite 42 is BOSS');
+    assert.equal(byMt('MT_HEAD').sprite, 'BOSS');
+    assert.equal(byMt('MT_POSSESSED').sprite, 'POSS');
+  });
+});

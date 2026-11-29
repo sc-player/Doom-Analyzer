@@ -95,3 +95,12 @@ test('regression: player starts reported as unknown things', () => {
     }
   }
 });
+
+test('a DEH rename from an earlier patch is still the thing name after a later patch', () => {
+  const { engine, spriteNames } = realEngine();
+  const first = applyDehacked(engine, parseDehacked('Thing 15 (Spectrocaco)\nHit points = 999\n'), spriteNames);
+  const entries = applyDehacked({ ...engine, entries: first }, parseDehacked('Thing 2 (Trooper)\nHit points = 30\n'), spriteNames);
+  const table = buildThingTable(entries, engine.flags);
+  assert.equal(table.get(3005).name, 'Spectrocaco');
+  assert.equal(table.get(3004).name, 'Zombieman');
+});

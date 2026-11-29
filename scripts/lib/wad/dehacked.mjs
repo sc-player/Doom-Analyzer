@@ -59,16 +59,17 @@ export function parseDehacked(text) {
   return { things, frames };
 }
 
-// Applies a parsed patch to a copy of the engine mobjinfo entries.
+// Applies a parsed patch to a copy of engine.entries: the engine defaults, or the result of an earlier
+// applyDehacked (patches accumulate: names, fields and spawn sprites survive unless this patch sets them).
 export function applyDehacked(engine, patch, spriteNames) {
-  const entries = engine.entries.map(e => ({ ...e, dehName: null, dehModified: false }));
+  const entries = engine.entries.map(e => ({ ...e, dehName: e.dehName ?? null, dehModified: e.dehModified ?? false }));
   const flagByName = {};
   for (const [k, v] of Object.entries(engine.flags)) flagByName[k.replace(/^MF_/, '')] = v;
 
   for (const [n, t] of patch.things) {
     const e = entries[n - 1];
     if (!e) continue;
-    e.dehName = t.name;
+    if (t.name) e.dehName = t.name;
     for (const [field, value] of Object.entries(t.fields)) {
       e.dehModified = true;
       if (field === 'flags') {
@@ -85,10 +86,13 @@ export function applyDehacked(engine, patch, spriteNames) {
       }
     }
   }
-  // resolve spawn sprite, honouring Frame "Sprite number" overrides
-  for (const e of entries) {
+  // resolve spawn sprite, honouring Frame "Sprite number" overrides; an entry keeps its current sprite unless
+  // this patch overrides its spawn frame or sets its Initial frame
+  for (const [i, e] of entries.entries()) {
     if (e.spawnstate == null) continue;
     const fr = patch.frames.get(e.spawnstate);
+    const setsFrame = patch.things.get(i + 1)?.fields.spawnstate != null;
+    if (e.sprite != null && !setsFrame && !(fr && fr.sprite != null)) continue;
     if (fr && fr.sprite != null && spriteNames[fr.sprite]) e.sprite = spriteNames[fr.sprite];
     else if (engine.states[e.spawnstate]) e.sprite = engine.states[e.spawnstate].sprite;
   }
