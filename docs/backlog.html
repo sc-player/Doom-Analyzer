@@ -140,7 +140,7 @@
         <div class="chips"><span class="chip next">Next</span><span class="chip size">M</span></div></li>
       <li><span class="id">BL1</span><div class="body"><span class="title">Player death event in the trace</span>
         <span class="why">Death vs reset is guessed from health on the last tic. A <code>death</code> event (with killer and inflictor) makes it exact
-        and separates rocket-splash deaths from monster kills.</span></div>
+        and separates rocket-splash deaths from monster kills. Same fork change: print the values dsda-doom's category detection uses but analysis.txt omits (any_secrets, any_counted_monsters, any_monsters), so satisfied categories need no estimates (BL11 review: Pacifist/Stroller missed on maps whose only monsters are uncounted lost souls).</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
       <li><span class="id">BL2</span><div class="body"><span class="title">prepare-map: empty traces and failing checks</span>
         <span class="why"><code>--trace</code> with a header-only trace crashes, and failed validation checks still exit 0, so scripts can't rely on the exit code. Found in B-01 AC13.</span></div>
