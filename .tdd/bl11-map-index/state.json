@@ -4,7 +4,7 @@
   "backlogId": "BL11",
   "status": "building",
   "created": "2026-11-28T01:21:00.289Z",
-  "updated": "2026-11-29T10:08:04.857Z",
+  "updated": "2026-11-29T10:13:29.417Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -269,12 +269,24 @@
     {
       "id": "AC17",
       "title": "Migration of an old per-category folder",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/migrate-map-index.test.mjs"
+      ],
+      "redEvidence": "654 tests, 647 pass, 7 fail (script missing)",
+      "greenEvidence": "654/654, hash unchanged",
+      "changedFiles": [
+        "scripts/migrate-map-index.mjs"
+      ]
     },
     {
       "id": "AC18",
       "title": "Integration test on real files, map level",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/integration/category.test.mjs"
+      ],
+      "greenEvidence": "integration 24/24"
     },
     {
       "id": "AC19",
@@ -336,6 +348,10 @@
     {
       "at": "2026-11-29T10:08:04.857Z",
       "event": "AC6-AC16 done (one commit); integration category test awaits AC18"
+    },
+    {
+      "at": "2026-11-29T10:13:29.417Z",
+      "event": "AC17-AC18 done"
     }
   ]
 }

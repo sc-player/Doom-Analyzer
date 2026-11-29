@@ -23,6 +23,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   B-05 rewritten to match what B-01 delivered. Follow-ups added as B-32 to B-40; movie runs folded into B-03.
 
 ### Added
+- Migration and real check (BL11 AC17-AC18): one-off `scripts/migrate-map-index.mjs <map dir>` moves B-15 per-category
+  data to the map level (tags and notes kept); the real-file category test now checks the map level (00189 counts for
+  strg04m and strg04, a strg04o view from a Success demo, second update writes nothing).
 - Map-level demo index (BL11 AC6-AC16): demos are stored per map (`data/<wad>/<map>/index.csv`, `runs/<mmss.cc>_<stem>/`,
   flat `attempts.csv` with every unfinished demo), each row with its intended code and every category it satisfies;
   category folders are views (category.json, pb.json, progress.csv) recomputed for every view of a touched map, with a
