@@ -74,28 +74,34 @@
         │   ├── summary.html  summary.json <span class="c">map briefing (HTML for people, JSON as Claude context)</span>
         │   └── render/                    <span class="c">base.png, regions.png, closeups/&lt;region&gt;.png</span>
         │
-        └── <span class="lvl">&lt;wad&gt;&lt;map#&gt;&lt;cat&gt;/</span>              <span class="c">category level       e.g. strg04m/</span>
-            ├── <span class="t">category.json ★</span>            <span class="c">skill, rules, demo source folder + filename pattern</span>
-            ├── <span class="t">index.csv ★</span>                <span class="c">every demo seen: number, source path, SHA1, recorded,</span>
-            │                              <span class="c">tics, finished, time, K/I/S, furthest region</span>
-            ├── runs/                      <span class="c">finished runs, folder = &lt;m&gt;&lt;ss.cc&gt;_&lt;demo number&gt;</span>
-            │   └── 0610.17_00189/
-            │       ├── demo.lmp           <span class="c">copy of the original</span>
-            │       ├── run.json           <span class="c">source, SHA1, time, K/I/S, port, trace-build commit, route, tags</span>
-            │       ├── <span class="t">notes.md ★</span>         <span class="c">your notes on the run (optional)</span>
-            │       ├── trace.csv          <span class="c">per-tic trace (regenerable)</span>
-            │       ├── timeline.json      <span class="c">trace joined with map data</span>
-            │       ├── <span class="t">splits.csv ★</span>       <span class="c">time at each milestone / region</span>
-            │       ├── <span class="t">report.html ★</span>      <span class="c">analysis of this run</span>
-            │       └── path.png           <span class="c">route drawn on the map</span>
-            ├── attempts/
-            │   └── <span class="t">attempts.csv ★</span>         <span class="c">unfinished runs: number, end tic, end region, cause, hp</span>
+        ├── <span class="t">index.csv ★</span>                  <span class="c">every demo on the map, any category: number, file, intended code,</span>
+        │                              <span class="c">source, SHA1, recorded, tics, finished, time, K/I/S, satisfied codes</span>
+        ├── <span class="t">attempts.csv ★</span>               <span class="c">every unfinished demo: file, end tic/time, sector, health, cause</span>
+        ├── runs/                      <span class="c">every finished run on the map, folder = &lt;m&gt;&lt;ss.cc&gt;_&lt;file stem&gt;</span>
+        │   └── 0610.17_strg04m-00189/
+        │       ├── demo.lmp           <span class="c">copy of the original</span>
+        │       ├── <span class="t">run.json ★</span>         <span class="c">source, file, intended, satisfied, analysis flags, time, K/I/S, port, trace build, tags</span>
+        │       ├── <span class="t">notes.md ★</span>         <span class="c">your notes on the run (optional)</span>
+        │       ├── trace.csv          <span class="c">per-tic trace (regenerable)</span>
+        │       ├── timeline.json      <span class="c">trace joined with map data</span>
+        │       ├── <span class="t">splits.csv ★</span>       <span class="c">time at each milestone / region</span>
+        │       └── <span class="t">report.html ★</span>      <span class="c">analysis of this run</span>
+        │
+        └── <span class="lvl">&lt;wad&gt;&lt;map#&gt;&lt;cat&gt;/</span>              <span class="c">category view        e.g. strg04m/, strg04/ (UV Speed)</span>
+            ├── <span class="t">category.json ★</span>            <span class="c">code, name, skill, attemptMinTics (null = automatic)</span>
             └── analysis/
-                ├── <span class="t">pb.json ★</span>              <span class="c">current PB → runs/&lt;folder&gt;</span>
-                ├── <span class="t">progress.csv ★</span>         <span class="c">PB and finish rate over time</span>
+                ├── <span class="t">pb.json ★</span>              <span class="c">fastest run that counts for the category → ../runs/&lt;folder&gt;</span>
+                ├── <span class="t">progress.csv ★</span>         <span class="c">per day: attempts, finishes, finish rate, best, PB so far</span>
                 ├── <span class="t">routes.html ★</span>          <span class="c">route variants, which runs use which</span>
-                ├── resets.png             <span class="c">where attempts end (heatmap)</span>
                 └── comparisons/&lt;a&gt;-vs-&lt;b&gt;/ <span class="c">report.html ★, splits.csv ★, overlay.png</span></pre></div>
+    <p>Demos are stored per map: the demo folder is per map and each demo is replayed once, whatever it counts for.
+      Each run counts for <b>every category it satisfies</b>, worked out from the flags in dsda-doom's <code>analysis.txt</code>
+      (a UV Max run also counts for UV Speed, a Max run with fist and pistol only also for UV Tyson). Categories are written as
+      letter codes; UV Speed has none and is implied for every finished run on UV without <code>-nomonsters</code>,
+      <code>-fast</code> or <code>-respawn</code>. A category folder is a view over the map index: its attempts are the demos
+      recorded for it at or above a cutoff (the shorter of 10 s and 25% of the PB, or of the longest demo before there is a PB),
+      its finishes and PB are the runs that count for it. A demo without a number is number 0 (<code>strg04m.lmp</code> =
+      <code>strg04m-00000</code>).</p>
     <p>Tracked files are the ones you write, or small readable results. Everything else can be rebuilt
       with one command and is git-ignored: demos, WADs, traces, generated JSON and images.</p>
   </section>
@@ -118,7 +124,6 @@
         <tr><td><code>o</code></td><td>NoMo</td><td>4*</td><td><code>-nomonsters</code>, exit as fast as possible</td></tr>
         <tr><td><code>os</code></td><td>NoMo 100S</td><td>4*</td><td><code>-nomonsters</code>, all secrets</td></tr>
         <tr><td><code>str</code></td><td>Stroller</td><td>4*</td><td>Pacifist, <code>-turbo 50</code>, no strafing (<code>-stroller</code>)</td></tr>
-        <tr><td><code>col</code></td><td>Collector</td><td>4*</td><td><code>-nomonsters</code>, all weapons and keys (legacy, no longer accepted)</td></tr>
       </tbody>
     </table></div>
     <p><strong>Type modifiers</strong> combine with any category: <code>x</code> TAS, <code>c</code> coop,

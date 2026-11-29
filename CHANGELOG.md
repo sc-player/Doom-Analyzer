@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Done
+- **BL11 Map-level demo index; categories as views** (`.tdd/bl11-map-index/`, 20 ACs; absorbs BL10): demos stored per
+  map with every category they satisfy; category folders are views. strg04 rebuilt: 927 demos, views strg04 (UV Speed
+  2:57.86), strg04m (6:10.17), strg04o (1:37.20), strg04os (1:48.40). Removed BL11 and BL10 from the backlog.
 - Backlog reorganised into five sections with prefixed ids: BL analysis loop, BW watcher and launcher, BB breadth,
   BM maps and reports, BR reliability and tooling (old → new table at the end of `docs/backlog.html`). Closed B-09
   (superseded by B-15) and B-06 (the shared trace reader handles CRLF).

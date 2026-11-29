@@ -2,9 +2,9 @@
   "feature": "Map-level demo index; categories as views",
   "slug": "bl11-map-index",
   "backlogId": "BL11",
-  "status": "building",
+  "status": "done",
   "created": "2026-11-28T01:21:00.289Z",
-  "updated": "2026-11-29T10:15:48.864Z",
+  "updated": "2026-11-29T10:16:54.928Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -297,7 +297,8 @@
     {
       "id": "AC20",
       "title": "Docs",
-      "status": "pending"
+      "status": "done",
+      "greenEvidence": "data-layout.html v2 republished; CLAUDE.md; CHANGELOG; backlog BL11/BL10 removed (v20)"
     }
   ],
   "followUps": [],
@@ -357,6 +358,10 @@
     {
       "at": "2026-11-29T10:15:48.864Z",
       "event": "AC19 done; migration script removed (user decision 6)"
+    },
+    {
+      "at": "2026-11-29T10:16:54.928Z",
+      "event": "AC20 done; feature done"
     }
   ]
 }
