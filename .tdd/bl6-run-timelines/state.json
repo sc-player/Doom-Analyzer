@@ -2,9 +2,9 @@
   "feature": "Run timelines and comparison infrastructure",
   "slug": "bl6-run-timelines",
   "backlogId": "BL6",
-  "status": "building",
+  "status": "done",
   "created": "2026-11-30T02:36:55.159Z",
-  "updated": "2026-11-30T02:36:55.159Z",
+  "updated": "2026-11-30T02:48:03.008Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -16,49 +16,69 @@
     {
       "id": "AC1",
       "title": "timeline from a trace",
-      "status": "pending"
+      "status": "done",
+      "commit": "57a5c9c"
     },
     {
       "id": "AC2",
       "title": "milestones",
-      "status": "pending"
+      "status": "done",
+      "commit": "57a5c9c",
+      "note": "design change before commit: tagged lines keyed by tag (line clusters reorder between runs)"
     },
     {
       "id": "AC3",
       "title": "pairwise compare",
-      "status": "pending"
+      "status": "done",
+      "commit": "dad8935",
+      "note": "test tightened: adjacent route segments merge"
     },
     {
       "id": "AC4",
       "title": "section table across runs",
-      "status": "pending"
+      "status": "done",
+      "commit": "2a95749"
     },
     {
       "id": "AC5",
       "title": "route groups",
-      "status": "pending"
+      "status": "done",
+      "commit": "7eeb40f",
+      "note": "test fixed: a skipped anchor is its own block"
     },
     {
       "id": "AC6",
       "title": "notable: kill bursts, pickup diff",
-      "status": "pending"
+      "status": "done",
+      "commit": "e6e92df"
     },
     {
       "id": "AC7",
       "title": "query CLI",
-      "status": "pending"
+      "status": "done",
+      "commit": "cf1855d",
+      "note": "sectors window includes the from tic"
     },
     {
       "id": "AC8",
       "title": "real data check + docs",
-      "status": "pending"
+      "status": "done",
+      "commit": "this commit",
+      "note": "real-data test passes as written (verification AC, no RED)"
     }
   ],
-  "followUps": [],
+  "followUps": [
+    "Hook query/analysis into processDemos once stable (user: CLI only for now)",
+    "Placed-item detection uses things.json x,y; dropped items are hidden by default"
+  ],
   "log": [
     {
       "at": "2026-11-30T02:36:55.159Z",
       "event": "plan approved with milestone rule: first activation of W1/S1/G1/WR/SR/GR lines"
+    },
+    {
+      "at": "2026-11-30T02:48:03.008Z",
+      "event": "all ACs done; unit 756, integration 34; BL6 closed"
     }
   ]
 }

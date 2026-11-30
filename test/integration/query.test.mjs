@@ -1,0 +1,69 @@
+import { describe, test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// BL6 AC8: the query CLI on the real strg04 map data (data/strg/strg04, built by category.mjs; traces are not tracked,
+// so this skips when they are missing). Read only: data/ must be unchanged. Known answers (fixed runs; the folder grows,
+// so nothing here depends on the number of runs): 189 finishes at tic 12,955; between secret 2 (secret:103) and the
+// blue key 239 is 471 tics (13.46 s) faster than 189.
+const CLI = fileURLToPath(new URL('../../scripts/query.mjs', import.meta.url));
+const MAP = fileURLToPath(new URL('../../data/strg/strg04', import.meta.url));
+const T189 = join(MAP, 'runs', '0610.17_strg04m-00189', 'trace.csv');
+const T239 = join(MAP, 'runs', '0612.11_strg04m-00239', 'trace.csv');
+
+const env = { ...process.env };
+delete env.DRA_DATA_DIR;
+const q = args => {
+  const r = spawnSync(process.execPath, [CLI, 'strg/strg04', ...args, '--json'], { env, encoding: 'utf8', timeout: 60000 });
+  assert.equal(r.status, 0, r.stderr);
+  return JSON.parse(r.stdout);
+};
+function mtimes(dir, out = new Map()) {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) mtimes(p, out); else out.set(p, statSync(p).mtimeMs);
+  }
+  return out;
+}
+
+describe('BL6: query CLI on the real strg04 runs', () => {
+  const missing = [T189, T239].filter(p => !existsSync(p));
+  const ready = t => { if (missing.length) { t.skip(`missing ${missing.join(', ')}`); return false; } return true; };
+  let before189;
+  before(() => { if (!missing.length) before189 = mtimes(MAP); });
+
+  test('189 is the strg04m PB and its milestones end with the exit at tic 12,955', (t) => {
+    if (!ready(t)) return;
+    const runs = q(['runs', '--cat', 'm']);
+    assert.deepEqual(runs.filter(r => r.pb).map(r => r.name), ['strg04m-00189']);
+    const ms = q(['milestones', '189', '--cat', 'm']);
+    assert.deepEqual(ms.at(-1), { id: 'exit', tic: 12955, kind: 'exit', label: 'exit' });
+    for (const id of ['secret:73', 'secret:103', 'secret:591', 'key:blue-card', 'key:red-card']) {
+      assert.ok(ms.some(m => m.id === id), `${id} missing`);
+    }
+  });
+
+  test('compare: 239 is 13.46 s faster than 189 from secret 2 to the blue key', (t) => {
+    if (!ready(t)) return;
+    const c = q(['compare', '189', '239', '--cat', 'm']);
+    const s = c.segments.find(x => x.from === 'secret:103' && x.to === 'key:blue-card');
+    assert.ok(s, 'no secret:103 -> key:blue-card segment');
+    assert.deepEqual([s.kind, s.a.tics, s.b.tics, s.delta], ['same', 3376, 2905, -471]);
+    assert.deepEqual(c.total, { a: 12955, b: 13023, delta: 68 });
+  });
+
+  test('sections and routes include the PB route; data/ is unchanged', (t) => {
+    if (!ready(t)) return;
+    const s = q(['sections', '--cat', 'm']);
+    assert.equal(s.pbRoute.pb, 12955);
+    const sec = s.sections.find(x => x.from === 'secret:103' && x.to === 'key:blue-card');
+    assert.equal(sec.pb, 3376);
+    assert.ok(sec.best <= 2905, `best ${sec.best}`);
+    const r = q(['routes', '--cat', 'm']);
+    assert.ok(r.routes.some(x => x.runs.includes('strg04m-00189')));
+    assert.deepEqual(mtimes(MAP), before189);
+  });
+});

@@ -3,7 +3,7 @@
 Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 
 ## Layout
-- `scripts/` — Node.js (ESM, no build step). Entry points: `demo.mjs` (triage | playback | trace), `prepare-map.mjs`, `category.mjs` (add | update). Shared code in `scripts/lib/` (`demo.mjs` parsing, `dsda.mjs` runner, `wad/`)
+- `scripts/` — Node.js (ESM, no build step). Entry points: `demo.mjs` (triage | playback | trace), `prepare-map.mjs`, `category.mjs` (add | update), `query.mjs`. Shared code in `scripts/lib/` (`demo.mjs` parsing, `dsda.mjs` runner, `wad/`)
 - `.claude/agents/` — subagent definitions for this workflow
 - `.claude/skills/` — skills for this workflow
 - `data/` — all analysis data: `data/<demo folder path>/` (e.g. `data/strg/strg04/`, the same path as the demo folder) holds
@@ -59,7 +59,10 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    Codes are DSDA letters; UV Speed has none and is implied. The file name is the identifier; the intended code is the
    letters after the map number (`?` if none), fixable in `intent.csv`. A new demo is a list of one; `update strg/strg04`
    = the .lmp files directly in that folder.
-4. Analysis: join traces against step-0 map data → region splits, trigger order, kill-group timing, comparison vs PB.
+4. Analysis (BL6): `node scripts/query.mjs <map path> <command> [--cat <code>] [--json|--csv]` answers questions over a
+   map's finished runs from their traces (`scripts/lib/timeline.mjs`, pure): milestones (keys, secrets, first activation
+   of W1/S1/G1/WR/SR/GR lines keyed by tag, exit), `compare <a> [b]`, `sections` (PB/best/median, sum of best), `routes`,
+   `bursts`, `pickups`, `sectors`. Computed on the fly; nothing stored. Regions (BL5) and attempts (BL8) come later.
 
 ## Trace build (submodule `dsda-doom/`)
 Submodule of the user's fork https://github.com/sc-player/dsda-doom-trace-analyzer, branch

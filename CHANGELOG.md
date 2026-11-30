@@ -7,8 +7,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 
-### In progress
-- **BL6 Run timelines and comparison** (`.tdd/bl6-run-timelines/`): `scripts/lib/timeline.mjs` `timeline()` (sector
+### Done
+- **BL6 Run timelines and comparison** (`.tdd/bl6-run-timelines/`, 8 ACs): `scripts/lib/timeline.mjs` `timeline()` (sector
   visits, events) and `milestones()` (keys, secrets, first activation of W1/S1/G1/WR/SR/GR lines keyed by tag, exit),
   `compareRuns()` (LCS-aligned segments: same section or route difference, deltas, running total),
   `sectionTable()` (per-section PB / best / median across runs, sum of best on the PB route),
@@ -16,8 +16,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   `killBursts()` (fastest n kills per section vs the PB) and `pickupDiff()` (items one run takes and the other skips).
   Query CLI `node scripts/query.mjs <map path> <command> [--cat <code>] [--json|--csv]`: runs, milestones, compare,
   sections, routes, bursts, pickups, sectors.
-
-### Done
+  Real-data check: from secret 2 to the blue key 239 is 13.46 s faster than 189 (same kills, 189 slower through one
+  fight); sum of best on the PB route 5:00.37 vs 6:10.14. Removed from the backlog.
 - **BL1 Player death event in the trace** (`.tdd/bl1-death-event/`, 6 ACs): the fork writes a `death` row
   (killer, inflictor, damage) when the player's health reaches 0, and `analysis.txt` prints `any_secrets`,
   `any_counted_monsters`, `any_monsters`. attempts.csv gains `deathTic`, `killer`, `inflictor`, `damage`; the cause
