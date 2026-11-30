@@ -5,6 +5,7 @@
 const MAX_STEP = 24;   // highest climbable floor rise
 const MIN_GAP = 56;    // player height: the smallest opening the player fits through
 const TELEPORT_COST = 64;
+const GAP_RANGE = 256; // jumps across a lower sector: generous on purpose (runners reach higher than walking rules allow)
 const ML_BLOCKING = 1;
 const ML_DONTDRAW = 0x80; // not shown on the automap
 
@@ -93,12 +94,49 @@ export function areaAt(map, graph, sector, x, y) {
   return list[0];
 }
 
+// Gap links: across a lower area Z, two of its neighbours whose walls with Z are less than GAP_RANGE apart, whatever their
+// heights (a run or jump over a pit). Impassable walls never take part. Both ways; cost = the distance.
+function gapLinks(map, areas, links) {
+  const floor = a => map.sectors[areas[a].sector].floor;
+  const byId = new Map(map.lines.map(l => [l.id, l]));
+  const around = new Map();
+  for (const l of links) {
+    if (l.kind === 'blocked') continue;
+    for (const [z, o] of [[l.a, l.b], [l.b, l.a]]) {
+      if (!around.has(z)) around.set(z, []);
+      around.get(z).push({ o, lines: l.lines.filter(id => !(byId.get(id).flags & ML_BLOCKING)) });
+    }
+  }
+  const direct = new Set(links.map(l => `${l.a},${l.b}`));
+  const best = new Map();
+  for (const [z, list] of around) {
+    const higher = list.filter(n => floor(n.o) > floor(z) && n.lines.length);
+    for (let i = 0; i < higher.length; i++) {
+      for (let j = i + 1; j < higher.length; j++) {
+        const p = higher[i], q = higher[j];
+        if (p.o === q.o) continue;
+        const a = Math.min(p.o, q.o), b = Math.max(p.o, q.o);
+        if (direct.has(`${a},${b}`)) continue;
+        let d = Infinity;
+        for (const x of p.lines) for (const y of q.lines) {
+          const lx = byId.get(x), ly = byId.get(y);
+          d = Math.min(d, segDist(map.vertices[lx.v1], map.vertices[lx.v2], map.vertices[ly.v1], map.vertices[ly.v2]));
+        }
+        const key = `${a},${b}`;
+        if (d < GAP_RANGE && d < (best.get(key)?.d ?? Infinity)) best.set(key, { a, b, d });
+      }
+    }
+  }
+  return [...best.values()].sort((x, y) => x.a - y.a || x.b - y.b)
+    .map(({ a, b, d }) => ({ a, b, kind: 'gap', ab: true, ba: true, lines: [], cost: d }));
+}
+
 // Connectivity of the map's areas (map: map.json; lines: lines.json special lines). Nodes are areas (pieces of sectors,
 // see sectorPieces); for a map whose sectors are all one piece, area id = sector id.
 // links: one per area pair joined by two-sided walls ({ a < b, kind, ab, ba, lines }), plus one per player teleport line
 // ({ a: the area in front of it, b: the destination's area, kind 'teleport', ab: true, ba: false }). Kinds: blocked
 // (impassable flag), door / keyed-door (a door sector on either side), lift, moving (a sector some other trigger moves),
-// low (opening under 56), step (a climb over 24 one way), open. Door, lift and moving sectors are passable whatever their
+// low (opening under 56), step (a climb over 24 one way), open; gap (a jump across a lower area, see gapLinks). Door, lift and moving sectors are passable whatever their
 // current height (they move). edges[area]: passable directed edges { to, kind, cost } (centroid distance; teleports 64).
 // -> { areas: [{ id, sector, lines }], sectorAreas, centroids, links, edges }
 export function sectorGraph(map, lines) {
@@ -150,6 +188,7 @@ export function sectorGraph(map, lines) {
     }
   });
   const links = [...pairs.values()].map(p => ({ ...p, lines: p.lines.sort((x, y) => x - y) }));
+  links.push(...gapLinks(map, pieces.areas, links));
   const graph = {
     areas: pieces.areas.map(({ id, sector, lines: ls }) => ({ id, sector, lines: ls })),
     sectorAreas: pieces.sectorAreas, centroids: cent, links, edges: null,
@@ -166,7 +205,7 @@ export function sectorGraph(map, lines) {
   const edges = cent.map(() => []);
   const dist = (a, b) => Math.hypot(cent[a].x - cent[b].x, cent[a].y - cent[b].y);
   for (const l of links) {
-    const cost = l.kind === 'teleport' ? TELEPORT_COST : dist(l.a, l.b);
+    const cost = l.kind === 'teleport' ? TELEPORT_COST : l.kind === 'gap' ? l.cost : dist(l.a, l.b);
     if (l.ab) edges[l.a].push({ to: l.b, kind: l.kind, cost });
     if (l.ba) edges[l.b].push({ to: l.a, kind: l.kind, cost });
   }
@@ -174,12 +213,12 @@ export function sectorGraph(map, lines) {
   return graph;
 }
 
-// Areas reachable from a start area over passable edges.
-export function reachable(graph, start) {
+// Areas reachable from a start area over passable edges (opts.jumps false: gap links left out).
+export function reachable(graph, start, { jumps = true } = {}) {
   const seen = new Set([start]), queue = [start];
   while (queue.length) {
     const s = queue.shift();
-    for (const e of graph.edges[s] ?? []) if (!seen.has(e.to)) { seen.add(e.to); queue.push(e.to); }
+    for (const e of graph.edges[s] ?? []) if ((jumps || e.kind !== 'gap') && !seen.has(e.to)) { seen.add(e.to); queue.push(e.to); }
   }
   return seen;
 }
@@ -187,7 +226,7 @@ export function reachable(graph, start) {
 // Neighbours over any geometric link (teleport links left out), as an adjacency list of areas.
 function neighbours(graph) {
   const n = graph.edges.map(() => new Set());
-  for (const l of graph.links) if (l.kind !== 'teleport') { n[l.a].add(l.b); n[l.b].add(l.a); }
+  for (const l of graph.links) if (l.kind !== 'teleport' && l.kind !== 'gap') { n[l.a].add(l.b); n[l.b].add(l.a); }
   return n;
 }
 
@@ -301,15 +340,18 @@ function nearest(n, sources, next, open = () => true) {
 // Regions from seeds ([{ id, area, label }], in priority order). Seeds sharing an area make one region (id: the first
 // seed's; name: the seeds' labels joined). Every other area joins the region nearest by walking (passable edges;
 // equal distance: the region listed first). opts.playable (a Set): only those areas get a region or are walked through
-// (seeds elsewhere are dropped); opts.rooms (room per area, roomsOf): a room is never split. opts.pins { area: regionId } overrides; opts.triggers (triggerTable): an
+// (seeds elsewhere are dropped); opts.walkable (a Set): regions grow only through these, the other playable areas join
+// the nearest region by wall afterwards; opts.rooms (room per area, roomsOf): a room is never split. opts.pins { area: regionId } overrides; opts.triggers (triggerTable): an
 // area no seed reaches that is one of a trigger's closets joins the region of its first teleport destination, else of
 // the trigger's own areas; any other leftover joins the region nearest over any wall (impassable ones too).
 // A region whose seed's room went to another region is absorbed by it (its seeds move there).
 // -> { regions: [{ id, name, seeds, areas }], areaRegion: [region id | null per area], absorbed: [{ id, into }] }
 export function assignRegions(graph, seeds, opts = {}) {
-  const { pins = {}, triggers = [], playable = null, rooms = null } = opts;
+  const { pins = {}, triggers = [], playable = null, rooms = null, walkable = null } = opts;
   const n = graph.edges.length;
   const open = a => !playable || playable.has(a);
+  // regions grow only through walkable areas; other playable areas are placed afterwards by nearest wall
+  const walk = a => open(a) && (!walkable || walkable.has(a));
   const regions = [];
   const byArea = new Map();
   for (const s of seeds) {
@@ -326,7 +368,8 @@ export function assignRegions(graph, seeds, opts = {}) {
   }
   // any seed id names its region (seeds merged into another seed's area name that region)
   const index = new Map(regions.flatMap((r, i) => r.seeds.map(id => [id, i])));
-  const rank = nearest(n, regions.map((r, i) => [r.area, i]), a => graph.edges[a], open);
+  // walking edges only: a jump (gap) decides what is playable, not which region a room belongs to
+  const rank = nearest(n, regions.map((r, i) => [r.area, i]), a => graph.edges[a].filter(e => e.kind !== 'gap'), walk);
   const areaRegion = rank.map(r => (r == null ? null : regions[r].id));
   // closets: the region their trigger releases into
   for (const t of triggers) {
@@ -339,7 +382,7 @@ export function assignRegions(graph, seeds, opts = {}) {
   if (areaRegion.some((r, a) => r == null && open(a))) {
     const nb = graph.edges.map(() => []);
     const c = graph.centroids, dist = (a, b) => Math.hypot(c[a].x - c[b].x, c[a].y - c[b].y);
-    for (const l of graph.links) if (l.kind !== 'teleport') { nb[l.a].push({ to: l.b, cost: dist(l.a, l.b) }); nb[l.b].push({ to: l.a, cost: dist(l.a, l.b) }); }
+    for (const l of graph.links) if (l.kind !== 'teleport' && l.kind !== 'gap') { nb[l.a].push({ to: l.b, cost: dist(l.a, l.b) }); nb[l.b].push({ to: l.a, cost: dist(l.a, l.b) }); }
     const fixed = areaRegion.map((r, a) => [a, r]).filter(([, r]) => r != null).map(([a, r]) => [a, index.get(r)]);
     const r2 = nearest(n, fixed, a => nb[a], open);
     areaRegion.forEach((r, a) => { if (r == null && open(a) && r2[a] != null) areaRegion[a] = regions[r2[a]].id; });
@@ -525,7 +568,7 @@ export function roomsOf(map, graph) {
   const parent = graph.areas.map((_, i) => i);
   const find = x => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
   for (const l of graph.links) {
-    if (l.kind === 'teleport' || !l.lines.every(id => flags.get(id) & ML_DONTDRAW)) continue;
+    if (l.kind === 'teleport' || l.kind === 'gap' || !l.lines.length || !l.lines.every(id => flags.get(id) & ML_DONTDRAW)) continue;
     const a = find(l.a), b = find(l.b);
     if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
   }

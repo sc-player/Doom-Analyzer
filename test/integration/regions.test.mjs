@@ -9,7 +9,8 @@ import { makeSandbox } from '../helpers/sandbox.mjs';
 
 // BL5 AC8: scripts/regions.mjs on the real prepared STRG MAP04 (data/strg/strg04/map, copied into a sandbox data dir so
 // the repo's data/ is never written). Known answers (2026-11-29): 1,080 areas from 598 sectors, 30 auto seeds in 27
-// regions; with no runs (as before any run) 304 areas are clipped (unreachable from the start), shotgun and backpack 2
+// regions; with no runs (as before any run) 229 areas are clipped (unreachable from the start on foot or by a jump
+// across a lower sector; sector 82, reached by a gap run, is playable), shotgun and backpack 2
 // share a room with another seed, chaingun 2 and memories of specter are enclosed: 23 regions; line 5666 (W1, tag 22) releases 47 monsters through monster-only teleports.
 const CLI = fileURLToPath(new URL('../../scripts/regions.mjs', import.meta.url));
 const SRC = fileURLToPath(new URL('../../data/strg/strg04/map', import.meta.url));
@@ -34,13 +35,14 @@ describe('BL5: regions of the real STRG MAP04', () => {
   });
   after(() => sb?.cleanup());
 
-  test('before any run: 304 areas clipped, 30 auto seeds make 23 regions', (t) => {
+  test('before any run: 229 areas clipped, 30 auto seeds make 23 regions', (t) => {
     if (!ready(t)) return;
     assert.equal(r.code, 0, r.stderr);
     assert.equal(cfg.seeds.length, 30);
     assert.equal(rm.areaRegion.length, 1080);
     assert.equal(rm.regions.length, 23);
-    assert.equal(rm.clipped.length, 304);
+    assert.equal(rm.clipped.length, 229);
+    assert.ok(rm.sectorRegions[82]?.length, 'sector 82 (the gap run platform) has no region');
     assert.deepEqual(rm.fromRuns, []);
     assert.deepEqual(rm.absorbed, [{ id: 'weapon:13', into: 'start' }, { id: 'item:508', into: 'weapon:6' }]);
     assert.deepEqual(rm.folded, [{ id: 'weapon:390', into: 's1:2155', reason: 'enclosed' },

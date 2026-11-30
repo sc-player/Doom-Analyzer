@@ -34,6 +34,8 @@ export function regionMap(map, lines, things, sectors, config, { runTraces = [] 
   const resolved = resolveRegionsConfig(cfg, auto, map, graph);
   // playable: reachable from the start, plus every area a run entered (a gap run or trick the graph cannot see)
   const playable = reachable(graph, start?.area ?? 0);
+  // regions grow only through areas reached on foot; jump-only and run-only areas join the nearest region by wall
+  const walkable = reachable(graph, start?.area ?? 0, { jumps: false });
   const fromRuns = new Set();
   for (const text of runTraces) {
     for (const p of ticPositions(text)) {
@@ -45,12 +47,12 @@ export function regionMap(map, lines, things, sectors, config, { runTraces = [] 
   // a switch (or exit switch) in an alcove the player never enters belongs where it is pressed from
   for (const s of resolved.seeds) {
     const m = /^(s1|exit):(\d+)$/.exec(s.id);
-    if (m && !playable.has(s.area)) { const a = pressArea(map, graph, Number(m[2]), playable); if (a != null) s.area = a; }
+    if (m && !walkable.has(s.area)) { const a = pressArea(map, graph, Number(m[2]), walkable); if (a != null) s.area = a; }
   }
   const warnings = [...resolved.warnings];
   for (const s of resolved.seeds) if (!playable.has(s.area)) warnings.push(`seed ${s.id} (${s.label}) is where the player cannot reach (skipped)`);
   const assigned = assignRegions(graph, resolved.seeds,
-    { pins: resolved.pins, triggers, playable, rooms: roomsOf(map, graph) });
+    { pins: resolved.pins, triggers, playable, walkable, rooms: roomsOf(map, graph) });
   // enclosed and small regions join a neighbour (regions.json keep: [seed ids] stops that)
   const absorbed = assigned.absorbed ?? [];
   const { regions, areaRegion, folded } = foldRegions(map, graph, assigned, { keep: Array.isArray(cfg.keep) ? cfg.keep : [] });

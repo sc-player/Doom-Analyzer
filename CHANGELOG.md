@@ -16,6 +16,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   and never split; a region whose seed shares a room with another is absorbed. S1 and exit seeds in an alcove the player
   never enters sit where the switch is pressed from (`pressArea`). Hidden lines and unreachable areas are not drawn.
   strg04: 303 of 1,080 areas clipped (304 before runs; sector 82 is reached by a gap run), 23 regions.
+- Gap links: across a lower sector, areas whose walls are under 256 units apart are linked both ways whatever their
+  heights (runs and jumps; generous on purpose). They make areas playable, but regions grow on foot only; jump-only
+  areas join the nearest region by wall. strg04 before any run: 229 areas clipped, sector 82 playable, 23 regions.
 
 ### Done
 - **BL5 Triggers, connectivity graph, regions** (`.tdd/bl5-regions/`, 8 ACs): `scripts/lib/regions.mjs` `sectorGraph()` (sector

@@ -456,3 +456,65 @@ describe('switch seeds and shared rooms (BL5 follow-up)', () => {
     assert.ok(!r.areaRegion.includes('c'));
   });
 });
+
+describe('gap links (BL5 follow-up)', () => {
+  test('across a lower sector, areas whose walls are within 256 units are linked both ways, whatever their heights', async () => {
+    const { sectorGraph, reachable } = await load();
+    // ledge 0 (floor 72) | pit 1 (floor -88) | platform 2 (floor 8): 128 across the pit
+    const g = sectorGraph(rowMap([{ floor: 72, ceiling: 200 }, { floor: -88, ceiling: 200 }, { floor: 8, ceiling: 200 }]), []);
+    const gap = g.links.filter(l => l.kind === 'gap');
+    assert.deepEqual(gap.map(l => [l.a, l.b, l.ab, l.ba]), [[0, 2, true, true]]);
+    assert.deepEqual([...reachable(g, 0)].sort(), [0, 1, 2]);
+    assert.deepEqual(edge(g, 0, 2), { to: 2, kind: 'gap', cost: 128 });
+  });
+
+  test('no gap link across a wider pit, across an impassable wall, or when the middle sector is not lower', async () => {
+    const { sectorGraph } = await load();
+    // a pit two sectors wide (256 + 128 across) is too far
+    const wide = sectorGraph(rowMap([{ floor: 72 }, { floor: -88 }, { floor: -88 }, { floor: 72 }]), []);
+    assert.equal(wide.links.filter(l => l.kind === 'gap').length, 0);
+    const blocked = sectorGraph(rowMap([{ floor: 72 }, { floor: -88 }, { floor: 8 }], { 1: { flags: 5 } }), []);
+    assert.equal(blocked.links.filter(l => l.kind === 'gap').length, 0);
+    const flat = sectorGraph(rowMap([{}, {}, {}]), []);
+    assert.equal(flat.links.filter(l => l.kind === 'gap').length, 0);
+  });
+});
+
+describe('gap links and region growth (BL5 follow-up)', () => {
+  test('regions grow over walking edges only; an area reached only by a jump joins the nearest region by wall', async () => {
+    const { sectorGraph, assignRegions, reachable } = await load();
+    // ledge 0 (seed a, floor 72) | pit 1 (-88) | platform 2 (8) | room 3 (8, seed b)
+    const g = sectorGraph(rowMap([{ floor: 72, ceiling: 200 }, { floor: -88, ceiling: 200 }, { floor: 8, ceiling: 200 },
+      { floor: 8, ceiling: 200 }]), []);
+    const playable = reachable(g, 0);
+    assert.ok(playable.has(2));
+    // by the jump, 2 is as near a (128) as b (128); by walking only b reaches it
+    assert.deepEqual(assignRegions(g, [seed('a', 0), seed('b', 3)], { playable }).areaRegion, ['a', 'a', 'b', 'b']);
+  });
+});
+
+describe('walkable vs playable (BL5 follow-up)', () => {
+  test('regions grow only through walkable areas; playable areas beyond them join the nearest region by wall', async () => {
+    const { sectorGraph, assignRegions } = await load();
+    // a at 0, b at 4, flat row; area 1 is playable but not walkable (reached by a jump)
+    const g = sectorGraph(rowMap([{}, {}, {}, {}, {}]), []);
+    const r = assignRegions(g, [seed('a', 0), seed('b', 4)], { playable: new Set([0, 1, 2, 3, 4]), walkable: new Set([0, 2, 3, 4]) });
+    // walking, a cannot pass area 1, so b takes area 2; area 1 then joins its nearest region by wall (a, listed first)
+    assert.deepEqual(r.areaRegion, ['a', 'a', 'b', 'b', 'b']);
+  });
+
+  test('reachable without jumps leaves out areas only a gap link reaches', async () => {
+    const { sectorGraph, reachable } = await load();
+    const g = sectorGraph(rowMap([{ floor: 72, ceiling: 200 }, { floor: -88, ceiling: 200 }, { floor: 8, ceiling: 200 }]), []);
+    assert.deepEqual([...reachable(g, 0, { jumps: false })].sort(), [0, 1]);
+    assert.deepEqual([...reachable(g, 0)].sort(), [0, 1, 2]);
+  });
+});
+
+describe('gap links are not walls (BL5 follow-up)', () => {
+  test('regression: a gap link (no walls) merged rooms as if it were a hidden line', async () => {
+    const { sectorGraph, roomsOf } = await load();
+    const m = rowMap([{ floor: 72, ceiling: 200 }, { floor: -88, ceiling: 200 }, { floor: 8, ceiling: 200 }]);
+    assert.deepEqual(roomsOf(m, sectorGraph(m, [])), [0, 1, 2]);
+  });
+});

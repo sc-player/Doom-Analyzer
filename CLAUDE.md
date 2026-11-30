@@ -47,7 +47,8 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    names, seed order, own seeds by sector, `exclude`, sector pins, `keep`. Enclosed (90%+ of boundary on one region)
    and small (perimeter < 768) regions fold into a neighbour unless kept or seeded by a key, secret, exit or the start.
    Only playable areas (reachable from the start, plus areas runs entered; `--no-runs` for the pre-run view) get a region;
-   areas joined by automap-hidden lines are one room. Writes `map/region-map.json` (+ trigger table) and
+   areas joined by automap-hidden lines are one room. Gap links (across a lower sector, walls < 256 apart, any height)
+   count for playability only; regions grow on foot. Writes `map/region-map.json` (+ trigger table) and
    `map/regions.html`. Rerun after editing regions.json.
 
 **Per demo (as each run comes in):**
