@@ -9,7 +9,7 @@
   "acceptanceCriteria": [
     { "id": "AC1", "title": "ammoStretch / ammoByVisit / labels (scripts/lib/ammo.mjs)", "status": "done" },
     { "id": "AC2", "title": "query ammo <run>", "status": "done" },
-    { "id": "AC3", "title": "compare --by regions: ammo spent per stretch", "status": "pending" },
+    { "id": "AC3", "title": "compare --by regions: ammo spent per stretch", "status": "done" },
     { "id": "AC4", "title": "real data, docs, backlog", "status": "pending" }
   ]
 }

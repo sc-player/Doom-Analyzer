@@ -415,3 +415,23 @@ describe('scripts/query.mjs ammo (BL16 step 2)', () => {
     assert.match(old.stderr, /no ammo columns.*--retrace/);
   });
 });
+
+describe('scripts/query.mjs compare --by regions with ammo (BL16 step 2)', () => {
+  test('ammo spent per stretch for both runs (null for a trace without ammo columns); text columns a ammo, b ammo', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    put239(sb, ammoTrace());
+    const c = json(cli(sb, ['strg/strg04', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm', '--json']));
+    assert.deepEqual(c.segments.map(s => [s.from, s.to, s.a.ammo, s.b.ammo]), [
+      ['start', 'yard', A(0), null], ['yard', 'hall', A(1), null], ['hall', 'exit', A(0, 2), null],
+    ]);
+    const txt = cli(sb, ['strg/strg04', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm']);
+    assert.equal(txt.code, 0, txt.stderr);
+    const lines = txt.stdout.split(/\r?\n/);
+    assert.match(lines.find(l => l.startsWith('step')), /gap\s+a ammo\s+b ammo\s+a kills/);
+    assert.match(lines.find(l => l.startsWith('yard -> hall')), /\sbul 1\s+-\s/);
+    assert.match(lines.find(l => l.startsWith('hall -> exit room')), /\ssh 2\s+-\s/);
+    assert.match(lines.find(l => l.startsWith('start -> yard')), /\s0\s+-\s/);
+    assert.match(txt.stdout, /ammo = spent \(bul bullets, sh shells, 40mm 40mm, \.223 \.223\)/);
+  });
+});

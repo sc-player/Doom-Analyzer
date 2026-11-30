@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Query: `compare <a> <b> --by regions` also shows ammo spent per stretch for both runs (BL16 step 2 c): text columns
+  `a ammo`, `b ammo` (short WAD labels, non-zero types, `-` for a trace without ammo columns), `segments[].a/b.ammo`
+  (`{ clip, shell, misl, cell }` or null) in --json.
 - Query: `ammo <run> [--json]` (BL16 step 2 b): one row per region visit (entry time, region, time there, per ammo type
   `entry->exit -spent +picked` with WAD labels, top 3 weapons by time held with attacks started), then run totals and
   every weapon. Needs regions and a trace with ammo columns (else an error saying to retrace). --json: `{ run, labels,
