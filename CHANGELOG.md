@@ -8,6 +8,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Ammo across a run (BL16 step 2 a): `scripts/lib/ammo.mjs` (pure) `ammoStretch(rows, start, end)` gives ammo held at entry
+  and exit, spent and picked up per type (generic keys clip/shell/misl/cell; every drop or rise between consecutive trace
+  rows, event rows included), fires per weapon (`fire` rows) and tics per weapon (`tic` rows); `ammoByVisit` per region
+  visit (each visit runs to the next one's entry, so exit = next entry) plus run totals; `ammoLabels(wad)` (vanilla
+  bullets/shells/rockets/cells, STRG bullets/shells/40mm/.223) and vanilla `WEAPON_NAMES`.
 - Trace build (BL13, fork 8e5597d13): kill rows carry the monster's thing id (`id=<THINGS lump index>`, the `id` in
   `map/things.json`; `id=-` for monsters spawned during play); new `hit` rows for damage dealt to anything but the player
   (target, id, amount, source, inflictor, target_health before the hit). 189: all 224 kills map to a placed monster of
