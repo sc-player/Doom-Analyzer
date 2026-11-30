@@ -66,7 +66,9 @@ Submodule of the user's fork https://github.com/sc-player/dsda-doom-trace-analyz
 `run-trace`; remote `upstream` = kraflab/dsda-doom. Exe: `dsda-doom\build\Release\dsda-doom.exe`
 (own build dir; the user's normal build in `repos\dsda-doom` is never touched).
 Adds `-trace <file.csv>`: one row per tic plus event rows
-(kill, pickup, line_cross/use/shoot, damage, secret, key, exit). Code: `prboom2/src/dsda/trace.c`.
+(kill, pickup, line_cross/use/shoot, damage, death, secret, key, exit; `death` = the player's health reached 0, with
+killer, inflictor and damage). Code: `prboom2/src/dsda/trace.c`. The fork's `analysis.txt` also prints `any_secrets`,
+`any_counted_monsters`, `any_monsters` (BL1). After a trace build change: `node scripts/category.mjs update <path> --retrace`.
 
 Build: `cmake --build build --config Release --target dsda-doom -- -m -v:minimal` (run from Bash;
 PowerShell mangles the `-v:` flag).

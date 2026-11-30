@@ -8,6 +8,12 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Done
+- **BL1 Player death event in the trace** (`.tdd/bl1-death-event/`, 6 ACs): the fork writes a `death` row
+  (killer, inflictor, damage) when the player's health reaches 0, and `analysis.txt` prints `any_secrets`,
+  `any_counted_monsters`, `any_monsters`. attempts.csv gains `deathTic`, `killer`, `inflictor`, `damage`; the cause
+  comes from the event (health on the last tic stays the fallback for old traces); satisfied categories use the
+  printed values. New `--retrace` on `category.mjs add|update`. Sync re-verified (189 = 6:10.17, 67-demo baseline).
+  strg04 retraced. Removed from the backlog.
 - **BL12 Folder-based demo identity** (`.tdd/bl12-folder-identity/`, 23 ACs): the demo folder is the map, the file
   name is the identifier, intent from the letters after the map number with `intent.csv` fixes; BL11 review items folded
   in. strg04 rebuilt (926 demos incl. three Success demos the user copied into the map folder; PBs unchanged). Removed

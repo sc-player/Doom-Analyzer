@@ -33,10 +33,13 @@
     "turbo": 0,
     "solo_net": 0,
     "coop_spawns": 0,
+    "any_secrets": 1,
+    "any_counted_monsters": 0,
+    "any_monsters": 0,
     "category": "NoMo 100S",
     "signature": 1
   },
   "port": "dsda-doom 0.29.4",
-  "traceBuild": "run-trace 506ee5e",
+  "traceBuild": "run-trace 4cb1fcf",
   "tags": []
 }

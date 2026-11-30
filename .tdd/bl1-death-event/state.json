@@ -2,19 +2,71 @@
   "feature": "Player death event in the trace",
   "slug": "bl1-death-event",
   "backlogId": "BL1",
-  "status": "planning",
+  "status": "done",
   "created": "2026-11-29T22:00:00.000Z",
-  "updated": "2026-11-29T22:00:00.000Z",
-  "settings": { "commitPerAC": true, "approveEachStep": false, "mode": "fast",
-    "testCommand": "npm test", "integrationCommand": "npm run test:integration" },
+  "updated": "2026-11-30T02:19:13.456Z",
+  "settings": {
+    "commitPerAC": true,
+    "approveEachStep": false,
+    "mode": "fast",
+    "testCommand": "npm test",
+    "integrationCommand": "npm run test:integration"
+  },
   "acceptanceCriteria": [
-    {"id": "AC1", "title": "death event row in the fork trace", "status": "pending"},
-    {"id": "AC2", "title": "analysis.txt prints any_secrets/any_counted_monsters/any_monsters", "status": "pending"},
-    {"id": "AC3", "title": "attemptSummary uses the death event; attempts.csv killer/inflictor/damage", "status": "pending"},
-    {"id": "AC4", "title": "satisfiedCategories uses printed any_* values", "status": "pending"},
-    {"id": "AC5", "title": "--retrace option", "status": "pending"},
-    {"id": "AC6", "title": "rebuild, sync check, retrace strg04, docs", "status": "pending"}
+    {
+      "id": "AC1",
+      "title": "death event row in the fork trace",
+      "status": "done",
+      "redEvidence": "fork death row; real-file test RED: no death row",
+      "greenEvidence": "death.test 5/5; slow 67-demo baseline unchanged; commits 4cb1fcfbf (fork), 0a95499"
+    },
+    {
+      "id": "AC2",
+      "title": "analysis.txt prints any_secrets/any_counted_monsters/any_monsters",
+      "status": "done",
+      "redEvidence": "any_secrets undefined in analysis",
+      "greenEvidence": "death.test 5/5 (test fixed: any_* only set on map completion, death on tic 937 not 968)"
+    },
+    {
+      "id": "AC3",
+      "title": "attemptSummary uses the death event; attempts.csv killer/inflictor/damage",
+      "status": "done",
+      "redEvidence": "700 tests, 10 fail",
+      "greenEvidence": "700/700 (category-run expected rows updated for 4 new columns); 67a154a"
+    },
+    {
+      "id": "AC4",
+      "title": "satisfiedCategories uses printed any_* values",
+      "status": "done",
+      "redEvidence": "4 fail",
+      "greenEvidence": "704/704; f4738c6"
+    },
+    {
+      "id": "AC5",
+      "title": "--retrace option",
+      "status": "done",
+      "redEvidence": "8 fail",
+      "greenEvidence": "712/712, integration 31/31, hashes unchanged (test fixed: newly satisfied view reports NEW PB); ee8a2df"
+    },
+    {
+      "id": "AC6",
+      "title": "rebuild, sync check, retrace strg04, docs",
+      "status": "done",
+      "redEvidence": "-",
+      "greenEvidence": "strg04 retraced: 926 demos 1m19s, 43 finished, PBs and index unchanged, 5 resets reclassified as deaths, cfg untouched"
+    }
   ],
-  "followUps": [],
-  "log": [{"at": "2026-11-29T22:00:00.000Z", "event": "feature started from backlog BL1 (plan item 3)"}]
+  "followUps": [
+    "Deaths followed by a respawn (reborn): 5 attempts died then kept playing up to 14,217 tics; attempts.csv end state is after the respawn"
+  ],
+  "log": [
+    {
+      "at": "2026-11-29T22:00:00.000Z",
+      "event": "feature started from backlog BL1 (plan item 3)"
+    },
+    {
+      "at": "2026-11-30T02:19:13.456Z",
+      "event": "all ACs done; BL1 closed"
+    }
+  ]
 }
