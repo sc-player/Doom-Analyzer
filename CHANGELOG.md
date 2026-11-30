@@ -8,6 +8,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Query: `ammo <run> [--json]` (BL16 step 2 b): one row per region visit (entry time, region, time there, per ammo type
+  `entry->exit -spent +picked` with WAD labels, top 3 weapons by time held with attacks started), then run totals and
+  every weapon. Needs regions and a trace with ammo columns (else an error saying to retrace). --json: `{ run, labels,
+  visits, total }` with generic ammo keys and weapon numbers.
 - Ammo across a run (BL16 step 2 a): `scripts/lib/ammo.mjs` (pure) `ammoStretch(rows, start, end)` gives ammo held at entry
   and exit, spent and picked up per type (generic keys clip/shell/misl/cell; every drop or rise between consecutive trace
   rows, event rows included), fires per weapon (`fire` rows) and tics per weapon (`tic` rows); `ammoByVisit` per region
