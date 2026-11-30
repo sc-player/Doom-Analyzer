@@ -390,13 +390,17 @@ const isOther = f => f.category === 'Other' || !!(f.turbo || f.coop_spawns || f.
 
 // Every lettered category a run satisfies, from dsda-doom's analysis.txt flags (parseAnalysis) and the level totals
 // ({ kills, secrets } as '<got>/<total>' or numbers). Mirrors dsda/analysis.c dsda_DetectCategory without its early
-// returns, so a run counts for all categories it satisfies. Values the engine does not print are approximated:
-// any secrets = secret total > 0, any counted monsters = kill total > 0, any monsters = any counted monsters (maps whose
-// only monsters are uncounted are under-counted; the printed label's own code is always added to cover that).
+// returns, so a run counts for all categories it satisfies. any_secrets, any_counted_monsters and any_monsters are
+// printed by the trace fork since BL1 and used as printed; each one missing (analysis from an older build) is
+// approximated: any secrets = secret total > 0, any counted monsters = kill total > 0, any monsters = any counted
+// monsters (under-counts maps whose only monsters are uncounted; the printed label's own code is always added).
 export function satisfiedCategories(flags, totals = {}) {
   if (!flags || !Object.keys(flags).length || isOther(flags)) return [];
   const f = flags, set = new Set();
-  const anySecrets = total(totals?.secrets) > 0, anyCounted = total(totals?.kills) > 0, anyMonsters = anyCounted;
+  const printed = (k, fallback) => (f[k] === undefined || f[k] === '' ? fallback : !!Number(f[k]));
+  const anySecrets = printed('any_secrets', total(totals?.secrets) > 0);
+  const anyCounted = printed('any_counted_monsters', total(totals?.kills) > 0);
+  const anyMonsters = printed('any_monsters', anyCounted);
   const missed0 = Number(f.missed_monsters) === 0;
   const maxRule = missed0 && !!f['100s'] && (anySecrets || anyCounted);
   if (f.skill === 4) {

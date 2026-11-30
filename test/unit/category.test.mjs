@@ -1411,6 +1411,36 @@ describe('reportLine (AC12, BL11 finished outcome)', () => {
   });
 });
 
+describe('satisfiedCategories with printed any_* values (BL1 AC4)', () => {
+  const uv = (over) => ({ skill: 4, nomonsters: 0, respawn: 0, fast: 0, pacifist: 0, stroller: 0, '100k': 1, '100s': 1,
+    missed_monsters: 0, tyson_weapons: 0, turbo: 0, reborn: 0, solo_net: 0, coop_spawns: 0, ...over });
+
+  test('uncounted monsters only: printed any_monsters adds pacifist and stroller to a max run', () => {
+    const f = uv({ pacifist: 1, stroller: 1, category: 'UV Max', any_secrets: 1, any_counted_monsters: 0, any_monsters: 1 });
+    assert.deepEqual(satisfiedCategories(f, { kills: '0/0', secrets: '1/1' }), ['m', 'str', 'p']);
+  });
+
+  test('printed values win over the level totals', () => {
+    const f = { skill: 4, nomonsters: 1, respawn: 0, fast: 0, '100s': 1, category: 'NoMo',
+      any_secrets: 0, any_counted_monsters: 0, any_monsters: 0 };
+    assert.deepEqual(satisfiedCategories(f, { kills: '0/0', secrets: '2/2' }), ['o']);
+    const m = uv({ category: 'UV Speed', any_secrets: 0, any_counted_monsters: 0, any_monsters: 0 });
+    assert.deepEqual(satisfiedCategories(m, { kills: '10/10', secrets: '0/0' }), []);
+  });
+
+  test('printed any_counted_monsters 0 rules out tyson even with a kill total', () => {
+    const f = uv({ tyson_weapons: 1, category: 'UV Speed', any_secrets: 0, any_counted_monsters: 0, any_monsters: 1, '100s': 0 });
+    assert.deepEqual(satisfiedCategories(f, { kills: '5/5', secrets: '0/1' }), []);
+  });
+
+  test('values that are not printed are still approximated from the totals', () => {
+    const f = uv({ pacifist: 1, category: 'UV Max', any_monsters: 1 }); // any_secrets / any_counted_monsters missing
+    assert.deepEqual(satisfiedCategories(f, { kills: '0/0', secrets: '1/1' }), ['m', 'p']);
+    const old = uv({ pacifist: 1, category: 'UV Max' }); // analysis from a build before BL1
+    assert.deepEqual(satisfiedCategories(old, { kills: '0/0', secrets: '1/1' }), ['m']);
+  });
+});
+
 describe('satisfiedCategories (BL11 AC1-AC4)', () => {
   const F = (over = {}) => ({ ...FLAGS_189, ...over }); // 189 flags with overrides
   const T = (k, s) => ({ kills: `${k}/${k}`, secrets: `${s}/${s}` });
