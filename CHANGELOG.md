@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- BL14 done (monster herding analysis): removed from the backlog; `herding` documented in CLAUDE.md; integration
+  checks on the real strg04 runs (189 herds both eastern trench cacos, 711 to the blue key path at 3:18.43 and 710 to
+  the final fight at 5:38.94; 239 kills both in the trench about a second apart).
 - Query (BL14 b): `herding <run>` lists a run's big fights (region, span, kills, strays) and each herded stray (where it
   spawned, how far it moved, killing blow, direct / splash / infighting share), with a summary; `herding --all` gives
   strays per run and fight region, fastest run first (text: top 6 regions + other), `--things 710,711` when, where and
