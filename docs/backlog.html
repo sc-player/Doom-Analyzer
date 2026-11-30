@@ -141,7 +141,10 @@
         Doom / Doom II balance, overridable per WAD (DEHACKED weapons and monsters)</s> done (<code>query weapons</code>: measured weapon
         stats, Doom II pairings, <code>data/strg/balance.json</code>); (4) point out where a weapon choice probably lost time against
         another run's choice in the same fight (route comparisons may show it too). Later: mixed rooms (e.g. 2 demons, 4 imps, 2 zombiemen:
-        grenade them all, or dual wield the weak ones and leave the demons for a later pass).</span></div>
+        grenade them all, or dual wield the weak ones and leave the demons for a later pass). Scenario simulator
+        (<code>node scripts/scenarios.mjs berserk</code>) follow-ups: report "ready again" (last attack start + full cycle; the SSG still
+        reloads 54 tics after a killing blast and weapons only switch on the ready frame) next to "last kill"; an even-split variant for
+        aimed multi-kill blasts.</span></div>
         <div class="chips"><span class="chip">Idea</span><span class="chip size">L</span></div></li>
     </ol>
   </section>
