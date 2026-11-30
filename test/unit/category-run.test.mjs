@@ -933,7 +933,8 @@ const sortedBy = (rows, key) => [...rows].sort((a, b) => (a[key] < b[key] ? -1 :
 // another process holds that file open without delete sharing, as a virus scanner or indexer does for a moment after a
 // file is written; the test's run folder is written just before processDemos replaces its files by rename.
 // holdOpen(path, ms): another process opens path that way for ms; resolves (to a promise of the release) once it is
-// held, or to null without pwsh.
+// held; to { error } when pwsh starts but exits without holding it (e.g. the file is busy under load: this used to
+// leave the promise pending, and the test run hung with no timeout); to null without pwsh.
 function holdOpen(path, ms) {
   return new Promise(resolve => {
     let ps;
@@ -942,7 +943,10 @@ function holdOpen(path, ms) {
         `$f = [System.IO.File]::Open('${path}', 'Open', 'Read', 'Read'); 'held'; Start-Sleep -Milliseconds ${ms}; $f.Close()`]);
     } catch { resolve(null); return; }
     const released = new Promise(r => ps.on('close', r));
+    let err = '';
+    ps.stderr.on('data', (d) => { err += d; });
     ps.on('error', () => resolve(null));
+    ps.on('close', (code) => resolve({ error: `pwsh exited ${code} without holding the file: ${err.trim().slice(0, 200)}` }));
     ps.stdout.once('data', () => resolve({ released }));
   });
 }
@@ -970,7 +974,7 @@ describe('regression: renames retried while another process holds the file (BL15
     assert.equal(n, 5);
   });
 
-  test('processDemos rebuilds a run folder whose run.json another process holds open for a moment', async (t) => {
+  test('processDemos rebuilds a run folder whose run.json another process holds open for a moment', { timeout: 60000 }, async (t) => {
     if (process.platform !== 'win32') { t.skip('Windows file sharing only'); return; }
     const buf = demoBuf();
     const ctx = setup(t, { [F189]: { buf } });
@@ -980,6 +984,7 @@ describe('regression: renames retried while another process holds the file (BL15
     writeFileSync(join(folder, 'run.json'), JSON.stringify({ tags: ['x'] }));
     const held = await holdOpen(join(folder, 'run.json'), 800);
     if (!held) { t.skip('pwsh not available'); return; }
+    if (held.error) { t.skip(held.error); return; }
     const res = await run(ctx, [ctx.demo(F189)]);
     await held.released;
     assert.equal(res.outcomes[0].status, 'finished');

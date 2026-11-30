@@ -59,6 +59,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   areas join the nearest region by wall. strg04 before any run: 229 areas clipped, sector 82 playable, 23 regions.
 
 ### Fixed
+- Unit test run hung (no timeout) when the BL15 file-lock test's PowerShell helper exited without holding the file:
+  `holdOpen` now also settles on exit (the test skips with PowerShell's message) and the test has a 60 s timeout.
 - Trace build (fork 9ebd42942): `ammo_misl` and `ammo_cell` were swapped (written in header order from `player->ammo[0..3]`,
   but the engine order is clip, shell, cell, misl), so rockets / 40mm showed as cells / .223 and the reverse. strg04 retraced;
   integration test "regression: rocket launcher attacks spend ammo_misl, not ammo_cell" (found by the BL16 step 2 agent).
