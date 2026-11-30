@@ -198,7 +198,7 @@ export function stillRecording({ buf, mtimeMs, now, graceMs = 60000 }) {
 
 // attempts/attempts.csv columns, run.json key order, analysis/progress.csv columns
 export const ATTEMPT_COLUMNS = ['file', 'intended', 'sha1', 'endTic', 'endTime', 'endSector', 'health', 'cause',
-  'kills', 'items', 'secrets', 'deathTic', 'killer', 'inflictor', 'damage'];
+  'kills', 'items', 'secrets', 'deathTic', 'killer', 'inflictor', 'damage', 'endX', 'endY', 'deathX', 'deathY'];
 export const RUN_KEYS = ['source', 'file', 'intended', 'sha1', 'recorded', 'time', 'timeTics', 'kills', 'items',
   'secrets', 'category', 'satisfied', 'analysis', 'port', 'traceBuild', 'tags'];
 export const PROGRESS_COLUMNS = ['date', 'attempts', 'finishes', 'finishRate', 'bestTime', 'pbSoFar'];
@@ -209,12 +209,14 @@ const SUMMARY_FIELDS = ['sector', 'health', 'kills', 'items', 'secrets'];
 // later ones). Columns are found by header name. endTime is the time at the end of that tic (tic + 1).
 // cause: 'death' when the trace has a 'death' event (BL1; its tic, killer, inflictor and damage are returned), else
 // health <= 0 on the last tic row (traces from builds before the death event), else 'reset'. Without a death event
-// deathTic/killer/inflictor/damage are null.
+// deathTic/killer/inflictor/damage are null. endX/endY: position on the last tic row; deathX/deathY: on the death row
+// (null without one).
 export function attemptSummary(traceText) {
   const lines = String(traceText).split(/\r?\n/).filter(l => l.trim() !== '');
   const cols = (lines[0] ?? '').split(',');
   const at = Object.fromEntries(['tic', 'type', ...SUMMARY_FIELDS].map(c => [c, cols.indexOf(c)]));
   const detailAt = cols.indexOf('detail');
+  const num = (row, c) => (cols.indexOf(c) < 0 ? null : Number(row[cols.indexOf(c)]));
   let last = null, death = null;
   for (let i = 1; i < lines.length; i++) {
     const f = lines[i].split(',');
@@ -231,6 +233,7 @@ export function attemptSummary(traceText) {
     cause: death || health <= 0 ? 'death' : 'reset', kills: n('kills'), items: n('items'), secrets: n('secrets'),
     deathTic: death ? Number(death[at.tic]) : null, killer: d?.killer ?? null, inflictor: d?.inflictor ?? null,
     damage: d?.damage != null ? Number(d.damage) : null,
+    endX: num(last, 'x'), endY: num(last, 'y'), deathX: death ? num(death, 'x') : null, deathY: death ? num(death, 'y') : null,
   };
 }
 

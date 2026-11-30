@@ -7,6 +7,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 
+### In progress
+- **BL7 + BL8 Routes by region; deaths and resets per region** (`.tdd/bl7-bl8-routes-deaths/`): attempts.csv gains
+  `endX`, `endY`, `deathX`, `deathY`.
+
 ### Changed
 - Regions are now passability sections (worked out with the user on STRG MAP01-04): stretches you can move around in
   both directions, cut at one-way passages (drops, teleports, jumps up more than 24), keyed doors and narrow openings

@@ -678,8 +678,27 @@ const DEATH_LINES = [
 ];
 const DEATH_SUMMARY = {
   endTic: 499, endTime: '0:14.29', endSector: 412, health: 0, cause: 'death', kills: 7, items: 3, secrets: 1,
-  deathTic: null, killer: null, inflictor: null, damage: null,
+  deathTic: null, killer: null, inflictor: null, damage: null, endX: 0, endY: 0, deathX: null, deathY: null,
 };
+
+describe('attemptSummary positions (BL7+BL8 AC1)', () => {
+  // a trace row with a position: tic,type,x,y,... (columns as TRACE_HEADER)
+  const at = (tic, type, x, y, health, detail = '') => `${tic},${type},${x},${y},0.00,90.00,0.000,30,${health},0,1,5,0,0,0,0,0,0,${detail}`;
+  test('attemptSummary returns where the attempt ended and where the player died', () => {
+    const r = attemptSummary(trace([
+      at(99, 'tic', '-1250.50', '320.25', 10),
+      at(100, 'death', '-1252.00', '318.75', 0, 'killer=TROO;inflictor=TROO;damage=12'),
+      at(100, 'tic', '-1252.00', '318.75', 0),
+      at(130, 'tic', '-1260.00', '300.00', 0),
+    ]));
+    assert.deepEqual([r.endX, r.endY, r.deathX, r.deathY], [-1260, 300, -1252, 318.75]);
+  });
+
+  test('a reset has an end position and no death position', () => {
+    const r = attemptSummary(trace([at(5, 'tic', '64.00', '-32.50', 100)]));
+    assert.deepEqual([r.endX, r.endY, r.deathX, r.deathY], [64, -32.5, null, null]);
+  });
+});
 
 describe('attemptSummary death event (BL1 AC3)', () => {
   const death = (tic, detail, health = 0) => traceLine({ tic, type: 'death', health, sector: 30, detail });
@@ -780,7 +799,7 @@ describe('attemptSummary (AC8)', () => {
     ]));
     assert.deepEqual(r, {
       endTic: 4157, endTime: formatTics(4158), endSector: 88, health: 37, cause: 'reset', kills: 50, items: 10, secrets: 2,
-      deathTic: null, killer: null, inflictor: null, damage: null,
+      deathTic: null, killer: null, inflictor: null, damage: null, endX: 0, endY: 0, deathX: null, deathY: null,
     });
     assert.equal(r.endTime, '1:58.80');
     const one = attemptSummary(trace([traceLine({ tic: 4157, health: 1 })]));
@@ -863,11 +882,11 @@ describe('attemptSummary (AC8)', () => {
     assert.deepEqual(x, {
       file: 'strg04m-00100.lmp', intended: 'm', sha1: 'ab12', endTic: '499', endTime: '0:14.29',
       endSector: '412', health: '0', cause: 'death', kills: '7', items: '3', secrets: '1',
-      deathTic: '', killer: '', inflictor: '', damage: '',
+      deathTic: '', killer: '', inflictor: '', damage: '', endX: '0', endY: '0', deathX: '', deathY: '',
     });
     assert.deepEqual(parseCsv(toCsv([x], ATTEMPT_COLUMNS)), [x]);
     assert.deepEqual(ATTEMPT_COLUMNS, ['file', 'intended', 'sha1', 'endTic', 'endTime', 'endSector', 'health',
-      'cause', 'kills', 'items', 'secrets', 'deathTic', 'killer', 'inflictor', 'damage']);
+      'cause', 'kills', 'items', 'secrets', 'deathTic', 'killer', 'inflictor', 'damage', 'endX', 'endY', 'deathX', 'deathY']);
   });
 
   test('attemptRow writes the death event fields (BL1 AC3)', () => {

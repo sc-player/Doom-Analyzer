@@ -299,10 +299,10 @@ describe('processDemos: map level (BL11 AC13)', () => {
     assert.deepEqual(readCsv(att), [
       { file: S002, intended: 'm', sha1: sha1hex(g.bufs[S002]), endTic: '99', endTime: '0:02.86',
         endSector: '12', health: '50', cause: 'reset', kills: '5', items: '2', secrets: '1',
-        deathTic: '', killer: '', inflictor: '', damage: '' },
+        deathTic: '', killer: '', inflictor: '', damage: '', endX: '0', endY: '0', deathX: '', deathY: '' },
       { file: A100, intended: 'm', sha1: sha1hex(g.bufs[A100]), endTic: '399', endTime: '0:11.43',
         endSector: '12', health: '0', cause: 'death', kills: '5', items: '2', secrets: '1',
-        deathTic: '', killer: '', inflictor: '', damage: '' },
+        deathTic: '', killer: '', inflictor: '', damage: '', endX: '0', endY: '0', deathX: '', deathY: '' },
     ]);
     const traces = walk(g.sb.paths.data).filter(p => basename(p) === 'trace.csv' && !p.includes('/runs/'));
     assert.deepEqual(traces, []);
