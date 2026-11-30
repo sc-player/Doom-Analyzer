@@ -1,0 +1,64 @@
+{
+  "feature": "Run timelines and comparison infrastructure",
+  "slug": "bl6-run-timelines",
+  "backlogId": "BL6",
+  "status": "building",
+  "created": "2026-11-30T02:36:55.159Z",
+  "updated": "2026-11-30T02:36:55.159Z",
+  "settings": {
+    "commitPerAC": true,
+    "approveEachStep": false,
+    "mode": "fast",
+    "testCommand": "npm test",
+    "integrationCommand": "npm run test:integration"
+  },
+  "acceptanceCriteria": [
+    {
+      "id": "AC1",
+      "title": "timeline from a trace",
+      "status": "pending"
+    },
+    {
+      "id": "AC2",
+      "title": "milestones",
+      "status": "pending"
+    },
+    {
+      "id": "AC3",
+      "title": "pairwise compare",
+      "status": "pending"
+    },
+    {
+      "id": "AC4",
+      "title": "section table across runs",
+      "status": "pending"
+    },
+    {
+      "id": "AC5",
+      "title": "route groups",
+      "status": "pending"
+    },
+    {
+      "id": "AC6",
+      "title": "notable: kill bursts, pickup diff",
+      "status": "pending"
+    },
+    {
+      "id": "AC7",
+      "title": "query CLI",
+      "status": "pending"
+    },
+    {
+      "id": "AC8",
+      "title": "real data check + docs",
+      "status": "pending"
+    }
+  ],
+  "followUps": [],
+  "log": [
+    {
+      "at": "2026-11-30T02:36:55.159Z",
+      "event": "plan approved with milestone rule: first activation of W1/S1/G1/WR/SR/GR lines"
+    }
+  ]
+}

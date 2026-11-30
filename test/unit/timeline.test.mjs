@@ -1,0 +1,170 @@
+// BL6 AC1-AC2: timeline(traceText) and milestones(timeline, lines) in scripts/lib/timeline.mjs (pure).
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const load = () => import('../../scripts/lib/timeline.mjs');
+
+const HEADER = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,detail';
+const row = ({ tic, type = 'tic', x = 0, y = 0, sector = 0, health = 100, kills = 0, items = 0, secrets = 0, detail = '' }) =>
+  `${tic},${type},${x.toFixed(2)},${y.toFixed(2)},0.00,90.00,0.000,${sector},${health},0,1,${kills},${items},${secrets},0,0,0,0,${detail}`;
+const trace = (rows, eol = '\n') => [HEADER, ...rows.map(row)].join(eol) + eol;
+
+// lines.json entries (only the fields milestones read)
+const line = (id, trigger, action = 'Floor lower to lowest adjacent', tag = 3, special = 38) =>
+  ({ id, special, tag, trigger, action });
+const LINES = [
+  line(10, 'W1'), line(11, 'S1', 'Door open stay', 4, 103), line(12, 'WR', 'Teleport', 0, 97),
+  line(13, 'SR', 'Lift lower, wait, raise (fast)', 1, 123), line(14, 'DR', 'Door open, wait, close', 0, 1),
+  line(15, 'D1', 'Door open stay', 0, 31), line(16, 'G1', 'Door open stay', 5, 46), line(17, 'GR', 'Floor raise', 6, 24),
+  line(18, '-', 'Scroll texture left', 0, 48), line(19, 'W1', 'Generalized floor', 7, 24600),
+];
+
+describe('timeline (BL6 AC1)', () => {
+  test('timeline merges consecutive tics in a sector into visits', async () => {
+    const { timeline } = await load();
+    const tl = timeline(trace([
+      { tic: 0, sector: 5 }, { tic: 1, sector: 5 }, { tic: 2, sector: 6 }, { tic: 3, sector: 6 },
+      { tic: 4, sector: 5 }, { tic: 5, sector: 7 },
+    ]));
+    assert.deepEqual(tl.visits, [
+      { sector: 5, enter: 0, leave: 1 }, { sector: 6, enter: 2, leave: 3 },
+      { sector: 5, enter: 4, leave: 4 }, { sector: 7, enter: 5, leave: 5 },
+    ]);
+    assert.deepEqual(tl.firstEntry, { 5: 0, 6: 2, 7: 5 });
+    assert.equal(tl.lastTic, 5);
+  });
+
+  test('timeline keeps event rows in file order with tic, sector, position, health and detail', async () => {
+    const { timeline } = await load();
+    const tl = timeline(trace([
+      { tic: 0, sector: 1 },
+      { tic: 1, type: 'kill', x: 10.5, y: -20, sector: 1, kills: 1, detail: 'thing=TROO;type=11;tx=64;ty=-32' },
+      { tic: 1, sector: 1, kills: 1 },
+      { tic: 2, type: 'pickup', sector: 2, items: 1, detail: 'thing=MEDI;type=60;counted=1;tx=0;ty=0' },
+      { tic: 2, sector: 2, kills: 1, items: 1 },
+    ]));
+    assert.deepEqual(tl.events.map(e => [e.tic, e.type]), [[1, 'kill'], [2, 'pickup']]);
+    const k = tl.events[0];
+    assert.deepEqual([k.sector, k.x, k.y, k.health, k.kills, k.items, k.secrets], [1, 10.5, -20, 100, 1, 0, 0]);
+    assert.deepEqual(k.detail, { thing: 'TROO', type: '11', tx: '64', ty: '-32' });
+  });
+
+  test('event rows do not create or split visits', async () => {
+    const { timeline } = await load();
+    const tl = timeline(trace([
+      { tic: 0, sector: 1 }, { tic: 1, type: 'damage', sector: 9, detail: 'amount=3;source=POSS;inflictor=POSS' },
+      { tic: 1, sector: 1 },
+    ]));
+    assert.deepEqual(tl.visits, [{ sector: 1, enter: 0, leave: 1 }]);
+    assert.deepEqual(tl.firstEntry, { 1: 0 });
+  });
+
+  test('timeline reads CRLF, blank lines and columns by header name', async () => {
+    const { timeline } = await load();
+    const text = trace([{ tic: 0, sector: 3 }, { tic: 1, sector: 4 }], '\r\n') + '\r\n';
+    assert.deepEqual(timeline(text).visits, [{ sector: 3, enter: 0, leave: 0 }, { sector: 4, enter: 1, leave: 1 }]);
+    const swapped = 'tic,sector,type,x,y,health,kills,items,secrets,detail\n0,8,tic,0,0,100,0,0,0,\n1,8,tic,0,0,100,0,0,0,\n';
+    assert.deepEqual(timeline(swapped).visits, [{ sector: 8, enter: 0, leave: 1 }]);
+  });
+
+  test('timeline splits a detail value at the first = only', async () => {
+    const { timeline } = await load();
+    const tl = timeline(trace([{ tic: 0, type: 'death', detail: 'killer=A=B;inflictor=none;damage=4' }]));
+    assert.deepEqual(tl.events[0].detail, { killer: 'A=B', inflictor: 'none', damage: '4' });
+  });
+
+  test('an empty or header-only trace gives an empty timeline', async () => {
+    const { timeline } = await load();
+    for (const text of ['', HEADER + '\n']) {
+      assert.deepEqual(timeline(text), { lastTic: null, visits: [], firstEntry: {}, events: [] });
+    }
+  });
+});
+
+describe('milestones (BL6 AC2)', () => {
+  test('milestones: keys, secrets, trigger lines and the exit, in tic order with ids and labels', async () => {
+    const { timeline, milestones } = await load();
+    const tl = timeline(trace([
+      { tic: 0, sector: 1 },
+      { tic: 5, type: 'line_cross', sector: 1, detail: 'line=10;special=38;tag=3' },
+      { tic: 9, type: 'key', sector: 2, detail: 'card=0' },
+      { tic: 12, type: 'secret', sector: 193 },
+      { tic: 20, type: 'line_use', sector: 3, detail: 'line=11;special=103;tag=4' },
+      { tic: 30, type: 'exit', sector: 4, detail: 'secret=0' },
+    ]));
+    assert.deepEqual(milestones(tl, LINES), [
+      { id: 'tag:3', tic: 5, kind: 'line', label: 'W1 Floor lower to lowest adjacent (tag 3, line 10)' },
+      { id: 'key:blue-card', tic: 9, kind: 'key', label: 'blue keycard' },
+      { id: 'secret:193', tic: 12, kind: 'secret', label: 'secret sector 193' },
+      { id: 'tag:4', tic: 20, kind: 'line', label: 'S1 Door open stay (tag 4, line 11)' },
+      { id: 'exit', tic: 30, kind: 'exit', label: 'exit' },
+    ]);
+  });
+
+  test('repeatable lines (WR, SR, GR) count once, at their first activation', async () => {
+    const { timeline, milestones } = await load();
+    const tl = timeline(trace([
+      { tic: 1, type: 'line_cross', detail: 'line=12;special=97;tag=0' },
+      { tic: 2, type: 'line_use', detail: 'line=13;special=123;tag=1' },
+      { tic: 3, type: 'line_cross', detail: 'line=12;special=97;tag=0' },
+      { tic: 4, type: 'line_shoot', detail: 'line=17;special=24;tag=6' },
+      { tic: 5, type: 'line_use', detail: 'line=13;special=123;tag=1' },
+      { tic: 6, type: 'line_shoot', detail: 'line=17;special=24;tag=6' },
+      { tic: 7, type: 'line_shoot', detail: 'line=16;special=46;tag=5' },
+    ]));
+    assert.deepEqual(milestones(tl, LINES).map(m => [m.id, m.tic]),
+      [['line:12', 1], ['tag:1', 2], ['tag:6', 4], ['tag:5', 7]]);
+  });
+
+  test('tagged lines are keyed by tag: the first activation of any line with that tag counts', async () => {
+    const { timeline, milestones } = await load();
+    const lines = [...LINES, line(20, 'W1', 'Floor lower to lowest adjacent', 3, 38), line(21, 'WR', 'Teleport', 0, 97)];
+    const tl = timeline(trace([
+      { tic: 1, type: 'line_cross', detail: 'line=20;special=38;tag=3' },
+      { tic: 2, type: 'line_cross', detail: 'line=10;special=38;tag=3' },
+      { tic: 3, type: 'line_cross', detail: 'line=21;special=97;tag=0' },
+      { tic: 4, type: 'line_cross', detail: 'line=12;special=97;tag=0' },
+    ]));
+    assert.deepEqual(milestones(tl, lines).map(m => [m.id, m.tic, m.label]), [
+      ['tag:3', 1, 'W1 Floor lower to lowest adjacent (tag 3, line 20)'],
+      ['line:21', 3, 'WR Teleport (line 21)'], ['line:12', 4, 'WR Teleport (line 12)'],
+    ]);
+  });
+
+  test('manual doors (DR, D1), untriggered specials and unknown lines are not milestones', async () => {
+    const { timeline, milestones } = await load();
+    const tl = timeline(trace([
+      { tic: 1, type: 'line_use', detail: 'line=14;special=1;tag=0' },
+      { tic: 2, type: 'line_use', detail: 'line=15;special=31;tag=0' },
+      { tic: 3, type: 'line_cross', detail: 'line=18;special=48;tag=0' },
+      { tic: 4, type: 'line_cross', detail: 'line=999;special=38;tag=1' },
+      { tic: 5, type: 'line_cross', detail: 'line=19;special=24600;tag=7' },
+    ]));
+    assert.deepEqual(milestones(tl, LINES).map(m => m.id), ['tag:7']);
+  });
+
+  test('key colours and kinds: cards and skulls are distinct ids', async () => {
+    const { timeline, milestones } = await load();
+    const tl = timeline(trace([0, 1, 2, 3, 4, 5].map(card => ({ tic: card, type: 'key', detail: `card=${card}` }))));
+    assert.deepEqual(milestones(tl, LINES).map(m => [m.id, m.label]), [
+      ['key:blue-card', 'blue keycard'], ['key:yellow-card', 'yellow keycard'], ['key:red-card', 'red keycard'],
+      ['key:blue-skull', 'blue skull key'], ['key:yellow-skull', 'yellow skull key'], ['key:red-skull', 'red skull key'],
+    ]);
+  });
+
+  test('a secret exit has its own id; a secret sector counts once', async () => {
+    const { timeline, milestones } = await load();
+    const tl = timeline(trace([
+      { tic: 1, type: 'secret', sector: 7 }, { tic: 2, type: 'secret', sector: 7 },
+      { tic: 3, type: 'exit', detail: 'secret=1' },
+    ]));
+    assert.deepEqual(milestones(tl, LINES).map(m => [m.id, m.label]),
+      [['secret:7', 'secret sector 7'], ['exit:secret', 'secret exit']]);
+  });
+
+  test('milestones accepts lines.json as an array or as { lines }', async () => {
+    const { timeline, milestones } = await load();
+    const tl = timeline(trace([{ tic: 1, type: 'line_cross', detail: 'line=10;special=38;tag=3' }]));
+    assert.deepEqual(milestones(tl, { lines: LINES }), milestones(tl, LINES));
+  });
+});
