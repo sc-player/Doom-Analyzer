@@ -678,7 +678,67 @@ const DEATH_LINES = [
 ];
 const DEATH_SUMMARY = {
   endTic: 499, endTime: '0:14.29', endSector: 412, health: 0, cause: 'death', kills: 7, items: 3, secrets: 1,
+  deathTic: null, killer: null, inflictor: null, damage: null,
 };
+
+describe('attemptSummary death event (BL1 AC3)', () => {
+  const death = (tic, detail, health = 0) => traceLine({ tic, type: 'death', health, sector: 30, detail });
+  const dmg = (tic, detail, health = 0) => traceLine({ tic, type: 'damage', health, sector: 30, detail });
+
+  test('a death event gives cause death with its tic, killer, inflictor and damage', () => {
+    const r = attemptSummary(trace([
+      traceLine({ tic: 936, health: 12, sector: 30, kills: 14 }),
+      dmg(937, 'amount=20;source=SARG;inflictor=SARG'),
+      death(937, 'killer=SARG;inflictor=SARG;damage=20'),
+      traceLine({ tic: 937, health: 0, sector: 30, kills: 14 }),
+      traceLine({ tic: 968, health: 0, sector: 31, kills: 14 }),
+    ]));
+    assert.equal(r.cause, 'death');
+    assert.equal(r.endTic, 968);
+    assert.equal(r.endSector, 31);
+    assert.deepEqual([r.deathTic, r.killer, r.inflictor, r.damage], [937, 'SARG', 'SARG', 20]);
+  });
+
+  test('a death event after the last tic row still counts', () => {
+    const r = attemptSummary(trace([
+      traceLine({ tic: 500, health: 30 }),
+      dmg(501, 'amount=128;source=player;inflictor=MISL'),
+      death(501, 'killer=player;inflictor=MISL;damage=128'),
+    ]));
+    assert.equal(r.cause, 'death');
+    assert.equal(r.endTic, 500);
+    assert.equal(r.health, 30);
+    assert.deepEqual([r.deathTic, r.killer, r.inflictor, r.damage], [501, 'player', 'MISL', 128]);
+  });
+
+  test('a death by the environment has killer and inflictor none', () => {
+    const r = attemptSummary(trace([
+      traceLine({ tic: 99, health: 5 }),
+      death(100, 'killer=none;inflictor=none;damage=10'),
+      traceLine({ tic: 100, health: 0 }),
+    ]));
+    assert.deepEqual([r.cause, r.killer, r.inflictor, r.damage], ['death', 'none', 'none', 10]);
+  });
+
+  test('without a death event the health on the last tic row decides (traces from older builds)', () => {
+    const dead = attemptSummary(trace(DEATH_LINES));
+    assert.equal(dead.cause, 'death');
+    assert.deepEqual([dead.deathTic, dead.killer, dead.inflictor, dead.damage], [null, null, null, null]);
+    const alive = attemptSummary(trace([traceLine({ tic: 10, health: 40 })]));
+    assert.equal(alive.cause, 'reset');
+    assert.equal(alive.killer, null);
+  });
+
+  test('a damage row alone is not a death', () => {
+    const r = attemptSummary(trace([
+      traceLine({ tic: 9, health: 50 }),
+      dmg(10, 'amount=10;source=POSS;inflictor=POSS', 40),
+      traceLine({ tic: 10, health: 40 }),
+    ]));
+    assert.equal(r.cause, 'reset');
+    assert.equal(r.deathTic, null);
+  });
+});
 
 describe('attemptSummary (AC8)', () => {
   test('attemptSummary reports a death from the last tic row', () => {
@@ -699,6 +759,7 @@ describe('attemptSummary (AC8)', () => {
     ]));
     assert.deepEqual(r, {
       endTic: 4157, endTime: formatTics(4158), endSector: 88, health: 37, cause: 'reset', kills: 50, items: 10, secrets: 2,
+      deathTic: null, killer: null, inflictor: null, damage: null,
     });
     assert.equal(r.endTime, '1:58.80');
     const one = attemptSummary(trace([traceLine({ tic: 4157, health: 1 })]));
@@ -781,10 +842,18 @@ describe('attemptSummary (AC8)', () => {
     assert.deepEqual(x, {
       file: 'strg04m-00100.lmp', intended: 'm', sha1: 'ab12', endTic: '499', endTime: '0:14.29',
       endSector: '412', health: '0', cause: 'death', kills: '7', items: '3', secrets: '1',
+      deathTic: '', killer: '', inflictor: '', damage: '',
     });
     assert.deepEqual(parseCsv(toCsv([x], ATTEMPT_COLUMNS)), [x]);
     assert.deepEqual(ATTEMPT_COLUMNS, ['file', 'intended', 'sha1', 'endTic', 'endTime', 'endSector', 'health',
-      'cause', 'kills', 'items', 'secrets']);
+      'cause', 'kills', 'items', 'secrets', 'deathTic', 'killer', 'inflictor', 'damage']);
+  });
+
+  test('attemptRow writes the death event fields (BL1 AC3)', () => {
+    const r = row({ file: 'strg04m-00004.lmp', intended: 'm', sha1: 'cd34', tics: '969', finished: 'false' });
+    const x = attemptRow(r, { ...DEATH_SUMMARY, deathTic: 937, killer: 'SARG', inflictor: 'SARG', damage: 12 });
+    assert.deepEqual([x.deathTic, x.killer, x.inflictor, x.damage], ['937', 'SARG', 'SARG', '12']);
+    assert.deepEqual(parseCsv(toCsv([x], ATTEMPT_COLUMNS)), [x]);
   });
 
   test('attempt rows of different intents stay distinct', () => {

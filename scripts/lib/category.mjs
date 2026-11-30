@@ -198,30 +198,38 @@ export function stillRecording({ buf, mtimeMs, now, graceMs = 60000 }) {
 
 // attempts/attempts.csv columns, run.json key order, analysis/progress.csv columns
 export const ATTEMPT_COLUMNS = ['file', 'intended', 'sha1', 'endTic', 'endTime', 'endSector', 'health', 'cause',
-  'kills', 'items', 'secrets'];
+  'kills', 'items', 'secrets', 'deathTic', 'killer', 'inflictor', 'damage'];
 export const RUN_KEYS = ['source', 'file', 'intended', 'sha1', 'recorded', 'time', 'timeTics', 'kills', 'items',
   'secrets', 'category', 'satisfied', 'analysis', 'port', 'traceBuild', 'tags'];
 export const PROGRESS_COLUMNS = ['date', 'attempts', 'finishes', 'finishRate', 'bestTime', 'pbSoFar'];
 
 const SUMMARY_FIELDS = ['sector', 'health', 'kills', 'items', 'secrets'];
 
-// End state of an unfinished run from its fork -trace CSV: the last 'tic' row (event rows are ignored, even
+// End state of an unfinished run from its fork -trace CSV: the last 'tic' row (other event rows are ignored, even
 // later ones). Columns are found by header name. endTime is the time at the end of that tic (tic + 1).
+// cause: 'death' when the trace has a 'death' event (BL1; its tic, killer, inflictor and damage are returned), else
+// health <= 0 on the last tic row (traces from builds before the death event), else 'reset'. Without a death event
+// deathTic/killer/inflictor/damage are null.
 export function attemptSummary(traceText) {
   const lines = String(traceText).split(/\r?\n/).filter(l => l.trim() !== '');
   const cols = (lines[0] ?? '').split(',');
   const at = Object.fromEntries(['tic', 'type', ...SUMMARY_FIELDS].map(c => [c, cols.indexOf(c)]));
-  let last = null;
+  const detailAt = cols.indexOf('detail');
+  let last = null, death = null;
   for (let i = 1; i < lines.length; i++) {
     const f = lines[i].split(',');
     if (f[at.type] === 'tic') last = f;
+    else if (f[at.type] === 'death') death = f;
   }
   if (!last) return { error: 'trace has no tic rows' };
   const n = c => Number(last[at[c]]);
   const endTic = n('tic'), health = n('health');
+  const d = death ? Object.fromEntries((death[detailAt] ?? '').split(';').filter(Boolean).map(kv => kv.split('='))) : null;
   return {
     endTic, endTime: formatTics(endTic + 1), endSector: n('sector'), health,
-    cause: health <= 0 ? 'death' : 'reset', kills: n('kills'), items: n('items'), secrets: n('secrets'),
+    cause: death || health <= 0 ? 'death' : 'reset', kills: n('kills'), items: n('items'), secrets: n('secrets'),
+    deathTic: death ? Number(death[at.tic]) : null, killer: d?.killer ?? null, inflictor: d?.inflictor ?? null,
+    damage: d?.damage != null ? Number(d.damage) : null,
   };
 }
 
