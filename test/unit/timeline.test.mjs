@@ -229,3 +229,49 @@ describe('compareRuns (BL6 AC3)', () => {
     assert.deepEqual(c.total, { a: 40, b: 55, delta: 15 });
   });
 });
+
+// BL6 AC4: sectionTable(runs, pbName). A section is a pair of consecutive milestones (a virtual 'start' at tic 0 first);
+// a run has a time for it only when it hits the two in a row.
+describe('sectionTable (BL6 AC4)', () => {
+  const runs = () => [
+    R('pb', ['k', 100], ['s', 300], ['exit', 500]),
+    R('r2', ['k', 90], ['s', 320], ['exit', 520]),
+    R('r3', ['k', 110], ['s', 280], ['exit', 470]),
+  ];
+
+  test('every section of the PB route with PB, best, best run, median and the PB loss', async () => {
+    const { sectionTable } = await load();
+    const t = sectionTable(runs(), 'pb');
+    assert.deepEqual(t.sections, [
+      { from: 'start', to: 'k', runs: 3, pb: 100, best: 90, bestRun: 'r2', median: 100, pbLoss: 10, onPbRoute: true },
+      { from: 'k', to: 's', runs: 3, pb: 200, best: 170, bestRun: 'r3', median: 200, pbLoss: 30, onPbRoute: true },
+      { from: 's', to: 'exit', runs: 3, pb: 200, best: 190, bestRun: 'r3', median: 200, pbLoss: 10, onPbRoute: true },
+    ]);
+    assert.deepEqual(t.pbRoute, { pb: 500, sumOfBest: 450, loss: 50 });
+  });
+
+  test('sections off the PB route follow, in order of first appearance, with pb null', async () => {
+    const { sectionTable } = await load();
+    const rs = [...runs(), R('alt', ['k', 95], ['x', 150], ['s', 290], ['exit', 480])];
+    const t = sectionTable(rs, 'pb');
+    assert.deepEqual(t.sections.map(s => [s.from, s.to, s.runs, s.pb, s.onPbRoute]), [
+      ['start', 'k', 4, 100, true], ['k', 's', 3, 200, true], ['s', 'exit', 4, 200, true],
+      ['k', 'x', 1, null, false], ['x', 's', 1, null, false],
+    ]);
+    assert.equal(t.sections[3].pbLoss, null);
+    assert.equal(t.sections[3].bestRun, 'alt');
+  });
+
+  test('median of an even count is the mean of the middle two; ties go to the first run listed', async () => {
+    const { sectionTable } = await load();
+    const rs = [R('pb', ['exit', 100]), R('b', ['exit', 80]), R('c', ['exit', 80]), R('d', ['exit', 130])];
+    const s = sectionTable(rs, 'pb').sections[0];
+    assert.equal(s.median, 90);
+    assert.equal(s.bestRun, 'b');
+  });
+
+  test('an unknown PB name is an error', async () => {
+    const { sectionTable } = await load();
+    assert.throws(() => sectionTable(runs(), 'nope'), /no run named nope/);
+  });
+});

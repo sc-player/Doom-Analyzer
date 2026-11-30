@@ -10,7 +10,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ### In progress
 - **BL6 Run timelines and comparison** (`.tdd/bl6-run-timelines/`): `scripts/lib/timeline.mjs` `timeline()` (sector
   visits, events) and `milestones()` (keys, secrets, first activation of W1/S1/G1/WR/SR/GR lines keyed by tag, exit),
-  `compareRuns()` (LCS-aligned segments: same section or route difference, deltas, running total).
+  `compareRuns()` (LCS-aligned segments: same section or route difference, deltas, running total),
+  `sectionTable()` (per-section PB / best / median across runs, sum of best on the PB route).
 
 ### Done
 - **BL1 Player death event in the trace** (`.tdd/bl1-death-event/`, 6 ACs): the fork writes a `death` row

@@ -157,3 +157,43 @@ export function compareRuns(a, b) {
   const ta = ma.at(-1).tic, tb = mb.at(-1).tic;
   return { segments: mergeRoutes(segments), total: { a: ta, b: tb, delta: tb - ta } };
 }
+
+const median = xs => {
+  const s = [...xs].sort((a, b) => a - b), n = s.length;
+  return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+};
+
+// Section times across runs ({ name, milestones }). A section is a pair of consecutive milestones (from a virtual
+// 'start' at tic 0); a run has a time for it only when it hits the two in a row. Sections of the PB's route come first
+// in its order, then the others in order of first appearance (runs in input order).
+// -> { sections: [{ from, to, runs, pb, best, bestRun, median, pbLoss, onPbRoute }],
+//      pbRoute: { pb, sumOfBest, loss } }   (pb / pbLoss null off the PB route; ties: the first run listed is best)
+export function sectionTable(runs, pbName) {
+  const pbRun = runs.find(r => r.name === pbName);
+  if (!pbRun) throw new Error(`no run named ${pbName}`);
+  const sections = new Map();
+  const pairsOf = r => {
+    const m = [{ id: 'start', tic: 0 }, ...r.milestones];
+    return m.slice(1).map((x, i) => ({ from: m[i].id, to: x.id, tics: x.tic - m[i].tic }));
+  };
+  const pbKeys = new Set(pairsOf(pbRun).map(p => `${p.from}>${p.to}`));
+  for (const r of [pbRun, ...runs.filter(x => x !== pbRun)]) {
+    for (const p of pairsOf(r)) {
+      const key = `${p.from}>${p.to}`;
+      if (!sections.has(key)) sections.set(key, { from: p.from, to: p.to, times: [] });
+      sections.get(key).times.push({ run: r.name, tics: p.tics });
+    }
+  }
+  // best ties go to the first run in input order, whatever the PB's position
+  const order = new Map(runs.map((r, i) => [r.name, i]));
+  const rows = [...sections.entries()].map(([key, s]) => {
+    const best = s.times.reduce((b, t) => (t.tics < b.tics || (t.tics === b.tics && order.get(t.run) < order.get(b.run)) ? t : b));
+    const pb = s.times.find(t => t.run === pbName)?.tics ?? null;
+    return { from: s.from, to: s.to, runs: s.times.length, pb, best: best.tics, bestRun: best.run,
+      median: median(s.times.map(t => t.tics)), pbLoss: pb === null ? null : pb - best.tics, onPbRoute: pbKeys.has(key) };
+  });
+  const onRoute = rows.filter(r => r.onPbRoute);
+  const pbTotal = pbRun.milestones.at(-1)?.tic ?? 0;
+  const sumOfBest = onRoute.reduce((s, r) => s + r.best, 0);
+  return { sections: [...onRoute, ...rows.filter(r => !r.onPbRoute)], pbRoute: { pb: pbTotal, sumOfBest, loss: pbTotal - sumOfBest } };
+}
