@@ -13,11 +13,11 @@ import { withSandbox } from '../helpers/sandbox.mjs';
 const CLI = fileURLToPath(new URL('../../scripts/regions.mjs', import.meta.url));
 
 // sectors 0..3 in a row (512 x 128 rooms, too big to count as small regions); start in 0, a shotgun in 3, an S1 switch on the wall 1|2 (front 1)
-function mapFiles() {
+function mapFiles({ closet = false } = {}) {
   const vertices = [], lines = [];
   const v = (x, y) => { const i = vertices.findIndex(p => p.x === x && p.y === y); if (i >= 0) return i; vertices.push({ x, y }); return vertices.length - 1; };
   let id = 0;
-  const n = 4;
+  const n = closet ? 5 : 4; // closet: sector 4 behind an impassable wall
   for (let i = 0; i < n; i++) {
     const x0 = 512 * i, x1 = x0 + 512;
     lines.push({ id: id++, v1: v(x0, 0), v2: v(x1, 0), flags: 1, special: 0, tag: 0, frontSector: i, backSector: null });
@@ -26,7 +26,7 @@ function mapFiles() {
     if (i === n - 1) lines.push({ id: id++, v1: v(x1, 0), v2: v(x1, 128), flags: 1, special: 0, tag: 0, frontSector: i, backSector: null });
   }
   for (let i = 0; i + 1 < n; i++) {
-    lines.push({ id: 100 + i, v1: v(512 * (i + 1), 0), v2: v(512 * (i + 1), 128), flags: 4, special: i === 1 ? 103 : 0, tag: i === 1 ? 7 : 0,
+    lines.push({ id: 100 + i, v1: v(512 * (i + 1), 0), v2: v(512 * (i + 1), 128), flags: i === 3 ? 1 : 4, special: i === 1 ? 103 : 0, tag: i === 1 ? 7 : 0,
       frontSector: i, backSector: i + 1 });
   }
   const sectors = Array.from({ length: n }, (_, i) => ({ id: i, floor: 0, ceiling: 128, floorTex: 'F', ceilingTex: 'F', light: 160,
@@ -41,11 +41,11 @@ function mapFiles() {
   return { 'map.json': { map: 'MAP04', vertices, lines, sectors }, 'lines.json': special, 'things.json': things, 'sectors.json': sectors };
 }
 
-function setup(t) {
+function setup(t, opts) {
   const sb = withSandbox(t, {});
   const md = join(sb.paths.data, 'strg', 'strg04');
   mkdirSync(join(md, 'map'), { recursive: true });
-  for (const [f, o] of Object.entries(mapFiles())) writeFileSync(join(md, 'map', f), JSON.stringify(o));
+  for (const [f, o] of Object.entries(mapFiles(opts))) writeFileSync(join(md, 'map', f), JSON.stringify(o));
   return { sb, md, rj: join(md, 'regions.json') };
 }
 const cli = (sb, args) => {
@@ -122,5 +122,35 @@ describe('scripts/regions.mjs (BL5 AC6)', () => {
     const r = cli(sb, ['strg/strg09']);
     assert.equal(r.code, 1);
     assert.match(r.stderr, /no prepared map/);
+  });
+});
+
+describe('scripts/regions.mjs: playable areas (BL5 follow-up)', () => {
+  const trace = rows => ['tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,detail',
+    ...rows.map(([tic, x, s]) => `${tic},tic,${x}.00,64.00,0.00,0.00,0.000,${s},100,0,1,0,0,0,0,0,0,0,`), ''].join('\n');
+
+  test('an area the player cannot reach from the start gets no region', (t) => {
+    const { sb, md } = setup(t, { closet: true });
+    const r = cli(sb, ['strg/strg04']);
+    assert.equal(r.code, 0, r.stderr);
+    const rm = readJson(join(md, 'map', 'region-map.json'));
+    assert.equal(rm.areaRegion[4], null);
+    assert.deepEqual(rm.clipped, [4]);
+    assert.match(r.stdout, /1 area clipped/);
+  });
+
+  test('an area a run entered is playable; --no-runs leaves the runs out', (t) => {
+    const { sb, md } = setup(t, { closet: true });
+    mkdirSync(join(md, 'runs', '0001.00_strg04m-00001'), { recursive: true });
+    writeFileSync(join(md, 'runs', '0001.00_strg04m-00001', 'trace.csv'), trace([[0, 100, 0], [1, 2200, 4]]));
+    const r = cli(sb, ['strg/strg04']);
+    assert.equal(r.code, 0, r.stderr);
+    let rm = readJson(join(md, 'map', 'region-map.json'));
+    assert.equal(rm.areaRegion[4], 'weapon:1');
+    assert.deepEqual(rm.fromRuns, [4]);
+    assert.match(r.stdout, /1 area added from runs/);
+    assert.equal(cli(sb, ['strg/strg04', '--no-runs']).code, 0);
+    rm = readJson(join(md, 'map', 'region-map.json'));
+    assert.equal(rm.areaRegion[4], null);
   });
 });

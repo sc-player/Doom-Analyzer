@@ -1,23 +1,29 @@
 // Regions (BL5): group a prepared map's areas into regions grown from landmark seeds.
-//   node scripts/regions.mjs <map path>          e.g. strg/strg04 (the map's folder under data/)
+//   node scripts/regions.mjs <map path> [--no-runs]   e.g. strg/strg04 (the map's folder under data/)
+// Only playable areas get a region: those reachable from the player start, plus areas the map's runs entered
+// (runs/*/trace.csv; --no-runs leaves them out, as before any run). Areas joined by lines hidden from the automap are one
+// room and stay in one region; hidden lines and unreachable areas are not drawn.
 // Reads data/<map path>/map/{map,lines,things,sectors}.json (from prepare-map) and data/<map path>/regions.json.
 // regions.json is created from the auto seeds when missing; afterwards it decides (names, seed order, own seeds by sector,
 // exclude, sector pins, keep) and is only appended to (new auto seeds). Enclosed and small regions fold into a neighbour
 // unless their seed is in keep (key, secret, exit and start regions never fold). Writes map/region-map.json (regions, area and sector
 // assignment, trigger table) and map/regions.html (the map drawn as SVG, coloured and labelled by region).
 // Warnings go to stderr; an unreadable regions.json stops without writing anything.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { getConfig } from './lib/config.mjs';
 import {
   sectorGraph, placeThings, triggerTable, autoSeeds, assignRegions, foldRegions, createRegionsConfig, resolveRegionsConfig,
+  reachable, roomsOf, areaAt, pressArea,
 } from './lib/regions.mjs';
+import { ticPositions } from './lib/timeline.mjs';
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-export function regionMap(map, lines, things, sectors, config) {
+// runTraces: trace CSV texts of runs on this map (their areas count as playable).
+export function regionMap(map, lines, things, sectors, config, { runTraces = [] } = {}) {
   const graph = sectorGraph(map, lines);
   const placed = placeThings(map, graph, things);
   const start = placed.find(t => t.type === 1 && t.spawns);
@@ -26,8 +32,27 @@ export function regionMap(map, lines, things, sectors, config) {
   const created = !config;
   const cfg = config ?? createRegionsConfig(auto);
   const resolved = resolveRegionsConfig(cfg, auto, map, graph);
-  const assigned = assignRegions(graph, resolved.seeds, { pins: resolved.pins, triggers });
+  // playable: reachable from the start, plus every area a run entered (a gap run or trick the graph cannot see)
+  const playable = reachable(graph, start?.area ?? 0);
+  const fromRuns = new Set();
+  for (const text of runTraces) {
+    for (const p of ticPositions(text)) {
+      const a = areaAt(map, graph, p.sector, p.x, p.y);
+      if (a != null && !playable.has(a)) fromRuns.add(a);
+    }
+  }
+  for (const a of fromRuns) playable.add(a);
+  // a switch (or exit switch) in an alcove the player never enters belongs where it is pressed from
+  for (const s of resolved.seeds) {
+    const m = /^(s1|exit):(\d+)$/.exec(s.id);
+    if (m && !playable.has(s.area)) { const a = pressArea(map, graph, Number(m[2]), playable); if (a != null) s.area = a; }
+  }
+  const warnings = [...resolved.warnings];
+  for (const s of resolved.seeds) if (!playable.has(s.area)) warnings.push(`seed ${s.id} (${s.label}) is where the player cannot reach (skipped)`);
+  const assigned = assignRegions(graph, resolved.seeds,
+    { pins: resolved.pins, triggers, playable, rooms: roomsOf(map, graph) });
   // enclosed and small regions join a neighbour (regions.json keep: [seed ids] stops that)
+  const absorbed = assigned.absorbed ?? [];
   const { regions, areaRegion, folded } = foldRegions(map, graph, assigned, { keep: Array.isArray(cfg.keep) ? cfg.keep : [] });
   const monsters = new Map();
   for (const t of placed) if (t.spawns && t.category === 'monster' && areaRegion[t.area] != null) {
@@ -57,9 +82,12 @@ export function regionMap(map, lines, things, sectors, config) {
       monsters: monsters.get(r.id) ?? 0,
       links: [...links.get(r.id)].map(([to, kinds]) => ({ to, kinds: [...kinds].sort() })),
     })),
-    areaRegion, sectorRegions, folded, triggers,
+    areaRegion, sectorRegions, absorbed, folded,
+    clipped: graph.areas.filter(a => !playable.has(a.id)).map(a => a.id),
+    fromRuns: [...fromRuns].sort((a, b) => a - b),
+    triggers,
   };
-  return { out, graph, created, config: resolved.config, changed: created || resolved.changed, warnings: resolved.warnings };
+  return { out, graph, created, config: resolved.config, changed: created || resolved.changed, warnings };
 }
 
 // The map as SVG: walls coloured by region (boundaries between regions dark), region names at their centres.
@@ -75,8 +103,11 @@ export function regionsHtml(map, graph, rm) {
     lineRegions.get(id).add(rm.areaRegion[a.id]);
   }
   const fs = Math.max(W, H) / 110;
-  const walls = map.lines.map(l => {
-    const rs = [...(lineRegions.get(l.id) ?? [])];
+  const clipped = new Set(rm.clipped ?? []);
+  const shown = new Set();
+  for (const a of graph.areas) if (!clipped.has(a.id)) for (const id of a.lines) shown.add(id);
+  const walls = map.lines.filter(l => !(l.flags & 0x80) && shown.has(l.id)).map(l => {
+    const rs = [...(lineRegions.get(l.id) ?? [])].filter(r => r != null);
     const boundary = rs.length > 1;
     const c = boundary ? '#222' : (colour.get(rs[0]) ?? '#999');
     const w = boundary ? fs / 3 : l.backSector == null ? fs / 5 : fs / 12;
@@ -130,8 +161,10 @@ ${rows}
 }
 
 function main() {
-  const mapPath = process.argv[2];
-  if (!mapPath) fail('usage: node scripts/regions.mjs <map path>   (e.g. strg/strg04)');
+  const args = process.argv.slice(2);
+  const noRuns = args.includes('--no-runs');
+  const mapPath = args.find(a => !a.startsWith('--'));
+  if (!mapPath) fail('usage: node scripts/regions.mjs <map path> [--no-runs]   (e.g. strg/strg04)');
   const dir = join(getConfig().dataDir, ...mapPath.split(/[\\/]+/).filter(Boolean));
   const md = join(dir, 'map');
   const files = ['map.json', 'lines.json', 'things.json', 'sectors.json'];
@@ -144,15 +177,23 @@ function main() {
     try { config = JSON.parse(readFileSync(rj, 'utf8')); } catch (e) { fail(`${rj}: not valid JSON (${e.message}); nothing written`); }
   }
   let res;
-  try { res = regionMap(map, lines, things, sectors, config); } catch (e) { fail(`${rj}: ${e.message}`); }
+  const runsDir = join(dir, 'runs');
+  const runTraces = noRuns || !existsSync(runsDir) ? [] : readdirSync(runsDir)
+    .map(r => join(runsDir, r, 'trace.csv')).filter(p => existsSync(p)).map(p => readFileSync(p, 'utf8'));
+  try { res = regionMap(map, lines, things, sectors, config, { runTraces }); } catch (e) { fail(`${rj}: ${e.message}`); }
   if (res.changed) writeFileSync(rj, JSON.stringify(res.config, null, 2) + '\n');
   writeFileSync(join(md, 'region-map.json'), JSON.stringify(res.out, null, 1));
   writeFileSync(join(md, 'regions.html'), regionsHtml(map, res.graph, res.out));
   for (const w of res.warnings) console.error(`warning: ${w}`);
   const unplaced = res.out.areaRegion.filter(r => r == null).length;
   const names = new Map(res.out.regions.map(r => [r.id, r.name]));
+  for (const x of res.out.absorbed) console.log(`${x.id} joined ${names.get(x.into) ?? x.into} (same room)`);
   for (const x of res.out.folded) console.log(`folded ${x.id} into ${names.get(x.into) ?? x.into} (${x.reason})`);
-  console.log(`${res.out.regions.length} regions${unplaced ? `, ${unplaced} unplaced areas` : ''}` +
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const clippedN = res.out.clipped.length, runsN = res.out.fromRuns.length;
+  console.log(`${plural(clippedN, 'area')} clipped (the player cannot reach them)` +
+    (runsN ? `; ${plural(runsN, 'area')} added from runs` : ''));
+  console.log(`${res.out.regions.length} regions${unplaced - clippedN > 0 ? `, ${unplaced - clippedN} unplaced areas` : ''}` +
     `${res.created ? `; created ${rj}` : ''} -> ${join(md, 'region-map.json')}, ${join(md, 'regions.html')}`);
 }
 

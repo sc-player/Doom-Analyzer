@@ -6,6 +6,7 @@ const MAX_STEP = 24;   // highest climbable floor rise
 const MIN_GAP = 56;    // player height: the smallest opening the player fits through
 const TELEPORT_COST = 64;
 const ML_BLOCKING = 1;
+const ML_DONTDRAW = 0x80; // not shown on the automap
 
 // link kinds, most passable first: decides a pair's kind when several walls join it
 const KIND_ORDER = ['open', 'door', 'keyed-door', 'lift', 'moving', 'step', 'low', 'blocked'];
@@ -299,17 +300,20 @@ function nearest(n, sources, next, open = () => true) {
 
 // Regions from seeds ([{ id, area, label }], in priority order). Seeds sharing an area make one region (id: the first
 // seed's; name: the seeds' labels joined). Every other area joins the region nearest by walking (passable edges;
-// equal distance: the region listed first). opts.pins { area: regionId } overrides; opts.triggers (triggerTable): an
+// equal distance: the region listed first). opts.playable (a Set): only those areas get a region or are walked through
+// (seeds elsewhere are dropped); opts.rooms (room per area, roomsOf): a room is never split. opts.pins { area: regionId } overrides; opts.triggers (triggerTable): an
 // area no seed reaches that is one of a trigger's closets joins the region of its first teleport destination, else of
 // the trigger's own areas; any other leftover joins the region nearest over any wall (impassable ones too).
-// -> { regions: [{ id, name, seeds, areas }], areaRegion: [region id | null per area] }
+// A region whose seed's room went to another region is absorbed by it (its seeds move there).
+// -> { regions: [{ id, name, seeds, areas }], areaRegion: [region id | null per area], absorbed: [{ id, into }] }
 export function assignRegions(graph, seeds, opts = {}) {
-  const { pins = {}, triggers = [] } = opts;
+  const { pins = {}, triggers = [], playable = null, rooms = null } = opts;
   const n = graph.edges.length;
+  const open = a => !playable || playable.has(a);
   const regions = [];
   const byArea = new Map();
   for (const s of seeds) {
-    if (s.area == null) continue;
+    if (s.area == null || !open(s.area)) continue;
     if (byArea.has(s.area)) {
       const r = byArea.get(s.area);
       r.seeds.push(s.id);
@@ -322,29 +326,56 @@ export function assignRegions(graph, seeds, opts = {}) {
   }
   // any seed id names its region (seeds merged into another seed's area name that region)
   const index = new Map(regions.flatMap((r, i) => r.seeds.map(id => [id, i])));
-  const rank = nearest(n, regions.map((r, i) => [r.area, i]), a => graph.edges[a]);
+  const rank = nearest(n, regions.map((r, i) => [r.area, i]), a => graph.edges[a], open);
   const areaRegion = rank.map(r => (r == null ? null : regions[r].id));
   // closets: the region their trigger releases into
   for (const t of triggers) {
     const target = [...(t.teleportsTo ?? []), ...(t.sectors ?? []).flatMap(s => graph.sectorAreas[s] ?? [])]
       .map(a => areaRegion[a]).find(r => r != null);
     if (target == null) continue;
-    for (const a of t.closets ?? []) if (areaRegion[a] == null) areaRegion[a] = target;
+    for (const a of t.closets ?? []) if (areaRegion[a] == null && open(a)) areaRegion[a] = target;
   }
   // other leftovers: nearest over any wall
-  if (areaRegion.some(r => r == null)) {
+  if (areaRegion.some((r, a) => r == null && open(a))) {
     const nb = graph.edges.map(() => []);
     const c = graph.centroids, dist = (a, b) => Math.hypot(c[a].x - c[b].x, c[a].y - c[b].y);
     for (const l of graph.links) if (l.kind !== 'teleport') { nb[l.a].push({ to: l.b, cost: dist(l.a, l.b) }); nb[l.b].push({ to: l.a, cost: dist(l.a, l.b) }); }
     const fixed = areaRegion.map((r, a) => [a, r]).filter(([, r]) => r != null).map(([a, r]) => [a, index.get(r)]);
-    const r2 = nearest(n, fixed, a => nb[a]);
-    areaRegion.forEach((r, a) => { if (r == null && r2[a] != null) areaRegion[a] = regions[r2[a]].id; });
+    const r2 = nearest(n, fixed, a => nb[a], open);
+    areaRegion.forEach((r, a) => { if (r == null && open(a) && r2[a] != null) areaRegion[a] = regions[r2[a]].id; });
+  }
+  // rooms are never split: the region of a seed inside the room (the first listed), else the region most of it chose
+  if (rooms) {
+    const members = new Map();
+    areaRegion.forEach((r, a) => { if (r != null) { const k = rooms[a]; if (!members.has(k)) members.set(k, []); members.get(k).push(a); } });
+    const seedRoom = new Map();
+    for (const r of regions) if (!seedRoom.has(rooms[r.area])) seedRoom.set(rooms[r.area], r.id);
+    for (const [k, list] of members) {
+      let pick = seedRoom.get(k);
+      if (pick == null) {
+        const count = new Map();
+        for (const a of list) count.set(areaRegion[a], (count.get(areaRegion[a]) ?? 0) + 1);
+        pick = [...count].sort((x, y) => y[1] - x[1] || index.get(x[0]) - index.get(y[0]))[0][0];
+      }
+      for (const a of list) areaRegion[a] = pick;
+    }
+  }
+  // regions left without areas (their seed's room went to another region) are absorbed by that region
+  const absorbed = [];
+  for (const r of regions) {
+    if (areaRegion.includes(r.id)) continue;
+    const into = areaRegion[r.area];
+    const target = regions.find(x => x.id === into);
+    if (!target) continue;
+    target.seeds.push(...r.seeds);
+    r.gone = true;
+    absorbed.push({ id: r.id, into });
   }
   for (const [a, r] of Object.entries(pins)) if (index.has(r) && Number(a) < n) areaRegion[Number(a)] = regions[index.get(r)].id;
   return {
-    regions: regions.map(r => ({ id: r.id, name: r.labels.join(' + '), seeds: r.seeds,
+    regions: regions.filter(r => !r.gone).map(r => ({ id: r.id, name: r.labels.join(' + '), seeds: r.seeds,
       areas: areaRegion.map((x, a) => (x === r.id ? a : -1)).filter(a => a >= 0) })),
-    areaRegion,
+    areaRegion, absorbed,
   };
 }
 
@@ -485,4 +516,49 @@ export function foldRegions(map, graph, assigned, opts = {}) {
     folded.push(move);
   }
   return { regions, areaRegion, folded };
+}
+
+// Rooms as the automap shows them: areas joined across two-sided lines hidden from the automap (ML_DONTDRAW), e.g. a
+// floor-detail sector inside a room. -> room id (its lowest area id) per area
+export function roomsOf(map, graph) {
+  const flags = new Map(map.lines.map(l => [l.id, l.flags]));
+  const parent = graph.areas.map((_, i) => i);
+  const find = x => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+  for (const l of graph.links) {
+    if (l.kind === 'teleport' || !l.lines.every(id => flags.get(id) & ML_DONTDRAW)) continue;
+    const a = find(l.a), b = find(l.b);
+    if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
+  }
+  return graph.areas.map(a => find(a.id));
+}
+
+const PRESS_RANGE = 128; // use range 64 + player radius 16, with slack for where the player stands
+
+// distance between segments p1-p2 and q1-q2 (no intersection test needed for walls of one map)
+function segDist(p1, p2, q1, q2) {
+  const pt = (p, a, b) => {
+    const dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
+    const u = len ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len)) : 0;
+    return Math.hypot(p.x - (a.x + u * dx), p.y - (a.y + u * dy));
+  };
+  return Math.min(pt(p1, q1, q2), pt(p2, q1, q2), pt(q1, p1, p2), pt(q2, p1, p2));
+}
+
+// The playable area a switch line is pressed from: the playable area with a wall closest to the line, less than 128
+// units away (a switch in an alcove the player never enters is pressed from the floor outside). null when none.
+export function pressArea(map, graph, lineId, playable) {
+  const line = map.lines.find(l => l.id === lineId);
+  if (!line) return null;
+  const V = map.vertices, a1 = V[line.v1], a2 = V[line.v2];
+  const byId = new Map(map.lines.map(l => [l.id, l]));
+  let best = null, bestD = PRESS_RANGE;
+  for (const ar of graph.areas) {
+    if (!playable.has(ar.id)) continue;
+    for (const id of ar.lines) {
+      const l = byId.get(id);
+      const d = segDist(a1, a2, V[l.v1], V[l.v2]);
+      if (d < bestD || (d === bestD && best != null && ar.id < best)) { bestD = d; best = ar.id; }
+    }
+  }
+  return best;
 }

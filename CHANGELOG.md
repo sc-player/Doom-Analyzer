@@ -11,6 +11,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 - Regions (BL5 follow-up): enclosed regions (90%+ of their boundary on one region) and small ones (perimeter under 768)
   fold into a neighbour; key, secret, exit and start regions never fold; `keep: [seed ids]` in regions.json opts out.
   strg04: shotgun, backpack 2 and memories of specter folded, 24 regions.
+- Regions only cover playable areas: reachable from the player start (no runs needed), plus areas runs entered
+  (`--no-runs` for the pre-run view). Areas joined by automap-hidden lines (`ML_DONTDRAW`, e.g. floor detail) are one room
+  and never split; a region whose seed shares a room with another is absorbed. S1 and exit seeds in an alcove the player
+  never enters sit where the switch is pressed from (`pressArea`). Hidden lines and unreachable areas are not drawn.
+  strg04: 303 of 1,080 areas clipped (304 before runs; sector 82 is reached by a gap run), 23 regions.
 
 ### Done
 - **BL5 Triggers, connectivity graph, regions** (`.tdd/bl5-regions/`, 8 ACs): `scripts/lib/regions.mjs` `sectorGraph()` (sector

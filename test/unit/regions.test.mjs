@@ -396,3 +396,63 @@ describe('foldRegions (BL5 follow-up)', () => {
     assert.deepEqual(k.folded, []);
   });
 });
+
+// BL5 follow-up 2: playable areas (reachable from the start, plus areas runs entered) and rooms (areas joined across
+// lines hidden from the automap).
+describe('playable areas and automap rooms (BL5 follow-up)', () => {
+  test('roomsOf joins areas across two-sided lines hidden from the automap (ML_DONTDRAW)', async () => {
+    const { sectorGraph, roomsOf } = await load();
+    const m = rowMap([{}, {}, {}, {}], { 0: { flags: 4 | 128 }, 2: { flags: 4 | 128 } });
+    assert.deepEqual(roomsOf(m, sectorGraph(m, [])), [0, 0, 2, 2]);
+  });
+
+  test('assignRegions with playable: other areas get no region and are never walked through', async () => {
+    const { sectorGraph, assignRegions } = await load();
+    // 0 a | 1 (not playable) | 2 | 3 b : area 2 is nearer a through 1, but 1 is clipped
+    const m = rowMap([{}, {}, {}, {}, {}]);
+    const g = sectorGraph(m, []);
+    const r = assignRegions(g, [seed('a', 0), seed('b', 4)], { playable: new Set([0, 2, 3, 4]) });
+    assert.deepEqual(r.areaRegion, ['a', null, 'b', 'b', 'b']);
+    assert.deepEqual(r.regions.map(x => x.areas), [[0], [2, 3, 4]]);
+  });
+
+  test('a seed in an area that is not playable makes no region', async () => {
+    const { sectorGraph, assignRegions } = await load();
+    const g = sectorGraph(rowMap([{}, {}, {}]), []);
+    const r = assignRegions(g, [seed('a', 0), seed('closet', 2)], { playable: new Set([0, 1]) });
+    assert.deepEqual(r.regions.map(x => x.id), ['a']);
+    assert.deepEqual(r.areaRegion, ['a', 'a', null]);
+  });
+
+  test('with rooms, a room is never split: the region of a seed inside it, else the region most of it chose', async () => {
+    const { sectorGraph, assignRegions } = await load();
+    // a at 0, b at 5; room [2, 3, 4] would split 2 -> a, 3/4 -> b by distance; most of it chose b
+    const g = sectorGraph(rowMap([{}, {}, {}, {}, {}, {}]), []);
+    const rooms = [0, 1, 2, 2, 2, 5];
+    assert.deepEqual(assignRegions(g, [seed('a', 0), seed('b', 5)], { rooms }).areaRegion, ['a', 'a', 'b', 'b', 'b', 'b']);
+    // a seed inside the room decides it
+    const r = assignRegions(g, [seed('a', 0), seed('b', 5), seed('c', 4)], { rooms: [0, 1, 2, 2, 2, 5] });
+    assert.deepEqual(r.areaRegion.slice(2, 5), ['c', 'c', 'c']);
+  });
+});
+
+describe('switch seeds and shared rooms (BL5 follow-up)', () => {
+  test('pressArea: the playable area with a wall closest to the switch line, within 128 units; null when none', async () => {
+    const { sectorGraph, pressArea } = await load();
+    // 0 1 | alcove 2 (floor 32, not playable) | 3 4 ; the switch is the wall 1|2 (line 101), facing the alcove
+    const m = rowMap([{}, {}, { floor: 32 }, {}, {}]);
+    const g = sectorGraph(m, []);
+    assert.equal(pressArea(m, g, 101, new Set([0, 1, 3, 4])), 1);
+    assert.equal(pressArea(m, g, 101, new Set([4])), null);
+  });
+
+  test('a region whose seed area ends up in another region\'s room is absorbed; its seeds move there', async () => {
+    const { sectorGraph, assignRegions } = await load();
+    // c's only area (4) is in b's room [2, 3, 4]
+    const g = sectorGraph(rowMap([{}, {}, {}, {}, {}]), []);
+    const r = assignRegions(g, [seed('a', 0), seed('b', 3), seed('c', 4)], { rooms: [0, 1, 2, 2, 2] });
+    assert.deepEqual(r.regions.map(x => [x.id, x.seeds]), [['a', ['a']], ['b', ['b', 'c']]]);
+    assert.deepEqual(r.absorbed, [{ id: 'c', into: 'b' }]);
+    assert.ok(!r.areaRegion.includes('c'));
+  });
+});
