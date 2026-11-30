@@ -271,6 +271,25 @@
       "sector": 33,
       "x": -764,
       "y": 1430
+    },
+    {
+      "id": "start-room-canyon-ledge",
+      "name": "start room canyon ledge",
+      "sector": 44,
+      "x": -127,
+      "y": 376
+    },
+    {
+      "id": "canyon-side-stairs",
+      "name": "canyon side stairs",
+      "sector": 53,
+      "x": 436,
+      "y": 2472
+    },
+    {
+      "id": "canyon-side-stairs-2",
+      "name": "canyon side stairs",
+      "sector": 261
     }
   ],
   "exclude": [],
