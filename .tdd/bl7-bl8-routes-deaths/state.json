@@ -2,9 +2,9 @@
   "feature": "Routes by region; deaths and resets per region",
   "slug": "bl7-bl8-routes-deaths",
   "backlogId": "BL7+BL8",
-  "status": "building",
+  "status": "done",
   "created": "2026-11-30T05:51:34.331Z",
-  "updated": "2026-11-30T05:51:34.331Z",
+  "updated": "2026-11-30T05:58:53.776Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -16,32 +16,39 @@
     {
       "id": "AC1",
       "title": "attempt positions",
-      "status": "pending"
+      "status": "done",
+      "commit": "5b846e1"
     },
     {
       "id": "AC2",
       "title": "regionRoute",
-      "status": "pending"
+      "status": "done",
+      "commit": "ffd5049"
     },
     {
       "id": "AC3",
       "title": "region route groups",
-      "status": "pending"
+      "status": "done",
+      "commit": "ffd5049",
+      "note": "routes by every region split all 21 runs; opts.only (named regions) gives 7 groups (user-visible default)"
     },
     {
       "id": "AC4",
       "title": "deathsByRegion",
-      "status": "pending"
+      "status": "done",
+      "commit": "ffd5049"
     },
     {
       "id": "AC5",
       "title": "query CLI",
-      "status": "pending"
+      "status": "done",
+      "commit": "aac34a8"
     },
     {
       "id": "AC6",
       "title": "retrace, real data, docs",
-      "status": "pending"
+      "status": "done",
+      "commit": "this commit"
     }
   ],
   "followUps": [
@@ -51,6 +58,10 @@
     {
       "at": "2026-11-30T05:51:34.331Z",
       "event": "plan agreed: brief visits (<18 tics) count tentatively; a later real visit moves the region there; retrace for positions"
+    },
+    {
+      "at": "2026-11-30T05:58:53.776Z",
+      "event": "all ACs done; unit 831, integration 40; BL7 + BL8 closed"
     }
   ]
 }

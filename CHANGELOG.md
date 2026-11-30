@@ -7,12 +7,6 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 
-### In progress
-- **BL7 + BL8 Routes by region; deaths and resets per region** (`.tdd/bl7-bl8-routes-deaths/`): attempts.csv gains
-  `endX`, `endY`, `deathX`, `deathY` (strg04 retraced). `regionRoute()` (entry order; brief visits move to a later
-  real visit), `regionRouteGroups()` (routes by region with sum of best; named regions only by default), `deathsByRegion()`.
-  Query CLI: `route <run>`, `routes --by regions [--all]`, `deaths`.
-
 ### Changed
 - Regions are now passability sections (worked out with the user on STRG MAP01-04): stretches you can move around in
   both directions, cut at one-way passages (drops, teleports, jumps up more than 24), keyed doors and narrow openings
@@ -33,6 +27,12 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   areas join the nearest region by wall. strg04 before any run: 229 areas clipped, sector 82 playable, 23 regions.
 
 ### Done
+- **BL7 + BL8 Routes by region; deaths and resets per region** (`.tdd/bl7-bl8-routes-deaths/`, 6 ACs): attempts.csv gains
+  `endX`, `endY`, `deathX`, `deathY` (strg04 retraced). `regionRoute()` (entry order; brief visits move to a later
+  real visit), `regionRouteGroups()` (routes by region with sum of best; named regions only by default), `deathsByRegion()`.
+  Query CLI: `route <run>`, `routes --by regions [--all]`, `deaths`.
+  strg04m: 7 region routes over 21 runs (PB route group: sum of best 5:16.34); the shotgun 3 region ends 125 attempts
+  (123 deaths: hell knights 52, revenants 48). Removed BL7 and BL8 from the backlog.
 - **BL5 Triggers, connectivity graph, regions** (`.tdd/bl5-regions/`, 8 ACs): `scripts/lib/regions.mjs` `sectorGraph()` (sector
   links: open, step, low, blocked, door, keyed-door, lift, moving, teleport; passable edges with costs). Graph nodes are areas: the disjoint pieces of a sector (193 of MAP04's 598 sectors
   have several; sector 0 has 49, including the start and a 51-monster holding pen). `triggerTable()`: each trigger ->

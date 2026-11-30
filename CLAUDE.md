@@ -71,7 +71,8 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 4. Analysis (BL6): `node scripts/query.mjs <map path> <command> [--cat <code>] [--json|--csv]` answers questions over a
    map's finished runs from their traces (`scripts/lib/timeline.mjs`, pure): milestones (keys, secrets, first activation
    of W1/S1/G1/WR/SR/GR lines keyed by tag, exit), `compare <a> [b]`, `sections` (PB/best/median, sum of best), `routes`,
-   `bursts`, `pickups`, `sectors`, `regions` (time per region). Computed on the fly; nothing stored. With
+   `bursts`, `pickups`, `sectors`, `regions` (time per region), `route <run>`, `routes --by regions` (named regions only
+   unless `--all`), `deaths` (where attempts end, per region; needs attempts.csv end/death positions). Computed on the fly; nothing stored. With
    `map/region-map.json` the output names regions. Attempts (BL8) come later.
 
 ## Trace build (submodule `dsda-doom/`)

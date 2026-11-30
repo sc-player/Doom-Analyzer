@@ -1,7 +1,7 @@
 import { describe, test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -67,5 +67,46 @@ describe('BL6: query CLI on the real strg04 runs', () => {
     const r = q(['routes', '--cat', 'm']);
     assert.ok(r.routes.some(x => x.runs.includes('strg04m-00189')));
     assert.deepEqual(mtimes(MAP), before189);
+  });
+});
+
+// BL7+BL8 AC6: routes by region and deaths per region on the real strg04 data (needs map/region-map.json from
+// scripts/regions.mjs and the retraced attempts.csv). Fixed facts only: strg04m-00004 dies at tic 937 to an imp's fireball
+// (TROO / BAL1) at (148.41, 303.94); 189 starts in the start region and ends in the exit region.
+const RM = join(MAP, 'map', 'region-map.json');
+const ATT = join(MAP, 'attempts.csv');
+
+describe('BL7+BL8: routes and deaths by region on the real strg04 data', () => {
+  const missing = [T189, RM, ATT].filter(p => !existsSync(p));
+  const ready = t => { if (missing.length) { t.skip(`missing ${missing.join(', ')}`); return false; } return true; };
+
+  test('attempts.csv records where strg04m-00004 died', (t) => {
+    if (!ready(t)) return;
+    const row = readFileSync(ATT, 'utf8').split(/\r?\n/).find(l => l.startsWith('strg04m-00004.lmp,'));
+    assert.ok(row, 'no strg04m-00004 row');
+    const f = row.split(',');
+    assert.deepEqual(f.slice(11, 15), ['937', 'TROO', 'BAL1', '9']);
+    assert.deepEqual(f.slice(17, 19), ['148.41', '303.94']);
+  });
+
+  test('route 189 starts in the start region and ends in the exit region; its route group includes it at 12,955', (t) => {
+    if (!ready(t)) return;
+    const r = q(['route', '189', '--cat', 'm']);
+    assert.equal(r[0].region, 'start');
+    assert.equal(r.at(-1).region, 'exit:5874');
+    const g = q(['routes', '--by', 'regions', '--cat', 'm']);
+    const mine = g.routes.find(x => x.runs.includes('strg04m-00189'));
+    assert.equal(mine.best, 12955);
+    assert.ok(mine.sumOfBest <= mine.best);
+  });
+
+  test('deaths: every region row names its region and adds up', (t) => {
+    if (!ready(t)) return;
+    const rows = q(['deaths', '--cat', 'm']);
+    assert.ok(rows.length > 5);
+    for (const r of rows) {
+      assert.equal(r.attempts, r.deaths + r.resets, JSON.stringify(r));
+      if (r.region != null) assert.ok(r.name, JSON.stringify(r));
+    }
   });
 });
