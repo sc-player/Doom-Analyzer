@@ -8,6 +8,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Weapon simulator, vanilla pellet walk (user's runs are complevel 2): one shotgun / SSG blast reads rndtable in order with
+  stride 8 / 10 (per pellet: damage, spread, P_SpawnBlood 4 calls, pain roll), `blastDamage()`; berserk unchanged. Reproduces
+  Billa's Kill Chances Datadump (Doomworld 2024) vanilla tables exactly. `sim/reference/kill-chances.json` and `.html`: the
+  whole datadump (damage per weapon, average hits per weapon and monster, vanilla and Boom, key chances, rocket splash),
+  each claim marked verified against the engine source or not, minutiae left out, and what it means for our scenarios.
 - Weapon scenarios (BL16, user): `scripts/lib/scenarios.mjs` simulates Doom II weapons (berserk fist, chaingun, shotgun,
   super shotgun) clearing groups of monsters with the engine's damage formulas, frame timings and random table (rndtable),
   multi-kill blasts spreading pellets over N lined-up monsters, and per-weapon efficiency penalties; `BERSERK_SCENARIOS`

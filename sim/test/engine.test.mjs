@@ -96,3 +96,31 @@ describe('Doom\'s random table (m_random.c)', () => {
     assert.ok(Math.abs(sum / 20000 - 10.35) < 0.1, String(sum / 20000));
   });
 });
+
+// vanilla (complevel 2, the user's runs): P_Random walks rndtable in order, so one blast's pellets read entries a fixed
+// stride apart. A pellet hitting a live bleeding monster makes: damage 1, spread 2 (SSG: + vertical 2), P_SpawnBlood 4
+// (2 + P_SpawnMobj lastlook + tics), pain chance 1 -> shotgun stride 8, SSG stride 10. Reproduces Billa's Kill Chances
+// Datadump (Doomworld, 2024) vanilla tables exactly.
+describe('vanilla pellet walk (complevel 2)', () => {
+  test('strides from the engine call order', () => {
+    assert.equal(WEAPONS.shotgun.stride, 8);
+    assert.equal(WEAPONS.ssg.stride, 10);
+  });
+
+  test('blast damage over all 256 table positions: shotgun 45-100, SSG 170-245 (205 on 48 of 256 starts)', async () => {
+    const { blastDamage } = await import('../lib/engine.mjs');
+    const sg = [...Array(256).keys()].map(s => blastDamage('shotgun', s));
+    const ssg = [...Array(256).keys()].map(s => blastDamage('ssg', s));
+    assert.deepEqual([Math.min(...sg), Math.max(...sg)], [45, 100]);
+    assert.deepEqual([Math.min(...ssg), Math.max(...ssg)], [170, 245]);
+    assert.equal(ssg.filter(d => d === 205).length, 48);
+    assert.equal(sg.reduce((a, b) => a + b, 0) / 256, 72.4609375);
+  });
+
+  test('kill chances match the datadump: SSG kills a cacodemon in 2 blasts 79.3%, the shotgun one-shots an imp 94.1%', () => {
+    const caco = summarize({ health: 400, count: 1, weapon: 'ssg', trials: 20000 });
+    assert.ok(Math.abs(caco.attacks - 2.2069) < 0.02, String(caco.attacks));
+    const imp = summarize({ health: 60, count: 1, weapon: 'shotgun', trials: 20000 });
+    assert.ok(Math.abs(imp.oneAttackShare - 0.9414) < 0.01, String(imp.oneAttackShare));
+  });
+});

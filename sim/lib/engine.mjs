@@ -11,6 +11,13 @@ import { fileURLToPath } from 'node:url';
 // multi-kill blast (perShot > 1) spreads its pellets at random over the next perShot live monsters, and survivors take
 // later attacks. Moving between monsters and switching weapons are not counted. A penalty stretches the attack time
 // (0.2 = each attack takes 1.2x as long) for aiming, lining up and dodging.
+//
+// RNG (vanilla, complevel 2 - the user's runs): P_Random walks rndtable in order and every thinker shares it, so attacks
+// tics apart (punches, chaingun bullets) are independent draws from the table (doomRng), but the pellets of ONE blast read
+// entries a fixed stride apart from a random start (walk): per pellet hitting a live bleeding monster the engine calls
+// damage 1, spread 2 (SSG + vertical 2), P_SpawnBlood 4 (2 + P_SpawnMobj lastlook + tics), pain chance 1 -> stride 8
+// (shotgun) / 10 (SSG). A pellet that kills, or misses into a wall (puff, no pain roll), shifts the stride by a call or
+// two; not modelled. Reproduces Billa's Kill Chances Datadump (Doomworld, 2024) vanilla tables exactly.
 
 export const TICRATE = 35;
 const roll3 = rng => 5 * ((rng() % 3) + 1);
@@ -18,22 +25,35 @@ const roll3 = rng => 5 * ((rng() % 3) + 1);
 export const WEAPONS = {
   berserk: { name: 'berserk fist', cycle: 17, firstHit: 4, pellets: 1, ammo: 0, damage: rng => ((rng() % 10) + 1) * 2 * 10 },
   chaingun: { name: 'chaingun', cycle: 4, firstHit: 0, pellets: 1, ammo: 1, damage: roll3 },
-  shotgun: { name: 'shotgun', cycle: 37, firstHit: 3, pellets: 7, ammo: 1, damage: roll3 },
-  ssg: { name: 'super shotgun', cycle: 57, firstHit: 3, pellets: 20, ammo: 2, damage: roll3 },
+  shotgun: { name: 'shotgun', cycle: 37, firstHit: 3, pellets: 7, stride: 8, ammo: 1, damage: roll3 },
+  ssg: { name: 'super shotgun', cycle: 57, firstHit: 3, pellets: 20, stride: 10, ammo: 2, damage: roll3 },
 };
 
+// One blast's damage in vanilla when every pellet hits a live bleeding monster: pellets read rndtable at start, start +
+// stride, ... (pellet weapons only).
+export function blastDamage(weapon, start) {
+  const w = WEAPONS[weapon];
+  let d = 0;
+  for (let p = 0; p < w.pellets; p++) d += 5 * ((RNDTABLE[(start + w.stride * p) % 256] % 3) + 1);
+  return d;
+}
+
 // One fight: count monsters of health, weapon id, perShot monsters lined up per blast (pellet weapons), penalty.
+// rng: independent table draws (doomRng); walk: optional uniform 0..255 source that turns on the vanilla pellet walk
+// (each blast starts at walk() and steps by the weapon's stride; targets are picked with walk() too).
 // -> { attacks, tics (of the hit that kills the last monster, penalty included), ammo }
-export function simulate({ health, count, weapon, perShot = 1, penalty = 0, rng }) {
+export function simulate({ health, count, weapon, perShot = 1, penalty = 0, rng, walk }) {
   const w = WEAPONS[weapon];
   const hp = Array(count).fill(health);
   let first = 0, attacks = 0;
   while (first < count) {
     const targets = [];
     for (let i = first; i < count && targets.length < Math.max(1, perShot); i++) if (hp[i] > 0) targets.push(i);
+    const start = walk && w.stride ? walk() : null;
     for (let p = 0; p < w.pellets; p++) {
-      const t = targets.length > 1 ? targets[rng() % targets.length] : targets[0];
-      hp[t] -= w.damage(rng);
+      const pick = walk && w.stride ? walk : rng;
+      const t = targets.length > 1 ? targets[pick() % targets.length] : targets[0];
+      hp[t] -= start === null ? w.damage(rng) : 5 * ((RNDTABLE[(start + w.stride * p) % 256] % 3) + 1);
     }
     attacks++;
     while (first < count && hp[first] <= 0) first++;
@@ -79,12 +99,12 @@ const r2 = n => Math.round(n * 100) / 100;
 
 // Many fights: mean, p10 and p90 of the clear time in tics, mean seconds, attacks and ammo, and the share of fights
 // where one attack per perShot monsters was enough (a clean one-shot / multi-kill).
-export function summarize({ trials = 10000, rng = doomRng(1), ...fight }) {
+export function summarize({ trials = 10000, rng = doomRng(1), walk = seededRng(2), ...fight }) {
   const tics = [], attacks = [], ammo = [];
   let clean = 0;
   const ideal = Math.ceil(fight.count / Math.max(1, fight.perShot ?? 1));
   for (let i = 0; i < trials; i++) {
-    const r = simulate({ ...fight, rng });
+    const r = simulate({ ...fight, rng, walk });
     tics.push(r.tics);
     attacks.push(r.attacks);
     ammo.push(r.ammo);
@@ -115,7 +135,7 @@ export function runScenario(sc, { trials = 10000, seed = 1 } = {}) {
   for (const m of sc.monsters) {
     for (const count of sc.counts) {
       const results = sc.weapons.map(w => ({ label: w.label, weapon: w.weapon, penalty: w.penalty, perShot: w.perShot,
-        ...summarize({ health: m.health, count, weapon: w.weapon, perShot: w.perShot, penalty: w.penalty, trials, rng: doomRng(seed) }) }));
+        ...summarize({ health: m.health, count, weapon: w.weapon, perShot: w.perShot, penalty: w.penalty, trials, rng: doomRng(seed), walk: seededRng(seed + 1000) }) }));
       rows.push({ monster: m.name, health: m.health, count, results });
     }
   }

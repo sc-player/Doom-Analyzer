@@ -1,0 +1,113 @@
+{
+  "source": {
+    "title": "Kill Chances Datadump",
+    "author": "Billa",
+    "url": "https://www.doomworld.com/forum/topic/148551-kill-chances-datadump/",
+    "posted": "2024-10-06",
+    "read": "2026-11-30, from the user's PDF of the whole thread (93 pages, original post and every reply)",
+    "scope": "one weapon against one monster, every attack hits; no blockmap voiding, infighting or outside splash; vanilla (complevel 2/3/4) and Boom (9/11/21) RNG"
+  },
+  "userRuns": {
+    "complevel": 2,
+    "rng": "vanilla",
+    "evidence": "strg04m-00189.lmp header: version 109, cmdline -complevel 2 (scripts/lib/demo.mjs parseDemo)"
+  },
+  "rng": {
+    "vanilla": {
+      "how": "P_Random returns rndtable[++index & 255] (m_random.c); one index shared by every caller, so calls in one tic are consecutive table entries and calls tics apart are effectively any entry",
+      "bias": "table is not uniform (0 twice, 1 never, 145 five times; mean 128.852): r % 3 is 0/1/2 on 75/88/93 entries, so hitscan is 3.5% stronger than its nominal average, melee 1.8% weaker, projectiles 0.5% weaker",
+      "pelletWalk": "one blast's pellets read entries a fixed stride apart from a random start: per pellet hitting a live bleeding monster the engine calls damage 1 (P_GunShot / A_FireShotgun2), spread 2 (SSG also vertical 2), P_SpawnBlood 4 (2 + P_SpawnMobj lastlook + tics), P_DamageMobj pain chance 1 -> shotgun stride 8, SSG stride 10"
+    },
+    "boom": {
+      "how": "LCG: seed = seed * 1664525 + 221297 + 49*2; return (seed >> 20) & 255 (dsda-doom m_random.c); every byte equally likely, consecutive calls not predictable from the table",
+      "bias": "ranges whose size is not a power of two wrap unevenly: berserk 20-120 slightly more likely than 140-200 (average 109.0625 not 110)",
+      "note": "not used by the user's STRG runs (complevel 2); kept for other categories / WADs"
+    }
+  },
+  "damage": [
+    { "weapon": "fist", "formula": "(P_Random % 10 + 1) * 2", "engine": "A_Punch", "vanilla": { "range": [2, 20], "avg": 10.796875 }, "boom": { "range": [2, 20], "avg": 10.90625 } },
+    { "weapon": "chainsaw", "formula": "(P_Random % 10 + 1) * 2", "engine": "A_Saw", "vanilla": { "range": [2, 20], "avg": 10.796875 }, "boom": { "range": [2, 20], "avg": 10.90625 } },
+    { "weapon": "berserk fist", "formula": "(P_Random % 10 + 1) * 2 * 10", "engine": "A_Punch (pw_strength)", "vanilla": { "range": [20, 200], "avg": 107.96875 }, "boom": { "range": [20, 200], "avg": 109.0625 } },
+    { "weapon": "pistol / chaingun bullet", "formula": "5 * (P_Random % 3 + 1)", "engine": "P_GunShot", "vanilla": { "range": [5, 15], "avg": 10.3515625 }, "boom": { "range": [5, 15], "avg": 9.98046875 } },
+    { "weapon": "shotgun blast (7 pellets)", "formula": "7 x 5 * (P_Random % 3 + 1)", "engine": "A_FireShotgun", "vanilla": { "range": [45, 100], "avg": 72.4609375, "stride": 8 }, "boom": { "range": [35, 105], "avg": 69.86328125 } },
+    { "weapon": "super shotgun blast (20 pellets)", "formula": "20 x 5 * (P_Random % 3 + 1)", "engine": "A_FireShotgun2", "vanilla": { "range": [170, 245], "avg": 207.03125, "stride": 10 }, "boom": { "range": [110, 295], "avg": 199.609375 } },
+    { "weapon": "rocket direct hit", "formula": "(P_Random % 8 + 1) * 20, plus splash", "engine": "P_ExplodeMissile / P_RadiusAttack", "vanilla": { "range": [20, 160], "avg": 89.53125 }, "boom": { "range": [20, 160], "avg": 90 } },
+    { "weapon": "plasma", "formula": "(P_Random % 8 + 1) * 5", "vanilla": { "range": [5, 40], "avg": 22.3828125 }, "boom": { "range": [5, 40], "avg": 22.5 } },
+    { "weapon": "BFG ball", "formula": "(P_Random % 8 + 1) * 100", "vanilla": { "range": [100, 800], "avg": 447.65625 }, "boom": { "range": [100, 800], "avg": 450 } },
+    { "weapon": "BFG tracer", "formula": "sum of 15 x (P_Random & 7) + 1", "engine": "A_BFGSpray", "vanilla": { "range": [49, 87], "avg": 67.1484375 }, "boom": { "range": [26, 111], "avg": 67.5 } },
+    { "weapon": "40 BFG tracers", "vanilla": { "range": [2628, 2759], "avg": 2685.9375 }, "boom": { "range": [2424, 2976], "avg": 2700 } },
+    { "weapon": "full BFG shot (ball + 40 tracers)", "vanilla": { "range": [2728, 3559], "avg": 3133.59375 }, "boom": { "range": [2524, 3776], "avg": 3150 } }
+  ],
+  "monsters": ["zombieman/barrel 20", "shotgun guy 30", "ss guy 50", "imp 60", "chaingunner 70", "lost soul/commander keen 100", "demon/spectre 150", "romero's head 250", "revenant 300", "cacodemon/pain elemental 400", "hell knight/arachnotron 500", "mancubus 600", "arch-vile 700", "baron of hell 1000", "spider mastermind 3000", "cyberdemon 4000"],
+  "avgHitsToKill": {
+    "columns": ["zombieman", "shotgun guy", "ss guy", "imp", "chaingunner", "lost soul", "demon", "romero", "revenant", "cacodemon", "hell knight", "mancubus", "arch-vile", "baron", "spider", "cyberdemon"],
+    "note": "1 = always dies to one hit; an integer with 'g' = guaranteed exactly that many. Arachnotron = hell knight and pain elemental = cacodemon except for rockets (splash depends on speed)",
+    "vanilla": {
+      "fist": [2.395, 3.3195, 5.1777, 6.106, 7.0315, 9.8101, 14.441, 23.703, 28.334, 37.596, 46.858, 56.12, 65.382, 93.168, 278.41, 371.03],
+      "berserk": [1, 1.1094, 1.219, 1.219, 1.351, 1.4897, 1.9957, 2.9638, 3.3195, 4.2571, 5.1777, 6.1059, 7.0315, 9.8101, 28.334, 37.596],
+      "pistol/chaingun": [2.3124, 3.2232, 5.1668, 6.1307, 7.0964, 9.9948, 14.825, 24.485, 29.316, 38.976, 48.636, 58.297, 67.957, 96.938, 290.15, 386.75],
+      "shotgun": [1, 1, 1.0078, 1.0586, 1.3164, 1.9847, 2.5858, 3.9652, 4.6522, 6.0005, 7.3614, 8.7669, 10.133, 14.275, 41.878, 55.678],
+      "super shotgun": [1, 1, 1, 1, 1, 1, 1, "2g", "2g", 2.2069, "3g", 3.1726, 3.9984, 5.1232, 14.994, 19.858],
+      "rocket": [1, 1, 1, 1, 1, 1, 1.166, 1.8361, 2.0584, 2.5036, 3.0429, 3.5259, 3.9591, 5.5303, 34.025, 45.194],
+      "plasma": [1.4375, 1.8066, 2.7705, 3.1927, 3.6384, 4.9834, 7.219, 11.687, 13.92, 18.388, 22.856, 27.324, 31.791, 45.194, 134.55, 179.23],
+      "bfg ball": [1, 1, 1, 1, 1, 1, 1.125, 1.2578, 1.2578, 1.4375, 1.5995, 1.8066, 2.0415, 2.7705, 7.219, 9.4528],
+      "bfg tracer": [1, 1, 1.0039, 1.168, 1.5977, 2.00008, 2.9142, 4.1125, 4.9956, 6.4298, 7.967, 9.4178, 10.937, 15.387, 45.176, 60.069],
+      "full bfg shot": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.3495, "2g"]
+    },
+    "boom": {
+      "fist": [2.374, 3.2901, 5.1294, 6.0486, 6.9647, 9.7155, 14.3, 23.469, 28.054, 37.223, 46.392, 55.561, 64.73, 92.237, 275.62, 367.31],
+      "berserk": [1, 1.1016, 1.2134, 1.2134, 1.3367, 1.4724, 1.9643, 2.9392, 3.2901, 4.2185, 5.1294, 6.0486, 6.9647, 9.7155, 28.054, 37.223],
+      "pistol/chaingun": [2.3738, 3.331, 5.3445, 6.345, 7.3469, 10.353, 15.363, 25.382, 30.392, 40.412, 50.431, 60.451, 70.47, 100.53, 300.92, 401.12],
+      "shotgun": [1, 1, 1.0171, 1.1282, 1.4153, 1.9987, 2.6934, 4.0488, 4.813, 6.1848, 7.6367, 9.0656, 10.494, 14.79, 43.417, 57.731],
+      "super shotgun": [1, 1, 1, 1, 1, 1, 1.0018, 1.9961, 2.00003, 2.4736, 3.00056, 3.4834, 4.0019, 5.4947, 15.521, 20.531],
+      "rocket": [1, 1, 1, 1, 1, 1, 1.16875, 1.8291, 2.059, 2.4976, 3.0372, 3.5188, 3.9513, 5.519, 33.852, 44.963],
+      "plasma": [1.4238, 1.802, 2.7615, 3.1786, 3.6225, 4.9611, 7.1853, 11.63, 13.852, 18.296, 22.741, 27.185, 31.63, 44.963, 133.85, 178.3],
+      "bfg ball": [1, 1, 1, 1, 1, 1, 1.125, 1.2656, 1.2656, 1.4238, 1.6018, 1.802, 2.0273, 2.7615, 7.1853, 9.4074],
+      "bfg tracer": [1, 1.000003, 1.0208, 1.1853, 1.5883, 2.0021, 2.8757, 4.1233, 4.9794, 6.4003, 7.9281, 9.3767, 10.88, 15.314, 44.946, 59.76],
+      "full bfg shot": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.3119, "2g"]
+    }
+  },
+  "keyChances": [
+    { "what": "berserk kills in 1 punch (vanilla / boom)", "shotgun guy": [89.063, 89.844], "imp or ss guy": [79.297, 79.688], "chaingunner": [68.359, 69.531], "lost soul": [58.203, 59.375], "demon": [26.953, 29.297] },
+    { "what": "berserk kills a demon in at most 2 punches", "vanilla": 77.943, "boom": 78.339 },
+    { "what": "shotgun one-shots an imp", "vanilla": 94.141, "boom": 87.182 },
+    { "what": "shotgun kills a demon in 2", "vanilla": 41.426, "boom": 30.694 },
+    { "what": "SSG kills a cacodemon / pain elemental in 2", "vanilla": 79.312, "boom": 52.635 },
+    { "what": "SSG kills a mancubus in 3", "vanilla": 82.739, "boom": 51.664 },
+    { "what": "SSG kills a baron in 5", "vanilla": 87.677, "boom": 50.529 },
+    { "what": "SSG kills an arch-vile in 4", "vanilla": 99.844, "boom": 99.64 },
+    { "what": "rockets kill a cacodemon in 2 (walking toward you)", "vanilla": 49.895, "boom": 50.499 },
+    { "what": "rockets kill a hell knight in at most 3", "vanilla": 88.857, "boom": 89.001 }
+  ],
+  "rocketSplash": {
+    "rule": "the explosion appears where the rocket was on the tic before the collision (P_XYMovement checks the next position, P_ExplodeMissile zeroes momentum); splash = 128 - (max(|dx|,|dy|) - target radius), not below 0",
+    "stationary": "rocket radius 11, speed 20 per tic: splash 98-117 head-on, 104-117 at 45 degrees, almost always 117 when grazing; fire diagonally for slightly more",
+    "moving": "a monster that steps onto the rocket before the rocket's turn takes up to 128; the datadump models a monster walking toward you orthogonally (e.g. hell knight 8 units every 3 tics: 2/3 of tics 98-117, 1/3 106-125); capped at 128",
+    "perMonster": { "demon": "speed 10, every 2 tics, 98-127 (fast/nightmare: every tic, 108-127)", "romero": "stationary, 98-117", "revenant": "10 / 2 tics, 98-127", "cacodemon/pain elemental": "8 / 3 tics, 98-125", "hell knight": "8 / 3 tics, 98-125", "arachnotron": "12 / 3 tics, 98-128", "mancubus": "8 / 4 tics, 98-125", "arch-vile": "15 / 2 tics, 98-128 (128 five times as likely)", "baron": "8 / 3 tics, 98-125", "spider, cyberdemon": "no splash" },
+    "cacoTwoRocketsByModel": { "flat 120+": 66.75, "112-125 (moving that tic, 45 deg)": 59.387, "106-125 (moving that tic, head-on)": 56.355, "flat 110": 55.65, "104-125 (every 3 tics, 45 deg)": 53.719, "98-125 (every 3 tics, head-on; used)": 49.895, "104-117 (stationary, 45 deg)": 50.67, "98-117 (stationary, head-on)": 46.615, "flat 100": 43.132 }
+  },
+  "reconciliation": [
+    { "claim": "vanilla bullet average 10.3515625 from the table's bias", "check": "computed from m_random.c rndtable: r % 3 = 0/1/2 on 75/88/93 entries", "status": "verified" },
+    { "claim": "berserk average punches to kill (vanilla), all 11 monsters 30-1000 health", "check": "exact expectation with each punch an independent rndtable draw: identical to 4 decimals for every monster", "status": "verified" },
+    { "claim": "vanilla shotgun 45-100 and SSG 170-245 with the published per-damage percentages", "check": "pellet walk from the engine call order (stride 8 / 10) over all 256 starts reproduces every percentage", "status": "verified" },
+    { "claim": "pellet call order", "check": "P_GunShot / A_FireShotgun2 (damage, spread), PTR_ShootTraverse spawns blood before P_DamageMobj, P_SpawnBlood = 2 + P_SpawnMobj lastlook + tics, P_DamageMobj pain roll (p_pspr.c, p_map.c, p_mobj.c, p_inter.c)", "status": "verified" },
+    { "claim": "SSG kills a cacodemon in 2 79.3% and the shotgun one-shots an imp 94.1% (vanilla)", "check": "sim/lib/engine.mjs with the vanilla walk: 2.207 blasts, 94.1% (sim/test/engine.test.mjs)", "status": "verified" },
+    { "claim": "splash = 128 - (max(dx,dy) - radius); spider and cyberdemon take none", "check": "PIT_RadiusAttack (p_map.c): dist = max(dx, dy); MF2_BOSS skips radius damage", "status": "verified" },
+    { "claim": "rocket radius 11, speed 20; monster walk speeds and frame tics for splash ranges", "check": "not checked yet (rocket step)", "status": "unverified" },
+    { "claim": "Boom LCG and its modulo bias", "check": "not checked; the user's runs are complevel 2", "status": "unverified" }
+  ],
+  "minutiae": [
+    "the pellet stride shifts by a call or two when a pellet kills (P_KillMobj tics, item drop spawn), hits a corpse/wall (puff instead of blood, no pain roll) or wakes a sleeping monster (A_Chase via seestate)",
+    "Boom modulo bias (109.0625 berserk average); GZDoom RNG",
+    "TAS RNG pre-cooking (295 SSG damage, max BFG 800 + 2976)",
+    "rocket approach angle (98 head-on vs 104 at 45 degrees) and the 128splash demo",
+    "fast / nightmare demons; Romero's head; commander keen; barrels",
+    "fist and chainsaw counts (thousands of hits on big monsters)"
+  ],
+  "forOurScenarios": [
+    "the user's runs are complevel 2: use vanilla numbers",
+    "berserk punch counts in the simulator match the datadump exactly (independent draws per punch)",
+    "pellet weapons use the vanilla walk (sim/lib/engine.mjs, stride 8 / 10); earlier independent-pellet results were Boom-like",
+    "STRG changes weapons by DEHACKED (the user: STRG berserk is slower and hits harder); its numbers must come from the traces' hit rows, not from these tables"
+  ]
+}

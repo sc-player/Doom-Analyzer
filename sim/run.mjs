@@ -74,7 +74,7 @@ percentile range, how often the ideal attack count was enough ("clean": one-shot
 Read across a row for the weapons you have.</p>
 <h2>How it is simulated</h2>
 <ul>
-<li>Damage and timing come from the engine source: <code>A_Punch</code>, <code>P_GunShot</code>, <code>A_FireShotgun</code>, <code>A_FireShotgun2</code> in p_pspr.c and the weapon frames in info.c. Random rolls are drawn from Doom's own random table (m_random.c), which makes a bullet or pellet average 10.35 and a berserk punch 108.</li>
+<li>Damage and timing come from the engine source: <code>A_Punch</code>, <code>P_GunShot</code>, <code>A_FireShotgun</code>, <code>A_FireShotgun2</code> in p_pspr.c and the weapon frames in info.c. Random rolls are drawn from Doom's own random table (m_random.c), which makes a bullet or pellet average 10.35 and a berserk punch 108. As in vanilla (complevel 2, your runs), one blast's pellets read the table in order, every 8th entry for the shotgun and every 10th for the SSG; this reproduces Billa's Kill Chances Datadump exactly (see the kill chances reference).</li>
 <li>Every attack hits. Overkill is wasted. A multi-kill blast (ssg xN, shotgun xN) spreads its pellets at random over the next N monsters; anything left alive takes later attacks, so a failed multi-kill costs time.</li>
 <li>A penalty stretches the attack time (20% = each attack takes 1.2× as long) for aiming, lining up and dodging. Moving between monsters, switching weapons and the monsters' own movement are not counted.</li>
 </ul>
