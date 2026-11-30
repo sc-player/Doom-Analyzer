@@ -1376,3 +1376,86 @@ describe('processDemos: intent.csv (BL12 AC17-AC18)', () => {
       sameFiles(snap, snapshot(ctx.sb.paths.data), 'data/');
     });
 });
+
+// BL1 AC5: retrace replays demos that are already indexed (same bytes) and refreshes what they produce.
+const ATTEMPT_DEATH = () => ({
+  exitCode: 0,
+  files: { 'trace.csv': trace([...START_LINES,
+    traceLine({ tic: 380, type: 'damage', sector: 12, health: 0, kills: 5, items: 2, secrets: 1,
+      detail: 'amount=30;source=SARG;inflictor=SARG' }),
+    traceLine({ tic: 380, type: 'death', sector: 12, health: 0, kills: 5, items: 2, secrets: 1,
+      detail: 'killer=SARG;inflictor=SARG;damage=30' }),
+    traceLine({ tic: 399, sector: 12, health: 0, kills: 5, items: 2, secrets: 1 })]) },
+});
+const RETRACE_SCENARIOS = {
+  [F189]: FINISH({ analysis: TYSON }),
+  [A100]: ATTEMPT_DEATH(),
+  [O007]: FINISH({ time: '7:00.00', kills: '0/0', analysis: NOMO_100S }),
+  [S002]: ATTEMPT({ health: 50, lastTic: 99 }),
+};
+const rowOf = (p, file) => readCsv(p).find(r => r.file === file);
+
+describe('processDemos retrace (BL1 AC5)', () => {
+  test('retrace replays every indexed demo; NEW PB only for a view it newly satisfies', async (t) => {
+    const g = await afterFirst(t);
+    g.fake.set(RETRACE_SCENARIOS);
+    const r = await run(g, g.paths, { retrace: true });
+    assert.equal(g.fake.launches().length, 4);
+    assert.equal(r.failed, false);
+    assert.deepEqual(r.outcomes.map(o => o.status).filter(s => s === 'indexed'), []);
+    assert.deepEqual(r.outcomes.map(o => o.status), ['finished', 'attempt', 'finished', 'short']);
+    // 189 now also satisfies Tyson (new view strg04t); its existing views keep their PB
+    assert.deepEqual(r.outcomes[0].newPb, ['strg04t']);
+    assert.deepEqual(r.outcomes[2].newPb, []);
+    assert.deepEqual(r.maps, ['strg/strg04']);
+  });
+
+  test('retrace rewrites the attempts row and the index row from the new replay', async (t) => {
+    const g = await afterFirst(t);
+    const md = mapDir(g.sb);
+    assert.equal(rowOf(join(md, 'attempts.csv'), A100).killer, '');
+    g.fake.set(RETRACE_SCENARIOS);
+    await run(g, g.paths, { retrace: true });
+    const att = readCsv(join(md, 'attempts.csv'));
+    assert.deepEqual(att.map(x => x.file).sort(), [A100, S002].sort());
+    assert.deepEqual(pick(rowOf(join(md, 'attempts.csv'), A100), ['cause', 'deathTic', 'killer', 'inflictor', 'damage']),
+      { cause: 'death', deathTic: '380', killer: 'SARG', inflictor: 'SARG', damage: '30' });
+    const idx = readCsv(join(md, 'index.csv'));
+    assert.equal(idx.length, 4);
+    assert.equal(rowOf(join(md, 'index.csv'), F189).satisfied, 'm;t');
+    assert.deepEqual(readJson(join(md, 'runs', '0610.17_strg04m-00189', 'run.json')).satisfied, ['m', 't']);
+    assert.deepEqual(pbJson(g.sb, 'strg04m'), g.PB189);
+  });
+
+  test('a failed replay during retrace keeps the old index and attempts rows', async (t) => {
+    const g = await afterFirst(t);
+    const md = mapDir(g.sb);
+    const idxBefore = rowOf(join(md, 'index.csv'), A100);
+    const attBefore = rowOf(join(md, 'attempts.csv'), A100);
+    g.fake.set({ ...RETRACE_SCENARIOS, [A100]: FAIL });
+    const r = await run(g, g.paths, { retrace: true });
+    assert.equal(r.failed, true);
+    assert.equal(r.outcomes[1].status, 'failed');
+    assert.deepEqual(rowOf(join(md, 'index.csv'), A100), idxBefore);
+    assert.deepEqual(rowOf(join(md, 'attempts.csv'), A100), attBefore);
+    assert.equal(readCsv(join(md, 'index.csv')).length, 4);
+  });
+
+  test('retrace still refuses a known file whose bytes changed', async (t) => {
+    const g = await afterFirst(t);
+    g.put(A100, { buf: demoBuf({ tics: 777 }) });
+    g.fake.set(RETRACE_SCENARIOS);
+    const r = await run(g, [g.demo(A100)], { retrace: true });
+    assert.equal(r.outcomes[0].status, 'error');
+    assert.match(r.outcomes[0].message, /changed since it was indexed/);
+    assert.deepEqual(g.fake.launches(), []);
+  });
+
+  test('without retrace indexed demos are still skipped', async (t) => {
+    const g = await afterFirst(t);
+    g.fake.set(RETRACE_SCENARIOS);
+    const r = await run(g, g.paths);
+    assert.deepEqual(r.outcomes.map(o => o.status), ['indexed', 'indexed', 'indexed', 'indexed']);
+    assert.deepEqual(g.fake.launches(), []);
+  });
+});

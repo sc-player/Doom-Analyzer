@@ -447,3 +447,38 @@ describe('scripts/category.mjs update path errors (BL12 AC20)', () => {
     assert.equal(statSync(catJson).mtimeMs, mtimeBefore);
   });
 });
+
+describe('scripts/category.mjs --retrace (BL1 AC5)', () => {
+  test('add --retrace replays a demo that is already indexed', (t) => {
+    const { sb, demo, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
+    const f = fake(sb, { [F189]: FINISH() });
+    assert.equal(cli(sb, ['add', demo(`${DIR}/${F189}`)], { scenarioPath: f.scenarioPath }).code, 0);
+    const r = cli(sb, ['add', demo(`${DIR}/${F189}`), '--retrace'], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(outLines(r.stdout), ['strg04m-00189.lmp  finished 6:10.17'], r.stderr);
+    assert.equal(f.launches().length, 2);
+    assert.deepEqual(files(join(mapDir, 'index.csv')), [F189]);
+  });
+
+  test('update <path> --retrace replays every demo in the folder', (t) => {
+    const { sb } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }), [`${DIR}/${A100}`]: demoBuf({ tics: 401 }) });
+    const f = fake(sb, { [F189]: FINISH(), [A100]: ATTEMPT() });
+    assert.equal(cli(sb, ['update', DIR], { scenarioPath: f.scenarioPath }).code, 0);
+    assert.equal(f.launches().length, 2);
+    const again = cli(sb, ['update', DIR], { scenarioPath: f.scenarioPath });
+    assert.ok(outLines(again.stdout).every(l => l.endsWith('already indexed')), again.stdout);
+    assert.equal(f.launches().length, 2);
+    const r = cli(sb, ['update', '--retrace', DIR], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(f.launches().length, 4);
+    assert.ok(!outLines(r.stdout).some(l => l.endsWith('already indexed')), r.stdout);
+  });
+
+  test('--retrace takes no value and is listed in the usage', (t) => {
+    const { sb } = setup(t);
+    const r = cli(sb, ['update', DIR, '--retrace=yes'], { scenarioPath: fake(sb).scenarioPath });
+    assert.equal(r.code, 1);
+    const u = cli(sb, ['bogus'], { scenarioPath: fake(sb).scenarioPath });
+    assert.match(u.stderr, /--retrace/);
+  });
+});

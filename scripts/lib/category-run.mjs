@@ -142,8 +142,10 @@ function writeMap(g, cfg, { traceBuild, timeZone }) {
   // attempts.csv: always present. One row per file (intended as in the merged index), ordered by the recorded time
   // of the file's index row, then file.
   const attPath = join(dir, 'attempts.csv');
+  // this batch's attempts replace older rows of the same file; a retraced demo that now finished loses its row
   const byFile = new Map(readCsvFile(attPath).map(r => [demoKey(r.file), r]));
-  for (const r of g.attempts) if (!byFile.has(demoKey(r.file))) byFile.set(demoKey(r.file), r);
+  for (const { row } of g.finished) byFile.delete(demoKey(row.file));
+  for (const r of g.attempts) byFile.set(demoKey(r.file), r);
   const rows = new Map(g.merged.map(r => [demoKey(r.file), r]));
   const keyed = [...byFile.values()].map(r => {
     const m = rows.get(demoKey(r.file));
@@ -169,10 +171,12 @@ function mapGroup(g, cfg, warnings) {
   const views = new Map();
   g.viewOf = code => views.get(code) ?? views.set(code, loadView(dir, g, code, warnings)).get(code);
   g.index = readCsvFile(join(dir, 'index.csv'));
-  return Object.assign(g, { newRows: [], finished: [], unfinished: [], attempts: [] });
+  return Object.assign(g, { newRows: [], finished: [], unfinished: [], attempts: [], retraced: new Set() });
 }
 
-// paths: demo files (any maps, any order). opts: { now, jobs, traceBuild, registry, timeZone, tmpDir, maps }.
+// paths: demo files (any maps, any order). opts: { now, jobs, traceBuild, registry, timeZone, tmpDir, maps, retrace }.
+// retrace (BL1): demos already indexed with the same bytes are replayed too; a successful replay replaces their index
+// row, attempts row and run folder (a failed one keeps them).
 // maps: map keys ('strg/strg04') refreshed after the demos (merge, intent.csv and views; no replay) when their
 // index.csv exists. Returns { outcomes (one per path, input order), maps (map dirs written or refreshed), failed,
 // warnings }.
@@ -180,7 +184,7 @@ export async function processDemos(paths, opts = {}) {
   const cfg = getConfig();
   const {
     now = Date.now(), jobs = 1, traceBuild = '', timeZone, tmpDir = tmpdir(),
-    registry = readRegistryFile(cfg.dataDir), maps: refresh = [],
+    registry = readRegistryFile(cfg.dataDir), maps: refresh = [], retrace = false,
   } = opts;
   const outcomes = new Array(paths.length);
   const warnings = [];
@@ -206,12 +210,14 @@ export async function processDemos(paths, opts = {}) {
       });
       const base = { ...it.base, dir: g.dir };
       const key = demoKey(row.file);
-      if (seen.has(key)) {
+      const indexed = g.index.some(r => demoKey(r.file) === key && r.sha1 === row.sha1);
+      if (seen.has(key) && !(retrace && indexed && !g.retraced.has(key))) {
         outcomes[it.i] = seen.get(key) === row.sha1
           ? { ...base, status: 'indexed', failed: false }
           : { ...base, status: 'error', failed: false, message: 'changed since it was indexed' };
         continue;
       }
+      if (indexed) g.retraced.add(key);
       seen.set(key, row.sha1);
       if (it.problem) {
         // unreadable but placed by its folder: indexed with its error, never replayed
@@ -266,7 +272,9 @@ export async function processDemos(paths, opts = {}) {
   }
   for (const g of toWrite) {
     const intentRows = readCsvFile(join(cfg.dataDir, ...g.dir.split('/'), 'intent.csv'));
-    const applied = applyIntent(mergeIndex(g.index, g.newRows), intentRows);
+    // retraced demos: their new rows replace the old ones (a failed replay added no row, so its old row stays)
+    const fresh = new Set(g.newRows.map(r => demoKey(r.file)));
+    const applied = applyIntent(mergeIndex(g.index.filter(r => !fresh.has(demoKey(r.file))), g.newRows), intentRows);
     for (const w of applied.warnings) warnings.push(`${g.dir}/intent.csv: ${w}`);
     g.merged = applied.index;
     const byKey = new Map(g.merged.map(r => [demoKey(r.file), r]));

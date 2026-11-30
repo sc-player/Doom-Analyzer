@@ -1,6 +1,7 @@
 // Map data (BL11, BL12): build and update data/<map folder>/ (index, runs, attempts and category views) from demos.
-//   node scripts/category.mjs add <demo...> [--jobs N]     process these demos (a new demo is a list of one)
-//   node scripts/category.mjs update <path> [--jobs N]     process a map folder, e.g. update strg/strg04
+//   node scripts/category.mjs add <demo...> [--jobs N] [--retrace]     process these demos (a new demo is a list of one)
+//   node scripts/category.mjs update <path> [--jobs N] [--retrace]     process a map folder, e.g. update strg/strg04
+// --retrace (BL1): replay demos that are already indexed too (after a trace build change), refreshing their data.
 // A map is a folder under the demo dir: update reads the .lmp files directly in it (no subfolders) and refreshes
 // its views (e.g. after editing intent.csv).
 // One report line per demo on stdout; exit 1 when any demo failed (retried on the next run).
@@ -16,8 +17,9 @@ import { folderDemos, folderKey, reportLine } from './lib/category.mjs';
 import { processDemos } from './lib/category-run.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const USAGE = 'usage: node scripts/category.mjs add <demo...> [--jobs N]\n' +
-  '       node scripts/category.mjs update <path> [--jobs N]   (a map folder under the demo dir, e.g. strg/strg04)';
+const USAGE = 'usage: node scripts/category.mjs add <demo...> [--jobs N] [--retrace]\n' +
+  '       node scripts/category.mjs update <path> [--jobs N] [--retrace]   (a map folder under the demo dir, e.g. strg/strg04)\n' +
+  '       --retrace: replay demos that are already indexed too';
 
 function usage(msg) {
   if (msg) console.error(msg);
@@ -44,7 +46,7 @@ const files = dir => (isDir(dir) ? readdirSync(dir).filter(f => statSync(join(di
 async function main() {
   let parsed;
   try {
-    parsed = parseArgs({ allowPositionals: true, options: { jobs: { type: 'string' } } });
+    parsed = parseArgs({ allowPositionals: true, options: { jobs: { type: 'string' }, retrace: { type: 'boolean' } } });
   } catch (e) { usage(e.message); }
   const [command, ...args] = parsed.positionals;
   let jobs = Math.max(1, cpus().length - 1);
@@ -78,7 +80,7 @@ async function main() {
     usage(command ? `unknown subcommand: ${command}` : '');
   }
 
-  const result = await processDemos(paths, { jobs, traceBuild: traceBuild(), maps });
+  const result = await processDemos(paths, { jobs, traceBuild: traceBuild(), maps, retrace: !!parsed.values.retrace });
   for (const o of result.outcomes) console.log(reportLine(o));
   // warnings (an invalid category.json, intent.csv lines) never change the exit code
   for (const w of result.warnings ?? []) console.error(`warning: ${w}`);
