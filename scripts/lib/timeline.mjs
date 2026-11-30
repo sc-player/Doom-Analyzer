@@ -261,8 +261,9 @@ function sectionTics(run, from, to) {
 // Fastest n consecutive kills inside one section, per section: the best of the runs other than the PB against the
 // PB's own fastest n there (runs: { name, milestones, events }). gain = pb.tics - best.tics (null when the PB has fewer
 // than n kills there). Sections no other run has n kills in are left out. Biggest gain first (null last).
-// -> [{ from, to, n, best: { run, start, tics, things }, pb: { start, tics } | null, gain }]
-export function killBursts(runs, pbName, n = 5) {
+// opts.nameOf(kill event) -> name: when given, best.names lists the kills by name (things are the trace's sprites).
+// -> [{ from, to, n, best: { run, start, tics, things, names? }, pb: { start, tics } | null, gain }]
+export function killBursts(runs, pbName, n = 5, opts = {}) {
   const fastest = run => {
     const out = new Map();
     const kills = run.events.filter(e => e.type === 'kill');
@@ -272,7 +273,9 @@ export function killBursts(runs, pbName, n = 5) {
       if (!s || sectionAt(run, b.tic)?.from !== s.from) continue;
       const key = `${s.from}>${s.to}`, tics = b.tic - a.tic;
       if (!out.has(key) || tics < out.get(key).tics) {
-        out.set(key, { from: s.from, to: s.to, start: a.tic, tics, things: kills.slice(i, i + n).map(k => k.detail.thing) });
+        const ks = kills.slice(i, i + n);
+        out.set(key, { from: s.from, to: s.to, start: a.tic, tics, things: ks.map(k => k.detail.thing),
+          ...(opts.nameOf ? { names: ks.map(opts.nameOf) } : {}) });
       }
     }
     return out;
@@ -287,7 +290,8 @@ export function killBursts(runs, pbName, n = 5) {
   }
   return [...best.entries()].map(([key, w]) => {
     const p = pbBest.get(key);
-    return { from: w.from, to: w.to, n, best: { run: w.run, start: w.start, tics: w.tics, things: w.things },
+    return { from: w.from, to: w.to, n, best: { run: w.run, start: w.start, tics: w.tics, things: w.things,
+      ...(w.names ? { names: w.names } : {}) },
       pb: p ? { start: p.start, tics: p.tics } : null, gain: p ? p.tics - w.tics : null };
   }).sort((a, b) => (b.gain ?? -Infinity) - (a.gain ?? -Infinity));
 }
@@ -441,6 +445,18 @@ export function routeIds(steps) {
     seen.set(s.region, k);
     return { id: k === 1 ? s.region : `${s.region}#${k}`, tic: s.enter };
   });
+}
+
+// Kills and damage taken in a stretch of a run (events: timeline events), start <= tic < end: 'kill' rows and the summed
+// amount of the player's 'damage' rows (BL15). -> { kills, damage }
+export function stretchTotals(events = [], start, end) {
+  let kills = 0, damage = 0;
+  for (const e of events ?? []) {
+    if (e.tic < start || e.tic >= end) continue;
+    if (e.type === 'kill') kills++;
+    else if (e.type === 'damage') damage += Number(e.detail?.amount) || 0;
+  }
+  return { kills, damage };
 }
 
 // Runs ({ name, regionByTic, milestones }) grouped by region route, fastest group first: per group the regions, its runs

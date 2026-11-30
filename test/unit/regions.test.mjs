@@ -262,49 +262,6 @@ describe('autoSeeds (BL5 AC3)', () => {
 
 const seed = (id, area, label = id) => ({ id, kind: 'x', area, sector: area, label });
 
-describe('assignRegions (BL5 AC4)', () => {
-  test('every area joins the seed nearest by walking; a tie goes to the seed listed first', async () => {
-    const { sectorGraph, assignRegions } = await load();
-    const g = sectorGraph(rowMap([{}, {}, {}, {}, {}]), []);
-    const r = assignRegions(g, [seed('a', 0), seed('b', 4)]);
-    assert.deepEqual(r.areaRegion, ['a', 'a', 'a', 'b', 'b']);
-    assert.deepEqual(r.regions, [
-      { id: 'a', name: 'a', seeds: ['a'], areas: [0, 1, 2] },
-      { id: 'b', name: 'b', seeds: ['b'], areas: [3, 4] },
-    ]);
-  });
-
-  test('walking distance, not straight-line: an area behind an impassable wall goes to the seed you can walk from', async () => {
-    const { sectorGraph, assignRegions } = await load();
-    // ssg platform (area 0) | impassable | area 1 | open | button (area 2)
-    const g = sectorGraph(rowMap([{}, {}, {}], { 0: { flags: 5 } }), []);
-    assert.deepEqual(assignRegions(g, [seed('ssg', 0), seed('button', 2)]).areaRegion, ['ssg', 'button', 'button']);
-  });
-
-  test('seeds in one area make one region named after all of them', async () => {
-    const { sectorGraph, assignRegions } = await load();
-    const g = sectorGraph(rowMap([{}, {}]), []);
-    const r = assignRegions(g, [seed('weapon:1', 0, 'rocket launcher'), seed('secret:0', 0, 'secret (sector 0)'), seed('b', 1)]);
-    assert.deepEqual(r.regions[0], { id: 'weapon:1', name: 'rocket launcher + secret (sector 0)', seeds: ['weapon:1', 'secret:0'], areas: [0] });
-  });
-
-  test('pinned areas go to their region whatever the distance', async () => {
-    const { sectorGraph, assignRegions } = await load();
-    const g = sectorGraph(rowMap([{}, {}, {}, {}]), []);
-    assert.deepEqual(assignRegions(g, [seed('a', 0), seed('b', 3)], { pins: { 1: 'b' } }).areaRegion, ['a', 'b', 'b', 'b']);
-    assert.deepEqual(assignRegions(g, [seed('a', 0), seed('b', 3)], { pins: { 2: 'a', 0: 'nope' } }).areaRegion, ['a', 'a', 'a', 'b']);
-  });
-
-  test('unreachable closets join the region their trigger releases into; other leftovers the nearest region', async () => {
-    const { sectorGraph, assignRegions } = await load();
-    // 0 a | 1 | 2 b | blocked | 3 closet (released to area 0 by a trigger) | blocked | 4 (unreachable, no trigger)
-    const g = sectorGraph(rowMap([{}, {}, {}, {}, {}], { 2: { flags: 5 }, 3: { flags: 5 } }), []);
-    const triggers = [{ line: 9, sectors: [2], closets: [3], teleportsTo: [0], monsters: [] }];
-    const r = assignRegions(g, [seed('a', 0), seed('b', 2)], { triggers });
-    assert.deepEqual(r.areaRegion, ['a', 'a', 'b', 'a', 'a']);
-  });
-});
-
 describe('regions.json (BL5 AC5)', () => {
   const AUTO = [
     { id: 'start', kind: 'start', area: 0, sector: 0, label: 'start' },
@@ -381,92 +338,7 @@ describe('regions.json (BL5 AC5)', () => {
   });
 });
 
-// BL5 follow-up: foldRegions(map, graph, assigned, { keep }). An enclosed region (>= 90% of its boundary on one region)
-// or a small one (perimeter under 768) joins its neighbour; key, secret, exit and start regions and `keep` ids never fold.
-describe('foldRegions (BL5 follow-up)', () => {
-  // a 384 square room (sector 0) with a 128 square island (sector 1) in the middle
-  const island = () => {
-    const vertices = [{ x: 0, y: 0 }, { x: 384, y: 0 }, { x: 384, y: 384 }, { x: 0, y: 384 },
-      { x: 128, y: 128 }, { x: 256, y: 128 }, { x: 256, y: 256 }, { x: 128, y: 256 }];
-    const lines = [];
-    for (let i = 0; i < 4; i++) lines.push({ id: i, v1: i, v2: (i + 1) % 4, flags: 1, special: 0, tag: 0, frontSector: 0, backSector: null });
-    for (let i = 0; i < 4; i++) lines.push({ id: 10 + i, v1: 4 + i, v2: 4 + ((i + 1) % 4), flags: 4, special: 0, tag: 0, frontSector: 1, backSector: 0 });
-    const sectors = [0, 1].map(id => ({ id, floor: 0, ceiling: 128, floorTex: 'F', ceilingTex: 'F', light: 160, special: 0, tag: 0 }));
-    return { map: 'MAP01', vertices, lines, sectors };
-  };
-  const reg = (id, areas, seeds = [id]) => ({ id, name: id, seeds, areas });
-
-  test('a region surrounded by another folds into it; its seeds are kept on the region it joins', async () => {
-    const { sectorGraph, foldRegions } = await load();
-    const m = island(), g = sectorGraph(m, []);
-    const r = foldRegions(m, g, { regions: [reg('weapon:1', [0]), reg('weapon:2', [1])], areaRegion: ['weapon:1', 'weapon:2'] });
-    assert.deepEqual(r.areaRegion, ['weapon:1', 'weapon:1']);
-    assert.deepEqual(r.regions, [{ id: 'weapon:1', name: 'weapon:1', seeds: ['weapon:1', 'weapon:2'], areas: [0, 1] }]);
-    assert.deepEqual(r.folded, [{ id: 'weapon:2', into: 'weapon:1', reason: 'enclosed' }]);
-  });
-
-  test('a small region joins the neighbour it shares the most wall with; larger regions stay', async () => {
-    const { sectorGraph, foldRegions } = await load();
-    // a = sectors 0-1 (256 x 128), b = sector 2 alone (perimeter 512), c = sectors 3-4
-    const m = rowMap([{}, {}, {}, {}, {}]), g = sectorGraph(m, []);
-    const r = foldRegions(m, g, { regions: [reg('item:1', [0, 1]), reg('item:2', [2]), reg('item:3', [3, 4])],
-      areaRegion: ['item:1', 'item:1', 'item:2', 'item:3', 'item:3'] });
-    assert.deepEqual(r.folded, [{ id: 'item:2', into: 'item:1', reason: 'small' }]);
-    assert.deepEqual(r.areaRegion, ['item:1', 'item:1', 'item:1', 'item:3', 'item:3']);
-  });
-
-  test('key, secret, exit and start regions never fold, nor regions listed in keep', async () => {
-    const { sectorGraph, foldRegions } = await load();
-    const m = island(), g = sectorGraph(m, []);
-    for (const id of ['key:5', 'secret:1', 'exit:9', 'start']) {
-      const r = foldRegions(m, g, { regions: [reg('weapon:1', [0]), reg(id, [1])], areaRegion: ['weapon:1', id] });
-      assert.deepEqual(r.folded, [], id);
-    }
-    const k = foldRegions(m, g, { regions: [reg('weapon:1', [0]), reg('item:7', [1])], areaRegion: ['weapon:1', 'item:7'] }, { keep: ['item:7'] });
-    assert.deepEqual(k.folded, []);
-  });
-});
-
-// BL5 follow-up 2: playable areas (reachable from the start, plus areas runs entered) and rooms (areas joined across
-// lines hidden from the automap).
-describe('playable areas and automap rooms (BL5 follow-up)', () => {
-  test('roomsOf joins areas across two-sided lines hidden from the automap (ML_DONTDRAW)', async () => {
-    const { sectorGraph, roomsOf } = await load();
-    const m = rowMap([{}, {}, {}, {}], { 0: { flags: 4 | 128 }, 2: { flags: 4 | 128 } });
-    assert.deepEqual(roomsOf(m, sectorGraph(m, [])), [0, 0, 2, 2]);
-  });
-
-  test('assignRegions with playable: other areas get no region and are never walked through', async () => {
-    const { sectorGraph, assignRegions } = await load();
-    // 0 a | 1 (not playable) | 2 | 3 b : area 2 is nearer a through 1, but 1 is clipped
-    const m = rowMap([{}, {}, {}, {}, {}]);
-    const g = sectorGraph(m, []);
-    const r = assignRegions(g, [seed('a', 0), seed('b', 4)], { playable: new Set([0, 2, 3, 4]) });
-    assert.deepEqual(r.areaRegion, ['a', null, 'b', 'b', 'b']);
-    assert.deepEqual(r.regions.map(x => x.areas), [[0], [2, 3, 4]]);
-  });
-
-  test('a seed in an area that is not playable makes no region', async () => {
-    const { sectorGraph, assignRegions } = await load();
-    const g = sectorGraph(rowMap([{}, {}, {}]), []);
-    const r = assignRegions(g, [seed('a', 0), seed('closet', 2)], { playable: new Set([0, 1]) });
-    assert.deepEqual(r.regions.map(x => x.id), ['a']);
-    assert.deepEqual(r.areaRegion, ['a', 'a', null]);
-  });
-
-  test('with rooms, a room is never split: the region of a seed inside it, else the region most of it chose', async () => {
-    const { sectorGraph, assignRegions } = await load();
-    // a at 0, b at 5; room [2, 3, 4] would split 2 -> a, 3/4 -> b by distance; most of it chose b
-    const g = sectorGraph(rowMap([{}, {}, {}, {}, {}, {}]), []);
-    const rooms = [0, 1, 2, 2, 2, 5];
-    assert.deepEqual(assignRegions(g, [seed('a', 0), seed('b', 5)], { rooms }).areaRegion, ['a', 'a', 'b', 'b', 'b', 'b']);
-    // a seed inside the room decides it
-    const r = assignRegions(g, [seed('a', 0), seed('b', 5), seed('c', 4)], { rooms: [0, 1, 2, 2, 2, 5] });
-    assert.deepEqual(r.areaRegion.slice(2, 5), ['c', 'c', 'c']);
-  });
-});
-
-describe('switch seeds and shared rooms (BL5 follow-up)', () => {
+describe('switch seeds (BL5 follow-up)', () => {
   test('pressArea: the playable area with a wall closest to the switch line, within 128 units; null when none', async () => {
     const { sectorGraph, pressArea } = await load();
     // 0 1 | alcove 2 (floor 32, not playable) | 3 4 ; the switch is the wall 1|2 (line 101), facing the alcove
@@ -474,16 +346,6 @@ describe('switch seeds and shared rooms (BL5 follow-up)', () => {
     const g = sectorGraph(m, []);
     assert.equal(pressArea(m, g, 101, new Set([0, 1, 3, 4])), 1);
     assert.equal(pressArea(m, g, 101, new Set([4])), null);
-  });
-
-  test('a region whose seed area ends up in another region\'s room is absorbed; its seeds move there', async () => {
-    const { sectorGraph, assignRegions } = await load();
-    // c's only area (4) is in b's room [2, 3, 4]
-    const g = sectorGraph(rowMap([{}, {}, {}, {}, {}]), []);
-    const r = assignRegions(g, [seed('a', 0), seed('b', 3), seed('c', 4)], { rooms: [0, 1, 2, 2, 2] });
-    assert.deepEqual(r.regions.map(x => [x.id, x.seeds]), [['a', ['a']], ['b', ['b', 'c']]]);
-    assert.deepEqual(r.absorbed, [{ id: 'c', into: 'b' }]);
-    assert.ok(!r.areaRegion.includes('c'));
   });
 });
 
@@ -511,42 +373,12 @@ describe('gap links (BL5 follow-up)', () => {
   });
 });
 
-describe('gap links and region growth (BL5 follow-up)', () => {
-  test('regions grow over walking edges only; an area reached only by a jump joins the nearest region by wall', async () => {
-    const { sectorGraph, assignRegions, reachable } = await load();
-    // ledge 0 (seed a, floor 72) | pit 1 (-88) | platform 2 (8) | room 3 (8, seed b)
-    const g = sectorGraph(rowMap([{ floor: 72, ceiling: 200 }, { floor: -88, ceiling: 200 }, { floor: 8, ceiling: 200 },
-      { floor: 8, ceiling: 200 }]), []);
-    const playable = reachable(g, 0);
-    assert.ok(playable.has(2));
-    // by the jump, 2 is as near a (128) as b (128); by walking only b reaches it
-    assert.deepEqual(assignRegions(g, [seed('a', 0), seed('b', 3)], { playable }).areaRegion, ['a', 'a', 'b', 'b']);
-  });
-});
-
-describe('walkable vs playable (BL5 follow-up)', () => {
-  test('regions grow only through walkable areas; playable areas beyond them join the nearest region by wall', async () => {
-    const { sectorGraph, assignRegions } = await load();
-    // a at 0, b at 4, flat row; area 1 is playable but not walkable (reached by a jump)
-    const g = sectorGraph(rowMap([{}, {}, {}, {}, {}]), []);
-    const r = assignRegions(g, [seed('a', 0), seed('b', 4)], { playable: new Set([0, 1, 2, 3, 4]), walkable: new Set([0, 2, 3, 4]) });
-    // walking, a cannot pass area 1, so b takes area 2; area 1 then joins its nearest region by wall (a, listed first)
-    assert.deepEqual(r.areaRegion, ['a', 'a', 'b', 'b', 'b']);
-  });
-
+describe('reachable without jumps (BL5 follow-up)', () => {
   test('reachable without jumps leaves out areas only a gap link reaches', async () => {
     const { sectorGraph, reachable } = await load();
     const g = sectorGraph(rowMap([{ floor: 72, ceiling: 200 }, { floor: -88, ceiling: 200 }, { floor: 8, ceiling: 200 }]), []);
     assert.deepEqual([...reachable(g, 0, { jumps: false })].sort(), [0, 1]);
     assert.deepEqual([...reachable(g, 0)].sort(), [0, 1, 2]);
-  });
-});
-
-describe('gap links are not walls (BL5 follow-up)', () => {
-  test('regression: a gap link (no walls) merged rooms as if it were a hidden line', async () => {
-    const { sectorGraph, roomsOf } = await load();
-    const m = rowMap([{ floor: 72, ceiling: 200 }, { floor: -88, ceiling: 200 }, { floor: 8, ceiling: 200 }]);
-    assert.deepEqual(roomsOf(m, sectorGraph(m, [])), [0, 1, 2]);
   });
 });
 
@@ -696,5 +528,16 @@ describe('end heights in jumps (BL5 follow-up)', () => {
     const m = rowMap([{ floor: -32, ceiling: 256 }, { floor: 32, ceiling: 256 }, { floor: -80, ceiling: 256 }, { floor: 8, ceiling: 256 }]);
     const g = sectorGraph(m, [sp(7, { special: 38, tag: 4, trigger: 'W1', category: 'floor', action: 'Floor lower to lowest adjacent', affects: [1] })]);
     assert.ok(!reachable(g, 0).has(3));
+  });
+});
+
+describe('superseded region code is gone (BL15 c)', () => {
+  test('seed growth, folding and automap rooms (replaced by passability sections) are no longer exported', async () => {
+    const lib = await load();
+    for (const name of ['assignRegions', 'foldRegions', 'roomsOf']) assert.equal(lib[name], undefined, name);
+    for (const name of ['sectorGraph', 'areaAt', 'endHeights', 'reachable', 'placeThings', 'triggerTable', 'autoSeeds',
+      'createRegionsConfig', 'resolveRegionsConfig', 'pressArea', 'passabilitySections', 'regionsFromSections']) {
+      assert.equal(typeof lib[name], 'function', name);
+    }
   });
 });

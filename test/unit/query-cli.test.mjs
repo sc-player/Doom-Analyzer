@@ -25,7 +25,7 @@ const LINES = [
 const THINGS = [{ id: 0, x: 64, y: 32, type: 2012, name: 'Medikit' }];
 
 // a run: tag 3 at t3, tag 4 at t4, exit at end; sectors 1 -> 2 (at t3) -> 3 (at t4); a medikit at tic 5 if medi
-function runTrace({ t3, t4, end, swap = false, medi = false, kills = [] }) {
+function runTrace({ t3, t4, end, swap = false, medi = false, kills = [], damage = [] }) {
   const ev = [
     { tic: t3, type: 'line_cross', sector: 1, detail: 'line=10;special=38;tag=3' },
     { tic: t4, type: 'line_use', sector: 2, detail: 'line=11;special=103;tag=4' },
@@ -35,6 +35,7 @@ function runTrace({ t3, t4, end, swap = false, medi = false, kills = [] }) {
   for (let t = 0; t <= end; t++) rows.push({ tic: t, sector: t < t3 ? 1 : t < t4 ? 2 : 3 });
   for (const e of ev) rows.push(e);
   for (const k of kills) rows.push({ tic: k, type: 'kill', sector: 1, detail: 'thing=TROO;type=11;tx=0;ty=0' });
+  for (const [tic, amount] of damage) rows.push({ tic, type: 'damage', sector: 1, detail: `amount=${amount};source=TROO;inflictor=BAL1` });
   if (medi) rows.push({ tic: 5, type: 'pickup', sector: 1, detail: 'thing=MEDI;type=60;counted=1;tx=64;ty=32' });
   rows.push({ tic: end, type: 'line_use', sector: 3, detail: 'line=12;special=11;tag=0' });
   rows.push({ tic: end, type: 'exit', sector: 3, detail: 'secret=0' });
@@ -266,6 +267,40 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
   });
 });
 
+// BL15 (a): monsters and items by name (things.json, DEHACKED renames included), not by sprite
+describe('scripts/query.mjs names things (BL15 a)', () => {
+  test('bursts name the kills: best.names in --json, names in the text things column', (t) => {
+    const sb = setup(t);
+    writeFileSync(join(sb.paths.data, 'strg', 'strg04', 'map', 'things.json'),
+      JSON.stringify([...THINGS, { id: 1, x: 0, y: 0, type: 3001, name: 'Fire Imp', mtIndex: 11 }]));
+    const b = json(cli(sb, ['strg/strg04', 'bursts', '--cat', 'm', '--n', '3', '--json']));
+    assert.deepEqual(b[0].best.things, ['TROO', 'TROO', 'TROO']);
+    assert.deepEqual(b[0].best.names, ['fire imp', 'fire imp', 'fire imp']);
+    const txt = cli(sb, ['strg/strg04', 'bursts', '--cat', 'm', '--n', '3']);
+    assert.equal(txt.code, 0, txt.stderr);
+    assert.match(txt.stdout, /fire imp/);
+    assert.doesNotMatch(txt.stdout, /TROO/);
+  });
+
+  test('pickups carry the item name from things.json by type index', (t) => {
+    const sb = setup(t);
+    writeFileSync(join(sb.paths.data, 'strg', 'strg04', 'map', 'things.json'), JSON.stringify([{ ...THINGS[0], mtIndex: 60 }]));
+    const d = json(cli(sb, ['strg/strg04', 'pickups', '239', '--cat', 'm', '--json']));
+    assert.deepEqual(d.onlyPb.map(i => [i.thing, i.name]), [['MEDI', 'medikit']]);
+    assert.match(cli(sb, ['strg/strg04', 'pickups', '239', '--cat', 'm']).stdout, /medikit/);
+  });
+
+  test('deaths text names the killers (vanilla fallback for a sprite no kill row pairs)', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    withAttempts(sb);
+    const txt = cli(sb, ['strg/strg04', 'deaths', '--cat', 'm']);
+    assert.equal(txt.code, 0, txt.stderr);
+    assert.match(txt.stdout, /revenant 2/);
+    assert.doesNotMatch(txt.stdout, /SKEL/);
+  });
+});
+
 describe('scripts/query.mjs compare --by regions and route end time', () => {
   test('compare <a> <b> --by regions lines up the two region routes with deltas and the running gap', (t) => {
     const sb = setup(t);
@@ -276,6 +311,25 @@ describe('scripts/query.mjs compare --by regions and route end time', () => {
     assert.equal(txt.code, 0, txt.stderr);
     assert.match(txt.stdout, /yard -> hall/);
     assert.match(txt.stdout, /end: strg04m-00239 0:03\.43, strg04m-00189 0:02\.86/);
+  });
+
+  test('BL15 b: compare --by regions gives kills and damage taken per stretch for both runs', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    // 239: kills 10, 11, 12 in the yard (0-30); damage 15 + 5 in the hall (30-70), 9 at tic 70 (the exit room entry)
+    writeFileSync(join(sb.paths.data, 'strg', 'strg04', 'runs', '0003.43_strg04m-00239', 'trace.csv'),
+      runTrace({ t3: 30, t4: 70, end: 120, kills: [10, 11, 12], damage: [[40, 15], [45, 5], [70, 9]] }));
+    const c = json(cli(sb, ['strg/strg04', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm', '--json']));
+    assert.deepEqual(c.segments.map(s => [s.from, s.to, s.a.kills, s.a.damage, s.b.kills, s.b.damage]), [
+      ['start', 'yard', 0, 0, 0, 0], ['yard', 'hall', 3, 0, 3, 0], ['hall', 'exit', 0, 20, 0, 0],
+    ]);
+    const txt = cli(sb, ['strg/strg04', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm']);
+    assert.equal(txt.code, 0, txt.stderr);
+    const lines = txt.stdout.split(/\r?\n/);
+    const header = lines.find(l => l.startsWith('step'));
+    assert.match(header, /a kills\s+b kills\s+a dmg\s+b dmg/);
+    assert.match(lines.find(l => l.startsWith('hall -> exit room')), /\s0\s+0\s+20\s+0\s*$/);
+    assert.match(txt.stdout, /a = strg04m-00239, b = strg04m-00189/);
   });
 
   test('route ends with the run time', (t) => {

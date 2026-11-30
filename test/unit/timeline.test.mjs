@@ -360,6 +360,17 @@ describe('killBursts (BL6 AC6)', () => {
       { from: 'start', to: 'exit', n: 2, best: { run: 'r2', start: 10, tics: 2, things: ['SKEL', 'SKEL'] }, pb: null, gain: null },
     ]);
   });
+
+  test('BL15: with opts.nameOf each burst also names its kills (best.names), in kill order', async () => {
+    const { killBursts } = await load();
+    const rs = [
+      RE('pb', [kill(10)], ['exit', 100]),
+      RE('r2', [kill(10, 'SKEL'), kill(12, 'SARG')], ['exit', 100]),
+    ];
+    const nameOf = e => ({ SKEL: 'revenant', SARG: 'demon' })[e.detail.thing];
+    assert.deepEqual(killBursts(rs, 'pb', 2, { nameOf })[0].best,
+      { run: 'r2', start: 10, tics: 2, things: ['SKEL', 'SARG'], names: ['revenant', 'demon'] });
+  });
 });
 
 describe('pickupDiff (BL6 AC6)', () => {
@@ -539,5 +550,25 @@ describe('routeIds', () => {
     const steps = [{ kind: 'visit', region: 'a', enter: 0 }, { kind: 'weapon', item: 'chaingun', tic: 5 },
       { kind: 'visit', region: 'b', enter: 10 }, { kind: 'visit', region: 'a', enter: 20 }];
     assert.deepEqual(routeIds(steps), [{ id: 'a', tic: 0 }, { id: 'got:chaingun', tic: 5 }, { id: 'b', tic: 10 }, { id: 'a#2', tic: 20 }]);
+  });
+});
+
+// BL15 (b): kills and damage taken per compare stretch
+describe('stretchTotals (BL15 b)', () => {
+  const dmg = (tic, amount) => ({ tic, type: 'damage', detail: { amount: String(amount), source: 'TROO', inflictor: 'BAL1' } });
+  const ev = [kill(5), dmg(8, 3), kill(10), dmg(10, 20), { tic: 12, type: 'pickup', detail: { thing: 'MEDI' } }, kill(20), dmg(25, 7)];
+
+  test('kills and summed damage amounts from start (inclusive) to end (exclusive)', async () => {
+    const { stretchTotals } = await load();
+    assert.deepEqual(stretchTotals(ev, 0, 10), { kills: 1, damage: 3 });
+    assert.deepEqual(stretchTotals(ev, 10, 20), { kills: 1, damage: 20 });
+    assert.deepEqual(stretchTotals(ev, 20, 30), { kills: 1, damage: 7 });
+    assert.deepEqual(stretchTotals(ev, 30, 40), { kills: 0, damage: 0 });
+  });
+
+  test('a damage row without a number counts as 0; no events is all zero', async () => {
+    const { stretchTotals } = await load();
+    assert.deepEqual(stretchTotals([{ tic: 1, type: 'damage', detail: {} }], 0, 5), { kills: 0, damage: 0 });
+    assert.deepEqual(stretchTotals(undefined, 0, 5), { kills: 0, damage: 0 });
   });
 });

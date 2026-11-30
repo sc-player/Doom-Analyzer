@@ -16,6 +16,14 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 - Trace build (BL16 step 1, same fork commit): `ammo_clip`, `ammo_shell`, `ammo_misl`, `ammo_cell` columns before
   `detail` on every row, and `fire` rows (one per attack started in `P_FireWeapon`: trigger pull or refire; `weapon`,
   `refire`). 189: 737 fires. `parseTrace` returns `weapon` and `ammo` (null for older traces). strg04 data retraced.
+- Query: `compare <a> <b> --by regions` shows kills and damage taken per stretch for both runs (text columns `a kills`,
+  `b kills`, `a dmg`, `b dmg`; `segments[].a/b.kills` and `.damage` in --json), from the trace's kill and damage rows
+  between the stretch's start and end tics (`stretchTotals()`) (BL15 b).
+- Query output names things instead of sprite codes (BL15 a): `bursts` (text column, `best.names` in --json), `deaths`
+  killers (text) and `pickups` (`name` field). Names come from the map's things.json (DEHACKED renames included) by type
+  index; sprites are paired with types by the runs' kill and pickup rows (a shared sprite lists every name, e.g. strg04's
+  HEAD = "spectrocaco or cacodemon"), with vanilla names as the fallback; `player` = own attack, `none` = environment
+  (`scripts/lib/names.mjs` `thingNamer()`).
 - regions.html: region names are editable fields; focusing one highlights its region on the map; Save stores changed names in
   the published page's database (collection `names`), which Claude reads back into regions.json. Opened as a file, the
   highlight works and Save is off.
@@ -50,7 +58,20 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   heights (runs and jumps; generous on purpose). They make areas playable, but regions grow on foot only; jump-only
   areas join the nearest region by wall. strg04 before any run: 229 areas clipped, sector 82 playable, 23 regions.
 
+### Fixed
+- Flaky test "processDemos rebuilds an existing run folder in place" (BL15 d): on Windows, replacing a file by rename
+  fails with EPERM while another process (virus scanner, search indexer) holds it open for a moment after it was written,
+  as the test's freshly written run folder invited. Reproduced by holding run.json open from another process; category
+  runs now retry such renames (`renameRetry()`, about 5 s) and their folder removals (`rmSync` maxRetries).
+
+### Removed
+- Region code superseded by passability sections (BL15 c): `assignRegions()` (seed growth, with its `nearest()` helper),
+  `foldRegions()` (with `boundaries()`) and `roomsOf()` in `scripts/lib/regions.mjs`, and their 16 unit tests.
+
 ### Done
+- **BL15 Misc: readable query output, cleanup, flaky test** done: (a) query output names monsters and items,
+  (b) `compare --by regions` kills and damage per stretch, (c) superseded region code removed, (d) the flaky run-folder
+  rebuild test fixed (Windows rename retry). Removed BL15 from the backlog.
 - **BL7 + BL8 Routes by region; deaths and resets per region** (`.tdd/bl7-bl8-routes-deaths/`, 6 ACs): attempts.csv gains
   `endX`, `endY`, `deathX`, `deathY` (strg04 retraced). `regionRoute()` (entry order; brief visits move to a later
   real visit), `regionRouteGroups()` (routes by region with sum of best; named regions only by default), `deathsByRegion()`.
