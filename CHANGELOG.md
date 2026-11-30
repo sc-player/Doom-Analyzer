@@ -8,6 +8,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Weapon scenarios (BL16, user): `scripts/lib/scenarios.mjs` simulates Doom II weapons (berserk fist, chaingun, shotgun,
+  super shotgun) clearing groups of monsters with the engine's damage formulas, frame timings and random table (rndtable),
+  multi-kill blasts spreading pellets over N lined-up monsters, and per-weapon efficiency penalties; `BERSERK_SCENARIOS`
+  (imps, zombiemen, shotgun guys, demons, one big monster) with the user's penalties. `node scripts/scenarios.mjs berserk`
+  writes output/scenarios/berserk.json and .html (clear time per group size and weapon, rank, range, clean multi-kills).
 - Query: `weapons [<run>]` (BL16 step 3 b): weapons as measured over the category's runs (or one run): ammo, attacks,
   ammo and tics per attack, damage per attack, dps, damage per ammo and per ammo worth; monsters killed (lost souls left
   out) with health (measured from first hits) and the weapons that suit them, each with a reason; the WAD's notes.

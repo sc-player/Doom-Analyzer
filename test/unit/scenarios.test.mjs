@@ -1,0 +1,91 @@
+// Weapon scenarios (BL16, user 2026-11-30): Doom II weapons against groups of monsters, simulated with the engine's
+// damage formulas (p_pspr.c) and frame timings (info.c). rng: a function returning 0..255 like P_Random.
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { WEAPONS, simulate, summarize, seededRng, BERSERK_SCENARIOS } from '../../scripts/lib/scenarios.mjs';
+
+const always = v => () => v;
+
+describe('weapons as the engine has them', () => {
+  test('timings: attack cycle while held and the delay to the first hit', () => {
+    assert.deepEqual([WEAPONS.berserk.cycle, WEAPONS.berserk.firstHit], [17, 4]);
+    assert.deepEqual([WEAPONS.chaingun.cycle, WEAPONS.chaingun.firstHit], [4, 0]);
+    assert.deepEqual([WEAPONS.shotgun.cycle, WEAPONS.shotgun.firstHit, WEAPONS.shotgun.pellets], [37, 3, 7]);
+    assert.deepEqual([WEAPONS.ssg.cycle, WEAPONS.ssg.firstHit, WEAPONS.ssg.pellets], [57, 3, 20]);
+    assert.deepEqual([WEAPONS.ssg.ammo, WEAPONS.shotgun.ammo, WEAPONS.chaingun.ammo, WEAPONS.berserk.ammo], [2, 1, 1, 0]);
+  });
+
+  test('damage: a berserk punch is (rnd % 10 + 1) * 2 * 10; a bullet or pellet 5 * (rnd % 3 + 1)', () => {
+    assert.equal(WEAPONS.berserk.damage(always(0)), 20);
+    assert.equal(WEAPONS.berserk.damage(always(9)), 200);
+    assert.equal(WEAPONS.chaingun.damage(always(0)), 5);
+    assert.equal(WEAPONS.chaingun.damage(always(2)), 15);
+    assert.equal(WEAPONS.ssg.damage(always(4)), 10);
+  });
+});
+
+describe('simulate one fight', () => {
+  test('chaingun on one zombieman at 15 a bullet: two bullets, the second hits at tic 4', () => {
+    const r = simulate({ health: 20, count: 1, weapon: 'chaingun', rng: always(2) });
+    assert.deepEqual([r.attacks, r.tics, r.ammo], [2, 4, 2]);
+  });
+
+  test('berserk one-punches an imp on a high roll; the penalty stretches the time', () => {
+    const r = simulate({ health: 60, count: 1, weapon: 'berserk', rng: always(9) });
+    assert.deepEqual([r.attacks, r.tics], [1, 4]);
+    const p = simulate({ health: 60, count: 3, weapon: 'berserk', penalty: 0.2, rng: always(9) });
+    assert.equal(p.attacks, 3);
+    assert.equal(p.tics, (4 + 2 * 17) * 1.2);
+  });
+
+  test('overkill is wasted: one punch never damages a second monster', () => {
+    const r = simulate({ health: 20, count: 2, weapon: 'berserk', rng: always(9) });
+    assert.equal(r.attacks, 2);
+  });
+
+  test('a multi-kill blast spreads its pellets over the lined-up monsters; survivors cost another blast', () => {
+    // every pellet goes to the first target with a constant rng: the second imp needs its own blast
+    const r = simulate({ health: 60, count: 2, weapon: 'ssg', perShot: 2, rng: always(2) });
+    assert.equal(r.attacks, 2);
+    // per pellet: target roll, then damage roll. Targets 0,1,0,1... at 15 each: 10 pellets of 15 on each imp kills both
+    const seq = [0, 2, 1, 2];
+    let i = 0;
+    const alt = () => seq[i++ % seq.length];
+    const both = simulate({ health: 60, count: 2, weapon: 'ssg', perShot: 2, rng: alt });
+    assert.equal(both.attacks, 1);
+  });
+});
+
+describe('summarize many fights', () => {
+  test('seeded and repeatable; berserk one-punches an imp about 80% of the time', () => {
+    const a = summarize({ health: 60, count: 1, weapon: 'berserk', trials: 4000, rng: seededRng(1) });
+    const b = summarize({ health: 60, count: 1, weapon: 'berserk', trials: 4000, rng: seededRng(1) });
+    assert.deepEqual(a, b);
+    assert.ok(Math.abs(a.oneAttackShare - 0.8) < 0.03, String(a.oneAttackShare));
+    assert.ok(a.p10 <= a.mean && a.mean <= a.p90);
+    assert.equal(typeof a.seconds, 'number');
+  });
+
+  test('the berserk scenario set: imps, zombiemen and shotgun guys, demons, single big monsters, with the user\'s penalties', () => {
+    const ids = BERSERK_SCENARIOS.map(s => s.id);
+    assert.deepEqual(ids, ['imps', 'zombiemen', 'shotgun-guys', 'demons', 'big-monsters']);
+    const imps = BERSERK_SCENARIOS[0];
+    const pen = Object.fromEntries(imps.weapons.map(w => [w.label, w.penalty]));
+    assert.deepEqual(pen, { berserk: 0.2, chaingun: 0, shotgun: 0.05, 'ssg x1': 0, 'ssg x2': 0.05, 'ssg x3': 0.1, 'ssg x4': 0.15 });
+    assert.deepEqual(BERSERK_SCENARIOS[4].monsters.map(m => [m.name, m.health]),
+      [['revenant', 300], ['cacodemon', 400], ['hell knight', 500], ['baron of hell', 1000]]);
+  });
+});
+
+describe('Doom\'s random table (m_random.c)', () => {
+  test('doomRng draws from the engine\'s 256-entry rndtable, so damage rolls carry its bias (bullets about 10.35, not 10)', async () => {
+    const { RNDTABLE, doomRng } = await import('../../scripts/lib/scenarios.mjs');
+    assert.equal(RNDTABLE.length, 256);
+    assert.deepEqual(RNDTABLE.slice(0, 5), [0, 8, 109, 220, 222]);
+    const rng = doomRng(1), set = new Set(RNDTABLE);
+    let sum = 0;
+    for (let i = 0; i < 20000; i++) { const v = rng(); assert.ok(set.has(v)); sum += WEAPONS.chaingun.damage(() => v); }
+    assert.ok(Math.abs(sum / 20000 - 10.35) < 0.1, String(sum / 20000));
+  });
+});
