@@ -14,6 +14,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   sectors it moves, closets behind them, monsters released, monster teleport destinations; `placeThings()`, `areaAt()`.
   `autoSeeds()` (start, keys, weapons, big items, secrets, S1 switches, exit) and `assignRegions()` (nearest seed by
   walking; pins; closets follow their trigger). MAP04: 30 seeds, 27 regions.
+  `regions.json` (map level, tracked): created from the auto seeds, then the file decides (names, order, own seeds by
+  sector, exclude, sector pins). CLI `node scripts/regions.mjs <map path>` writes `map/region-map.json` and
+  `map/regions.html` (SVG by region).
 
 ### Done
 - **BL6 Run timelines and comparison** (`.tdd/bl6-run-timelines/`, 8 ACs): `scripts/lib/timeline.mjs` `timeline()` (sector

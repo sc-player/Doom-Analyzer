@@ -1,0 +1,126 @@
+// BL5 AC6: the CLI scripts/regions.mjs <map path>, run as a child process against a sandbox data dir holding one prepared
+// map (data/strg/strg04/map/{map,lines,things,sectors}.json). Writes data/strg/strg04/regions.json (created when missing,
+// otherwise only appended to), map/region-map.json and map/regions.html.
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { withSandbox } from '../helpers/sandbox.mjs';
+
+const CLI = fileURLToPath(new URL('../../scripts/regions.mjs', import.meta.url));
+
+// sectors 0..3 in a row (128 wide); start in 0, a shotgun in 3, an S1 switch on the wall 1|2 (front 1)
+function mapFiles() {
+  const vertices = [], lines = [];
+  const v = (x, y) => { const i = vertices.findIndex(p => p.x === x && p.y === y); if (i >= 0) return i; vertices.push({ x, y }); return vertices.length - 1; };
+  let id = 0;
+  const n = 4;
+  for (let i = 0; i < n; i++) {
+    const x0 = 128 * i, x1 = x0 + 128;
+    lines.push({ id: id++, v1: v(x0, 0), v2: v(x1, 0), flags: 1, special: 0, tag: 0, frontSector: i, backSector: null });
+    lines.push({ id: id++, v1: v(x1, 128), v2: v(x0, 128), flags: 1, special: 0, tag: 0, frontSector: i, backSector: null });
+    if (i === 0) lines.push({ id: id++, v1: v(0, 128), v2: v(0, 0), flags: 1, special: 0, tag: 0, frontSector: 0, backSector: null });
+    if (i === n - 1) lines.push({ id: id++, v1: v(x1, 0), v2: v(x1, 128), flags: 1, special: 0, tag: 0, frontSector: i, backSector: null });
+  }
+  for (let i = 0; i + 1 < n; i++) {
+    lines.push({ id: 100 + i, v1: v(128 * (i + 1), 0), v2: v(128 * (i + 1), 128), flags: 4, special: i === 1 ? 103 : 0, tag: i === 1 ? 7 : 0,
+      frontSector: i, backSector: i + 1 });
+  }
+  const sectors = Array.from({ length: n }, (_, i) => ({ id: i, floor: 0, ceiling: 128, floorTex: 'F', ceilingTex: 'F', light: 160,
+    special: 0, tag: 0, secret: false, damaging: false }));
+  const special = [{ id: 101, special: 103, tag: 7, trigger: 'S1', category: 'door', action: 'Door open stay', key: null,
+    monstersOnly: false, frontSector: 1, backSector: 2, secretLine: false, affects: [] }];
+  const things = [
+    { id: 0, x: 64, y: 64, type: 1, name: 'Player 1 start', category: 'marker', spawns: true, sector: 0 },
+    { id: 1, x: 448, y: 64, type: 2001, name: 'Shotgun', category: 'weapon', spawns: true, sector: 3 },
+    { id: 2, x: 200, y: 64, type: 3001, name: 'Imp', category: 'monster', spawns: true, sector: 1 },
+  ];
+  return { 'map.json': { map: 'MAP04', vertices, lines, sectors }, 'lines.json': special, 'things.json': things, 'sectors.json': sectors };
+}
+
+function setup(t) {
+  const sb = withSandbox(t, {});
+  const md = join(sb.paths.data, 'strg', 'strg04');
+  mkdirSync(join(md, 'map'), { recursive: true });
+  for (const [f, o] of Object.entries(mapFiles())) writeFileSync(join(md, 'map', f), JSON.stringify(o));
+  return { sb, md, rj: join(md, 'regions.json') };
+}
+const cli = (sb, args) => {
+  const r = spawnSync(process.execPath, [CLI, ...args], { cwd: sb.root, env: { ...process.env, ...sb.env }, encoding: 'utf8', timeout: 30000 });
+  return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
+};
+const readJson = p => JSON.parse(readFileSync(p, 'utf8'));
+
+describe('scripts/regions.mjs (BL5 AC6)', () => {
+  test('creates regions.json from the auto seeds and writes region-map.json', (t) => {
+    const { sb, md, rj } = setup(t);
+    const r = cli(sb, ['strg/strg04']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(readJson(rj), { seeds: [{ id: 'start', name: 'start' }, { id: 'weapon:1', name: 'shotgun' },
+      { id: 's1:101', name: 'S1 door open stay (tag 7)' }], exclude: [], sectors: {} });
+    const rm = readJson(join(md, 'map', 'region-map.json'));
+    assert.deepEqual(rm.regions.map(x => [x.id, x.name, x.sectors, x.monsters]),
+      [['start', 'start', [0], 0], ['weapon:1', 'shotgun', [2, 3], 0], ['s1:101', 'S1 door open stay (tag 7)', [1], 1]]);
+    // sector 2 is as far from the switch as from the shotgun: the seed listed first (weapons before switches) wins
+    assert.deepEqual(rm.sectorRegions, { 0: ['start'], 1: ['s1:101'], 2: ['weapon:1'], 3: ['weapon:1'] });
+    assert.deepEqual(rm.areaRegion, ['start', 's1:101', 'weapon:1', 'weapon:1']);
+    assert.ok(Array.isArray(rm.triggers));
+    assert.match(r.stdout, /3 regions/);
+    assert.match(r.stdout, /created .*regions\.json/);
+  });
+
+  test('regions.html draws the map as SVG with every region name', (t) => {
+    const { sb, md } = setup(t);
+    assert.equal(cli(sb, ['strg/strg04']).code, 0);
+    const html = readFileSync(join(md, 'map', 'regions.html'), 'utf8');
+    assert.match(html, /<svg[^>]*viewBox=/);
+    for (const name of ['start', 'shotgun', 'S1 door open stay (tag 7)']) assert.ok(html.includes(name), name);
+  });
+
+  test('an edited regions.json is used and left as it is; names and pins show in region-map.json', (t) => {
+    const { sb, md, rj } = setup(t);
+    const mine = { seeds: [{ id: 's1:101', name: 'button' }, { id: 'start', name: 'yard' }, { id: 'weapon:1', name: 'shotgun' }],
+      exclude: [], sectors: { 2: 'weapon:1' } };
+    const text = JSON.stringify(mine, null, 2) + '\n';
+    writeFileSync(rj, text);
+    const r = cli(sb, ['strg/strg04']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(readFileSync(rj, 'utf8'), text);
+    const rm = readJson(join(md, 'map', 'region-map.json'));
+    assert.deepEqual(rm.areaRegion, ['start', 's1:101', 'weapon:1', 'weapon:1']);
+    assert.deepEqual(rm.regions.map(x => x.name), ['button', 'yard', 'shotgun']);
+  });
+
+  test('warnings go to stderr; new auto seeds are written back to regions.json', (t) => {
+    const { sb, rj } = setup(t);
+    writeFileSync(rj, JSON.stringify({ seeds: [{ id: 'start', name: 'start' }, { id: 'weapon:9', name: 'gone' }], exclude: ['s1:101'], sectors: {} }));
+    const r = cli(sb, ['strg/strg04']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stderr, /warning: seed weapon:9: not on this map/);
+    assert.match(r.stderr, /warning: new seed weapon:1 \(shotgun\) added/);
+    assert.deepEqual(readJson(rj).seeds.map(s => s.id), ['start', 'weapon:9', 'weapon:1']);
+  });
+
+  test('a regions.json that is not valid JSON stops with an error and is not touched', (t) => {
+    const { sb, md, rj } = setup(t);
+    writeFileSync(rj, '{ "seeds": [ oops');
+    const before = statSync(rj).mtimeMs;
+    const r = cli(sb, ['strg/strg04']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /regions\.json/);
+    assert.equal(readFileSync(rj, 'utf8'), '{ "seeds": [ oops');
+    assert.equal(statSync(rj).mtimeMs, before);
+    assert.equal(existsSync(join(md, 'map', 'region-map.json')), false);
+  });
+
+  test('usage: a map path is required; a map without prepared data is an error', (t) => {
+    const { sb } = setup(t);
+    assert.equal(cli(sb, []).code, 1);
+    const r = cli(sb, ['strg/strg09']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no prepared map/);
+  });
+});

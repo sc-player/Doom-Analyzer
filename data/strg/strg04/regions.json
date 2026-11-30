@@ -1,0 +1,126 @@
+{
+  "seeds": [
+    {
+      "id": "start",
+      "name": "start"
+    },
+    {
+      "id": "key:10",
+      "name": "red keycard"
+    },
+    {
+      "id": "key:228",
+      "name": "blue keycard"
+    },
+    {
+      "id": "weapon:1",
+      "name": "rocket launcher"
+    },
+    {
+      "id": "weapon:6",
+      "name": "rocket launcher 2"
+    },
+    {
+      "id": "weapon:7",
+      "name": "super shotgun"
+    },
+    {
+      "id": "weapon:13",
+      "name": "shotgun"
+    },
+    {
+      "id": "weapon:41",
+      "name": "chainsaw"
+    },
+    {
+      "id": "weapon:229",
+      "name": "rocket launcher 3"
+    },
+    {
+      "id": "weapon:251",
+      "name": "chaingun"
+    },
+    {
+      "id": "weapon:390",
+      "name": "chaingun 2"
+    },
+    {
+      "id": "weapon:516",
+      "name": "shotgun 2"
+    },
+    {
+      "id": "weapon:606",
+      "name": "super shotgun 2"
+    },
+    {
+      "id": "weapon:627",
+      "name": "shotgun 3"
+    },
+    {
+      "id": "weapon:845",
+      "name": "chaingun 3"
+    },
+    {
+      "id": "weapon:847",
+      "name": "rocket launcher 4"
+    },
+    {
+      "id": "item:320",
+      "name": "backpack"
+    },
+    {
+      "id": "item:455",
+      "name": "soulsphere"
+    },
+    {
+      "id": "item:508",
+      "name": "backpack 2"
+    },
+    {
+      "id": "item:671",
+      "name": "memories of specter"
+    },
+    {
+      "id": "secret:73",
+      "name": "secret (sector 73)"
+    },
+    {
+      "id": "secret:103",
+      "name": "secret (sector 103)"
+    },
+    {
+      "id": "secret:591",
+      "name": "secret (sector 591)"
+    },
+    {
+      "id": "s1:2155",
+      "name": "S1 floor raise to next higher (tag 2)"
+    },
+    {
+      "id": "s1:4175",
+      "name": "S1 floor lower to lowest adjacent (tag 7)"
+    },
+    {
+      "id": "s1:4618",
+      "name": "S1 floor lower to lowest adjacent (tag 8)"
+    },
+    {
+      "id": "s1:5309",
+      "name": "S1 door open stay (tag 16)"
+    },
+    {
+      "id": "s1:5663",
+      "name": "S1 door open stay (tag 30)"
+    },
+    {
+      "id": "s1:6333",
+      "name": "S1 floor lower to 8 above highest adjacent (fast) (tag 46)"
+    },
+    {
+      "id": "exit:5874",
+      "name": "exit"
+    }
+  ],
+  "exclude": [],
+  "sectors": {}
+}

@@ -20,3 +20,5 @@ data/**
 !data/**/*.html
 !data/wads.json
 /.vs
+# generated map pages (rebuilt by scripts/regions.mjs)
+data/**/map/*.html
