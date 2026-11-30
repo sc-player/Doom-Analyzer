@@ -226,3 +226,43 @@ export function triggerTable(lines, things, graph, startArea) {
       closets: [...closet].sort((a, b) => a - b), monsters, teleportsTo };
   });
 }
+
+const BIG_ITEMS = new Set([2013, 83, 8]); // soulsphere, megasphere, backpack
+const SEED_ORDER = ['start', 'key', 'weapon', 'item', 'secret', 's1', 'exit'];
+
+// Landmark seeds a region grows from (things carry their area, see placeThings):
+//   start (player 1 start), key:<thing>, weapon:<thing>, item:<thing> (powerups, soulsphere, megasphere, backpack),
+//   secret:<sector>, s1:<line> (the area in front of an S1 switch), exit:<line> (the exit switch or line).
+// Only things placed on this skill. Ordered by kind, then id. -> [{ id, kind, area, sector, label }]
+export function autoSeeds(things, lines, sectors, graph) {
+  const out = [];
+  const lower = s => String(s ?? '').toLowerCase();
+  const areaOf = t => t.area ?? graph.sectorAreas[t.sector]?.[0] ?? null;
+  for (const t of things) {
+    if (!t.spawns) continue;
+    let kind = null;
+    if (t.type === 1) kind = 'start';
+    else if (t.category === 'key') kind = 'key';
+    else if (t.category === 'weapon') kind = 'weapon';
+    else if (t.category === 'powerup' || BIG_ITEMS.has(t.type)) kind = 'item';
+    if (!kind) continue;
+    out.push({ id: kind === 'start' ? 'start' : `${kind}:${t.id}`, kind, area: areaOf(t), sector: t.sector,
+      label: kind === 'start' ? 'start' : lower(t.name), n: t.id });
+  }
+  for (const s of sectors) {
+    if (s.secret) out.push({ id: `secret:${s.id}`, kind: 'secret', area: graph.sectorAreas[s.id]?.[0] ?? null, sector: s.id,
+      label: `secret (sector ${s.id})`, n: s.id });
+  }
+  const frontArea = l => graph.areas.find(a => a.sector === l.frontSector && a.lines.includes(l.id))?.id
+    ?? graph.sectorAreas[l.frontSector]?.[0] ?? null;
+  for (const l of lines) {
+    if (l.category === 'exit') {
+      out.push({ id: `exit:${l.id}`, kind: 'exit', area: frontArea(l), sector: l.frontSector, label: 'exit', n: l.id });
+    } else if (l.trigger === 'S1') {
+      out.push({ id: `s1:${l.id}`, kind: 's1', area: frontArea(l), sector: l.frontSector,
+        label: `S1 ${lower(l.action)}${l.tag ? ` (tag ${l.tag})` : ''}`, n: l.id });
+    }
+  }
+  return out.sort((a, b) => SEED_ORDER.indexOf(a.kind) - SEED_ORDER.indexOf(b.kind) || a.n - b.n)
+    .map(({ n, ...s }) => s);
+}

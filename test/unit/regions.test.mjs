@@ -189,3 +189,43 @@ describe('areas: disjoint pieces of one sector (BL5 AC1)', () => {
     assert.equal(g.areas.length, 1);
   });
 });
+
+describe('autoSeeds (BL5 AC3)', () => {
+  // five sectors in a row; things carry their area (= sector here)
+  const setup = async () => {
+    const { sectorGraph, autoSeeds } = await load();
+    const m = rowMap([{}, {}, { secret: true }, {}, {}]);
+    const sectors = m.sectors.map(s => ({ ...s, secret: !!s.secret }));
+    const lines = [
+      sp(100, { special: 103, tag: 7, trigger: 'S1', category: 'door', action: 'Door open stay', frontSector: 1, backSector: 2 }),
+      sp(102, { special: 11, trigger: 'S1', category: 'exit', action: 'Exit level', frontSector: 3, backSector: 4 }),
+      sp(103, { special: 38, tag: 2, trigger: 'W1', category: 'floor', action: 'Floor lower', frontSector: 3, backSector: 4 }),
+    ];
+    const T = (id, sector, category, name, type, extra = {}) => ({ ...thing(id, sector, category, name, type), area: sector, ...extra });
+    const things = [
+      T(1, 0, 'marker', 'Player 1 start', 1), T(2, 1, 'weapon', 'Super shotgun', 82), T(3, 3, 'key', 'Blue keycard', 5),
+      T(4, 4, 'powerup', 'Berserk', 2023), T(5, 4, 'health', 'Soulsphere', 2013), T(6, 4, 'health', 'Stimpack', 2011),
+      T(7, 1, 'ammo', 'Backpack', 8), T(8, 0, 'weapon', 'Shotgun', 2001, { spawns: false }), T(9, 3, 'monster', 'Imp', 3001),
+    ];
+    return autoSeeds(things, lines, sectors, sectorGraph(m, lines));
+  };
+
+  test('seeds: start, keys, weapons, powerups and big items, secrets, S1 switches, exit, with areas and labels', async () => {
+    assert.deepEqual(await setup(), [
+      { id: 'start', kind: 'start', area: 0, sector: 0, label: 'start' },
+      { id: 'key:3', kind: 'key', area: 3, sector: 3, label: 'blue keycard' },
+      { id: 'weapon:2', kind: 'weapon', area: 1, sector: 1, label: 'super shotgun' },
+      { id: 'item:4', kind: 'item', area: 4, sector: 4, label: 'berserk' },
+      { id: 'item:5', kind: 'item', area: 4, sector: 4, label: 'soulsphere' },
+      { id: 'item:7', kind: 'item', area: 1, sector: 1, label: 'backpack' },
+      { id: 'secret:2', kind: 'secret', area: 2, sector: 2, label: 'secret (sector 2)' },
+      { id: 's1:100', kind: 's1', area: 1, sector: 1, label: 'S1 door open stay (tag 7)' },
+      { id: 'exit:102', kind: 'exit', area: 3, sector: 3, label: 'exit' },
+    ]);
+  });
+
+  test('things not placed on this skill, ammo, health and monsters are not seeds; W1 lines are not seeds', async () => {
+    const ids = (await setup()).map(s => s.id);
+    for (const id of ['weapon:8', 'item:6', 'item:9', 's1:103', 'exit:103']) assert.ok(!ids.includes(id), id);
+  });
+});
