@@ -14,11 +14,11 @@
     },
     {
       "id": "weapon:1",
-      "name": "rocket launcher"
+      "name": "start"
     },
     {
       "id": "weapon:6",
-      "name": "rocket launcher 2"
+      "name": "center"
     },
     {
       "id": "weapon:7",
@@ -26,15 +26,15 @@
     },
     {
       "id": "weapon:13",
-      "name": "shotgun"
+      "name": "start"
     },
     {
       "id": "weapon:41",
-      "name": "chainsaw"
+      "name": "start"
     },
     {
       "id": "weapon:229",
-      "name": "rocket launcher 3"
+      "name": "final fight"
     },
     {
       "id": "weapon:251",
@@ -42,31 +42,31 @@
     },
     {
       "id": "weapon:390",
-      "name": "chaingun 2"
+      "name": "lower canyon blue bridge side"
     },
     {
       "id": "weapon:516",
-      "name": "shotgun 2"
+      "name": "backpack secret path to ssg"
     },
     {
       "id": "weapon:606",
-      "name": "super shotgun 2"
+      "name": "end side hallway"
     },
     {
       "id": "weapon:627",
-      "name": "shotgun 3"
+      "name": "red key lower switch"
     },
     {
       "id": "weapon:845",
-      "name": "chaingun 3"
+      "name": "eastern canyon trench"
     },
     {
       "id": "weapon:847",
-      "name": "rocket launcher 4"
+      "name": "red key trap"
     },
     {
       "id": "item:320",
-      "name": "backpack"
+      "name": "upper canyon red key side"
     },
     {
       "id": "item:455",
@@ -74,19 +74,19 @@
     },
     {
       "id": "item:508",
-      "name": "backpack 2"
+      "name": "backpack secret path to ssg"
     },
     {
       "id": "item:671",
-      "name": "memories of specter"
+      "name": "eastern canyon trench"
     },
     {
       "id": "secret:73",
-      "name": "secret (sector 73)"
+      "name": "start"
     },
     {
       "id": "secret:103",
-      "name": "secret (sector 103)"
+      "name": "center"
     },
     {
       "id": "secret:591",
@@ -94,23 +94,23 @@
     },
     {
       "id": "s1:2155",
-      "name": "S1 floor raise to next higher (tag 2)"
+      "name": "blue bridge switch"
     },
     {
       "id": "s1:4175",
-      "name": "S1 floor lower to lowest adjacent (tag 7)"
+      "name": "red key lower switch"
     },
     {
       "id": "s1:4618",
-      "name": "S1 floor lower to lowest adjacent (tag 8)"
+      "name": "ssg lower switch"
     },
     {
       "id": "s1:5309",
-      "name": "S1 door open stay (tag 16)"
+      "name": "upper chaingun"
     },
     {
       "id": "s1:5663",
-      "name": "S1 door open stay (tag 30)"
+      "name": "final fight"
     },
     {
       "id": "s1:6333",
@@ -119,6 +119,163 @@
     {
       "id": "exit:5874",
       "name": "exit"
+    },
+    {
+      "id": "upper-canyon-opposite-of-base",
+      "name": "upper canyon opposite of base",
+      "sector": 37
+    },
+    {
+      "id": "grenade-jump-and-health-pack",
+      "name": "grenade jump and health pack",
+      "sector": 82,
+      "x": -416,
+      "y": 1766
+    },
+    {
+      "id": "dual-weild-enterance",
+      "name": "dual-weild enterance",
+      "sector": 89,
+      "x": -1272,
+      "y": 224
+    },
+    {
+      "id": "bridge-to-ssg",
+      "name": "bridge to ssg",
+      "sector": 100,
+      "x": -674,
+      "y": -376
+    },
+    {
+      "id": "red-key-main-hall-side-enterance",
+      "name": "red key main hall side enterance",
+      "sector": 131,
+      "x": -1208,
+      "y": 939
+    },
+    {
+      "id": "red-keycard",
+      "name": "red keycard",
+      "sector": 155
+    },
+    {
+      "id": "canyon-return-ledge",
+      "name": "canyon return ledge",
+      "sector": 192,
+      "x": -765,
+      "y": 2243
+    },
+    {
+      "id": "path-to-blue-key",
+      "name": "path to blue key",
+      "sector": 193,
+      "x": 881,
+      "y": 4013
+    },
+    {
+      "id": "northern-canyon-trench",
+      "name": "northern canyon trench",
+      "sector": 194
+    },
+    {
+      "id": "final-fight-enterance",
+      "name": "final fight enterance",
+      "sector": 220,
+      "x": -912,
+      "y": 3292
+    },
+    {
+      "id": "trench-base-ledge",
+      "name": "trench base ledge",
+      "sector": 283,
+      "x": -416,
+      "y": 3245
+    },
+    {
+      "id": "upper-spiral-stairs",
+      "name": "upper spiral stairs",
+      "sector": 288,
+      "x": -1048,
+      "y": 3456
+    },
+    {
+      "id": "pinky-spiral-stairs",
+      "name": "pinky spiral stairs",
+      "sector": 293
+    },
+    {
+      "id": "imp-spiral-stairs",
+      "name": "imp spiral stairs",
+      "sector": 299
+    },
+    {
+      "id": "spiral-stair-enterance",
+      "name": "spiral stair enterance",
+      "sector": 307
+    },
+    {
+      "id": "spiral-stair-enterance-2",
+      "name": "spiral stair enterance",
+      "sector": 309
+    },
+    {
+      "id": "main-hall",
+      "name": "main hall",
+      "sector": 18
+    },
+    {
+      "id": "indoor-vile",
+      "name": "indoor vile",
+      "sector": 387,
+      "x": -1207,
+      "y": 2382
+    },
+    {
+      "id": "canyon-and-stairs",
+      "name": "canyon and stairs",
+      "sector": 25
+    },
+    {
+      "id": "upper-canyon-base-side",
+      "name": "upper canyon base side",
+      "sector": 26,
+      "x": -828,
+      "y": 544
+    },
+    {
+      "id": "upper-canyon-vile-side",
+      "name": "upper canyon vile side",
+      "sector": 26,
+      "x": -764,
+      "y": 4078
+    },
+    {
+      "id": "blue-bridge-other-side",
+      "name": "blue bridge other side",
+      "sector": 29,
+      "x": -960,
+      "y": 2007
+    },
+    {
+      "id": "lower-canyon-red-key-side",
+      "name": "lower canyon red key side",
+      "sector": 30,
+      "x": -1087,
+      "y": 1890
+    },
+    {
+      "id": "canyon-lowest-ledge",
+      "name": "canyon lowest ledge",
+      "sector": 33,
+      "x": -760,
+      "y": 1982
+    },
+    {
+      "id": "middle-canyon-with-waterfall",
+      "name": "middle canyon with waterfall",
+      "sector": 33,
+      "x": -764,
+      "y": 1430
     }
   ],
   "exclude": [],
