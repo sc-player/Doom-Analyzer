@@ -7,6 +7,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 
+### In progress
+- **BL5 Triggers, connectivity graph, regions** (`.tdd/bl5-regions/`): `scripts/lib/regions.mjs` `sectorGraph()` (sector
+  links: open, step, low, blocked, door, keyed-door, lift, moving, teleport; passable edges with costs).
+
 ### Done
 - **BL6 Run timelines and comparison** (`.tdd/bl6-run-timelines/`, 8 ACs): `scripts/lib/timeline.mjs` `timeline()` (sector
   visits, events) and `milestones()` (keys, secrets, first activation of W1/S1/G1/WR/SR/GR lines keyed by tag, exit),

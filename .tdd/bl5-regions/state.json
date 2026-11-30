@@ -1,0 +1,66 @@
+{
+  "feature": "Triggers, connectivity graph, regions",
+  "slug": "bl5-regions",
+  "backlogId": "BL5",
+  "status": "building",
+  "created": "2026-11-30T03:00:08.332Z",
+  "updated": "2026-11-30T03:00:08.332Z",
+  "settings": {
+    "commitPerAC": true,
+    "approveEachStep": false,
+    "mode": "fast",
+    "testCommand": "npm test",
+    "integrationCommand": "npm run test:integration"
+  },
+  "acceptanceCriteria": [
+    {
+      "id": "AC1",
+      "title": "connectivity graph",
+      "status": "pending"
+    },
+    {
+      "id": "AC2",
+      "title": "trigger table",
+      "status": "pending"
+    },
+    {
+      "id": "AC3",
+      "title": "auto seeds",
+      "status": "pending"
+    },
+    {
+      "id": "AC4",
+      "title": "assign regions",
+      "status": "pending"
+    },
+    {
+      "id": "AC5",
+      "title": "regions.json config",
+      "status": "pending"
+    },
+    {
+      "id": "AC6",
+      "title": "regions CLI, region map, html",
+      "status": "pending"
+    },
+    {
+      "id": "AC7",
+      "title": "query CLI uses regions",
+      "status": "pending"
+    },
+    {
+      "id": "AC8",
+      "title": "real data + docs",
+      "status": "pending"
+    }
+  ],
+  "followUps": [
+    "Seed editor GUI at map ingest: show the map, let the player place/rename seeds before the first run (user, 2026-11-29)"
+  ],
+  "log": [
+    {
+      "at": "2026-11-30T03:00:08.332Z",
+      "event": "plan agreed: landmark seeds, regions.json holds seeds/names/exclude/pins"
+    }
+  ]
+}
