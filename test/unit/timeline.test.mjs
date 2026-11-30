@@ -360,6 +360,17 @@ describe('killBursts (BL6 AC6)', () => {
       { from: 'start', to: 'exit', n: 2, best: { run: 'r2', start: 10, tics: 2, things: ['SKEL', 'SKEL'] }, pb: null, gain: null },
     ]);
   });
+
+  test('BL15: with opts.nameOf each burst also names its kills (best.names), in kill order', async () => {
+    const { killBursts } = await load();
+    const rs = [
+      RE('pb', [kill(10)], ['exit', 100]),
+      RE('r2', [kill(10, 'SKEL'), kill(12, 'SARG')], ['exit', 100]),
+    ];
+    const nameOf = e => ({ SKEL: 'revenant', SARG: 'demon' })[e.detail.thing];
+    assert.deepEqual(killBursts(rs, 'pb', 2, { nameOf })[0].best,
+      { run: 'r2', start: 10, tics: 2, things: ['SKEL', 'SARG'], names: ['revenant', 'demon'] });
+  });
 });
 
 describe('pickupDiff (BL6 AC6)', () => {

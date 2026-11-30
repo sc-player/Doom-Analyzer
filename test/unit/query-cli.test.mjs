@@ -266,6 +266,40 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
   });
 });
 
+// BL15 (a): monsters and items by name (things.json, DEHACKED renames included), not by sprite
+describe('scripts/query.mjs names things (BL15 a)', () => {
+  test('bursts name the kills: best.names in --json, names in the text things column', (t) => {
+    const sb = setup(t);
+    writeFileSync(join(sb.paths.data, 'strg', 'strg04', 'map', 'things.json'),
+      JSON.stringify([...THINGS, { id: 1, x: 0, y: 0, type: 3001, name: 'Fire Imp', mtIndex: 11 }]));
+    const b = json(cli(sb, ['strg/strg04', 'bursts', '--cat', 'm', '--n', '3', '--json']));
+    assert.deepEqual(b[0].best.things, ['TROO', 'TROO', 'TROO']);
+    assert.deepEqual(b[0].best.names, ['fire imp', 'fire imp', 'fire imp']);
+    const txt = cli(sb, ['strg/strg04', 'bursts', '--cat', 'm', '--n', '3']);
+    assert.equal(txt.code, 0, txt.stderr);
+    assert.match(txt.stdout, /fire imp/);
+    assert.doesNotMatch(txt.stdout, /TROO/);
+  });
+
+  test('pickups carry the item name from things.json by type index', (t) => {
+    const sb = setup(t);
+    writeFileSync(join(sb.paths.data, 'strg', 'strg04', 'map', 'things.json'), JSON.stringify([{ ...THINGS[0], mtIndex: 60 }]));
+    const d = json(cli(sb, ['strg/strg04', 'pickups', '239', '--cat', 'm', '--json']));
+    assert.deepEqual(d.onlyPb.map(i => [i.thing, i.name]), [['MEDI', 'medikit']]);
+    assert.match(cli(sb, ['strg/strg04', 'pickups', '239', '--cat', 'm']).stdout, /medikit/);
+  });
+
+  test('deaths text names the killers (vanilla fallback for a sprite no kill row pairs)', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    withAttempts(sb);
+    const txt = cli(sb, ['strg/strg04', 'deaths', '--cat', 'm']);
+    assert.equal(txt.code, 0, txt.stderr);
+    assert.match(txt.stdout, /revenant 2/);
+    assert.doesNotMatch(txt.stdout, /SKEL/);
+  });
+});
+
 describe('scripts/query.mjs compare --by regions and route end time', () => {
   test('compare <a> <b> --by regions lines up the two region routes with deltas and the running gap', (t) => {
     const sb = setup(t);

@@ -8,6 +8,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Query output names things instead of sprite codes (BL15 a): `bursts` (text column, `best.names` in --json), `deaths`
+  killers (text) and `pickups` (`name` field). Names come from the map's things.json (DEHACKED renames included) by type
+  index; sprites are paired with types by the runs' kill and pickup rows (a shared sprite lists every name, e.g. strg04's
+  HEAD = "spectrocaco or cacodemon"), with vanilla names as the fallback; `player` = own attack, `none` = environment
+  (`scripts/lib/names.mjs` `thingNamer()`).
 - regions.html: region names are editable fields; focusing one highlights its region on the map; Save stores changed names in
   the published page's database (collection `names`), which Claude reads back into regions.json. Opened as a file, the
   highlight works and Save is off.
