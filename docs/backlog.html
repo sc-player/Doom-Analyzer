@@ -137,8 +137,9 @@
         balanced than vanilla: SSG, dual wield, grenades and even the shotgun (fast attack) all have uses. Steps: (1) <s>fork: ammo counts per tic
         and weapon fire events</s> done (ammo_* columns, fire rows); (2) <s>ammo across the route: spent, picked up and held per region
         and per fight, time on each weapon</s> done (<code>query ammo &lt;run&gt;</code>, ammo spent in <code>compare --by regions</code>; per fight
-        is per region visit for now); (3) weapon/monster data: efficient weapon-to-monster pairings with an explanation each, defaulting to
-        Doom / Doom II balance, overridable per WAD (DEHACKED weapons and monsters); (4) point out where a weapon choice probably lost time against
+        is per region visit for now); (3) <s>weapon/monster data: efficient weapon-to-monster pairings with an explanation each, defaulting to
+        Doom / Doom II balance, overridable per WAD (DEHACKED weapons and monsters)</s> done (<code>query weapons</code>: measured weapon
+        stats, Doom II pairings, <code>data/strg/balance.json</code>); (4) point out where a weapon choice probably lost time against
         another run's choice in the same fight (route comparisons may show it too). Later: mixed rooms (e.g. 2 demons, 4 imps, 2 zombiemen:
         grenade them all, or dual wield the weak ones and leave the demons for a later pass).</span></div>
         <div class="chips"><span class="chip">Idea</span><span class="chip size">L</span></div></li>

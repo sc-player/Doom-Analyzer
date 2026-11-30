@@ -1,0 +1,27 @@
+{
+  "source": "STRG.wad DEHACKED (pickup messages, Ammo and Weapon blocks) and the user's notes (2026-11-30); measured numbers come from the traces",
+  "ammo": {
+    "clip": { "name": "9mm", "max": 180, "worth": 1, "why": "180 max; clips and boxes all over the map" },
+    "shell": { "name": "shells", "max": 36, "worth": 5, "why": "36 max (a fifth of the 9mm max), 2 per pickup pair" },
+    "misl": { "name": "40mm", "max": 18, "worth": 10, "why": "18 max, the scarcest ammo: worth more than shells; a grenade does about 220 damage including splash" },
+    "cell": { "name": ".223", "max": 160, "worth": 1.1, "why": "160 max for the assault rifle; scarcity close to 9mm" }
+  },
+  "weapons": {
+    "1": { "name": "pistol" },
+    "3": { "name": "dual-wield", "note": "the chaingun slot: two 9mm guns, 2 bullets an attack" },
+    "4": { "name": "grenade launcher" },
+    "5": { "name": "assault rifle" },
+    "6": { "name": "leichenfaust", "ammo": "misl", "note": "the BFG slot, fires 40mm (6 a shot)" },
+    "7": { "name": "drill" }
+  },
+  "monsters": {
+    "HEAD": { "use": [
+      { "weapon": 4, "why": "the user grenades cacos as soon as they are in view; two grenades usually kill one before it closes in" },
+      { "weapon": 8, "why": "two point-blank super shotgun blasts when it is already close" }
+    ] }
+  },
+  "notes": [
+    "the arsenal is better balanced than vanilla: the super shotgun, dual-wield, grenades and even the shotgun (fast attack) all have uses",
+    "40mm is worth more than shells; spend it on groups and on monsters that cost time to kill otherwise"
+  ]
+}

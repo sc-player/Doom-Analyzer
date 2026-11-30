@@ -23,6 +23,10 @@
 //                                 away from their spawn region by splash/projectiles or infighting, not aimed at (BL14)
 //   herding --all [--things a,b]  strays per run and fight region, fastest run first; --things: when, where and how
 //                                 those things (things.json ids) died in each run
+//   weapons [<run>]               weapons measured from the traces (every run of the category, or one): attacks, ammo
+//                                 and tics per attack, damage per attack, dps, damage per ammo and per ammo worth; the
+//                                 monsters killed with their health and the weapons that suit them, with the reason
+//                                 (Doom II defaults, data/<wad>/balance.json over them; BL16 step 3)
 // With map/region-map.json (scripts/regions.mjs), milestones, sectors, bursts and pickups also name the region.
 // Monsters and items are shown by name (things.json, DEHACKED renames included), not by sprite (BL15).
 // Times in text output are seconds; --json / --csv print the raw rows (tics).
@@ -43,11 +47,13 @@ import { herding, herdingAcross } from './lib/herding.mjs';
 import { thingNamer } from './lib/names.mjs';
 import { parseTrace } from './lib/trace.mjs';
 import { AMMO_TYPES, WEAPON_NAMES, ammoByVisit, ammoLabels, ammoStretch } from './lib/ammo.mjs';
+import { weaponStats, monsterHealth, readBalance } from './lib/balance.mjs';
 
 const USAGE = 'usage: node scripts/query.mjs <map path> <command> [args] [--cat <code>] [--json | --csv]\n' +
   '  commands: runs | milestones <run> | compare <a> [b] | sections [--all] | routes | bursts [--n N]\n' +
   '            | pickups <run> [b] [--all] | sectors <a> [b] [--from M] [--to M] | regions | route <run>\n' +
-  '            | routes --by regions | deaths | ammo <run> | herding <run> | herding --all [--things a,b]   (b defaults to the PB)';
+  '            | routes --by regions | deaths | ammo <run> | herding <run> | herding --all [--things a,b]\n' +
+  '            | weapons [<run>]   (b defaults to the PB)';
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);
@@ -183,7 +189,7 @@ function main() {
   const { values: o, positionals: [mapPath, command, ...args] } = parsed;
   if (!mapPath || !command) usage('');
   const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'deaths',
-    'ammo', 'herding'];
+    'ammo', 'herding', 'weapons'];
   if (!COMMANDS.includes(command)) usage(`unknown command: ${command}`);
   const { runs, things, pbRun, regions, dir } = load(mapPath, o.cat);
   const needRegions = () => { if (!regions) fail('no regions for this map: run node scripts/regions.mjs <map path> first'); };
@@ -371,6 +377,52 @@ function main() {
       out(rows, rows, ['region', 'name', 'attempts', 'deaths', 'resets', 'medianEnd'],
         `${attempts.length} attempts, where they ended` + String.fromCharCode(10) +
         table(txt, ['name', 'attempts', 'deaths', 'resets', 'killers', 'medianEndT']));
+      break;
+    }
+    case 'weapons': {
+      const chosen = args[0] === undefined ? runs : [pick(runs, pbRun, args[0])];
+      const bal = readBalance(getConfig().dataDir, chosen[0].wad);
+      const rowsList = chosen.map(r => parseTrace(readFileSync(r.tracePath, 'utf8')));
+      const stats = weaponStats(rowsList);
+      const health = monsterHealth(rowsList);
+      const wname = w => bal.weapons[w]?.name ?? WEAPON_NAMES[w] ?? `weapon ${w}`;
+      const weapons = Object.entries(stats).map(([w, s]) => {
+        const worth = s.ammoType ? bal.ammo[s.ammoType]?.worth : null;
+        const damagePerWorth = worth && s.damagePerAmmo != null ? Math.round(s.damagePerAmmo / worth * 10) / 10 : null;
+        return { weapon: Number(w), name: wname(w), ...s, damagePerWorth };
+      });
+      const kills = {};
+      for (const r of chosen) {
+        for (const e of r.events) if (e.type === 'kill' && e.detail?.thing) kills[e.detail.thing] = (kills[e.detail.thing] ?? 0) + 1;
+      }
+      const monsters = Object.entries(kills)
+        .filter(([sp]) => !bal.monsters[sp]?.ignore)
+        .sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))
+        .map(([sprite, n]) => {
+          const m = bal.monsters[sprite] ?? {};
+          return {
+            sprite, name: m.name ?? names.sprite(sprite), kills: n, health: health[sprite] ?? m.health ?? null,
+            measuredHealth: health[sprite] ?? null, use: (m.use ?? []).map(u => ({ weapon: u.weapon, name: wname(u.weapon), why: u.why })),
+          };
+        });
+      const data = { runs: chosen.map(r => r.name), ammo: bal.ammo, weapons, monsters, notes: bal.notes ?? [] };
+      const dash = v => (v == null ? '-' : String(v));
+      const wtxt = weapons.map(w => ({
+        weapon: w.name, ammo: w.ammoType ? bal.ammo[w.ammoType]?.name ?? w.ammoType : '-', attacks: w.attacks,
+        'ammo/att': w.ammoType ? w.ammoPerAttack : '-', 'tics/att': dash(w.ticsPerAttack), 'dmg/att': w.damagePerAttack,
+        dps: dash(w.dps), 'dmg/ammo': dash(w.damagePerAmmo), 'dmg/worth': dash(w.damagePerWorth),
+      }));
+      const wcols = ['weapon', 'ammo', 'attacks', 'ammo/att', 'tics/att', 'dmg/att', 'dps', 'dmg/ammo', 'dmg/worth'];
+      const mtxt = monsters.map(m => ({ monster: m.name, health: dash(m.health), kills: m.kills,
+        use: m.use.map(u => `${u.name}: ${u.why}`).join(' | ') }));
+      const mcols = ['monster', 'health', 'kills', 'use'];
+      const NL = String.fromCharCode(10);
+      const who = chosen.length === 1 ? chosen[0].name : `${chosen.length} runs`;
+      const worths = AMMO_TYPES.map(k => `${bal.ammo[k].name} ${bal.ammo[k].worth}`).join(', ');
+      out(data, wtxt, wcols, `${who}: weapons as measured (damage capped at the target's health; tics/att and dps while ` +
+        `the trigger is held; dmg/worth: damage per bullet-worth of ammo, worth ${worths})` + NL + table(wtxt, wcols) + NL + NL +
+        'monsters killed (health measured from the first hit when known; lost souls left out)' + NL + table(mtxt, mcols) +
+        (data.notes.length ? NL + NL + data.notes.map(n => `note: ${n}`).join(NL) : ''));
       break;
     }
     case 'herding': {

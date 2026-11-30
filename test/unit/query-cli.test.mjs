@@ -517,3 +517,37 @@ describe('scripts/query.mjs herding (BL14)', () => {
     assert.match(u.stderr, /herding needs a run or --all/);
   });
 });
+
+// BL16 step 3: weapons. 239's ammo trace: one pistol attack (1 bullet) and two shotgun attacks (1 shell each); 189 kills
+// three imps (no hit rows, so no measured health). data/strg/balance.json renames the shotgun.
+describe('scripts/query.mjs weapons (BL16 step 3)', () => {
+  const withBalance = sb => writeFileSync(join(sb.paths.data, 'strg', 'balance.json'),
+    JSON.stringify({ weapons: { 2: { name: 'boomstick' } }, ammo: { misl: { name: '40mm', worth: 10 } } }));
+
+  test('weapons <run> --json: measured stats per weapon fired, named from the WAD\'s balance over the Doom II defaults', (t) => {
+    const sb = setup(t);
+    put239(sb, ammoTrace());
+    withBalance(sb);
+    const w = json(cli(sb, ['strg/strg04', 'weapons', '239', '--cat', 'm', '--json']));
+    assert.deepEqual(w.runs, ['strg04m-00239']);
+    assert.deepEqual(w.weapons.map(x => [x.weapon, x.name, x.attacks, x.ammoType, x.ammoPerAttack]),
+      [[1, 'pistol', 1, 'clip', 1], [2, 'boomstick', 2, 'shell', 1]]);
+    assert.equal(w.ammo.misl.name, '40mm');
+    assert.equal(w.ammo.misl.worth, 10);
+    assert.equal(w.ammo.shell.worth, 4);
+  });
+
+  test('weapons without a run: every run of the view; monsters killed, with health and the weapons that suit them', (t) => {
+    const sb = setup(t);
+    put239(sb, ammoTrace());
+    const w = json(cli(sb, ['strg/strg04', 'weapons', '--cat', 'm', '--json']));
+    assert.equal(w.runs.length, 3);
+    const imp = w.monsters.find(m => m.sprite === 'TROO');
+    assert.deepEqual([imp.name, imp.kills, imp.health, imp.measuredHealth], ['imp', 3, 60, null]);
+    assert.ok(imp.use.length > 0 && imp.use.every(u => u.name && u.why));
+    const txt = cli(sb, ['strg/strg04', 'weapons', '--cat', 'm']);
+    assert.equal(txt.code, 0, txt.stderr);
+    assert.match(txt.stdout, /^weapon\s+ammo\s+attacks\s+ammo\/att\s+tics\/att\s+dmg\/att\s+dps\s+dmg\/ammo\s+dmg\/worth/m);
+    assert.match(txt.stdout, /^imp\s+60\s+3\s+shotgun: /m);
+  });
+});

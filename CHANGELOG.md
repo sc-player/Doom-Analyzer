@@ -8,6 +8,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Query: `weapons [<run>]` (BL16 step 3 b): weapons as measured over the category's runs (or one run): ammo, attacks,
+  ammo and tics per attack, damage per attack, dps, damage per ammo and per ammo worth; monsters killed (lost souls left
+  out) with health (measured from first hits) and the weapons that suit them, each with a reason; the WAD's notes.
+  `data/strg/balance.json` (tracked, hand-written): STRG ammo names and worth (9mm 1, shells 5, 40mm 10, .223 1.1, from
+  max ammo), weapon names from the DEHACKED pickup messages, grenades first for cacodemons, the user's notes.
 - Weapon and monster data (BL16 step 3 a): `scripts/lib/balance.mjs` `weaponStats(runs)` measures each weapon from traces
   (attacks, the ammo type it spends, ammo and tics per attack, damage capped at the target's health, dps, damage per ammo;
   projectile hits count for the last projectile weapon fired, barrels for none), `monsterHealth(runs)` (spawn health per

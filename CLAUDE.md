@@ -84,6 +84,11 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    [--things 710,711]` = strays per run and fight region, fastest first, and when/where/how those things died. Thresholds:
    `HERDING_DEFAULTS`; decisions in `.tdd/bl14-herding/interview.md`. Death points find their sector by ray casting
    over `map.json` (`raycastSectorLocator`).
+   Weapons (BL16 step 3, `scripts/lib/balance.mjs`): `weapons [<run>]` = each weapon measured from the traces (attacks, the
+   ammo type it spends, ammo and tics per attack, damage per attack capped at the target's health, dps, damage per ammo and
+   per ammo worth) and the monsters killed with health and suited weapons, each with a reason. Names, ammo worth and
+   pairings: `DOOM2_BALANCE`, with the hand-written `data/<wad>/balance.json` over it (tracked; STRG: 9mm/shells/40mm/.223,
+   worth by max ammo, dual-wield, grenade launcher, assault rifle, leichenfaust, drill).
 
 ## Trace build (submodule `dsda-doom/`)
 Submodule of the user's fork https://github.com/sc-player/dsda-doom-trace-analyzer, branch
