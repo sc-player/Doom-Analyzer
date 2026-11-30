@@ -635,3 +635,24 @@ describe('regionsFromSections (BL5 rework)', () => {
     assert.deepEqual(r.regions.map(x => x.id), ['a', 'b']);
   });
 });
+
+describe('regions with the same name merge (BL5 naming)', () => {
+  test('two regions named the same (case and outer spaces aside) become one, adjacent or not', async () => {
+    const { regionsFromSections } = await load();
+    const sections = [0, 1, 2, 3];
+    const r = regionsFromSections(sections, [seed('a', 0, 'Courtyard'), seed('b', 1, 'hall'), seed('c', 3, ' courtyard ')]);
+    assert.deepEqual(r.regions, [
+      { id: 'a', name: 'Courtyard', seeds: ['a', 'c'], areas: [0, 3] },
+      { id: 'b', name: 'hall', seeds: ['b'], areas: [1] },
+      { id: 'section:2', name: 'unnamed 1', seeds: [], areas: [2] },
+    ]);
+    assert.deepEqual(r.areaRegion, ['a', 'b', 'section:2', 'a']);
+  });
+
+  test('a pin to a merged-away seed lands in the merged region', async () => {
+    const { regionsFromSections } = await load();
+    const r = regionsFromSections([0, 1, 2], [seed('a', 0, 'x'), seed('c', 2, 'X')], { pins: { 1: 'c' } });
+    assert.deepEqual(r.areaRegion, ['a', 'a', 'a']);
+    assert.equal(r.regions.length, 1);
+  });
+});

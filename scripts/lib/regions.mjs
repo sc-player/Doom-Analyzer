@@ -742,7 +742,8 @@ export function passabilitySections(map, graph, opts = {}) {
 
 // Regions from sections: a section takes its name from the seeds inside it (several: names joined, in seed order) and
 // the first seed's id; a section with none is 'unnamed N' (id section:<its lowest area>). opts.pins { area: seed id }
-// moves areas to that seed's region. Seeds in areas with no section are dropped.
+// moves areas to that seed's region. Seeds in areas with no section are dropped. Regions with the same name (case and
+// outer spaces aside) merge into the first, adjacent or not.
 // -> { regions: [{ id, name, seeds, areas }], areaRegion }
 export function regionsFromSections(sectionOf, seeds, opts = {}) {
   const { pins = {} } = opts;
@@ -765,12 +766,21 @@ export function regionsFromSections(sectionOf, seeds, opts = {}) {
     regionOf.set(k, r);
     regions.push(r);
   });
-  const seedRegion = new Map(regions.flatMap(r => r.seeds.map(id => [id, r])));
-  const areaRegion = sectionOf.map(k => (k == null ? null : regionOf.get(k).id));
+  // regions given the same name (case and outer spaces aside) are one region, adjacent or not: the first keeps its id
+  const byName = new Map();
+  for (const r of regions) {
+    if (!r.seeds.length) continue;
+    const key = r.name.trim().toLowerCase();
+    const first = byName.get(key);
+    if (first) { first.seeds.push(...r.seeds); r.mergedInto = first; } else byName.set(key, r);
+  }
+  const live = r => r.mergedInto ?? r;
+  const seedRegion = new Map(regions.filter(r => !r.mergedInto).flatMap(r => r.seeds.map(id => [id, r])));
+  const areaRegion = sectionOf.map(k => (k == null ? null : live(regionOf.get(k)).id));
   for (const [a, id] of Object.entries(pins)) {
     const r = seedRegion.get(id);
     if (r && Number(a) < areaRegion.length) areaRegion[Number(a)] = r.id;
   }
   for (const r of regions) r.areas = areaRegion.map((x, a) => (x === r.id ? a : -1)).filter(a => a >= 0);
-  return { regions: regions.filter(r => r.areas.length || r.seeds.length), areaRegion };
+  return { regions: regions.filter(r => !r.mergedInto && (r.areas.length || r.seeds.length)), areaRegion };
 }
