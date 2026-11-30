@@ -40,7 +40,9 @@ describe('BL6: query CLI on the real strg04 runs', () => {
     const runs = q(['runs', '--cat', 'm']);
     assert.deepEqual(runs.filter(r => r.pb).map(r => r.name), ['strg04m-00189']);
     const ms = q(['milestones', '189', '--cat', 'm']);
-    assert.deepEqual(ms.at(-1), { id: 'exit', tic: 12955, kind: 'exit', label: 'exit' });
+    // (with region-map.json present each milestone also names its region)
+    const { id, tic, kind, label } = ms.at(-1);
+    assert.deepEqual({ id, tic, kind, label }, { id: 'exit', tic: 12955, kind: 'exit', label: 'exit' });
     for (const id of ['secret:73', 'secret:103', 'secret:591', 'key:blue-card', 'key:red-card']) {
       assert.ok(ms.some(m => m.id === id), `${id} missing`);
     }

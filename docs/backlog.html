@@ -97,20 +97,20 @@
         <tr><td class="n">8</td><td><span class="id">BM1</span> Automap-accurate lines</td><td>Maps and reports</td><td>S</td></tr>
         <tr><td class="n">9</td><td><span class="id">BM2</span> Thing layer</td><td>Maps and reports</td><td>S</td></tr>
         <tr><td class="n">10</td><td><span class="id">BM3</span> Death density heatmap</td><td>Maps and reports</td><td>S</td></tr>
-        <tr><td class="n">11</td><td><span class="id">BL5</span> Phase 3: triggers, graph, regions</td><td>Analysis loop</td><td>L</td></tr>
-        <tr><td class="n">12</td><td><span class="id">BM4</span> Hide non-playable areas</td><td>Maps and reports</td><td>M</td></tr>
-        <tr><td class="n">13</td><td><span class="id">BL7</span> Route detection</td><td>Analysis loop</td><td>M</td></tr>
-        <tr><td class="n">14</td><td><span class="id">BL8</span> Death and reset analysis per region</td><td>Analysis loop</td><td>S</td></tr>
-        <tr><td class="n">15</td><td><span class="id">BM5</span> PNG renderer</td><td>Maps and reports</td><td>M</td></tr>
-        <tr><td class="n">16</td><td><span class="id">BL9</span> Map briefing</td><td>Analysis loop</td><td>M</td></tr>
-        <tr><td class="n">17</td><td><span class="id">BM6</span> Path styling and run comparison on the map</td><td>Maps and reports</td><td>M</td></tr>
-        <tr><td class="n">18</td><td><span class="id">BM7</span> Per-run reports and comparisons</td><td>Maps and reports</td><td>M</td></tr>
-        <tr><td class="n">19</td><td><span class="id">BM8</span> Interactive map viewer</td><td>Maps and reports</td><td>L</td></tr>
-        <tr><td class="n">20</td><td><span class="id">BB8</span> Type-modifier categories</td><td>Breadth</td><td>S</td></tr>
-        <tr><td class="n">21</td><td><span class="id">BW1</span> Launcher</td><td>Watcher and launcher</td><td>L</td></tr>
-        <tr><td class="n">22</td><td><span class="id">BW2</span> Background watcher</td><td>Watcher and launcher</td><td>L</td></tr>
-        <tr><td class="n">23</td><td><span class="id">BW3</span> Demo organisation</td><td>Watcher and launcher</td><td>M</td></tr>
-        <tr><td class="n">24</td><td><span class="id">BW4</span> Upstream dsda-doom updates (recurring)</td><td>Watcher and launcher</td><td>S</td></tr>
+        <tr><td class="n">11</td><td><span class="id">BM4</span> Hide non-playable areas</td><td>Maps and reports</td><td>M</td></tr>
+        <tr><td class="n">12</td><td><span class="id">BL7</span> Route detection</td><td>Analysis loop</td><td>M</td></tr>
+        <tr><td class="n">13</td><td><span class="id">BL8</span> Death and reset analysis per region</td><td>Analysis loop</td><td>S</td></tr>
+        <tr><td class="n">14</td><td><span class="id">BM5</span> PNG renderer</td><td>Maps and reports</td><td>M</td></tr>
+        <tr><td class="n">15</td><td><span class="id">BL9</span> Map briefing</td><td>Analysis loop</td><td>M</td></tr>
+        <tr><td class="n">16</td><td><span class="id">BM6</span> Path styling and run comparison on the map</td><td>Maps and reports</td><td>M</td></tr>
+        <tr><td class="n">17</td><td><span class="id">BM7</span> Per-run reports and comparisons</td><td>Maps and reports</td><td>M</td></tr>
+        <tr><td class="n">18</td><td><span class="id">BM8</span> Interactive map viewer</td><td>Maps and reports</td><td>L</td></tr>
+        <tr><td class="n">19</td><td><span class="id">BB8</span> Type-modifier categories</td><td>Breadth</td><td>S</td></tr>
+        <tr><td class="n">20</td><td><span class="id">BW1</span> Launcher</td><td>Watcher and launcher</td><td>L</td></tr>
+        <tr><td class="n">21</td><td><span class="id">BW2</span> Background watcher</td><td>Watcher and launcher</td><td>L</td></tr>
+        <tr><td class="n">22</td><td><span class="id">BW3</span> Demo organisation</td><td>Watcher and launcher</td><td>M</td></tr>
+        <tr><td class="n">23</td><td><span class="id">BW4</span> Upstream dsda-doom updates (recurring)</td><td>Watcher and launcher</td><td>S</td></tr>
+        <tr><td class="n">24</td><td><span class="id">BW5</span> Region seed editor at map ingest</td><td>Watcher and launcher</td><td>M</td></tr>
         <tr><td class="n">25</td><td><span class="id">BR1</span> Triage ignores --min-tics</td><td>Reliability and tooling</td><td>S</td></tr>
         <tr><td class="n">26</td><td><span class="id">BR2</span> Tighten the exeCommand test</td><td>Reliability and tooling</td><td>S</td></tr>
         <tr><td class="n">27</td><td><span class="id">BR3</span> Coverage threshold</td><td>Reliability and tooling</td><td>S</td></tr>
@@ -126,13 +126,9 @@
     <p>The core: gathering run data and analysing it, map preparation included. This is what the strg04m analysis needs.</p>
     <p><b>Plan (agreed 2026-11-27), one <code>/tdd</code> feature each:</b> (1) <s>map-level index, categories as views BL11 (absorbs BL10)</s> done;
     (2) <s>small fixes BL2+BL3+BL4</s> done; (2b) <s>folder-based identity BL12</s> done; (3) <s>exact deaths BL1, with a <code>--retrace</code> option</s> done; (4) <s>run timelines and PB comparison
-    BL6</s> done (query CLI); (5) regions BL5, names generated from each region's contents, renamed by you in <code>regions.json</code>;
+    BL6</s> done (query CLI); (5) <s>regions BL5</s> done (seeds in <code>regions.json</code>);
     (6) routes and deaths per region BL7+BL8; (7) map briefing BL9.</p>
     <ol class="items">
-      <li><span class="id">BL5</span><div class="body"><span class="title">Phase 3: trigger table, connectivity graph, regions</span>
-        <span class="why">Which line releases which monsters; how sectors connect; auto-grouped regions you name. Turns "sector 193" into
-        "the room where most runs die".</span></div>
-        <div class="chips"><span class="chip progress">In progress</span> <a href=".tdd/bl5-regions/">.tdd/bl5-regions</a><span class="chip size">L</span></div></li>
       <li><span class="id">BL7</span><div class="body"><span class="title">Route detection</span>
         <span class="why">Group runs by the order they enter sectors or regions, instead of the secret-1 timing trick used in the report.
         Sum of best is then computed per route.</span></div>
@@ -168,6 +164,10 @@
         Since R1 the fork is the analyzer's only replay engine, so whenever you update your own dsda-doom, the fork has to follow
         or newer demos may desync in analysis.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BW5</span><div class="body"><span class="title">Region seed editor at map ingest</span>
+        <span class="why">When a new map is prepared, show the map and let the player place, rename or drop region seeds in a GUI
+        before the first run, instead of editing <code>regions.json</code> by hand (BL5 made seeds the tweaking surface).</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">M</span></div></li>
     </ol>
   </section>
 

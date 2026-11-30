@@ -2,9 +2,9 @@
   "feature": "Triggers, connectivity graph, regions",
   "slug": "bl5-regions",
   "backlogId": "BL5",
-  "status": "building",
+  "status": "done",
   "created": "2026-11-30T03:00:08.332Z",
-  "updated": "2026-11-30T03:00:08.332Z",
+  "updated": "2026-11-30T03:19:19.559Z",
   "settings": {
     "commitPerAC": true,
     "approveEachStep": false,
@@ -16,51 +16,70 @@
     {
       "id": "AC1",
       "title": "connectivity graph",
-      "status": "pending"
+      "status": "done",
+      "commit": "e2aa94c, e5846b2",
+      "note": "design change after RED/GREEN: graph nodes are areas (disjoint sector pieces); MAP04 sector 0 has 49 pieces incl. start and a monster pen"
     },
     {
       "id": "AC2",
       "title": "trigger table",
-      "status": "pending"
+      "status": "done",
+      "commit": "e5846b2",
+      "note": "closets = unreachable areas bordering moved areas"
     },
     {
       "id": "AC3",
       "title": "auto seeds",
-      "status": "pending"
+      "status": "done",
+      "commit": "2aed375"
     },
     {
       "id": "AC4",
       "title": "assign regions",
-      "status": "pending"
+      "status": "done",
+      "commit": "bd7ba52",
+      "note": "test fixed: pinned example expectation"
     },
     {
       "id": "AC5",
       "title": "regions.json config",
-      "status": "pending"
+      "status": "done",
+      "commit": "5166257"
     },
     {
       "id": "AC6",
       "title": "regions CLI, region map, html",
-      "status": "pending"
+      "status": "done",
+      "commit": "5f3c6a6",
+      "note": "test fixed: tie goes to the seed listed first"
     },
     {
       "id": "AC7",
       "title": "query CLI uses regions",
-      "status": "pending"
+      "status": "done",
+      "commit": "3982f95",
+      "note": "areaAt wall index cached (30 s -> 1 s)"
     },
     {
       "id": "AC8",
       "title": "real data + docs",
-      "status": "pending"
+      "status": "done",
+      "commit": "this commit",
+      "note": "BL6 integration test relaxed: milestones now carry region"
     }
   ],
   "followUps": [
-    "Seed editor GUI at map ingest: show the map, let the player place/rename seeds before the first run (user, 2026-11-29)"
+    "Seed editor GUI at map ingest: show the map, let the player place/rename seeds before the first run (user, 2026-11-29)",
+    "14 MAP04 areas are unplaced (no two-sided walls); shown as unplaced"
   ],
   "log": [
     {
       "at": "2026-11-30T03:00:08.332Z",
       "event": "plan agreed: landmark seeds, regions.json holds seeds/names/exclude/pins"
+    },
+    {
+      "at": "2026-11-30T03:19:19.559Z",
+      "event": "all ACs done; unit 789, integration 37; BL5 closed; BW5 (seed editor) added to backlog"
     }
   ]
 }

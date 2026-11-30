@@ -7,8 +7,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 
-### In progress
-- **BL5 Triggers, connectivity graph, regions** (`.tdd/bl5-regions/`): `scripts/lib/regions.mjs` `sectorGraph()` (sector
+### Done
+- **BL5 Triggers, connectivity graph, regions** (`.tdd/bl5-regions/`, 8 ACs): `scripts/lib/regions.mjs` `sectorGraph()` (sector
   links: open, step, low, blocked, door, keyed-door, lift, moving, teleport; passable edges with costs). Graph nodes are areas: the disjoint pieces of a sector (193 of MAP04's 598 sectors
   have several; sector 0 has 49, including the start and a 51-monster holding pen). `triggerTable()`: each trigger ->
   sectors it moves, closets behind them, monsters released, monster teleport destinations; `placeThings()`, `areaAt()`.
@@ -19,8 +19,7 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   `map/regions.html` (SVG by region).
   Query CLI: new `regions` command (time spent per region: PB, best, median, loss); milestones, sectors, bursts and
   pickups name the region when `region-map.json` exists.
-
-### Done
+  strg04: 27 regions (`data/strg/strg04/regions.json`); region map published as an artifact. Removed from the backlog.
 - **BL6 Run timelines and comparison** (`.tdd/bl6-run-timelines/`, 8 ACs): `scripts/lib/timeline.mjs` `timeline()` (sector
   visits, events) and `milestones()` (keys, secrets, first activation of W1/S1/G1/WR/SR/GR lines keyed by tag, exit),
   `compareRuns()` (LCS-aligned segments: same section or route difference, deltas, running total),

@@ -3,7 +3,7 @@
 Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 
 ## Layout
-- `scripts/` — Node.js (ESM, no build step). Entry points: `demo.mjs` (triage | playback | trace), `prepare-map.mjs`, `category.mjs` (add | update), `query.mjs`. Shared code in `scripts/lib/` (`demo.mjs` parsing, `dsda.mjs` runner, `wad/`)
+- `scripts/` — Node.js (ESM, no build step). Entry points: `demo.mjs` (triage | playback | trace), `prepare-map.mjs`, `category.mjs` (add | update), `query.mjs`, `regions.mjs`. Shared code in `scripts/lib/` (`demo.mjs` parsing, `dsda.mjs` runner, `wad/`)
 - `.claude/agents/` — subagent definitions for this workflow
 - `.claude/skills/` — skills for this workflow
 - `data/` — all analysis data: `data/<demo folder path>/` (e.g. `data/strg/strg04/`, the same path as the demo folder) holds
@@ -41,6 +41,11 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 0. Map prep (`node scripts/prepare-map.mjs`): parse geometry/things/line specials, resolve tag → sector
    effects, find teleport closets + their triggers, keys/secrets/exit, group sectors into regions
    (user names the key ones), render a base map image.
+   Regions (BL5): `node scripts/regions.mjs <map path>` (`scripts/lib/regions.mjs`, pure). Graph nodes are areas (the
+   disjoint pieces of a sector). Regions grow from landmark seeds (start, keys, weapons, big items, secrets, S1 switches,
+   exit) by walking distance. `data/<map path>/regions.json` (tracked) is created from the auto seeds, then it decides:
+   names, seed order, own seeds by sector, `exclude`, sector pins. Writes `map/region-map.json` (+ trigger table) and
+   `map/regions.html`. Rerun after editing regions.json.
 
 **Per demo (as each run comes in):**
 1. Static triage (`node scripts/demo.mjs triage <folder> --filter ...`): header + tic count, discard runs too short to finish.
@@ -62,7 +67,8 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 4. Analysis (BL6): `node scripts/query.mjs <map path> <command> [--cat <code>] [--json|--csv]` answers questions over a
    map's finished runs from their traces (`scripts/lib/timeline.mjs`, pure): milestones (keys, secrets, first activation
    of W1/S1/G1/WR/SR/GR lines keyed by tag, exit), `compare <a> [b]`, `sections` (PB/best/median, sum of best), `routes`,
-   `bursts`, `pickups`, `sectors`. Computed on the fly; nothing stored. Regions (BL5) and attempts (BL8) come later.
+   `bursts`, `pickups`, `sectors`, `regions` (time per region). Computed on the fly; nothing stored. With
+   `map/region-map.json` the output names regions. Attempts (BL8) come later.
 
 ## Trace build (submodule `dsda-doom/`)
 Submodule of the user's fork https://github.com/sc-player/dsda-doom-trace-analyzer, branch
