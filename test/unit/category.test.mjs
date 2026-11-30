@@ -740,6 +740,27 @@ describe('attemptSummary death event (BL1 AC3)', () => {
   });
 });
 
+describe('attemptSummary death regressions (BL1 review)', () => {
+  test('regression: attemptSummary reported the last of several death rows', () => {
+    const r = attemptSummary(trace([
+      traceLine({ tic: 99, health: 10 }),
+      traceLine({ tic: 100, type: 'death', health: 0, detail: 'killer=TROO;inflictor=TROO;damage=12' }),
+      traceLine({ tic: 150, type: 'death', health: 0, detail: 'killer=none;inflictor=none;damage=5' }),
+      traceLine({ tic: 160, health: 0 }),
+    ]));
+    assert.deepEqual([r.deathTic, r.killer, r.inflictor, r.damage], [100, 'TROO', 'TROO', 12]);
+  });
+
+  test('regression: a death detail value containing = was cut at the =', () => {
+    const r = attemptSummary(trace([
+      traceLine({ tic: 9, health: 10 }),
+      traceLine({ tic: 10, type: 'death', health: 0, detail: 'killer=A=B;inflictor=none;damage=7' }),
+    ]));
+    assert.equal(r.killer, 'A=B');
+    assert.equal(r.damage, 7);
+  });
+});
+
 describe('attemptSummary (AC8)', () => {
   test('attemptSummary reports a death from the last tic row', () => {
     assert.deepEqual(attemptSummary(trace(DEATH_LINES)), DEATH_SUMMARY);

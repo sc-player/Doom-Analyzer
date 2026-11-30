@@ -219,12 +219,13 @@ export function attemptSummary(traceText) {
   for (let i = 1; i < lines.length; i++) {
     const f = lines[i].split(',');
     if (f[at.type] === 'tic') last = f;
-    else if (f[at.type] === 'death') death = f;
+    else if (f[at.type] === 'death' && !death) death = f; // the first death (later rows: after a respawn)
   }
   if (!last) return { error: 'trace has no tic rows' };
   const n = c => Number(last[at[c]]);
   const endTic = n('tic'), health = n('health');
-  const d = death ? Object.fromEntries((death[detailAt] ?? '').split(';').filter(Boolean).map(kv => kv.split('='))) : null;
+  const d = death ? Object.fromEntries((death[detailAt] ?? '').split(';').filter(Boolean)
+    .map(kv => { const i = kv.indexOf('='); return i < 0 ? [kv, ''] : [kv.slice(0, i), kv.slice(i + 1)]; })) : null;
   return {
     endTic, endTime: formatTics(endTic + 1), endSector: n('sector'), health,
     cause: death || health <= 0 ? 'death' : 'reset', kills: n('kills'), items: n('items'), secrets: n('secrets'),

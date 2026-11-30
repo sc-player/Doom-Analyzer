@@ -135,5 +135,75 @@
         "event": "fixed and verified"
       }
     ]
+  },
+  {
+    "reported": "2026-11-30T02:31:44.373Z",
+    "status": "done",
+    "commit": null,
+    "log": [
+      {
+        "at": "2026-11-30T02:31:44.373Z",
+        "event": "found by /code-review of BL1; fixed and verified"
+      }
+    ],
+    "id": "R5",
+    "slug": "retrace-stale-attempts",
+    "title": "--retrace kept a stale attempts row when the new replay gave no attempt",
+    "symptom": "attempts.csv kept the previous build values for a demo whose retrace had no tic rows",
+    "rootCause": "writeMap only dropped old attempts rows for newly finished demos",
+    "testFile": "test/unit/category-run.test.mjs",
+    "testName": "regression: retrace kept a stale attempts row when the new trace has no tic rows",
+    "redEvidence": "718 tests, 5 fail (R5-R7)",
+    "fixFiles": [
+      "scripts/lib/category-run.mjs"
+    ],
+    "greenEvidence": "unit 718/718, hashes unchanged"
+  },
+  {
+    "reported": "2026-11-30T02:31:44.373Z",
+    "status": "done",
+    "commit": null,
+    "log": [
+      {
+        "at": "2026-11-30T02:31:44.373Z",
+        "event": "found by /code-review of BL1; fixed and verified"
+      }
+    ],
+    "id": "R6",
+    "slug": "retrace-stale-run-folder",
+    "title": "--retrace left the old run folder when the time changed or the demo no longer finished",
+    "symptom": "two runs/ folders for one demo",
+    "rootCause": "writeRun only writes the folder named after the new time",
+    "testFile": "test/unit/category-run.test.mjs",
+    "testName": "regression: retrace left the old run folder when the time changed",
+    "redEvidence": "718 tests, 5 fail (R5-R7)",
+    "fixFiles": [
+      "scripts/lib/category-run.mjs"
+    ],
+    "greenEvidence": "unit 718/718, hashes unchanged"
+  },
+  {
+    "reported": "2026-11-30T02:31:44.373Z",
+    "status": "done",
+    "commit": null,
+    "log": [
+      {
+        "at": "2026-11-30T02:31:44.373Z",
+        "event": "found by /code-review of BL1; fixed and verified"
+      }
+    ],
+    "id": "R7",
+    "slug": "death-event-first-and-voodoo",
+    "title": "death event: last of several rows reported; written on player health 0 (voodoo dolls); = in values",
+    "symptom": "deathTic/killer of a later hit; a death row for a player who lived on (voodoo doll) or none for a doll death",
+    "rootCause": "attemptSummary kept the last death row; the fork tested player->health in dsda_TraceDamage instead of P_KillMobj; detail split on every =",
+    "testFile": "test/unit/category.test.mjs",
+    "testName": "regression: attemptSummary reported the last of several death rows",
+    "redEvidence": "718 tests, 5 fail (R5-R7)",
+    "fixFiles": [
+      "scripts/lib/category.mjs",
+      "dsda-doom/prboom2/src/dsda/trace.c"
+    ],
+    "greenEvidence": "unit 718/718; death.test 5/5 with the rebuilt fork"
   }
 ]

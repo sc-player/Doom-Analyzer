@@ -14,6 +14,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   comes from the event (health on the last tic stays the fallback for old traces); satisfied categories use the
   printed values. New `--retrace` on `category.mjs add|update`. Sync re-verified (189 = 6:10.17, 67-demo baseline).
   strg04 retraced. Removed from the backlog.
+- **Fixed (BL1 review, R5-R7):** `--retrace` now drops the attempts row of a demo whose new replay gives no attempt
+  and removes a run folder whose time changed or that no longer finishes; the first death row counts and detail values
+  may contain `=`; the fork writes the death row from `P_KillMobj` (voodoo dolls). strg04 retraced again: unchanged.
 - **BL12 Folder-based demo identity** (`.tdd/bl12-folder-identity/`, 23 ACs): the demo folder is the map, the file
   name is the identifier, intent from the letters after the map number with `intent.csv` fixes; BL11 review items folded
   in. strg04 rebuilt (926 demos incl. three Success demos the user copied into the map folder; PBs unchanged). Removed

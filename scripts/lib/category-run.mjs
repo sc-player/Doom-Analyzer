@@ -5,7 +5,7 @@
 // A demo inside the demo dir belongs to its folder (the map key, e.g. strg/strg04); one outside it (or directly in
 // the demo dir) is placed by the WAD/map recorded in it.
 import {
-  existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -114,6 +114,22 @@ function writeRun(dir, job, traceBuild) {
   writeFile(join(folder, 'trace.csv'), job.traceText);
 }
 
+// Retraced demos (a new row this batch): remove their run folders other than the one the new row names (none when it
+// no longer finishes). Folders are matched by the stem after the first '_'. A failed replay has no new row: untouched.
+function removeStaleRuns(dir, g) {
+  const runsDir = join(dir, 'runs');
+  if (!g.retraced.size || !existsSync(runsDir)) return;
+  const keep = new Map();
+  for (const r of g.newRows) {
+    const key = demoKey(r.file);
+    if (g.retraced.has(key)) keep.set(runFolderName('0:00.00', r.file).split('_').slice(1).join('_'), r.time ? runFolderName(r.time, r.file) : null);
+  }
+  for (const name of readdirSync(runsDir)) {
+    const stem = name.slice(name.indexOf('_') + 1);
+    if (keep.has(stem) && keep.get(stem) !== name) rmSync(join(runsDir, name), { recursive: true, force: true });
+  }
+}
+
 // run.json of every finished run of the merged index: intended follows the index (intent.csv); other keys and their
 // order are kept. A missing or unreadable run.json is skipped.
 function syncRunIntents(dir, merged) {
@@ -137,6 +153,7 @@ function writeMap(g, cfg, { traceBuild, timeZone }) {
   const dir = join(cfg.dataDir, ...g.dir.split('/'));
   mkdirSync(dir, { recursive: true });
   for (const job of g.finished) writeRun(dir, job, traceBuild);
+  removeStaleRuns(dir, g);
   syncRunIntents(dir, g.merged);
 
   // attempts.csv: always present. One row per file (intended as in the merged index), ordered by the recorded time
@@ -144,7 +161,7 @@ function writeMap(g, cfg, { traceBuild, timeZone }) {
   const attPath = join(dir, 'attempts.csv');
   // this batch's attempts replace older rows of the same file; a retraced demo that now finished loses its row
   const byFile = new Map(readCsvFile(attPath).map(r => [demoKey(r.file), r]));
-  for (const { row } of g.finished) byFile.delete(demoKey(row.file));
+  for (const r of g.newRows) byFile.delete(demoKey(r.file));
   for (const r of g.attempts) byFile.set(demoKey(r.file), r);
   const rows = new Map(g.merged.map(r => [demoKey(r.file), r]));
   const keyed = [...byFile.values()].map(r => {

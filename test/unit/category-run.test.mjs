@@ -1459,3 +1459,45 @@ describe('processDemos retrace (BL1 AC5)', () => {
     assert.deepEqual(g.fake.launches(), []);
   });
 });
+
+describe('retrace regressions (BL1 review)', () => {
+  test('regression: retrace kept a stale attempts row when the new trace has no tic rows', async (t) => {
+    const g = await afterFirst(t);
+    const md = mapDir(g.sb);
+    assert.ok(rowOf(join(md, 'attempts.csv'), A100));
+    g.fake.set({ ...RETRACE_SCENARIOS, [A100]: NO_TIC_ROWS });
+    const r = await run(g, g.paths, { retrace: true });
+    assert.equal(r.outcomes[1].status, 'error');
+    assert.equal(rowOf(join(md, 'index.csv'), A100).error, 'trace has no tic rows');
+    assert.equal(rowOf(join(md, 'attempts.csv'), A100), undefined);
+  });
+
+  test('regression: retrace left the old run folder when the time changed', async (t) => {
+    const g = await afterFirst(t);
+    const runs = join(mapDir(g.sb), 'runs');
+    assert.ok(lsSorted(runs).includes('0610.17_strg04m-00189'));
+    g.fake.set({ ...RETRACE_SCENARIOS, [F189]: FINISH({ time: '6:10.20' }) });
+    await run(g, g.paths, { retrace: true });
+    const after = lsSorted(runs);
+    assert.ok(after.includes('0610.20_strg04m-00189'), after.join(', '));
+    assert.ok(!after.includes('0610.17_strg04m-00189'), after.join(', '));
+    assert.ok(after.includes('0700.00_strg04os-00007'), after.join(', '));
+  });
+
+  test('regression: retrace left the run folder of a demo that no longer finishes', async (t) => {
+    const g = await afterFirst(t);
+    const runs = join(mapDir(g.sb), 'runs');
+    g.fake.set({ ...RETRACE_SCENARIOS, [F189]: ATTEMPT_DEATH() });
+    await run(g, g.paths, { retrace: true });
+    assert.deepEqual(lsSorted(runs), ['0700.00_strg04os-00007']);
+    assert.ok(rowOf(join(mapDir(g.sb), 'attempts.csv'), F189));
+  });
+
+  test('a failed replay during retrace keeps the run folder', async (t) => {
+    const g = await afterFirst(t);
+    const runs = join(mapDir(g.sb), 'runs');
+    g.fake.set({ ...RETRACE_SCENARIOS, [F189]: FAIL });
+    await run(g, g.paths, { retrace: true });
+    assert.ok(lsSorted(runs).includes('0610.17_strg04m-00189'));
+  });
+});
