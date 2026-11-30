@@ -334,3 +334,43 @@ export function sectorDeltas(a, b, from = 'start', to) {
   }
   return rows.sort((x, y) => x.a - y.a || x.sector - y.sector);
 }
+
+// The player's position on every 'tic' row: [{ tic, sector, x, y }] (columns by header name).
+export function ticPositions(traceText) {
+  const lines = String(traceText ?? '').split(/\r?\n/).filter(l => l.trim() !== '');
+  if (lines.length < 2) return [];
+  const cols = lines[0].split(',');
+  const [it, ity, is, ix, iy] = ['tic', 'type', 'sector', 'x', 'y'].map(c => cols.indexOf(c));
+  const out = [];
+  for (let n = 1; n < lines.length; n++) {
+    const f = lines[n].split(',');
+    if (f[ity] === 'tic') out.push({ tic: Number(f[it]), sector: Number(f[is]), x: Number(f[ix]), y: Number(f[iy]) });
+  }
+  return out;
+}
+
+// Time spent per region (runs: { name, regionByTic: [region id | null per tic row] }; regions: [{ id, name }]): the PB's
+// tics in the region and its first tic there, the best and median over runs that enter it, loss = pb - best. Regions in
+// the order the PB first enters them; regions the PB never enters follow (pb, pbFirst, loss null).
+// -> [{ region, name, pbFirst, pb, best, bestRun, median, runs, loss }]
+export function regionTimes(runs, pbName, regions) {
+  const pbRun = runs.find(r => r.name === pbName);
+  if (!pbRun) throw new Error(`no run named ${pbName}`);
+  const count = r => {
+    const m = new Map();
+    for (const id of r.regionByTic) if (id != null) m.set(id, (m.get(id) ?? 0) + 1);
+    return m;
+  };
+  const counts = new Map(runs.map(r => [r.name, count(r)]));
+  const first = id => { const i = pbRun.regionByTic.indexOf(id); return i < 0 ? null : i; };
+  const order = new Map(runs.map((r, i) => [r.name, i]));
+  const rows = regions.map(g => {
+    const times = runs.map(r => ({ run: r.name, tics: counts.get(r.name).get(g.id) })).filter(x => x.tics != null);
+    if (!times.length) return null;
+    const best = times.reduce((b, x) => (x.tics < b.tics || (x.tics === b.tics && order.get(x.run) < order.get(b.run)) ? x : b));
+    const pb = counts.get(pbName).get(g.id) ?? null;
+    return { region: g.id, name: g.name, pbFirst: pb == null ? null : first(g.id), pb, best: best.tics, bestRun: best.run,
+      median: median(times.map(x => x.tics)), runs: times.length, loss: pb == null ? null : pb - best.tics };
+  }).filter(Boolean);
+  return rows.sort((a, b) => (a.pbFirst ?? Infinity) - (b.pbFirst ?? Infinity));
+}

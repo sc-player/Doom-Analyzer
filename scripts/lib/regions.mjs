@@ -75,12 +75,20 @@ function sectorPieces(map) {
   return { areas, sectorAreas, front, back };
 }
 
+// walls of each area, per graph (built on first use)
+const areaWalls = new WeakMap();
+
 // The area of a sector containing point (x, y): its only area, else the piece containing the point, else its first.
 export function areaAt(map, graph, sector, x, y) {
   const list = graph.sectorAreas[sector] ?? [];
   if (list.length <= 1) return list[0] ?? null;
-  const byId = new Map(map.lines.map(l => [l.id, l]));
-  for (const a of list) if (inside(map, { x, y }, graph.areas[a].lines.map(id => byId.get(id)))) return a;
+  let walls = areaWalls.get(graph);
+  if (!walls) {
+    const byId = new Map(map.lines.map(l => [l.id, l]));
+    walls = graph.areas.map(a => a.lines.map(id => byId.get(id)));
+    areaWalls.set(graph, walls);
+  }
+  for (const a of list) if (inside(map, { x, y }, walls[a])) return a;
   return list[0];
 }
 

@@ -155,3 +155,55 @@ describe('scripts/query.mjs (BL6 AC7)', () => {
     assert.match(m.stderr, /no map data/);
   });
 });
+
+// BL5 AC7: with map/map.json and map/region-map.json present, the query CLI names regions. Four 128-wide sectors in a
+// row (the runs above walk sectors 1 -> 2 -> 3); regions: yard (sectors 0, 1), hall (2), exit room (3).
+function withRegions(sb) {
+  const md = join(sb.paths.data, 'strg', 'strg04', 'map');
+  const vertices = [], lines = [];
+  const v = (x, y) => { const i = vertices.findIndex(p => p.x === x && p.y === y); if (i >= 0) return i; vertices.push({ x, y }); return vertices.length - 1; };
+  let id = 0;
+  for (let i = 0; i < 4; i++) {
+    const x0 = 128 * i, x1 = x0 + 128;
+    lines.push({ id: id++, v1: v(x0, 0), v2: v(x1, 0), flags: 1, special: 0, tag: 0, frontSector: i, backSector: null });
+    lines.push({ id: id++, v1: v(x1, 128), v2: v(x0, 128), flags: 1, special: 0, tag: 0, frontSector: i, backSector: null });
+    if (i === 0) lines.push({ id: id++, v1: v(0, 128), v2: v(0, 0), flags: 1, special: 0, tag: 0, frontSector: 0, backSector: null });
+    if (i === 3) lines.push({ id: id++, v1: v(x1, 0), v2: v(x1, 128), flags: 1, special: 0, tag: 0, frontSector: 3, backSector: null });
+  }
+  for (let i = 0; i < 3; i++) lines.push({ id: 200 + i, v1: v(128 * (i + 1), 0), v2: v(128 * (i + 1), 128), flags: 4, special: 0, tag: 0, frontSector: i, backSector: i + 1 });
+  const sectors = [0, 1, 2, 3].map(i => ({ id: i, floor: 0, ceiling: 128, floorTex: 'F', ceilingTex: 'F', light: 160, special: 0, tag: 0 }));
+  writeFileSync(join(md, 'map.json'), JSON.stringify({ map: 'MAP04', vertices, lines, sectors }));
+  writeFileSync(join(md, 'region-map.json'), JSON.stringify({
+    map: 'MAP04', areaRegion: ['yard', 'yard', 'hall', 'exit'],
+    regions: [{ id: 'yard', name: 'yard' }, { id: 'hall', name: 'hall' }, { id: 'exit', name: 'exit room' }],
+  }));
+}
+
+describe('scripts/query.mjs with regions (BL5 AC7)', () => {
+  test('regions: time spent in each region by the PB, the best run and the median, in the PB\'s order', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const rows = json(cli(sb, ['strg/strg04', 'regions', '--cat', 'm', '--json']));
+    assert.deepEqual(rows, [
+      { region: 'yard', name: 'yard', pbFirst: 0, pb: 20, best: 20, bestRun: 'strg04m-00189', median: 25, runs: 3, loss: 0 },
+      { region: 'hall', name: 'hall', pbFirst: 20, pb: 40, best: 25, bestRun: 'strg04m-00300', median: 40, runs: 3, loss: 15 },
+      { region: 'exit', name: 'exit room', pbFirst: 60, pb: 41, best: 41, bestRun: 'strg04m-00189', median: 51, runs: 3, loss: 0 },
+    ]);
+  });
+
+  test('milestones and sectors carry the region the player is in', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const ms = json(cli(sb, ['strg/strg04', 'milestones', '239', '--cat', 'm', '--json']));
+    assert.deepEqual(ms.map(m => [m.id, m.region]), [['tag:3', 'hall'], ['tag:4', 'exit room'], ['line:12', 'exit room'], ['exit', 'exit room']]);
+    const rows = json(cli(sb, ['strg/strg04', 'sectors', '239', 'pb', '--cat', 'm', '--json']));
+    assert.deepEqual(rows.map(r => [r.sector, r.region]), [[1, 'yard'], [2, 'hall'], [3, 'exit room']]);
+  });
+
+  test('regions without region-map.json is an error that says how to make one', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, ['strg/strg04', 'regions', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no regions for this map.*scripts\/regions\.mjs/);
+  });
+});
