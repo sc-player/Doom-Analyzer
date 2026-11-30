@@ -50,6 +50,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   heights (runs and jumps; generous on purpose). They make areas playable, but regions grow on foot only; jump-only
   areas join the nearest region by wall. strg04 before any run: 229 areas clipped, sector 82 playable, 23 regions.
 
+### Removed
+- Region code superseded by passability sections (BL15 c): `assignRegions()` (seed growth, with its `nearest()` helper),
+  `foldRegions()` (with `boundaries()`) and `roomsOf()` in `scripts/lib/regions.mjs`, and their 16 unit tests.
+
 ### Done
 - **BL7 + BL8 Routes by region; deaths and resets per region** (`.tdd/bl7-bl8-routes-deaths/`, 6 ACs): attempts.csv gains
   `endX`, `endY`, `deathX`, `deathY` (strg04 retraced). `regionRoute()` (entry order; brief visits move to a later

@@ -353,113 +353,6 @@ export function autoSeeds(things, lines, sectors, graph) {
     .map(({ n, ...s }) => s);
 }
 
-// Multi-source shortest paths: sources [[area, rank]], next(area) -> [{ to, cost }]. Returns best rank per area (lowest
-// distance; equal distance: lowest rank). Only areas in `open` (a predicate) are entered.
-function nearest(n, sources, next, open = () => true) {
-  const dist = new Array(n).fill(Infinity), rank = new Array(n).fill(null);
-  const heap = [];
-  const push = (d, r, a) => { heap.push([d, r, a]); heap.sort((x, y) => x[0] - y[0] || x[1] - y[1]); };
-  for (const [a, r] of sources) if (d0(a, r)) push(0, r, a);
-  function d0(a, r) { if (dist[a] < 0 || (dist[a] === 0 && rank[a] <= r)) return false; dist[a] = 0; rank[a] = r; return true; }
-  const done = new Set();
-  while (heap.length) {
-    const [d, r, a] = heap.shift();
-    if (done.has(a)) continue;
-    done.add(a);
-    for (const e of next(a)) {
-      if (!open(e.to)) continue;
-      const nd = d + e.cost;
-      if (nd < dist[e.to] || (nd === dist[e.to] && r < rank[e.to])) { dist[e.to] = nd; rank[e.to] = r; push(nd, r, e.to); }
-    }
-  }
-  return rank;
-}
-
-// Regions from seeds ([{ id, area, label }], in priority order). Seeds sharing an area make one region (id: the first
-// seed's; name: the seeds' labels joined). Every other area joins the region nearest by walking (passable edges;
-// equal distance: the region listed first). opts.playable (a Set): only those areas get a region or are walked through
-// (seeds elsewhere are dropped); opts.walkable (a Set): regions grow only through these, the other playable areas join
-// the nearest region by wall afterwards; opts.rooms (room per area, roomsOf): a room is never split. opts.pins { area: regionId } overrides; opts.triggers (triggerTable): an
-// area no seed reaches that is one of a trigger's closets joins the region of its first teleport destination, else of
-// the trigger's own areas; any other leftover joins the region nearest over any wall (impassable ones too).
-// A region whose seed's room went to another region is absorbed by it (its seeds move there).
-// -> { regions: [{ id, name, seeds, areas }], areaRegion: [region id | null per area], absorbed: [{ id, into }] }
-export function assignRegions(graph, seeds, opts = {}) {
-  const { pins = {}, triggers = [], playable = null, rooms = null, walkable = null } = opts;
-  const n = graph.edges.length;
-  const open = a => !playable || playable.has(a);
-  // regions grow only through walkable areas; other playable areas are placed afterwards by nearest wall
-  const walk = a => open(a) && (!walkable || walkable.has(a));
-  const regions = [];
-  const byArea = new Map();
-  for (const s of seeds) {
-    if (s.area == null || !open(s.area)) continue;
-    if (byArea.has(s.area)) {
-      const r = byArea.get(s.area);
-      r.seeds.push(s.id);
-      if (!r.labels.includes(s.label)) r.labels.push(s.label);
-    } else {
-      const r = { id: s.id, seeds: [s.id], labels: [s.label], area: s.area };
-      byArea.set(s.area, r);
-      regions.push(r);
-    }
-  }
-  // any seed id names its region (seeds merged into another seed's area name that region)
-  const index = new Map(regions.flatMap((r, i) => r.seeds.map(id => [id, i])));
-  // walking edges only: a jump (gap) decides what is playable, not which region a room belongs to
-  const rank = nearest(n, regions.map((r, i) => [r.area, i]), a => graph.edges[a].filter(e => e.kind !== 'gap'), walk);
-  const areaRegion = rank.map(r => (r == null ? null : regions[r].id));
-  // closets: the region their trigger releases into
-  for (const t of triggers) {
-    const target = [...(t.teleportsTo ?? []), ...(t.sectors ?? []).flatMap(s => graph.sectorAreas[s] ?? [])]
-      .map(a => areaRegion[a]).find(r => r != null);
-    if (target == null) continue;
-    for (const a of t.closets ?? []) if (areaRegion[a] == null && open(a)) areaRegion[a] = target;
-  }
-  // other leftovers: nearest over any wall
-  if (areaRegion.some((r, a) => r == null && open(a))) {
-    const nb = graph.edges.map(() => []);
-    const c = graph.centroids, dist = (a, b) => Math.hypot(c[a].x - c[b].x, c[a].y - c[b].y);
-    for (const l of graph.links) if (l.kind !== 'teleport' && l.kind !== 'gap') { nb[l.a].push({ to: l.b, cost: dist(l.a, l.b) }); nb[l.b].push({ to: l.a, cost: dist(l.a, l.b) }); }
-    const fixed = areaRegion.map((r, a) => [a, r]).filter(([, r]) => r != null).map(([a, r]) => [a, index.get(r)]);
-    const r2 = nearest(n, fixed, a => nb[a], open);
-    areaRegion.forEach((r, a) => { if (r == null && open(a) && r2[a] != null) areaRegion[a] = regions[r2[a]].id; });
-  }
-  // rooms are never split: the region of a seed inside the room (the first listed), else the region most of it chose
-  if (rooms) {
-    const members = new Map();
-    areaRegion.forEach((r, a) => { if (r != null) { const k = rooms[a]; if (!members.has(k)) members.set(k, []); members.get(k).push(a); } });
-    const seedRoom = new Map();
-    for (const r of regions) if (!seedRoom.has(rooms[r.area])) seedRoom.set(rooms[r.area], r.id);
-    for (const [k, list] of members) {
-      let pick = seedRoom.get(k);
-      if (pick == null) {
-        const count = new Map();
-        for (const a of list) count.set(areaRegion[a], (count.get(areaRegion[a]) ?? 0) + 1);
-        pick = [...count].sort((x, y) => y[1] - x[1] || index.get(x[0]) - index.get(y[0]))[0][0];
-      }
-      for (const a of list) areaRegion[a] = pick;
-    }
-  }
-  // regions left without areas (their seed's room went to another region) are absorbed by that region
-  const absorbed = [];
-  for (const r of regions) {
-    if (areaRegion.includes(r.id)) continue;
-    const into = areaRegion[r.area];
-    const target = regions.find(x => x.id === into);
-    if (!target) continue;
-    target.seeds.push(...r.seeds);
-    r.gone = true;
-    absorbed.push({ id: r.id, into });
-  }
-  for (const [a, r] of Object.entries(pins)) if (index.has(r) && Number(a) < n) areaRegion[Number(a)] = regions[index.get(r)].id;
-  return {
-    regions: regions.filter(r => !r.gone).map(r => ({ id: r.id, name: r.labels.join(' + '), seeds: r.seeds,
-      areas: areaRegion.map((x, a) => (x === r.id ? a : -1)).filter(a => a >= 0) })),
-    areaRegion, absorbed,
-  };
-}
-
 // Names made unique in order: the second 'shotgun' becomes 'shotgun 2', the third 'shotgun 3'.
 function numbered(names, taken = []) {
   const count = new Map();
@@ -477,7 +370,7 @@ export function createRegionsConfig(auto) {
   return { seeds: auto.map((s, i) => ({ id: s.id, name: names[i] })), exclude: [], sectors: {} };
 }
 
-// regions.json -> the seeds and pins assignRegions uses. The file decides:
+// regions.json -> the seeds and pins regionsFromSections uses. The file decides:
 //   seeds: [{ id, name, sector?, x?, y? }] in priority order. Without a sector an entry names an auto seed (its area);
 //     with one it is the user's own seed (the area of that sector containing x, y, or its first).
 //   exclude: auto seed ids not to use. sectors: { sector: region (seed) id } pins every area of a sector.
@@ -529,88 +422,6 @@ export function resolveRegionsConfig(config, auto, map, graph) {
     for (const a of list) pins[a] = v;
   }
   return { seeds, pins, warnings, config: out, changed };
-}
-
-const ENCLOSED_SHARE = 0.9;  // a region with this share of its boundary on one region is enclosed by it
-const SMALL_PERIMETER = 768; // a region with a shorter boundary is small (a 256 x 128 room has 768)
-const PROTECTED = /^(key|secret|exit):|^start$/;
-
-// Each region's boundary: total wall length between it and anything else, the part that is solid wall (one-sided, or
-// facing an unplaced area) and the length shared with each other region. -> Map(id -> { total, solid, by: Map })
-function boundaries(map, graph, areaRegion) {
-  const lineAreas = new Map();
-  for (const a of graph.areas) for (const id of a.lines) {
-    if (!lineAreas.has(id)) lineAreas.set(id, []);
-    lineAreas.get(id).push(a.id);
-  }
-  const out = new Map();
-  const at = id => { if (!out.has(id)) out.set(id, { total: 0, solid: 0, by: new Map() }); return out.get(id); };
-  for (const l of map.lines) {
-    const a = map.vertices[l.v1], b = map.vertices[l.v2];
-    const len = Math.hypot(a.x - b.x, a.y - b.y);
-    const rs = (lineAreas.get(l.id) ?? []).map(x => areaRegion[x]);
-    if (l.backSector == null || rs.length < 2) {
-      if (rs[0] != null) { at(rs[0]).total += len; at(rs[0]).solid += len; }
-      continue;
-    }
-    const [x, y] = rs;
-    if (x === y) continue;
-    for (const [p, q] of [[x, y], [y, x]]) {
-      if (p == null) continue;
-      const s = at(p);
-      s.total += len;
-      if (q == null) s.solid += len; else s.by.set(q, (s.by.get(q) ?? 0) + len);
-    }
-  }
-  return out;
-}
-
-// Folds regions into a neighbour, one at a time until none qualifies (assigned: assignRegions output):
-//   enclosed: at least 90% of its boundary on one region -> into that region;
-//   small: a boundary under 768 units -> into the neighbour it shares the most wall with (ties: the region listed first).
-// Regions seeded by a key, secret, exit or the start, and regions with a seed in opts.keep, never fold. The region
-// folded into keeps its id and name and gains the folded seeds and areas.
-// -> { regions, areaRegion, folded: [{ id, into, reason }] }
-export function foldRegions(map, graph, assigned, opts = {}) {
-  const keep = new Set(opts.keep ?? []);
-  let regions = assigned.regions.map(r => ({ ...r, seeds: [...r.seeds], areas: [...r.areas] }));
-  const areaRegion = [...assigned.areaRegion];
-  const folded = [];
-  for (;;) {
-    const order = new Map(regions.map((r, i) => [r.id, i]));
-    const stats = boundaries(map, graph, areaRegion);
-    let move = null;
-    for (const r of regions) {
-      if (r.seeds.some(s => PROTECTED.test(s) || keep.has(s))) continue;
-      const s = stats.get(r.id);
-      if (!s || !s.by.size) continue;
-      const [top, len] = [...s.by].sort((a, b) => b[1] - a[1] || order.get(a[0]) - order.get(b[0]))[0];
-      if (len >= ENCLOSED_SHARE * s.total) { move = { id: r.id, into: top, reason: 'enclosed' }; break; }
-      if (s.total < SMALL_PERIMETER) { move = { id: r.id, into: top, reason: 'small' }; break; }
-    }
-    if (!move) break;
-    const from = regions.find(r => r.id === move.id), into = regions.find(r => r.id === move.into);
-    into.seeds.push(...from.seeds);
-    into.areas = [...into.areas, ...from.areas].sort((a, b) => a - b);
-    areaRegion.forEach((x, i) => { if (x === move.id) areaRegion[i] = move.into; });
-    regions = regions.filter(r => r !== from);
-    folded.push(move);
-  }
-  return { regions, areaRegion, folded };
-}
-
-// Rooms as the automap shows them: areas joined across two-sided lines hidden from the automap (ML_DONTDRAW), e.g. a
-// floor-detail sector inside a room. -> room id (its lowest area id) per area
-export function roomsOf(map, graph) {
-  const flags = new Map(map.lines.map(l => [l.id, l.flags]));
-  const parent = graph.areas.map((_, i) => i);
-  const find = x => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
-  for (const l of graph.links) {
-    if (l.kind === 'teleport' || l.kind === 'gap' || !l.lines.length || !l.lines.every(id => flags.get(id) & ML_DONTDRAW)) continue;
-    const a = find(l.a), b = find(l.b);
-    if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
-  }
-  return graph.areas.map(a => find(a.id));
 }
 
 const PRESS_RANGE = 128; // use range 64 + player radius 16, with slack for where the player stands
