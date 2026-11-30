@@ -81,6 +81,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   pillars the user flagged (unnamed 20, 22, 24, 32) are now unreachable; 297 areas clipped, 43 regions.
 
 ### Changed
+- Weapon simulator moved to its own folder `sim/` (user): `sim/lib/engine.mjs`, scenario sets as data in
+  `sim/scenarios/<set>.json`, `node sim/run.mjs <set>` writes `output/sim/`; `npm test`, `test:all` and `coverage` include
+  `sim/test/`. Berserk set: new pain elemental scenario (1-2, berserk at full efficiency: a lost soul that cannot move into
+  its spawn spot dies at once, `A_PainShootSkull`).
 - Balance (BL16 step 3, user): weapon 0 is the berserk fist (20-200 a punch, 17 tics held; the plain fist is never used);
   demons list it after the super shotgun.
 - Regions are now passability sections (worked out with the user on STRG MAP01-04): stretches you can move around in

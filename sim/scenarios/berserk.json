@@ -1,0 +1,104 @@
+{
+  "title": "Berserk scenarios",
+  "description": "Doom II berserk fist against chaingun, shotgun and super shotgun (user, 2026-11-30). penalty: share added to each attack for aiming, lining up and dodging; perShot: monsters lined up per blast.",
+  "scenarios": [
+    {
+      "id": "imps",
+      "title": "Imps, one after another",
+      "monsters": [
+        { "name": "imp", "health": 60 }
+      ],
+      "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      "note": "berserk: lining up punches, moving and dodging; shotgun: has to be accurate to one-shot; ssg xN: N imps lined up per blast",
+      "weapons": [
+        { "label": "berserk", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
+        { "label": "chaingun", "weapon": "chaingun", "penalty": 0, "perShot": 1 },
+        { "label": "shotgun", "weapon": "shotgun", "penalty": 0.05, "perShot": 1 },
+        { "label": "ssg x1", "weapon": "ssg", "penalty": 0, "perShot": 1 },
+        { "label": "ssg x2", "weapon": "ssg", "penalty": 0.05, "perShot": 2 },
+        { "label": "ssg x3", "weapon": "ssg", "penalty": 0.1, "perShot": 3 },
+        { "label": "ssg x4", "weapon": "ssg", "penalty": 0.15, "perShot": 4 }
+      ]
+    },
+    {
+      "id": "zombiemen",
+      "title": "Zombiemen",
+      "monsters": [
+        { "name": "zombieman", "health": 20 }
+      ],
+      "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      "note": "hitscan: no dodging, burn them down; berserk small penalty; shotgun xN: N per blast; ssg left out (lined-up hordes)",
+      "weapons": [
+        { "label": "berserk", "weapon": "berserk", "penalty": 0.1, "perShot": 1 },
+        { "label": "chaingun", "weapon": "chaingun", "penalty": 0, "perShot": 1 },
+        { "label": "shotgun x1", "weapon": "shotgun", "penalty": 0, "perShot": 1 },
+        { "label": "shotgun x2", "weapon": "shotgun", "penalty": 0, "perShot": 2 },
+        { "label": "shotgun x3", "weapon": "shotgun", "penalty": 0, "perShot": 3 }
+      ]
+    },
+    {
+      "id": "shotgun-guys",
+      "title": "Shotgun guys",
+      "monsters": [
+        { "name": "shotgun guy", "health": 30 }
+      ],
+      "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      "note": "as zombiemen",
+      "weapons": [
+        { "label": "berserk", "weapon": "berserk", "penalty": 0.1, "perShot": 1 },
+        { "label": "chaingun", "weapon": "chaingun", "penalty": 0, "perShot": 1 },
+        { "label": "shotgun x1", "weapon": "shotgun", "penalty": 0, "perShot": 1 },
+        { "label": "shotgun x2", "weapon": "shotgun", "penalty": 0, "perShot": 2 },
+        { "label": "shotgun x3", "weapon": "shotgun", "penalty": 0, "perShot": 3 }
+      ]
+    },
+    {
+      "id": "demons",
+      "title": "Demons and spectres",
+      "monsters": [
+        { "name": "demon", "health": 150 }
+      ],
+      "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      "note": "big and easy to hit; the ssg reload leaves time to aim at the next one; no penalties",
+      "weapons": [
+        { "label": "berserk", "weapon": "berserk", "penalty": 0, "perShot": 1 },
+        { "label": "chaingun", "weapon": "chaingun", "penalty": 0, "perShot": 1 },
+        { "label": "shotgun", "weapon": "shotgun", "penalty": 0, "perShot": 1 },
+        { "label": "ssg", "weapon": "ssg", "penalty": 0, "perShot": 1 }
+      ]
+    },
+    {
+      "id": "big-monsters",
+      "title": "One big monster",
+      "counts": [1],
+      "monsters": [
+        { "name": "revenant", "health": 300 },
+        { "name": "cacodemon", "health": 400 },
+        { "name": "hell knight", "health": 500 },
+        { "name": "baron of hell", "health": 1000 }
+      ],
+      "note": "berserk small penalty: a movement pattern avoids retaliation but you cannot punch at full speed (invulnerability and tanking left out)",
+      "weapons": [
+        { "label": "berserk", "weapon": "berserk", "penalty": 0.1, "perShot": 1 },
+        { "label": "chaingun", "weapon": "chaingun", "penalty": 0, "perShot": 1 },
+        { "label": "shotgun", "weapon": "shotgun", "penalty": 0, "perShot": 1 },
+        { "label": "ssg", "weapon": "ssg", "penalty": 0, "perShot": 1 }
+      ]
+    },
+    {
+      "id": "pain-elemental",
+      "title": "Pain elemental",
+      "monsters": [
+        { "name": "pain elemental", "health": 400 }
+      ],
+      "counts": [1, 2],
+      "note": "punched point-blank its attack does nothing: A_PainShootSkull kills a lost soul that cannot move into its spawn spot, so berserk keeps full efficiency (user; verified in p_enemy.c)",
+      "weapons": [
+        { "label": "berserk", "weapon": "berserk", "penalty": 0, "perShot": 1 },
+        { "label": "chaingun", "weapon": "chaingun", "penalty": 0, "perShot": 1 },
+        { "label": "shotgun", "weapon": "shotgun", "penalty": 0, "perShot": 1 },
+        { "label": "ssg", "weapon": "ssg", "penalty": 0, "perShot": 1 }
+      ]
+    }
+  ]
+}

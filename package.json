@@ -4,10 +4,10 @@
   "type": "module",
   "engines": { "node": ">=24" },
   "scripts": {
-    "test": "node --test \"test/unit/**/*.test.mjs\"",
+    "test": "node --test \"test/unit/**/*.test.mjs\" \"sim/test/**/*.test.mjs\"",
     "test:integration": "node --test \"test/integration/**/*.test.mjs\"",
-    "test:all": "node --test \"test/unit/**/*.test.mjs\" \"test/integration/**/*.test.mjs\"",
+    "test:all": "node --test \"test/unit/**/*.test.mjs\" \"sim/test/**/*.test.mjs\" \"test/integration/**/*.test.mjs\"",
     "test:slow": "node --test \"test/slow/**/*.test.mjs\"",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"scripts/**\" \"test/unit/**/*.test.mjs\""
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"scripts/**\" --test-coverage-include=\"sim/**\" \"test/unit/**/*.test.mjs\" \"sim/test/**/*.test.mjs\""
   }
 }

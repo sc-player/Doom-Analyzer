@@ -4,6 +4,11 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 
 ## Layout
 - `scripts/` — Node.js (ESM, no build step). Entry points: `demo.mjs` (triage | playback | trace), `prepare-map.mjs`, `category.mjs` (add | update), `query.mjs`, `regions.mjs`. Shared code in `scripts/lib/` (`demo.mjs` parsing, `dsda.mjs` runner, `wad/`)
+- `sim/` — weapon simulator (BL16), engine knowledge independent of demos: `sim/lib/engine.mjs` (Doom II weapon damage and
+  timing from p_pspr.c / info.c, Doom's rndtable, `simulate` / `summarize` / `runScenario`), scenario sets as data in
+  `sim/scenarios/<set>.json` (monsters, group sizes, weapons with penalties), `node sim/run.mjs <set>` writes
+  `output/sim/<set>.json` and `.html`; tests in `sim/test/` (run by `npm test`). Weapon facts are verified against the
+  engine source with the user, one weapon at a time.
 - `.claude/agents/` — subagent definitions for this workflow
 - `.claude/skills/` — skills for this workflow
 - `data/` — all analysis data: `data/<demo folder path>/` (e.g. `data/strg/strg04/`, the same path as the demo folder) holds

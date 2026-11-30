@@ -1,4 +1,8 @@
-// Weapon scenarios (BL16, user 2026-11-30): how long Doom II weapons take to clear a group of monsters. Damage formulas
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Weapon simulator engine (sim/, BL16, user 2026-11-30): how long Doom II weapons take to clear a group of monsters. Damage formulas
 // from p_pspr.c (A_Punch, P_GunShot, A_FireShotgun, A_FireShotgun2), timings from the weapon frames in info.c: cycle =
 // tics per attack while the trigger is held (A_ReFire on the last frame starts the next attack at once, so that frame's
 // own tics never play), firstHit = tics from the trigger to the first hit. Pure; rng returns 0..255 like P_Random.
@@ -93,32 +97,17 @@ export function summarize({ trials = 10000, rng = doomRng(1), ...fight }) {
     attacks: r2(mean(attacks)), ammo: r2(mean(ammo)), oneAttackShare: r2(clean / trials) };
 }
 
-const W = (label, weapon, penalty = 0, perShot = 1) => ({ label, weapon, penalty, perShot });
-const range = n => Array.from({ length: n }, (_, i) => i + 1);
-
-// The berserk set (user, 2026-11-30). Each scenario: monsters (name, health), group sizes, weapons with penalties.
-export const BERSERK_SCENARIOS = [
-  { id: 'imps', title: 'Imps, one after another', monsters: [{ name: 'imp', health: 60 }], counts: range(10),
-    note: 'berserk: lining up punches, moving and dodging; shotgun: has to be accurate to one-shot; ssg xN: N imps lined up per blast',
-    weapons: [W('berserk', 'berserk', 0.2), W('chaingun', 'chaingun'), W('shotgun', 'shotgun', 0.05),
-      W('ssg x1', 'ssg', 0, 1), W('ssg x2', 'ssg', 0.05, 2), W('ssg x3', 'ssg', 0.1, 3), W('ssg x4', 'ssg', 0.15, 4)] },
-  { id: 'zombiemen', title: 'Zombiemen', monsters: [{ name: 'zombieman', health: 20 }], counts: range(10),
-    note: 'hitscan: no dodging, burn them down; berserk small penalty; shotgun xN: N per blast; ssg left out (lined-up hordes)',
-    weapons: [W('berserk', 'berserk', 0.1), W('chaingun', 'chaingun'), W('shotgun x1', 'shotgun', 0, 1),
-      W('shotgun x2', 'shotgun', 0, 2), W('shotgun x3', 'shotgun', 0, 3)] },
-  { id: 'shotgun-guys', title: 'Shotgun guys', monsters: [{ name: 'shotgun guy', health: 30 }], counts: range(10),
-    note: 'as zombiemen',
-    weapons: [W('berserk', 'berserk', 0.1), W('chaingun', 'chaingun'), W('shotgun x1', 'shotgun', 0, 1),
-      W('shotgun x2', 'shotgun', 0, 2), W('shotgun x3', 'shotgun', 0, 3)] },
-  { id: 'demons', title: 'Demons and spectres', monsters: [{ name: 'demon', health: 150 }], counts: range(10),
-    note: 'big and easy to hit; the ssg reload leaves time to aim at the next one; no penalties',
-    weapons: [W('berserk', 'berserk'), W('chaingun', 'chaingun'), W('shotgun', 'shotgun'), W('ssg', 'ssg')] },
-  { id: 'big-monsters', title: 'One big monster', counts: [1],
-    monsters: [{ name: 'revenant', health: 300 }, { name: 'cacodemon', health: 400 }, { name: 'hell knight', health: 500 },
-      { name: 'baron of hell', health: 1000 }],
-    note: 'berserk small penalty: a movement pattern avoids retaliation but you cannot punch at full speed (invulnerability and tanking left out)',
-    weapons: [W('berserk', 'berserk', 0.1), W('chaingun', 'chaingun'), W('shotgun', 'shotgun'), W('ssg', 'ssg')] },
-];
+// A scenario set: sim/scenarios/<name>.json = { title, description, scenarios: [{ id, title, note, monsters: [{ name,
+// health }], counts, weapons: [{ label, weapon (a WEAPONS key), penalty, perShot }] }] }.
+export const SCENARIO_DIR = fileURLToPath(new URL('../scenarios/', import.meta.url));
+export function scenarioSets() {
+  return readdirSync(SCENARIO_DIR).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
+}
+export function loadSet(name) {
+  const p = join(SCENARIO_DIR, `${name}.json`);
+  if (!existsSync(p)) throw new Error(`unknown scenario set: ${name} (known: ${scenarioSets().join(', ')})`);
+  return JSON.parse(readFileSync(p, 'utf8'));
+}
 
 // Run a scenario: one row per (monster, count) with every weapon's summary.
 export function runScenario(sc, { trials = 10000, seed = 1 } = {}) {

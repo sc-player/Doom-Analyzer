@@ -1,12 +1,10 @@
-// Weapon scenarios (BL16): simulate a scenario set and write output/scenarios/<set>.json and <set>.html.
-//   node scripts/scenarios.mjs [berserk] [--trials N] [--out <dir>]
+// Weapon simulator (sim/, BL16): run a scenario set (sim/scenarios/<set>.json) and write output/sim/<set>.json and .html.
+//   node sim/run.mjs [berserk] [--trials N] [--out <dir>]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { BERSERK_SCENARIOS, WEAPONS, TICRATE, runScenario } from './lib/scenarios.mjs';
-
-const SETS = { berserk: { title: 'Berserk scenarios', scenarios: BERSERK_SCENARIOS } };
+import { WEAPONS, TICRATE, runScenario, loadSet } from './lib/engine.mjs';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -87,11 +85,11 @@ ${sections}
 `;
 }
 
-if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('scenarios.mjs')) {
-  const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { trials: { type: 'string', default: '10000' }, out: { type: 'string', default: 'output/scenarios' } } });
+if (process.argv[1]?.replace(/\\/g, '/').endsWith('sim/run.mjs')) {
+  const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { trials: { type: 'string', default: '10000' }, out: { type: 'string', default: 'output/sim' } } });
   const name = positionals[0] ?? 'berserk';
-  const set = SETS[name];
-  if (!set) { console.error(`unknown scenario set: ${name} (known: ${Object.keys(SETS).join(', ')})`); process.exit(1); }
+  let set;
+  try { set = loadSet(name); } catch (e) { console.error(e.message); process.exit(1); }
   const trials = Number(o.trials);
   const results = set.scenarios.map(s => runScenario(s, { trials }));
   mkdirSync(o.out, { recursive: true });

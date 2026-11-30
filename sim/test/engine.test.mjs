@@ -1,9 +1,9 @@
-// Weapon scenarios (BL16, user 2026-11-30): Doom II weapons against groups of monsters, simulated with the engine's
-// damage formulas (p_pspr.c) and frame timings (info.c). rng: a function returning 0..255 like P_Random.
+// Weapon simulator engine (sim/, BL16, user 2026-11-30): Doom II weapons against groups of monsters, simulated with the
+// engine's damage formulas (p_pspr.c) and frame timings (info.c). rng: a function returning 0..255 like P_Random.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { WEAPONS, simulate, summarize, seededRng, BERSERK_SCENARIOS } from '../../scripts/lib/scenarios.mjs';
+import { WEAPONS, simulate, summarize, seededRng, loadSet, scenarioSets, RNDTABLE, doomRng } from '../lib/engine.mjs';
 
 const always = v => () => v;
 
@@ -67,9 +67,17 @@ describe('summarize many fights', () => {
     assert.equal(typeof a.seconds, 'number');
   });
 
-  test('the berserk scenario set: imps, zombiemen and shotgun guys, demons, single big monsters, with the user\'s penalties', () => {
+  test('the berserk scenario set (sim/scenarios/berserk.json): imps, zombiemen and shotgun guys, demons, big monsters, pain elemental', () => {
+    assert.ok(scenarioSets().includes('berserk'));
+    assert.throws(() => loadSet('nope'), /unknown scenario set: nope/);
+    const BERSERK_SCENARIOS = loadSet('berserk').scenarios;
     const ids = BERSERK_SCENARIOS.map(s => s.id);
-    assert.deepEqual(ids, ['imps', 'zombiemen', 'shotgun-guys', 'demons', 'big-monsters']);
+    assert.deepEqual(ids, ['imps', 'zombiemen', 'shotgun-guys', 'demons', 'big-monsters', 'pain-elemental']);
+    // a pain elemental punched point-blank cannot spawn its lost soul (A_PainShootSkull kills a soul that cannot move
+    // into its spawn spot): berserk at full efficiency
+    const pe = BERSERK_SCENARIOS[5];
+    assert.deepEqual(pe.monsters, [{ name: 'pain elemental', health: 400 }]);
+    assert.equal(pe.weapons.find(w => w.weapon === 'berserk').penalty, 0);
     const imps = BERSERK_SCENARIOS[0];
     const pen = Object.fromEntries(imps.weapons.map(w => [w.label, w.penalty]));
     assert.deepEqual(pen, { berserk: 0.2, chaingun: 0, shotgun: 0.05, 'ssg x1': 0, 'ssg x2': 0.05, 'ssg x3': 0.1, 'ssg x4': 0.15 });
@@ -80,7 +88,6 @@ describe('summarize many fights', () => {
 
 describe('Doom\'s random table (m_random.c)', () => {
   test('doomRng draws from the engine\'s 256-entry rndtable, so damage rolls carry its bias (bullets about 10.35, not 10)', async () => {
-    const { RNDTABLE, doomRng } = await import('../../scripts/lib/scenarios.mjs');
     assert.equal(RNDTABLE.length, 256);
     assert.deepEqual(RNDTABLE.slice(0, 5), [0, 8, 109, 220, 222]);
     const rng = doomRng(1), set = new Set(RNDTABLE);

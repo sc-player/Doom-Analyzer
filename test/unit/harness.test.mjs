@@ -18,6 +18,8 @@ function globsOf(script) {
 
 const UNIT = 'test/unit/**/*.test.mjs';
 const INTEGRATION = 'test/integration/**/*.test.mjs';
+// the weapon simulator (sim/) has its own unit tests, run with the unit tier
+const SIM = 'sim/test/**/*.test.mjs';
 
 test('package.json exists at the repo root and is valid JSON', () => {
   assert.ok(existsSync(pkgPath), 'package.json missing at repo root');
@@ -33,10 +35,10 @@ test('package.json declares an ES module package for Node 24 or newer', () => {
   assert.match(pkg.engines?.node ?? '', /^>=\s*24(\.0){0,2}$/);
 });
 
-test('npm test runs only the unit tier', () => {
+test('npm test runs the unit tier and the simulator tests', () => {
   const s = readPackage().scripts?.test ?? '';
   assert.ok(s.startsWith('node --test'), `scripts.test should start with "node --test": ${s}`);
-  assert.deepEqual(globsOf(s), [UNIT]);
+  assert.deepEqual(globsOf(s), [UNIT, SIM]);
 });
 
 test('npm run test:integration runs only the integration tier', () => {
@@ -48,7 +50,7 @@ test('npm run test:integration runs only the integration tier', () => {
 test('npm run test:all runs the unit and integration tiers together', () => {
   const s = readPackage().scripts?.['test:all'] ?? '';
   assert.ok(s.startsWith('node --test'), `scripts["test:all"] should start with "node --test": ${s}`);
-  assert.deepEqual(globsOf(s), [UNIT, INTEGRATION]);
+  assert.deepEqual(globsOf(s), [UNIT, SIM, INTEGRATION]);
 });
 
 test('npm run test:slow runs only the slow tier', () => {
@@ -57,13 +59,13 @@ test('npm run test:slow runs only the slow tier', () => {
   assert.deepEqual(globsOf(s), ['test/slow/**/*.test.mjs']);
 });
 
-test('npm run coverage reports unit-tier coverage of scripts/ without a threshold', () => {
+test('npm run coverage reports unit-tier coverage of scripts/ and sim/ without a threshold', () => {
   const s = readPackage().scripts?.coverage ?? '';
   assert.ok(s.startsWith('node --test'), `scripts.coverage should start with "node --test": ${s}`);
   assert.ok(s.includes('--experimental-test-coverage'), `scripts.coverage lacks --experimental-test-coverage: ${s}`);
   assert.ok(s.includes('--test-coverage-include="scripts/**"'),
     `scripts.coverage lacks --test-coverage-include="scripts/**": ${s}`);
-  assert.deepEqual(globsOf(s), ['scripts/**', UNIT]);
+  assert.deepEqual(globsOf(s), ['scripts/**', 'sim/**', UNIT, SIM]);
   assert.doesNotMatch(s, /--test-coverage-(lines|branches|functions)/, `scripts.coverage must be report-only: ${s}`);
 });
 
