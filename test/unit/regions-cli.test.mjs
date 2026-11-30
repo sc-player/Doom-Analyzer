@@ -12,21 +12,21 @@ import { withSandbox } from '../helpers/sandbox.mjs';
 
 const CLI = fileURLToPath(new URL('../../scripts/regions.mjs', import.meta.url));
 
-// sectors 0..3 in a row (128 wide); start in 0, a shotgun in 3, an S1 switch on the wall 1|2 (front 1)
+// sectors 0..3 in a row (512 x 128 rooms, too big to count as small regions); start in 0, a shotgun in 3, an S1 switch on the wall 1|2 (front 1)
 function mapFiles() {
   const vertices = [], lines = [];
   const v = (x, y) => { const i = vertices.findIndex(p => p.x === x && p.y === y); if (i >= 0) return i; vertices.push({ x, y }); return vertices.length - 1; };
   let id = 0;
   const n = 4;
   for (let i = 0; i < n; i++) {
-    const x0 = 128 * i, x1 = x0 + 128;
+    const x0 = 512 * i, x1 = x0 + 512;
     lines.push({ id: id++, v1: v(x0, 0), v2: v(x1, 0), flags: 1, special: 0, tag: 0, frontSector: i, backSector: null });
     lines.push({ id: id++, v1: v(x1, 128), v2: v(x0, 128), flags: 1, special: 0, tag: 0, frontSector: i, backSector: null });
     if (i === 0) lines.push({ id: id++, v1: v(0, 128), v2: v(0, 0), flags: 1, special: 0, tag: 0, frontSector: 0, backSector: null });
     if (i === n - 1) lines.push({ id: id++, v1: v(x1, 0), v2: v(x1, 128), flags: 1, special: 0, tag: 0, frontSector: i, backSector: null });
   }
   for (let i = 0; i + 1 < n; i++) {
-    lines.push({ id: 100 + i, v1: v(128 * (i + 1), 0), v2: v(128 * (i + 1), 128), flags: 4, special: i === 1 ? 103 : 0, tag: i === 1 ? 7 : 0,
+    lines.push({ id: 100 + i, v1: v(512 * (i + 1), 0), v2: v(512 * (i + 1), 128), flags: 4, special: i === 1 ? 103 : 0, tag: i === 1 ? 7 : 0,
       frontSector: i, backSector: i + 1 });
   }
   const sectors = Array.from({ length: n }, (_, i) => ({ id: i, floor: 0, ceiling: 128, floorTex: 'F', ceilingTex: 'F', light: 160,
@@ -35,8 +35,8 @@ function mapFiles() {
     monstersOnly: false, frontSector: 1, backSector: 2, secretLine: false, affects: [] }];
   const things = [
     { id: 0, x: 64, y: 64, type: 1, name: 'Player 1 start', category: 'marker', spawns: true, sector: 0 },
-    { id: 1, x: 448, y: 64, type: 2001, name: 'Shotgun', category: 'weapon', spawns: true, sector: 3 },
-    { id: 2, x: 200, y: 64, type: 3001, name: 'Imp', category: 'monster', spawns: true, sector: 1 },
+    { id: 1, x: 1800, y: 64, type: 2001, name: 'Shotgun', category: 'weapon', spawns: true, sector: 3 },
+    { id: 2, x: 700, y: 64, type: 3001, name: 'Imp', category: 'monster', spawns: true, sector: 1 },
   ];
   return { 'map.json': { map: 'MAP04', vertices, lines, sectors }, 'lines.json': special, 'things.json': things, 'sectors.json': sectors };
 }

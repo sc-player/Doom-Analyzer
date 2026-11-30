@@ -350,3 +350,49 @@ describe('regions.json (BL5 AC5)', () => {
     for (const bad of [null, [], { seeds: 'x' }]) assert.throws(() => resolveRegionsConfig(bad, AUTO, m, g), /regions.json/);
   });
 });
+
+// BL5 follow-up: foldRegions(map, graph, assigned, { keep }). An enclosed region (>= 90% of its boundary on one region)
+// or a small one (perimeter under 768) joins its neighbour; key, secret, exit and start regions and `keep` ids never fold.
+describe('foldRegions (BL5 follow-up)', () => {
+  // a 384 square room (sector 0) with a 128 square island (sector 1) in the middle
+  const island = () => {
+    const vertices = [{ x: 0, y: 0 }, { x: 384, y: 0 }, { x: 384, y: 384 }, { x: 0, y: 384 },
+      { x: 128, y: 128 }, { x: 256, y: 128 }, { x: 256, y: 256 }, { x: 128, y: 256 }];
+    const lines = [];
+    for (let i = 0; i < 4; i++) lines.push({ id: i, v1: i, v2: (i + 1) % 4, flags: 1, special: 0, tag: 0, frontSector: 0, backSector: null });
+    for (let i = 0; i < 4; i++) lines.push({ id: 10 + i, v1: 4 + i, v2: 4 + ((i + 1) % 4), flags: 4, special: 0, tag: 0, frontSector: 1, backSector: 0 });
+    const sectors = [0, 1].map(id => ({ id, floor: 0, ceiling: 128, floorTex: 'F', ceilingTex: 'F', light: 160, special: 0, tag: 0 }));
+    return { map: 'MAP01', vertices, lines, sectors };
+  };
+  const reg = (id, areas, seeds = [id]) => ({ id, name: id, seeds, areas });
+
+  test('a region surrounded by another folds into it; its seeds are kept on the region it joins', async () => {
+    const { sectorGraph, foldRegions } = await load();
+    const m = island(), g = sectorGraph(m, []);
+    const r = foldRegions(m, g, { regions: [reg('weapon:1', [0]), reg('weapon:2', [1])], areaRegion: ['weapon:1', 'weapon:2'] });
+    assert.deepEqual(r.areaRegion, ['weapon:1', 'weapon:1']);
+    assert.deepEqual(r.regions, [{ id: 'weapon:1', name: 'weapon:1', seeds: ['weapon:1', 'weapon:2'], areas: [0, 1] }]);
+    assert.deepEqual(r.folded, [{ id: 'weapon:2', into: 'weapon:1', reason: 'enclosed' }]);
+  });
+
+  test('a small region joins the neighbour it shares the most wall with; larger regions stay', async () => {
+    const { sectorGraph, foldRegions } = await load();
+    // a = sectors 0-1 (256 x 128), b = sector 2 alone (perimeter 512), c = sectors 3-4
+    const m = rowMap([{}, {}, {}, {}, {}]), g = sectorGraph(m, []);
+    const r = foldRegions(m, g, { regions: [reg('item:1', [0, 1]), reg('item:2', [2]), reg('item:3', [3, 4])],
+      areaRegion: ['item:1', 'item:1', 'item:2', 'item:3', 'item:3'] });
+    assert.deepEqual(r.folded, [{ id: 'item:2', into: 'item:1', reason: 'small' }]);
+    assert.deepEqual(r.areaRegion, ['item:1', 'item:1', 'item:1', 'item:3', 'item:3']);
+  });
+
+  test('key, secret, exit and start regions never fold, nor regions listed in keep', async () => {
+    const { sectorGraph, foldRegions } = await load();
+    const m = island(), g = sectorGraph(m, []);
+    for (const id of ['key:5', 'secret:1', 'exit:9', 'start']) {
+      const r = foldRegions(m, g, { regions: [reg('weapon:1', [0]), reg(id, [1])], areaRegion: ['weapon:1', id] });
+      assert.deepEqual(r.folded, [], id);
+    }
+    const k = foldRegions(m, g, { regions: [reg('weapon:1', [0]), reg('item:7', [1])], areaRegion: ['weapon:1', 'item:7'] }, { keep: ['item:7'] });
+    assert.deepEqual(k.folded, []);
+  });
+});

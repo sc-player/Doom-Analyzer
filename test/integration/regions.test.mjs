@@ -9,7 +9,7 @@ import { makeSandbox } from '../helpers/sandbox.mjs';
 
 // BL5 AC8: scripts/regions.mjs on the real prepared STRG MAP04 (data/strg/strg04/map, copied into a sandbox data dir so
 // the repo's data/ is never written). Known answers (2026-11-29): 1,080 areas from 598 sectors, 30 auto seeds in 27
-// regions; line 5666 (W1, tag 22) releases 47 monsters through monster-only teleports.
+// regions, 24 after folding (shotgun and memories of specter enclosed, backpack 2 small); line 5666 (W1, tag 22) releases 47 monsters through monster-only teleports.
 const CLI = fileURLToPath(new URL('../../scripts/regions.mjs', import.meta.url));
 const SRC = fileURLToPath(new URL('../../data/strg/strg04/map', import.meta.url));
 const FILES = ['map.json', 'lines.json', 'things.json', 'sectors.json'];
@@ -33,12 +33,14 @@ describe('BL5: regions of the real STRG MAP04', () => {
   });
   after(() => sb?.cleanup());
 
-  test('30 auto seeds make 27 regions over 1,080 areas', (t) => {
+  test('30 auto seeds make 24 regions over 1,080 areas after folding three', (t) => {
     if (!ready(t)) return;
     assert.equal(r.code, 0, r.stderr);
     assert.equal(cfg.seeds.length, 30);
     assert.equal(rm.areaRegion.length, 1080);
-    assert.equal(rm.regions.length, 27);
+    assert.equal(rm.regions.length, 24);
+    assert.deepEqual(rm.folded, [{ id: 'weapon:13', into: 'start', reason: 'enclosed' },
+      { id: 'item:508', into: 'weapon:6', reason: 'small' }, { id: 'item:671', into: 'weapon:845', reason: 'enclosed' }]);
     for (const id of ['start', 'key:10', 'key:228', 'weapon:7', 'secret:591', 'exit:5874']) {
       assert.ok(rm.regions.some(x => x.seeds.includes(id)), `${id} has no region`);
     }

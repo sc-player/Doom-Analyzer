@@ -2,7 +2,8 @@
 //   node scripts/regions.mjs <map path>          e.g. strg/strg04 (the map's folder under data/)
 // Reads data/<map path>/map/{map,lines,things,sectors}.json (from prepare-map) and data/<map path>/regions.json.
 // regions.json is created from the auto seeds when missing; afterwards it decides (names, seed order, own seeds by sector,
-// exclude, sector pins) and is only appended to (new auto seeds). Writes map/region-map.json (regions, area and sector
+// exclude, sector pins, keep) and is only appended to (new auto seeds). Enclosed and small regions fold into a neighbour
+// unless their seed is in keep (key, secret, exit and start regions never fold). Writes map/region-map.json (regions, area and sector
 // assignment, trigger table) and map/regions.html (the map drawn as SVG, coloured and labelled by region).
 // Warnings go to stderr; an unreadable regions.json stops without writing anything.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -10,7 +11,7 @@ import { join } from 'node:path';
 
 import { getConfig } from './lib/config.mjs';
 import {
-  sectorGraph, placeThings, triggerTable, autoSeeds, assignRegions, createRegionsConfig, resolveRegionsConfig,
+  sectorGraph, placeThings, triggerTable, autoSeeds, assignRegions, foldRegions, createRegionsConfig, resolveRegionsConfig,
 } from './lib/regions.mjs';
 
 const fail = msg => { console.error(msg); process.exit(1); };
@@ -25,7 +26,9 @@ export function regionMap(map, lines, things, sectors, config) {
   const created = !config;
   const cfg = config ?? createRegionsConfig(auto);
   const resolved = resolveRegionsConfig(cfg, auto, map, graph);
-  const { regions, areaRegion } = assignRegions(graph, resolved.seeds, { pins: resolved.pins, triggers });
+  const assigned = assignRegions(graph, resolved.seeds, { pins: resolved.pins, triggers });
+  // enclosed and small regions join a neighbour (regions.json keep: [seed ids] stops that)
+  const { regions, areaRegion, folded } = foldRegions(map, graph, assigned, { keep: Array.isArray(cfg.keep) ? cfg.keep : [] });
   const monsters = new Map();
   for (const t of placed) if (t.spawns && t.category === 'monster' && areaRegion[t.area] != null) {
     monsters.set(areaRegion[t.area], (monsters.get(areaRegion[t.area]) ?? 0) + 1);
@@ -54,7 +57,7 @@ export function regionMap(map, lines, things, sectors, config) {
       monsters: monsters.get(r.id) ?? 0,
       links: [...links.get(r.id)].map(([to, kinds]) => ({ to, kinds: [...kinds].sort() })),
     })),
-    areaRegion, sectorRegions, triggers,
+    areaRegion, sectorRegions, folded, triggers,
   };
   return { out, graph, created, config: resolved.config, changed: created || resolved.changed, warnings: resolved.warnings };
 }
@@ -147,6 +150,8 @@ function main() {
   writeFileSync(join(md, 'regions.html'), regionsHtml(map, res.graph, res.out));
   for (const w of res.warnings) console.error(`warning: ${w}`);
   const unplaced = res.out.areaRegion.filter(r => r == null).length;
+  const names = new Map(res.out.regions.map(r => [r.id, r.name]));
+  for (const x of res.out.folded) console.log(`folded ${x.id} into ${names.get(x.into) ?? x.into} (${x.reason})`);
   console.log(`${res.out.regions.length} regions${unplaced ? `, ${unplaced} unplaced areas` : ''}` +
     `${res.created ? `; created ${rj}` : ''} -> ${join(md, 'region-map.json')}, ${join(md, 'regions.html')}`);
 }

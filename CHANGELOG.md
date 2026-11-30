@@ -7,6 +7,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 
+### Changed
+- Regions (BL5 follow-up): enclosed regions (90%+ of their boundary on one region) and small ones (perimeter under 768)
+  fold into a neighbour; key, secret, exit and start regions never fold; `keep: [seed ids]` in regions.json opts out.
+  strg04: shotgun, backpack 2 and memories of specter folded, 24 regions.
+
 ### Done
 - **BL5 Triggers, connectivity graph, regions** (`.tdd/bl5-regions/`, 8 ACs): `scripts/lib/regions.mjs` `sectorGraph()` (sector
   links: open, step, low, blocked, door, keyed-door, lift, moving, teleport; passable edges with costs). Graph nodes are areas: the disjoint pieces of a sector (193 of MAP04's 598 sectors

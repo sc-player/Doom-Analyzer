@@ -418,3 +418,71 @@ export function resolveRegionsConfig(config, auto, map, graph) {
   }
   return { seeds, pins, warnings, config: out, changed };
 }
+
+const ENCLOSED_SHARE = 0.9;  // a region with this share of its boundary on one region is enclosed by it
+const SMALL_PERIMETER = 768; // a region with a shorter boundary is small (a 256 x 128 room has 768)
+const PROTECTED = /^(key|secret|exit):|^start$/;
+
+// Each region's boundary: total wall length between it and anything else, the part that is solid wall (one-sided, or
+// facing an unplaced area) and the length shared with each other region. -> Map(id -> { total, solid, by: Map })
+function boundaries(map, graph, areaRegion) {
+  const lineAreas = new Map();
+  for (const a of graph.areas) for (const id of a.lines) {
+    if (!lineAreas.has(id)) lineAreas.set(id, []);
+    lineAreas.get(id).push(a.id);
+  }
+  const out = new Map();
+  const at = id => { if (!out.has(id)) out.set(id, { total: 0, solid: 0, by: new Map() }); return out.get(id); };
+  for (const l of map.lines) {
+    const a = map.vertices[l.v1], b = map.vertices[l.v2];
+    const len = Math.hypot(a.x - b.x, a.y - b.y);
+    const rs = (lineAreas.get(l.id) ?? []).map(x => areaRegion[x]);
+    if (l.backSector == null || rs.length < 2) {
+      if (rs[0] != null) { at(rs[0]).total += len; at(rs[0]).solid += len; }
+      continue;
+    }
+    const [x, y] = rs;
+    if (x === y) continue;
+    for (const [p, q] of [[x, y], [y, x]]) {
+      if (p == null) continue;
+      const s = at(p);
+      s.total += len;
+      if (q == null) s.solid += len; else s.by.set(q, (s.by.get(q) ?? 0) + len);
+    }
+  }
+  return out;
+}
+
+// Folds regions into a neighbour, one at a time until none qualifies (assigned: assignRegions output):
+//   enclosed: at least 90% of its boundary on one region -> into that region;
+//   small: a boundary under 768 units -> into the neighbour it shares the most wall with (ties: the region listed first).
+// Regions seeded by a key, secret, exit or the start, and regions with a seed in opts.keep, never fold. The region
+// folded into keeps its id and name and gains the folded seeds and areas.
+// -> { regions, areaRegion, folded: [{ id, into, reason }] }
+export function foldRegions(map, graph, assigned, opts = {}) {
+  const keep = new Set(opts.keep ?? []);
+  let regions = assigned.regions.map(r => ({ ...r, seeds: [...r.seeds], areas: [...r.areas] }));
+  const areaRegion = [...assigned.areaRegion];
+  const folded = [];
+  for (;;) {
+    const order = new Map(regions.map((r, i) => [r.id, i]));
+    const stats = boundaries(map, graph, areaRegion);
+    let move = null;
+    for (const r of regions) {
+      if (r.seeds.some(s => PROTECTED.test(s) || keep.has(s))) continue;
+      const s = stats.get(r.id);
+      if (!s || !s.by.size) continue;
+      const [top, len] = [...s.by].sort((a, b) => b[1] - a[1] || order.get(a[0]) - order.get(b[0]))[0];
+      if (len >= ENCLOSED_SHARE * s.total) { move = { id: r.id, into: top, reason: 'enclosed' }; break; }
+      if (s.total < SMALL_PERIMETER) { move = { id: r.id, into: top, reason: 'small' }; break; }
+    }
+    if (!move) break;
+    const from = regions.find(r => r.id === move.id), into = regions.find(r => r.id === move.into);
+    into.seeds.push(...from.seeds);
+    into.areas = [...into.areas, ...from.areas].sort((a, b) => a - b);
+    areaRegion.forEach((x, i) => { if (x === move.id) areaRegion[i] = move.into; });
+    regions = regions.filter(r => r !== from);
+    folded.push(move);
+  }
+  return { regions, areaRegion, folded };
+}
