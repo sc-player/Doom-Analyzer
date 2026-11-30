@@ -63,12 +63,13 @@ describe('scripts/regions.mjs (BL5 AC6)', () => {
       { id: 's1:101', name: 'S1 door open stay (tag 7)' }], exclude: [], sectors: {} });
     const rm = readJson(join(md, 'map', 'region-map.json'));
     assert.deepEqual(rm.regions.map(x => [x.id, x.name, x.sectors, x.monsters]),
-      [['start', 'start', [0], 0], ['weapon:1', 'shotgun', [2, 3], 0], ['s1:101', 'S1 door open stay (tag 7)', [1], 1]]);
-    // sector 2 is as far from the switch as from the shotgun: the seed listed first (weapons before switches) wins
-    assert.deepEqual(rm.sectorRegions, { 0: ['start'], 1: ['s1:101'], 2: ['weapon:1'], 3: ['weapon:1'] });
-    assert.deepEqual(rm.areaRegion, ['start', 's1:101', 'weapon:1', 'weapon:1']);
+      [['start', 'start', [0], 0], ['s1:101', 'S1 door open stay (tag 7)', [1], 1], ['section:2', 'unnamed 1', [2], 0],
+        ['weapon:1', 'shotgun', [3], 0]]);
+    // each 512 x 128 room is its own section (a 128-wide opening is under 15% of a room's outline); sector 2 has no landmark
+    assert.deepEqual(rm.sectorRegions, { 0: ['start'], 1: ['s1:101'], 2: ['section:2'], 3: ['weapon:1'] });
+    assert.deepEqual(rm.areaRegion, ['start', 's1:101', 'section:2', 'weapon:1']);
     assert.ok(Array.isArray(rm.triggers));
-    assert.match(r.stdout, /3 regions/);
+    assert.match(r.stdout, /4 regions \(1 unnamed\)/);
     assert.match(r.stdout, /created .*regions\.json/);
   });
 
@@ -91,7 +92,8 @@ describe('scripts/regions.mjs (BL5 AC6)', () => {
     assert.equal(readFileSync(rj, 'utf8'), text);
     const rm = readJson(join(md, 'map', 'region-map.json'));
     assert.deepEqual(rm.areaRegion, ['start', 's1:101', 'weapon:1', 'weapon:1']);
-    assert.deepEqual(rm.regions.map(x => x.name), ['button', 'yard', 'shotgun']);
+    // regions are listed in map order (lowest area first); the pinned sector 2 left 'unnamed 1' empty, so it is gone
+    assert.deepEqual(rm.regions.map(x => x.name), ['yard', 'button', 'shotgun']);
   });
 
   test('warnings go to stderr; new auto seeds are written back to regions.json', (t) => {
@@ -146,7 +148,8 @@ describe('scripts/regions.mjs: playable areas (BL5 follow-up)', () => {
     const r = cli(sb, ['strg/strg04']);
     assert.equal(r.code, 0, r.stderr);
     let rm = readJson(join(md, 'map', 'region-map.json'));
-    assert.equal(rm.areaRegion[4], 'weapon:1');
+    // the closet is its own section (behind an impassable wall): a region of its own, unnamed
+    assert.equal(rm.areaRegion[4], 'section:4');
     assert.deepEqual(rm.fromRuns, [4]);
     assert.match(r.stdout, /1 area added from runs/);
     assert.equal(cli(sb, ['strg/strg04', '--no-runs']).code, 0);

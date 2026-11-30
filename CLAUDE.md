@@ -41,15 +41,15 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 0. Map prep (`node scripts/prepare-map.mjs`): parse geometry/things/line specials, resolve tag → sector
    effects, find teleport closets + their triggers, keys/secrets/exit, group sectors into regions
    (user names the key ones), render a base map image.
-   Regions (BL5): `node scripts/regions.mjs <map path>` (`scripts/lib/regions.mjs`, pure). Graph nodes are areas (the
-   disjoint pieces of a sector). Regions grow from landmark seeds (start, keys, weapons, big items, secrets, S1 switches,
-   exit) by walking distance. `data/<map path>/regions.json` (tracked) is created from the auto seeds, then it decides:
-   names, seed order, own seeds by sector, `exclude`, sector pins, `keep`. Enclosed (90%+ of boundary on one region)
-   and small (perimeter < 768) regions fold into a neighbour unless kept or seeded by a key, secret, exit or the start.
-   Only playable areas (reachable from the start, plus areas runs entered; `--no-runs` for the pre-run view) get a region;
-   areas joined by automap-hidden lines are one room. Gap links (across a lower sector, walls < 256 apart, any height)
-   count for playability only; regions grow on foot. Writes `map/region-map.json` (+ trigger table) and
-   `map/regions.html`. Rerun after editing regions.json.
+   Regions (BL5): `node scripts/regions.mjs <map path> [--no-runs]` (`scripts/lib/regions.mjs`, pure). Graph nodes are
+   areas (the disjoint pieces of a sector). Only playable areas count: reachable from the start on foot or by a jump across
+   a lower sector (gap links), plus areas runs entered. Regions are passability sections: cut at one-way passages, keyed
+   doors and narrow openings (< 128, or < 15% of the smaller side's outline); stairs, plain doors and floor detail do not
+   cut; small ledges join the neighbour nearest their height. Landmark seeds (start, keys, weapons, big items, secrets, S1
+   switches, exit) name the section they are in. `data/<map path>/regions.json` (tracked) is created from the auto seeds,
+   then it decides: names, own seeds by sector (to name a section), `exclude`, sector pins. Writes `map/region-map.json`
+   (+ trigger table) and `map/regions.html` (filled by region). Map pictures: filled sections, thin walls, hidden walls
+   dashed, no labels.
 
 **Per demo (as each run comes in):**
 1. Static triage (`node scripts/demo.mjs triage <folder> --filter ...`): header + tic count, discard runs too short to finish.

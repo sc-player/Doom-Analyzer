@@ -1,0 +1,98 @@
+{
+  "seeds": [
+    {
+      "id": "start",
+      "name": "start"
+    },
+    {
+      "id": "key:57",
+      "name": "blue keycard"
+    },
+    {
+      "id": "key:496",
+      "name": "yellow keycard"
+    },
+    {
+      "id": "key:660",
+      "name": "red keycard"
+    },
+    {
+      "id": "weapon:79",
+      "name": "chaingun"
+    },
+    {
+      "id": "weapon:82",
+      "name": "super shotgun"
+    },
+    {
+      "id": "weapon:140",
+      "name": "chaingun 2"
+    },
+    {
+      "id": "weapon:181",
+      "name": "rocket launcher"
+    },
+    {
+      "id": "weapon:617",
+      "name": "chainsaw"
+    },
+    {
+      "id": "weapon:685",
+      "name": "chaingun 3"
+    },
+    {
+      "id": "weapon:804",
+      "name": "chaingun 4"
+    },
+    {
+      "id": "item:36",
+      "name": "soulsphere"
+    },
+    {
+      "id": "item:520",
+      "name": "backpack"
+    },
+    {
+      "id": "item:521",
+      "name": "backpack 2"
+    },
+    {
+      "id": "item:592",
+      "name": "berserk"
+    },
+    {
+      "id": "secret:201",
+      "name": "secret (sector 201)"
+    },
+    {
+      "id": "secret:406",
+      "name": "secret (sector 406)"
+    },
+    {
+      "id": "s1:746",
+      "name": "S1 stairs raise 16 (fast) (tag 2)"
+    },
+    {
+      "id": "s1:2720",
+      "name": "S1 floor lower to lowest adjacent (tag 6)"
+    },
+    {
+      "id": "s1:3448",
+      "name": "S1 door open stay (fast) (tag 12)"
+    },
+    {
+      "id": "s1:4190",
+      "name": "S1 floor lower to lowest adjacent (tag 17)"
+    },
+    {
+      "id": "s1:5136",
+      "name": "S1 door open stay (tag 18)"
+    },
+    {
+      "id": "exit:3401",
+      "name": "exit"
+    }
+  ],
+  "exclude": [],
+  "sectors": {}
+}

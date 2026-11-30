@@ -518,3 +518,120 @@ describe('gap links are not walls (BL5 follow-up)', () => {
     assert.deepEqual(roomsOf(m, sectorGraph(m, [])), [0, 1, 2]);
   });
 });
+
+// ---- passability sections (BL5 rework) ----
+// Rectangles in a row, bottoms on y = 0: spec { w, h = 128, ...sector }. The wall between i and i+1 is two-sided from
+// y 0 to the lower of the two heights (id 100 + i, overrides in shared[i]); the rest of every outline is one-sided.
+function rects(specs, shared = {}) {
+  const vertices = [], lines = [];
+  const v = (x, y) => { const i = vertices.findIndex(p => p.x === x && p.y === y); if (i >= 0) return i; vertices.push({ x, y }); return vertices.length - 1; };
+  let id = 0, x = 0;
+  const xs = specs.map(s => { const x0 = x; x += s.w; return x0; });
+  specs.forEach((s, i) => {
+    const x0 = xs[i], x1 = x0 + s.w, h = s.h ?? 128;
+    lines.push({ id: id++, v1: v(x0, 0), v2: v(x1, 0), flags: 1, special: 0, tag: 0, frontSector: i, backSector: null });
+    lines.push({ id: id++, v1: v(x1, h), v2: v(x0, h), flags: 1, special: 0, tag: 0, frontSector: i, backSector: null });
+    const left = i ? Math.min(h, specs[i - 1].h ?? 128) : 0;
+    if (h > left) lines.push({ id: id++, v1: v(x0, h), v2: v(x0, left), flags: 1, special: 0, tag: 0, frontSector: i, backSector: null });
+    const right = i < specs.length - 1 ? Math.min(h, specs[i + 1].h ?? 128) : 0;
+    if (h > right) lines.push({ id: id++, v1: v(x1, right), v2: v(x1, h), flags: 1, special: 0, tag: 0, frontSector: i, backSector: null });
+  });
+  for (let i = 0; i + 1 < specs.length; i++) {
+    const hh = Math.min(specs[i].h ?? 128, specs[i + 1].h ?? 128), o = shared[i] ?? {}, xb = xs[i + 1];
+    lines.push({ id: 100 + i, v1: v(xb, 0), v2: v(xb, hh), flags: o.flags ?? 4, special: o.special ?? 0, tag: o.tag ?? 0, frontSector: i, backSector: i + 1 });
+  }
+  const sectors = specs.map(({ w, h, ...s }, i) => ({ id: i, floor: 0, ceiling: 256, floorTex: 'F', ceilingTex: 'F', light: 160, special: 0, tag: 0, ...s }));
+  return { map: 'MAP01', vertices, lines, sectors };
+}
+const BIG = { w: 1024, h: 1024 };
+
+describe('passabilitySections (BL5 rework)', () => {
+  const run = async (m, lines = [], playable) => {
+    const { sectorGraph, passabilitySections, reachable } = await load();
+    const g = sectorGraph(m, lines);
+    return passabilitySections(m, g, { playable: playable ?? reachable(g, 0) });
+  };
+
+  test('stairs and the room they lead into are one section: wide two-way openings join whatever the height', async () => {
+    const s = await run(rects([{ w: 128, h: 256, floor: 0 }, { w: 128, h: 256, floor: 16 }, { w: 128, h: 256, floor: 32 },
+      { w: 512, h: 256, floor: 48 }]));
+    assert.equal(new Set(s).size, 1);
+  });
+
+  test('an opening under 128 units cuts: two big rooms joined by a 64-unit gap stay apart', async () => {
+    const s = await run(rects([BIG, { w: 128, h: 64 }, BIG]));
+    assert.notEqual(s[0], s[2]);
+  });
+
+  test('an opening narrow compared with the spaces it joins cuts, though it is over 128', async () => {
+    // a 256-wide corridor between two big rooms: under 15% of a big room's outline
+    const s = await run(rects([BIG, { w: 256, h: 256 }, BIG]));
+    assert.notEqual(s[0], s[2]);
+  });
+
+  test('a drop that cannot be climbed back cuts', async () => {
+    const s = await run(rects([{ ...BIG, floor: 64 }, { ...BIG, floor: 0 }]));
+    assert.notEqual(s[0], s[1]);
+  });
+
+  test('a plain door joins the rooms on either side; a keyed door cuts', async () => {
+    const room = { w: 256, h: 256 }, door = { w: 16, h: 256, ceiling: 0 };
+    const sp = (special, key = null) => [{ id: 100, special, tag: 0, trigger: 'DR', category: 'door', action: 'Door', key,
+      monstersOnly: false, frontSector: 0, backSector: 1, secretLine: false, affects: [] }];
+    const plain = await run(rects([room, door, room], { 0: { special: 1 } }), sp(1));
+    assert.equal(new Set(plain).size, 1);
+    const keyed = await run(rects([room, door, room], { 0: { special: 26 } }), sp(26, 'blue'), new Set([0, 1, 2]));
+    assert.notEqual(keyed[0], keyed[2]);
+  });
+
+  test('lines hidden from the automap join pieces only when the floors are within 24', async () => {
+    // a small sector between two big rooms, both of its walls hidden; floor 8: detail, floor 72: a ledge
+    const detail = await run(rects([BIG, { w: 64, h: 64, floor: 8 }, BIG], { 0: { flags: 4 | 128 }, 1: { flags: 4 | 128 } }));
+    assert.equal(detail[0], detail[2]);
+    const ledge = await run(rects([BIG, { w: 64, h: 64, floor: 72 }, BIG], { 0: { flags: 4 | 128 }, 1: { flags: 4 | 128 } }),
+      [], new Set([0, 1, 2]));
+    assert.notEqual(ledge[0], ledge[2]);
+  });
+
+  test('a small ledge reached only by drops joins the neighbour closest to its height', async () => {
+    // room 0 (floor 0) | ledge 1 (floor 64) | room 2 (floor 32): the ledge drops to both
+    const s = await run(rects([BIG, { w: 128, h: 128, floor: 64 }, { ...BIG, floor: 32 }]), [], new Set([0, 1, 2]));
+    assert.equal(s[1], s[2]);
+    assert.notEqual(s[0], s[2]);
+  });
+
+  test('a floor a trigger moves joins only when the height difference is 24 or less', async () => {
+    const lines = [{ id: 7, special: 38, tag: 4, trigger: 'W1', category: 'floor', action: 'Floor lower', key: null,
+      monstersOnly: false, frontSector: 0, backSector: null, secretLine: false, affects: [1] }];
+    const s = await run(rects([BIG, { w: 256, h: 1024, floor: 128 }, BIG]), lines);
+    assert.notEqual(s[0], s[2]);
+  });
+
+  test('areas that are not playable get no section; section ids are numbered from 0 by lowest area', async () => {
+    const s = await run(rects([BIG, { w: 128, h: 64 }, BIG]), [], new Set([0, 1]));
+    assert.equal(s[2], null);
+    assert.equal(s[0], 0);
+  });
+});
+
+describe('regionsFromSections (BL5 rework)', () => {
+  test('seeds name their section; several seeds join names; sections without one are unnamed, numbered', async () => {
+    const { regionsFromSections } = await load();
+    const sections = [0, 0, 1, 2, 2, null];
+    const r = regionsFromSections(sections, [seed('weapon:1', 0, 'rocket launcher'), seed('secret:1', 1, 'secret (sector 1)'),
+      seed('weapon:9', 3, 'shotgun')]);
+    assert.deepEqual(r.regions, [
+      { id: 'weapon:1', name: 'rocket launcher + secret (sector 1)', seeds: ['weapon:1', 'secret:1'], areas: [0, 1] },
+      { id: 'section:2', name: 'unnamed 1', seeds: [], areas: [2] },
+      { id: 'weapon:9', name: 'shotgun', seeds: ['weapon:9'], areas: [3, 4] },
+    ]);
+    assert.deepEqual(r.areaRegion, ['weapon:1', 'weapon:1', 'section:2', 'weapon:9', 'weapon:9', null]);
+  });
+
+  test('pins move areas to a seed\'s region; seeds in areas without a section are dropped', async () => {
+    const { regionsFromSections } = await load();
+    const r = regionsFromSections([0, 0, 1], [seed('a', 0), seed('b', 2), seed('c', 9)], { pins: { 1: 'b' } });
+    assert.deepEqual(r.areaRegion, ['a', 'b', 'b']);
+    assert.deepEqual(r.regions.map(x => x.id), ['a', 'b']);
+  });
+});

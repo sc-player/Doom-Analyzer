@@ -605,3 +605,172 @@ export function pressArea(map, graph, lineId, playable) {
   }
   return best;
 }
+
+// ---- passability sections (BL5 rework) ----
+const OPEN_MIN = 128;      // an opening narrower than this always separates sections
+const OPEN_RATIO = 0.15;   // ... and so does one narrower than this share of the smaller side's outline
+const SMALL_OUTLINE = 768; // a piece with a shorter outline is small (a leftover or a ledge)
+const PASSAGE_KINDS = new Set(['open', 'door', 'lift', 'moving', 'gap']);
+
+// Sections: stretches of the map you can move around in both directions. Pieces join across two-way passages (open
+// walls, plain doors, lifts; moving floors and jumps only within 24 units of height), widest opening first, unless the
+// opening is under 128 units or under 15% of the smaller side's outline. One-way drops, teleports, keyed doors and
+// impassable walls never join. Areas split only by lines hidden from the automap start joined (floors within 24). Then
+// small pieces join a neighbour through a two-way passage (the one they share the most passage with), and small pieces
+// left on their own (ledges reached by drops) join the neighbour closest to their height. opts.playable: the areas to
+// cover. -> section id per area (numbered from 0 by lowest area id), null outside playable
+export function passabilitySections(map, graph, opts = {}) {
+  const { playable = new Set(graph.areas.map(a => a.id)) } = opts;
+  const V = map.vertices;
+  const byId = new Map(map.lines.map(l => [l.id, l]));
+  const floor = a => map.sectors[graph.areas[a].sector].floor;
+  const len = l => Math.hypot(V[l.v1].x - V[l.v2].x, V[l.v1].y - V[l.v2].y);
+  const width = l => l.lines.filter(id => !(byId.get(id).flags & ML_BLOCKING)).reduce((s, id) => s + len(byId.get(id)), 0);
+  const parent = graph.areas.map((_, i) => i);
+  const find = x => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+  const join = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[Math.max(a, b)] = Math.min(a, b); };
+  const both = l => playable.has(l.a) && playable.has(l.b);
+  const passage = l => PASSAGE_KINDS.has(l.kind) && l.ab && l.ba && both(l)
+    && ((l.kind !== 'gap' && l.kind !== 'moving') || Math.abs(floor(l.a) - floor(l.b)) <= MAX_STEP);
+
+  // hidden-line rooms (a hidden ledge edge is still a drop: only floors within 24)
+  for (const l of graph.links) {
+    if (l.kind === 'teleport' || l.kind === 'gap' || !l.lines.length) continue;
+    if (l.lines.every(id => byId.get(id).flags & ML_DONTDRAW) && Math.abs(floor(l.a) - floor(l.b)) <= MAX_STEP) join(l.a, l.b);
+  }
+
+  // agglomerate across passages, widest first, refusing narrow openings (absolute, and relative to the smaller side)
+  const lineAreas = new Map();
+  for (const a of graph.areas) for (const id of a.lines) {
+    if (!lineAreas.has(id)) lineAreas.set(id, []);
+    lineAreas.get(id).push(a.id);
+  }
+  const outline = new Map();
+  for (const l of map.lines) for (const a of lineAreas.get(l.id) ?? []) outline.set(find(a), (outline.get(find(a)) ?? 0) + len(l));
+  const pairWidth = new Map();
+  for (const l of graph.links) {
+    if (!passage(l)) continue;
+    const a = find(l.a), b = find(l.b);
+    if (a === b) continue;
+    const k = a < b ? `${a},${b}` : `${b},${a}`;
+    pairWidth.set(k, (pairWidth.get(k) ?? 0) + (l.kind === 'gap' ? OPEN_MIN : width(l)));
+  }
+  for (;;) {
+    const cur = new Map();
+    for (const [k, w] of pairWidth) {
+      const [x, y] = k.split(',').map(Number);
+      const a = find(x), b = find(y);
+      if (a === b) continue;
+      const kk = a < b ? `${a},${b}` : `${b},${a}`;
+      cur.set(kk, (cur.get(kk) ?? 0) + w);
+    }
+    let best = null;
+    for (const [k, w] of cur) {
+      if (w < OPEN_MIN) continue;
+      const [a, b] = k.split(',').map(Number);
+      if (w < OPEN_RATIO * Math.min(outline.get(a) ?? 0, outline.get(b) ?? 0)) continue;
+      if (!best || w > best[1]) best = [k, w];
+    }
+    if (!best) break;
+    const [a, b] = best[0].split(',').map(Number);
+    const total = (outline.get(a) ?? 0) + (outline.get(b) ?? 0) - 2 * best[1];
+    join(a, b);
+    outline.set(find(a), total);
+  }
+
+  // outlines of the current pieces: walls between a piece and anything else
+  const pieceOutlines = () => {
+    const per = new Map();
+    for (const l of map.lines) {
+      const as = (lineAreas.get(l.id) ?? []).filter(a => playable.has(a)).map(find);
+      const uniq = [...new Set(as)];
+      if (uniq.length === 1 && as.length === 2) continue;
+      for (const r of uniq) per.set(r, (per.get(r) ?? 0) + len(l));
+    }
+    return per;
+  };
+  // small pieces join through two-way passages (preferring a neighbour that is not small)
+  for (let round = 0; round < 3; round++) {
+    const per = pieceOutlines();
+    const small = r => (per.get(r) ?? 0) < SMALL_OUTLINE;
+    const share = new Map();
+    for (const l of graph.links) {
+      if (!passage(l)) continue;
+      const a = find(l.a), b = find(l.b);
+      if (a === b) continue;
+      const w = width(l) || 1;
+      for (const [x, y] of [[a, b], [b, a]]) {
+        if (!share.has(x)) share.set(x, new Map());
+        share.get(x).set(y, (share.get(x).get(y) ?? 0) + w);
+      }
+    }
+    const roots = [...new Set([...playable].map(find))];
+    for (const r of roots) {
+      if (!small(r) || !share.get(r)) continue;
+      const nb = [...share.get(r)];
+      const pick = nb.filter(([y]) => !small(y)).sort((x, y) => y[1] - x[1])[0] ?? nb.sort((x, y) => y[1] - x[1])[0];
+      if (pick) join(r, pick[0]);
+    }
+  }
+  // ledges: small pieces still on their own join the neighbour whose floor along the shared wall is closest in height
+  for (let round = 0; round < 4; round++) {
+    const per = pieceOutlines();
+    const small = r => (per.get(r) ?? 0) < SMALL_OUTLINE;
+    const best = new Map();
+    for (const l of graph.links) {
+      if (l.kind === 'teleport' || l.kind === 'gap' || l.kind === 'blocked' || !both(l)) continue;
+      const a = find(l.a), b = find(l.b);
+      if (a === b) continue;
+      for (const [x, y, ax, ay] of [[a, b, l.a, l.b], [b, a, l.b, l.a]]) {
+        if (!small(x)) continue;
+        const d = Math.abs(floor(ax) - floor(ay)), w = width(l);
+        const c = best.get(x);
+        if (!c || d < c.d || (d === c.d && w > c.w)) best.set(x, { y, d, w });
+      }
+    }
+    if (!best.size) break;
+    for (const [x, { y }] of best) join(x, y);
+  }
+  const ids = new Map();
+  return graph.areas.map(a => {
+    if (!playable.has(a.id)) return null;
+    const r = find(a.id);
+    if (!ids.has(r)) ids.set(r, ids.size);
+    return ids.get(r);
+  });
+}
+
+// Regions from sections: a section takes its name from the seeds inside it (several: names joined, in seed order) and
+// the first seed's id; a section with none is 'unnamed N' (id section:<its lowest area>). opts.pins { area: seed id }
+// moves areas to that seed's region. Seeds in areas with no section are dropped.
+// -> { regions: [{ id, name, seeds, areas }], areaRegion }
+export function regionsFromSections(sectionOf, seeds, opts = {}) {
+  const { pins = {} } = opts;
+  const bySection = new Map();
+  for (const s of seeds) {
+    const k = s.area == null ? null : sectionOf[s.area];
+    if (k == null) continue;
+    if (!bySection.has(k)) bySection.set(k, []);
+    bySection.get(k).push(s);
+  }
+  const regionOf = new Map(), regions = [];
+  let unnamed = 0;
+  sectionOf.forEach((k, a) => {
+    if (k == null || regionOf.has(k)) return;
+    const ss = bySection.get(k) ?? [];
+    const labels = [...new Set(ss.map(s => s.label))];
+    const r = ss.length
+      ? { id: ss[0].id, name: labels.join(' + '), seeds: ss.map(s => s.id), areas: [] }
+      : { id: `section:${a}`, name: `unnamed ${++unnamed}`, seeds: [], areas: [] };
+    regionOf.set(k, r);
+    regions.push(r);
+  });
+  const seedRegion = new Map(regions.flatMap(r => r.seeds.map(id => [id, r])));
+  const areaRegion = sectionOf.map(k => (k == null ? null : regionOf.get(k).id));
+  for (const [a, id] of Object.entries(pins)) {
+    const r = seedRegion.get(id);
+    if (r && Number(a) < areaRegion.length) areaRegion[Number(a)] = r.id;
+  }
+  for (const r of regions) r.areas = areaRegion.map((x, a) => (x === r.id ? a : -1)).filter(a => a >= 0);
+  return { regions: regions.filter(r => r.areas.length || r.seeds.length), areaRegion };
+}

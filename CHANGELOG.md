@@ -8,6 +8,12 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Changed
+- Regions are now passability sections (worked out with the user on STRG MAP01-04): stretches you can move around in
+  both directions, cut at one-way passages (drops, teleports, jumps up more than 24), keyed doors and narrow openings
+  (under 128 units, or under 15% of the smaller side's outline). Stairs, plain doors and floor detail do not cut;
+  hidden-line detail joins only within 24 units of height; small ledges join the neighbour nearest their height. Seeds
+  only name the section they are in ('unnamed N' otherwise); seed growth and folding are no longer used. regions.html
+  is filled by region (thin walls, hidden walls dashed, no labels). strg01-04: 21 / 34 / 48 / 52 regions.
 - Regions (BL5 follow-up): enclosed regions (90%+ of their boundary on one region) and small ones (perimeter under 768)
   fold into a neighbour; key, secret, exit and start regions never fold; `keep: [seed ids]` in regions.json opts out.
   strg04: shotgun, backpack 2 and memories of specter folded, 24 regions.

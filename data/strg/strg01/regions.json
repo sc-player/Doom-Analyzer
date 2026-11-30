@@ -1,0 +1,70 @@
+{
+  "seeds": [
+    {
+      "id": "start",
+      "name": "start"
+    },
+    {
+      "id": "key:106",
+      "name": "blue keycard"
+    },
+    {
+      "id": "key:271",
+      "name": "red keycard"
+    },
+    {
+      "id": "weapon:74",
+      "name": "shotgun"
+    },
+    {
+      "id": "weapon:148",
+      "name": "shotgun 2"
+    },
+    {
+      "id": "weapon:164",
+      "name": "shotgun 3"
+    },
+    {
+      "id": "weapon:240",
+      "name": "rocket launcher"
+    },
+    {
+      "id": "secret:51",
+      "name": "secret (sector 51)"
+    },
+    {
+      "id": "secret:243",
+      "name": "secret (sector 243)"
+    },
+    {
+      "id": "s1:1006",
+      "name": "S1 door open stay (tag 5)"
+    },
+    {
+      "id": "s1:1055",
+      "name": "S1 door open stay (tag 9)"
+    },
+    {
+      "id": "s1:1058",
+      "name": "S1 door open stay (tag 9) 2"
+    },
+    {
+      "id": "s1:1065",
+      "name": "S1 door open stay (tag 7)"
+    },
+    {
+      "id": "s1:1851",
+      "name": "S1 stairs raise 16 (fast) (tag 20)"
+    },
+    {
+      "id": "s1:2342",
+      "name": "S1 door open stay (fast) (tag 24)"
+    },
+    {
+      "id": "exit:190",
+      "name": "exit"
+    }
+  ],
+  "exclude": [],
+  "sectors": {}
+}
