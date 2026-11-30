@@ -1,0 +1,33 @@
+{
+  "feature": "Monster herding analysis",
+  "slug": "bl14-herding",
+  "backlogId": "BL14",
+  "status": "done",
+  "created": "2026-11-30T12:00:00.000Z",
+  "updated": "2026-11-30T13:00:00.000Z",
+  "settings": {
+    "commitPerAC": false,
+    "approveEachStep": false,
+    "mode": "cowboy",
+    "testCommand": "npm test",
+    "integrationCommand": "npm run test:integration"
+  },
+  "acceptanceCriteria": [
+    { "id": "AC1", "title": "monsterKills + hitKind + sector locator", "status": "done", "commit": "BL14 a" },
+    { "id": "AC2", "title": "killFights + isStray", "status": "done", "commit": "BL14 a" },
+    { "id": "AC3", "title": "herding + herdingAcross", "status": "done", "commit": "BL14 a" },
+    { "id": "AC4", "title": "query herding <run>", "status": "done", "commit": "BL14 b" },
+    { "id": "AC5", "title": "query herding --all [--things]", "status": "done", "commit": "BL14 b",
+      "note": "text shows the 6 fight regions with the most strays + other: fight regions vary between runs (a fight is labelled by the region most of its kills died in)" },
+    { "id": "AC6", "title": "real data, docs, close BL14", "status": "done", "commit": "this commit" }
+  ],
+  "followUps": [
+    "Match fights across runs by route position (milestone section) instead of the fight's main region; the same fight gets different region labels in different runs",
+    "Tell a rocket's direct impact from its splash (two MISL hits on one target in one tic) if 'not aimed at' needs to be stricter",
+    "Ammo and time per fight (BL16 step 2) to say what herding is worth, not just how much each run does"
+  ],
+  "log": [
+    { "at": "2026-11-30T12:00:00.000Z", "event": "baseline: unit 851, integration 47; decisions in interview.md" },
+    { "at": "2026-11-30T13:00:00.000Z", "event": "done: unit 867, integration 49. 189: 13 big fights, 7 strays (both trench cacos: 711 at 3:18.43 on the blue key path, 710 at 5:38.94 in the final fight). 239/224/697 kill both trench cacos in the trench (not strays)." }
+  ]
+}

@@ -19,6 +19,10 @@
 //   deaths                        where attempts of the category end, per region: deaths, resets, killers
 //   ammo <run>                    ammo per region visit: held at entry -> exit, spent, picked up; time and attacks per
 //                                 weapon; run totals (BL16; needs regions and a trace with ammo columns)
+//   herding <run>                 big fights (6+ kills, gaps <= 3 s) and the herded strays each collected: monsters killed
+//                                 away from their spawn region by splash/projectiles or infighting, not aimed at (BL14)
+//   herding --all [--things a,b]  strays per run and fight region, fastest run first; --things: when, where and how
+//                                 those things (things.json ids) died in each run
 // With map/region-map.json (scripts/regions.mjs), milestones, sectors, bursts and pickups also name the region.
 // Monsters and items are shown by name (things.json, DEHACKED renames included), not by sprite (BL15).
 // Times in text output are seconds; --json / --csv print the raw rows (tics).
@@ -34,6 +38,8 @@ import {
   regionTimes, routeWithItems, routeIds, regionRouteGroups, deathsByRegion, stretchTotals, regionRoute,
 } from './lib/timeline.mjs';
 import { sectorGraph, areaAt } from './lib/regions.mjs';
+import { raycastSectorLocator } from './lib/wad/wad.mjs';
+import { herding, herdingAcross } from './lib/herding.mjs';
 import { thingNamer } from './lib/names.mjs';
 import { parseTrace } from './lib/trace.mjs';
 import { AMMO_TYPES, WEAPON_NAMES, ammoByVisit, ammoLabels, ammoStretch } from './lib/ammo.mjs';
@@ -41,7 +47,7 @@ import { AMMO_TYPES, WEAPON_NAMES, ammoByVisit, ammoLabels, ammoStretch } from '
 const USAGE = 'usage: node scripts/query.mjs <map path> <command> [args] [--cat <code>] [--json | --csv]\n' +
   '  commands: runs | milestones <run> | compare <a> [b] | sections [--all] | routes | bursts [--n N]\n' +
   '            | pickups <run> [b] [--all] | sectors <a> [b] [--from M] [--to M] | regions | route <run>\n' +
-  '            | routes --by regions | deaths | ammo <run>   (b defaults to the PB)';
+  '            | routes --by regions | deaths | ammo <run> | herding <run> | herding --all [--things a,b]   (b defaults to the PB)';
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);
@@ -89,7 +95,8 @@ function load(mapPath, code) {
 }
 
 // map/region-map.json (scripts/regions.mjs) + map/map.json: { list: [{ id, name }], name(id), at({ sector, x, y }) ->
-// region id }; null without them (or when region-map.json no longer matches the map's areas).
+// region id }; null without them (or when region-map.json no longer matches the map's areas). Without a sector, at()
+// finds the sector containing (x, y) first (ray casting over map.json; null outside every sector).
 function loadRegions(dir, lines) {
   const rmPath = join(dir, 'map', 'region-map.json'), mapPath = join(dir, 'map', 'map.json');
   if (!existsSync(rmPath) || !existsSync(mapPath)) return null;
@@ -102,10 +109,17 @@ function loadRegions(dir, lines) {
   }
   const names = new Map(rm.regions.map(r => [r.id, r.name]));
   const cache = new Map();
+  let sectorAt = null;
   return {
     list: rm.regions.map(r => ({ id: r.id, name: r.name })),
     name: id => (id == null ? null : names.get(id) ?? id),
     at: p => {
+      if (p.sector == null) {
+        sectorAt ??= raycastSectorLocator(map);
+        const sector = sectorAt(p.x, p.y);
+        if (sector == null) return null;
+        p = { ...p, sector };
+      }
       const many = (graph.sectorAreas[p.sector]?.length ?? 0) > 1;
       const key = many ? `${p.sector},${p.x},${p.y}` : p.sector;
       if (!cache.has(key)) cache.set(key, rm.areaRegion[areaAt(map, graph, p.sector, p.x, p.y)] ?? null);
@@ -162,14 +176,14 @@ function main() {
   try {
     parsed = parseArgs({ allowPositionals: true, options: {
       cat: { type: 'string', default: '' }, json: { type: 'boolean' }, csv: { type: 'boolean' }, all: { type: 'boolean' },
-      n: { type: 'string', default: '5' }, from: { type: 'string', default: 'start' }, to: { type: 'string' },
+      n: { type: 'string', default: '5' }, things: { type: 'string' }, from: { type: 'string', default: 'start' }, to: { type: 'string' },
       by: { type: 'string', default: 'milestones' },
     } });
   } catch (e) { usage(e.message); }
   const { values: o, positionals: [mapPath, command, ...args] } = parsed;
   if (!mapPath || !command) usage('');
   const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'deaths',
-    'ammo'];
+    'ammo', 'herding'];
   if (!COMMANDS.includes(command)) usage(`unknown command: ${command}`);
   const { runs, things, pbRun, regions, dir } = load(mapPath, o.cat);
   const needRegions = () => { if (!regions) fail('no regions for this map: run node scripts/regions.mjs <map path> first'); };
@@ -357,6 +371,77 @@ function main() {
       out(rows, rows, ['region', 'name', 'attempts', 'deaths', 'resets', 'medianEnd'],
         `${attempts.length} attempts, where they ended` + String.fromCharCode(10) +
         table(txt, ['name', 'attempts', 'deaths', 'resets', 'killers', 'medianEndT']));
+      break;
+    }
+    case 'herding': {
+      needRegions();
+      if (!o.all && args[0] === undefined) usage('herding needs a run or --all');
+      const ctx = { things, regionAt: p => regions.at(p) };
+      const NL = String.fromCharCode(10);
+      const pct = x => Math.round(100 * x);
+      const blowText = b => {
+        if (!b) return '-';
+        if (b.kind === 'direct') return 'shot';
+        if (b.kind === 'other') return names.sprite('none');
+        return b.kind === 'infight' ? `infight: ${names.sprite(b.source)}` : `splash: ${names.sprite(b.inflictor)}`;
+      };
+      // a kill for output: names instead of sprites and region ids
+      const killOut = k => ({ tic: k.tic, id: k.id, name: names.type(k.type, k.thing), thing: k.thing,
+        from: regions.name(k.spawn.region), to: regions.name(k.death.region), moved: k.moved, spawn: k.spawn, death: k.death,
+        blow: k.blow, damage: k.damage, share: k.share });
+      const fightOut = f => ({ start: f.start, end: f.end, region: f.region, name: regions.name(f.region),
+        regions: f.regions.map(regions.name), kills: f.kills.length, strays: f.strays.map(killOut) });
+      if (!o.all) {
+        const r = pick(runs, pbRun, args[0]);
+        const h = herding(r.events, ctx);
+        const data = { run: r.name, time: r.time, params: h.params, summary: h.summary, fights: h.fights.map(fightOut) };
+        const frows = data.fights.map((f, i) => ({ fight: i + 1, region: f.name ?? '-', start: formatTics(f.start),
+          end: formatTics(f.end), kills: f.kills, strays: f.strays.length, also: f.regions.filter(n => n !== f.name).join(', ') }));
+        const scols = ['fight', 'at', 'monster', 'id', 'from', 'moved', 'to', 'blow', 'direct%', 'splash%', 'infight%'];
+        const srows = data.fights.flatMap((f, i) => f.strays.map(s => ({ fight: i + 1, at: formatTics(s.tic), monster: s.name,
+          id: s.id, from: s.from, moved: s.moved, to: s.to, blow: blowText(s.blow),
+          'direct%': pct(s.share.direct), 'splash%': pct(s.share.projectile), 'infight%': pct(s.share.infight) })));
+        const sm = h.summary, p = h.params;
+        out(data, srows, scols,
+          `${r.name} ${r.time}: ${sm.bigFights} big fights (${p.minFightKills}+ kills, gaps <= ${sec(p.fightGap)} s) with ` +
+          `${sm.inBigFights} of ${sm.kills} kills (lost souls ignored); ${sm.strays} strays herded ` +
+          `(${sm.byBlow.projectile} by splash, ${sm.byBlow.infight} by infighting, ${sm.byBlow.other} other)` + NL +
+          table(frows, ['fight', 'region', 'start', 'end', 'kills', 'strays', 'also']) +
+          (srows.length ? NL + NL + `strays: killed away from their spawn region (moved ${p.minMove}+), not aimed at ` +
+            `(killing blow not a shot, direct fire under ${pct(p.maxDirectShare)}% of its damage)` + NL + table(srows, scols) : ''));
+        break;
+      }
+      const results = runs.map(r => ({ name: r.name, time: r.time, timeTics: r.timeTics, herding: herding(r.events, ctx) }));
+      const x = herdingAcross(results);
+      const data = { regions: x.regions.map(id => ({ region: id, name: regions.name(id) })), runs: x.runs };
+      // text: the 6 regions with the most strays, the rest summed as 'other' (--json has every region)
+      const shown = x.regions.slice(0, 6), rest = x.regions.slice(6);
+      const rows = x.runs.map(r => ({ run: r.name, time: r.time, strays: r.strays,
+        ...Object.fromEntries(shown.map(g => [regions.name(g), r.byRegion[g]])),
+        ...(rest.length ? { other: rest.reduce((n, g) => n + r.byRegion[g], 0) } : {}) }));
+      const cols = ['run', 'time', 'strays', ...shown.map(g => regions.name(g)), ...(rest.length ? ['other'] : [])];
+      let text = 'herded strays per run and fight region (fastest run first; columns: the region a big fight mostly ' +
+        `happened in${rest.length ? `, the ${shown.length} with the most strays, the rest under other` : ''})` + NL + table(rows, cols);
+      if (o.things) {
+        const ids = o.things.split(',').map(Number);
+        if (ids.some(i => !Number.isInteger(i))) usage(`--things takes things.json ids, e.g. 710,711 (got ${o.things})`);
+        data.things = [];
+        const trows = [];
+        for (const r of results) {
+          for (const id of ids) {
+            const k = r.herding.kills.filter(q => q.id === id).at(-1);
+            const f = k ? r.herding.fights.find(g => g.kills.includes(k)) : null;
+            const row = k ? { run: r.name, time: r.time, ...killOut(k), stray: !!f?.strays.includes(k), fight: f ? regions.name(f.region) : null }
+              : { run: r.name, time: r.time, id, tic: null, stray: false, fight: null };
+            data.things.push(row);
+            trows.push({ run: r.name, time: r.time, thing: `thing ${id}`, died: k ? formatTics(k.tic) : 'alive', from: row.from ?? '-',
+              to: row.to ?? '-', moved: row.moved ?? '', blow: k ? blowText(k.blow) : '', fight: row.fight ?? '-', stray: row.stray ? 'yes' : '' });
+          }
+        }
+        text += NL + NL + `the things' last death in each run (fight: the big fight it died in)` + NL +
+          table(trows, ['run', 'time', 'thing', 'died', 'from', 'to', 'moved', 'blow', 'fight', 'stray']);
+      }
+      out(data, rows, cols, text);
       break;
     }
     case 'regions': {

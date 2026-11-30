@@ -435,3 +435,85 @@ describe('scripts/query.mjs compare --by regions with ammo (BL16 step 2)', () =>
     assert.match(txt.stdout, /ammo = spent \(bul bullets, sh shells, 40mm 40mm, \.223 \.223\)/);
   });
 });
+
+// BL14: herding <run> and herding --all. Six imps (things 1-6) spawn in the yard (sector 0); 189 rockets them in the
+// exit room (sector 3, ~420 units away) within a few tics: six herded strays in one big fight. 239 shoots them where
+// they stand (no strays); 300 has no hits or kills with ids.
+const IMPS = [1, 2, 3, 4, 5, 6].map(id => ({ id, x: 32, y: 64, sector: 0, type: 3001, name: 'Imp', mtIndex: 11 }));
+function withHerding(sb) {
+  const md = join(sb.paths.data, 'strg', 'strg04');
+  writeFileSync(join(md, 'map', 'things.json'), JSON.stringify([...THINGS, ...IMPS]));
+  const run = (file, opts, rows) => {
+    const base = runTrace(opts).trimEnd().split('\n');
+    writeFileSync(join(md, 'runs', file, 'trace.csv'), [...base, ...rows.map(row)].join('\n') + '\n');
+  };
+  const hitKill = (tic, id, inflictor, tx) => [
+    { tic, type: 'hit', sector: 3, detail: `target=TROO;id=${id};amount=60;source=player;inflictor=${inflictor};target_health=60` },
+    { tic, type: 'kill', sector: 3, detail: `thing=TROO;type=11;tx=${tx};ty=64;id=${id}` },
+  ];
+  run('0002.86_strg04m-00189', { t3: 20, t4: 60, end: 100 }, IMPS.flatMap((t, i) => hitKill(80 + i, t.id, 'MISL', 450)));
+  run('0003.43_strg04m-00239', { t3: 30, t4: 70, end: 120 }, IMPS.flatMap((t, i) => hitKill(10 + i, t.id, 'player', 40)));
+}
+
+describe('scripts/query.mjs herding (BL14)', () => {
+  test('herding <run> --json: big fights with region, span, kills and the strays they collected; summary', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    withHerding(sb);
+    const h = json(cli(sb, ['strg/strg04', 'herding', '189', '--cat', 'm', '--json']));
+    assert.equal(h.run, 'strg04m-00189');
+    assert.equal(h.time, '0:02.86');
+    assert.equal(h.params.minFightKills, 6);
+    assert.equal(h.fights.length, 1);
+    const f = h.fights[0];
+    assert.deepEqual([f.start, f.end, f.region, f.name, f.kills], [80, 85, 'exit', 'exit room', 6]);
+    assert.deepEqual(f.strays.map(s => [s.id, s.name, s.from, s.to, s.moved, s.blow.kind]),
+      IMPS.map(t => [t.id, 'imp', 'yard', 'exit room', 418, 'projectile']));
+    assert.deepEqual(h.summary, { kills: 6, bigFights: 1, inBigFights: 6, strays: 6, byBlow: { projectile: 6, infight: 0, other: 0 } });
+    const none = json(cli(sb, ['strg/strg04', 'herding', '239', '--cat', 'm', '--json']));
+    assert.equal(none.fights[0].strays.length, 0);
+    assert.equal(none.summary.strays, 0);
+  });
+
+  test('herding <run> text: fights, strays with where they came from and how they died, a summary line', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    withHerding(sb);
+    const r = cli(sb, ['strg/strg04', 'herding', '189', '--cat', 'm']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stdout, /exit room/);
+    assert.match(r.stdout, /imp\s+1\s+yard/);
+    assert.match(r.stdout, /rocket/);
+    assert.match(r.stdout, /6 strays/);
+  });
+
+  test('herding --all: one row per run, fastest first, strays per fight region; --things follows given things', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    withHerding(sb);
+    const x = json(cli(sb, ['strg/strg04', 'herding', '--all', '--cat', 'm', '--json']));
+    assert.deepEqual(x.regions, [{ region: 'exit', name: 'exit room' }]);
+    assert.deepEqual(x.runs.map(r => [r.name, r.time, r.strays, r.byRegion.exit]),
+      [['strg04m-00189', '0:02.86', 6, 6], ['strg04m-00300', '0:03.14', 0, 0], ['strg04m-00239', '0:03.43', 0, 0]]);
+    const th = json(cli(sb, ['strg/strg04', 'herding', '--all', '--things', '1,2', '--cat', 'm', '--json']));
+    assert.deepEqual(th.things.filter(k => k.run === 'strg04m-00189').map(k => [k.id, k.tic, k.to, k.stray, k.fight]),
+      [[1, 80, 'exit room', true, 'exit room'], [2, 81, 'exit room', true, 'exit room']]);
+    assert.deepEqual(th.things.filter(k => k.run === 'strg04m-00239').map(k => [k.id, k.to, k.stray]),
+      [[1, 'yard', false], [2, 'yard', false]]);
+    const txt = cli(sb, ['strg/strg04', 'herding', '--all', '--things', '1', '--cat', 'm']);
+    assert.equal(txt.code, 0, txt.stderr);
+    assert.match(txt.stdout, /strg04m-00189\s+0:02\.86\s+6\s+6/);
+    assert.match(txt.stdout, /thing 1/);
+  });
+
+  test('herding needs regions, and a run or --all', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, ['strg/strg04', 'herding', '189', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no regions for this map/);
+    withRegions(sb);
+    const u = cli(sb, ['strg/strg04', 'herding', '--cat', 'm']);
+    assert.equal(u.code, 1);
+    assert.match(u.stderr, /herding needs a run or --all/);
+  });
+});

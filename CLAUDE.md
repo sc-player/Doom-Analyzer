@@ -77,6 +77,13 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    keys clip/shell/misl/cell, labelled per WAD in text, e.g. STRG 40mm/.223); `compare --by regions` adds kills, damage taken
    and ammo spent per stretch. Computed on the fly; nothing stored. With
    `map/region-map.json` the output names regions. Attempts (BL8) come later.
+   Herding (BL14, `scripts/lib/herding.mjs`, pure): `herding <run>` = big fights (6+ kills, gaps <= 3 s; lost souls and
+   `id=-` kills ignored) and the herded strays each collected: killed away from a known spawn region (closet monsters
+   never count), moved 256+, killing blow not the player's direct fire and under 50% of its damage direct (hit rows:
+   direct = source and inflictor player, splash/projectile = player source, infight = monster source). `herding --all
+   [--things 710,711]` = strays per run and fight region, fastest first, and when/where/how those things died. Thresholds:
+   `HERDING_DEFAULTS`; decisions in `.tdd/bl14-herding/interview.md`. Death points find their sector by ray casting
+   over `map.json` (`raycastSectorLocator`).
 
 ## Trace build (submodule `dsda-doom/`)
 Submodule of the user's fork https://github.com/sc-player/dsda-doom-trace-analyzer, branch

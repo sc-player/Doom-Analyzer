@@ -22,6 +22,18 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   rows, event rows included), fires per weapon (`fire` rows) and tics per weapon (`tic` rows); `ammoByVisit` per region
   visit (each visit runs to the next one's entry, so exit = next entry) plus run totals; `ammoLabels(wad)` (vanilla
   bullets/shells/rockets/cells, STRG bullets/shells/40mm/.223) and vanilla `WEAPON_NAMES`.
+- BL14 done (monster herding analysis): removed from the backlog; `herding` documented in CLAUDE.md; integration
+  checks on the real strg04 runs (189 herds both eastern trench cacos, 711 to the blue key path at 3:18.43 and 710 to
+  the final fight at 5:38.94; 239 kills both in the trench about a second apart).
+- Query (BL14 b): `herding <run>` lists a run's big fights (region, span, kills, strays) and each herded stray (where it
+  spawned, how far it moved, killing blow, direct / splash / infighting share), with a summary; `herding --all` gives
+  strays per run and fight region, fastest run first (text: top 6 regions + other), `--things 710,711` when, where and
+  how those things died in each run. Region lookups without a sector find it from map.json (death points).
+- Herding (BL14 a): `scripts/lib/herding.mjs` (pure): per counted kill (placed monsters, lost souls ignored) its spawn and
+  death region, distance moved, damage split (direct player fire / player projectile or splash / infighting / other) and
+  killing blow; big fights (kills no more than 3 s apart, 6+ kills); herded strays (died in a big fight away from a known
+  spawn region, moved 256+, killing blow not direct and under half its damage direct); runs side by side. Thresholds are
+  parameters (`HERDING_DEFAULTS`). `raycastSectorLocator` exported from `wad.mjs` (point -> sector from map.json).
 - Trace build (BL13, fork 8e5597d13): kill rows carry the monster's thing id (`id=<THINGS lump index>`, the `id` in
   `map/things.json`; `id=-` for monsters spawned during play); new `hit` rows for damage dealt to anything but the player
   (target, id, amount, source, inflictor, target_health before the hit). 189: all 224 kills map to a placed monster of
