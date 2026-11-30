@@ -59,6 +59,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   areas join the nearest region by wall. strg04 before any run: 229 areas clipped, sector 82 playable, 23 regions.
 
 ### Fixed
+- Trace build (fork 9ebd42942): `ammo_misl` and `ammo_cell` were swapped (written in header order from `player->ammo[0..3]`,
+  but the engine order is clip, shell, cell, misl), so rockets / 40mm showed as cells / .223 and the reverse. strg04 retraced;
+  integration test "regression: rocket launcher attacks spend ammo_misl, not ammo_cell" (found by the BL16 step 2 agent).
 - Flaky test "processDemos rebuilds an existing run folder in place" (BL15 d): on Windows, replacing a file by rename
   fails with EPERM while another process (virus scanner, search indexer) holds it open for a moment after it was written,
   as the test's freshly written run folder invited. Reproduced by holding run.json open from another process; category

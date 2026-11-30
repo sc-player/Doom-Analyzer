@@ -103,6 +103,21 @@ describe('BL13 + BL16: thing ids, hits, ammo and fire events in the trace (fork)
     }
   });
 
+  // regression: the ammo columns followed the header order (clip, shell, misl, cell) over player->ammo[0..3], but the
+  // engine's order is am_clip, am_shell, am_cell, am_misl, so rockets landed in ammo_cell and cells in ammo_misl
+  test('regression: rocket launcher attacks spend ammo_misl, not ammo_cell', (t) => {
+    if (!ready(t)) return;
+    // the rocket is taken in the launcher's firing frame, a few tics after the fire row: count drops from one tic row
+    // to the next while the launcher is the ready weapon
+    const fires = ev.filter((e) => e.type === 'fire' && e.detail.weapon === '4').length;
+    assert.ok(fires > 10, `only ${fires} rocket launcher attacks`);
+    const tics = ev.filter((e) => e.type === 'tic');
+    const drops = (k) => tics.filter((e, i) => i > 0 && e.weapon === 4 && tics[i - 1].weapon === 4 &&
+      e.ammo[k] < tics[i - 1].ammo[k]).length;
+    assert.ok(drops('misl') >= fires * 0.9, `ammo_misl dropped ${drops('misl')} times over ${fires} rocket attacks`);
+    assert.equal(drops('cell'), 0, 'ammo_cell dropped while the rocket launcher was up');
+  });
+
   test('the user dsda-doom folder is unchanged', (t) => {
     if (!ready(t)) return;
     assert.deepEqual(snapAfter, snapBefore);
