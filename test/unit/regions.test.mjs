@@ -112,3 +112,80 @@ describe('sectorGraph (BL5 AC1)', () => {
 });
 
 function pick(l) { return { kind: l.kind, ab: l.ab, ba: l.ba }; }
+
+// things.json entries (only the fields used)
+const thing = (id, sector, category = 'monster', name = 'Imp', type = 3001) => ({ id, sector, category, name, type, spawns: true, x: 0, y: 0 });
+
+describe('triggerTable (BL5 AC2)', () => {
+  // 0 start; 1 lowered by line 7; 2 a closet behind 1 (blocked walls), its monsters teleport to 3; 3 reached by a
+  // player teleport from 0
+  const setup = async () => {
+    const { sectorGraph, triggerTable } = await load();
+    const m = rowMap([{}, { floor: 128, ceiling: 128 }, {}, {}], { 1: { flags: 1 }, 2: { flags: 1 } });
+    const lines = [
+      sp(7, { special: 38, tag: 4, trigger: 'W1', category: 'floor', action: 'Floor lower', frontSector: 0, affects: [1] }),
+      sp(8, { special: 23, tag: 0, trigger: 'S1', category: 'floor', action: 'Floor lower', frontSector: 0, affects: [] }),
+      sp(9, { special: 31, trigger: 'D1', category: 'door', action: 'Door open stay', frontSector: 0, backSector: 1 }),
+      sp(999, { special: 97, trigger: 'WR', category: 'teleport', action: 'Teleport', frontSector: 0, destination: { x: 0, y: 0, sector: 3 } }),
+      sp(55, { special: 126, trigger: 'WR', category: 'teleport', action: 'Teleport (monsters)', monstersOnly: true,
+        frontSector: 2, destination: { x: 0, y: 0, sector: 3 } }),
+    ];
+    const things = [thing(10, 1), thing(11, 2, 'monster', 'Revenant', 66), thing(12, 3), thing(13, 2, 'health', 'Stimpack', 2011),
+      { ...thing(14, 2), spawns: false }];
+    return triggerTable(lines, things, sectorGraph(m, lines), 0);
+  };
+
+  test('a trigger releases the monsters in the sectors it moves and in closets behind them, and where they teleport', async () => {
+    const t = await setup();
+    assert.deepEqual(t.find(x => x.line === 7), {
+      line: 7, special: 38, trigger: 'W1', action: 'Floor lower', tag: 4, sectors: [1], closets: [2],
+      monsters: [{ thing: 10, name: 'Imp', sector: 1 }, { thing: 11, name: 'Revenant', sector: 2 }], teleportsTo: [3],
+    });
+  });
+
+  test('every W/S/G trigger is listed, also with nothing to release; manual doors and teleports are not', async () => {
+    const t = await setup();
+    assert.deepEqual(t.map(x => x.line), [7, 8]);
+    assert.deepEqual(t.find(x => x.line === 8).monsters, []);
+  });
+});
+
+describe('areas: disjoint pieces of one sector (BL5 AC1)', () => {
+  // sector 0 has two pieces: x 0..128 (with the start) and x 384..512; sector 1 (128..256) joins the first, sector 2
+  // (256..384) the second; the wall 1-2 is impassable
+  const split = () => {
+    const m = rowMap([{}, {}, {}, {}], { 1: { flags: 5 } });
+    for (const l of m.lines) { if (l.frontSector === 3) l.frontSector = 0; if (l.backSector === 3) l.backSector = 0; }
+    m.sectors.pop();
+    return m;
+  };
+
+  test('each disjoint piece of a sector is its own area, linked only to its own neighbours', async () => {
+    const { sectorGraph } = await load();
+    const g = sectorGraph(split(), []);
+    assert.deepEqual(g.areas.map(a => [a.id, a.sector]), [[0, 0], [1, 0], [2, 1], [3, 2]]);
+    assert.deepEqual(g.areas.map(a => [g.centroids[a.id].x, g.centroids[a.id].y]), [[64, 64], [448, 64], [192, 64], [320, 64]]);
+    assert.deepEqual(g.links.map(l => [l.a, l.b, l.kind]).sort(), [[0, 2, 'open'], [1, 3, 'open'], [2, 3, 'blocked']]);
+    assert.deepEqual(g.sectorAreas, [[0, 1], [2], [3]]);
+  });
+
+  test('areaAt places a point in the piece containing it; a one-piece sector needs no point', async () => {
+    const { sectorGraph, areaAt } = await load();
+    const m = split();
+    const g = sectorGraph(m, []);
+    assert.equal(areaAt(m, g, 0, 40, 40), 0);
+    assert.equal(areaAt(m, g, 0, 450, 100), 1);
+    assert.equal(areaAt(m, g, 2, 9999, 9999), 3);
+    assert.equal(areaAt(m, g, 0, 9999, 9999), 0); // outside every piece: the first piece
+  });
+
+  test('a hole (pillar) inside a sector stays part of the same area', async () => {
+    const { sectorGraph } = await load();
+    const m = rowMap([{}]);
+    const v = m.vertices.length;
+    m.vertices.push({ x: 48, y: 48 }, { x: 80, y: 48 }, { x: 80, y: 80 }, { x: 48, y: 80 });
+    for (let i = 0; i < 4; i++) m.lines.push({ id: 300 + i, v1: v + i, v2: v + ((i + 1) % 4), flags: 1, special: 0, tag: 0, frontSector: 0, backSector: null });
+    const g = sectorGraph(m, []);
+    assert.equal(g.areas.length, 1);
+  });
+});

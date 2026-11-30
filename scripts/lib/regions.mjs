@@ -10,28 +10,98 @@ const ML_BLOCKING = 1;
 // link kinds, most passable first: decides a pair's kind when several walls join it
 const KIND_ORDER = ['open', 'door', 'keyed-door', 'lift', 'moving', 'step', 'low', 'blocked'];
 
-// Sector centroids: the mean of the distinct vertices of each sector's walls.
-function centroids(map) {
-  const pts = map.sectors.map(() => new Set());
-  for (const l of map.lines) for (const s of [l.frontSector, l.backSector]) if (s != null) { pts[s].add(l.v1); pts[s].add(l.v2); }
-  return pts.map(set => {
-    if (!set.size) return { x: 0, y: 0 };
-    let x = 0, y = 0;
-    for (const i of set) { x += map.vertices[i].x; y += map.vertices[i].y; }
-    return { x: x / set.size, y: y / set.size };
-  });
+/// Even-odd point-in-polygon over a set of walls (map.json lines).
+function inside(map, p, lines) {
+  let c = false;
+  for (const l of lines) {
+    const a = map.vertices[l.v1], b = map.vertices[l.v2];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) c = !c;
+  }
+  return c;
 }
 
-// Sector connectivity (map: map.json; lines: lines.json special lines).
-// links: one per sector pair joined by two-sided walls ({ a < b, kind, ab, ba, lines }), plus one per player teleport line
-// ({ a: its front sector, b: the destination sector, kind 'teleport', ab: true, ba: false }). Kinds: blocked (impassable
-// flag), door / keyed-door (a door sector on either side), lift, moving (a sector some other trigger moves), low (opening
-// under 56), step (a climb over 24 one way), open. Door, lift and moving sectors are passable whatever their current
-// height (they move). edges[s]: passable directed edges { to, kind, cost } (cost: centroid distance; teleports 64).
-// -> { centroids, links, edges }
+// Areas: the disjoint pieces of each sector (walls joined by shared vertices; a loop lying inside another loop of the
+// same sector, e.g. around a pillar, belongs to that loop's piece). Ordered by sector, then by the piece's lowest line id.
+// -> { areas: [{ id, sector, lines: [line ids], idx: [line indexes] }], sectorAreas, front, back: area per line index }
+function sectorPieces(map) {
+  const bySector = map.sectors.map(() => []);
+  map.lines.forEach((l, i) => {
+    if (l.frontSector != null) bySector[l.frontSector].push(i);
+    if (l.backSector != null && l.backSector !== l.frontSector) bySector[l.backSector].push(i);
+  });
+  const areas = [], sectorAreas = [], front = new Array(map.lines.length).fill(null), back = [...front];
+  bySector.forEach((idx, s) => {
+    const parent = new Map();
+    const find = x => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+    for (const i of idx) {
+      const l = map.lines[i];
+      for (const v of [l.v1, l.v2]) if (!parent.has(v)) parent.set(v, v);
+      parent.set(find(l.v1), find(l.v2));
+    }
+    const comps = new Map();
+    for (const i of idx) {
+      const r = find(map.lines[i].v1);
+      if (!comps.has(r)) comps.set(r, []);
+      comps.get(r).push(i);
+    }
+    const loops = [...comps.values()];
+    // holes: a loop whose first vertex lies inside another loop of this sector joins that loop
+    const holeOf = new Map();
+    for (const c of loops) {
+      const p = map.vertices[map.lines[c[0]].v1];
+      const host = loops.find(o => o !== c && inside(map, p, o.map(i => map.lines[i])));
+      if (host) holeOf.set(c, host);
+    }
+    const root = c => { const seen = new Set(); while (holeOf.has(c) && !seen.has(c)) { seen.add(c); c = holeOf.get(c); } return c; };
+    const merged = new Map();
+    for (const c of loops) {
+      const r = root(c);
+      if (!merged.has(r)) merged.set(r, []);
+      merged.get(r).push(...c);
+    }
+    const pieces = [...merged.values()].map(c => c.sort((a, b) => map.lines[a].id - map.lines[b].id))
+      .sort((a, b) => map.lines[a[0]].id - map.lines[b[0]].id);
+    sectorAreas[s] = [];
+    for (const c of pieces) {
+      const id = areas.length;
+      areas.push({ id, sector: s, lines: c.map(i => map.lines[i].id), idx: c });
+      sectorAreas[s].push(id);
+      for (const i of c) {
+        if (map.lines[i].frontSector === s) front[i] = id;
+        if (map.lines[i].backSector === s) back[i] = id;
+      }
+    }
+  });
+  return { areas, sectorAreas, front, back };
+}
+
+// The area of a sector containing point (x, y): its only area, else the piece containing the point, else its first.
+export function areaAt(map, graph, sector, x, y) {
+  const list = graph.sectorAreas[sector] ?? [];
+  if (list.length <= 1) return list[0] ?? null;
+  const byId = new Map(map.lines.map(l => [l.id, l]));
+  for (const a of list) if (inside(map, { x, y }, graph.areas[a].lines.map(id => byId.get(id)))) return a;
+  return list[0];
+}
+
+// Connectivity of the map's areas (map: map.json; lines: lines.json special lines). Nodes are areas (pieces of sectors,
+// see sectorPieces); for a map whose sectors are all one piece, area id = sector id.
+// links: one per area pair joined by two-sided walls ({ a < b, kind, ab, ba, lines }), plus one per player teleport line
+// ({ a: the area in front of it, b: the destination's area, kind 'teleport', ab: true, ba: false }). Kinds: blocked
+// (impassable flag), door / keyed-door (a door sector on either side), lift, moving (a sector some other trigger moves),
+// low (opening under 56), step (a climb over 24 one way), open. Door, lift and moving sectors are passable whatever their
+// current height (they move). edges[area]: passable directed edges { to, kind, cost } (centroid distance; teleports 64).
+// -> { areas: [{ id, sector, lines }], sectorAreas, centroids, links, edges }
 export function sectorGraph(map, lines) {
   const S = map.sectors;
-  const cent = centroids(map);
+  const pieces = sectorPieces(map);
+  const cent = pieces.areas.map(a => {
+    const vs = new Set();
+    for (const i of a.idx) { vs.add(map.lines[i].v1); vs.add(map.lines[i].v2); }
+    let x = 0, y = 0;
+    for (const v of vs) { x += map.vertices[v].x; y += map.vertices[v].y; }
+    return vs.size ? { x: x / vs.size, y: y / vs.size } : { x: 0, y: 0 };
+  });
   const door = new Map(), lift = new Set(), moving = new Set();
   for (const l of lines) {
     if (l.category === 'door') {
@@ -55,10 +125,12 @@ export function sectorGraph(map, lines) {
     return { kind: ab && ba ? 'open' : 'step', ab, ba };
   };
   const pairs = new Map();
-  for (const l of map.lines) {
-    if (l.backSector == null || l.frontSector == null || l.frontSector === l.backSector) continue;
-    const lo = Math.min(l.frontSector, l.backSector), hi = Math.max(l.frontSector, l.backSector);
-    const c = classify(l, S[lo], S[hi]);
+  map.lines.forEach((l, i) => {
+    const fa = pieces.front[i], bk = pieces.back[i];
+    if (fa == null || bk == null || fa === bk) return;
+    const lo = Math.min(fa, bk), hi = Math.max(fa, bk);
+    // classified from the lower area's side, so ab / ba match a / b
+    const c = classify(l, S[pieces.areas[lo].sector], S[pieces.areas[hi].sector]);
     const key = `${lo},${hi}`;
     const p = pairs.get(key);
     if (!p) pairs.set(key, { a: lo, b: hi, kind: c.kind, ab: c.ab, ba: c.ba, lines: [l.id] });
@@ -67,18 +139,90 @@ export function sectorGraph(map, lines) {
       p.ab ||= c.ab; p.ba ||= c.ba;
       if (KIND_ORDER.indexOf(c.kind) < KIND_ORDER.indexOf(p.kind)) p.kind = c.kind;
     }
-  }
+  });
   const links = [...pairs.values()].map(p => ({ ...p, lines: p.lines.sort((x, y) => x - y) }));
+  const graph = {
+    areas: pieces.areas.map(({ id, sector, lines: ls }) => ({ id, sector, lines: ls })),
+    sectorAreas: pieces.sectorAreas, centroids: cent, links, edges: null,
+  };
+  const lineIdx = new Map(map.lines.map((l, i) => [l.id, i]));
   for (const l of lines) {
-    if (l.category !== 'teleport' || l.monstersOnly || l.frontSector == null || l.destination?.sector == null) continue;
-    links.push({ a: l.frontSector, b: l.destination.sector, kind: 'teleport', ab: true, ba: false, lines: [l.id] });
+    if (l.category !== 'teleport' || l.monstersOnly || l.destination?.sector == null) continue;
+    const i = lineIdx.get(l.id);
+    const from = i != null ? pieces.front[i] : (pieces.sectorAreas[l.frontSector]?.[0] ?? null);
+    const to = areaAt(map, graph, l.destination.sector, l.destination.x, l.destination.y);
+    if (from == null || to == null) continue;
+    links.push({ a: from, b: to, kind: 'teleport', ab: true, ba: false, lines: [l.id] });
   }
-  const edges = S.map(() => []);
+  const edges = cent.map(() => []);
   const dist = (a, b) => Math.hypot(cent[a].x - cent[b].x, cent[a].y - cent[b].y);
   for (const l of links) {
     const cost = l.kind === 'teleport' ? TELEPORT_COST : dist(l.a, l.b);
     if (l.ab) edges[l.a].push({ to: l.b, kind: l.kind, cost });
     if (l.ba) edges[l.b].push({ to: l.a, kind: l.kind, cost });
   }
-  return { centroids: cent, links, edges };
+  graph.edges = edges;
+  return graph;
+}
+
+// Areas reachable from a start area over passable edges.
+export function reachable(graph, start) {
+  const seen = new Set([start]), queue = [start];
+  while (queue.length) {
+    const s = queue.shift();
+    for (const e of graph.edges[s] ?? []) if (!seen.has(e.to)) { seen.add(e.to); queue.push(e.to); }
+  }
+  return seen;
+}
+
+// Neighbours over any geometric link (teleport links left out), as an adjacency list of areas.
+function neighbours(graph) {
+  const n = graph.edges.map(() => new Set());
+  for (const l of graph.links) if (l.kind !== 'teleport') { n[l.a].add(l.b); n[l.b].add(l.a); }
+  return n;
+}
+
+// Things (things.json) with the area they stand in.
+export function placeThings(map, graph, things) {
+  return things.map(t => ({ ...t, area: areaAt(map, graph, t.sector, t.x, t.y) }));
+}
+
+const isTrigger = l => l.category !== 'teleport' && l.trigger !== '-' && !String(l.trigger ?? '').startsWith('D');
+
+// Each walk-over / switch / gun trigger (W1/WR/S1/SR/G1/GR; manual doors and teleports left out), in line order:
+// sectors it moves; closets = areas the player cannot reach from the start area that border its areas (transitively);
+// monsters placed (on this skill) in either; teleportsTo = destination areas of monster-only teleport lines in them.
+// things may carry their area (placeThings); otherwise a thing is in its sector's first area.
+// -> [{ line, special, trigger, action, tag, sectors, closets, monsters: [{ thing, name, sector }], teleportsTo }]
+export function triggerTable(lines, things, graph, startArea) {
+  const reach = reachable(graph, startArea);
+  const nb = neighbours(graph);
+  const areaOf = t => t.area ?? graph.sectorAreas[t.sector]?.[0] ?? null;
+  const lineAreas = new Map();
+  for (const a of graph.areas) for (const id of a.lines) {
+    if (!lineAreas.has(id)) lineAreas.set(id, []);
+    lineAreas.get(id).push(a.id);
+  }
+  const tpDest = new Map(graph.links.filter(l => l.kind === 'teleport').map(l => [l.lines[0], l.b]));
+  const monsterTp = lines.filter(l => l.category === 'teleport' && l.monstersOnly && l.destination?.sector != null);
+  return lines.filter(isTrigger).sort((a, b) => a.id - b.id).map(l => {
+    const sectors = [...new Set(l.affects ?? [])].sort((a, b) => a - b);
+    const own = new Set(sectors.flatMap(s => graph.sectorAreas[s] ?? []));
+    const closet = new Set(), queue = [...own];
+    while (queue.length) {
+      const s = queue.shift();
+      for (const n of nb[s] ?? []) {
+        if (reach.has(n) || closet.has(n) || own.has(n)) continue;
+        closet.add(n); queue.push(n);
+      }
+    }
+    const inside = new Set([...own, ...closet]);
+    const monsters = things.filter(t => t.spawns && t.category === 'monster' && inside.has(areaOf(t)))
+      .map(t => ({ thing: t.id, name: t.name, sector: t.sector }));
+    const teleportsTo = [...new Set(monsterTp
+      .filter(t => (lineAreas.get(t.id) ?? graph.sectorAreas[t.frontSector] ?? []).some(a => inside.has(a)))
+      .map(t => tpDest.get(t.id) ?? graph.sectorAreas[t.destination.sector]?.[0]))].filter(x => x != null).sort((a, b) => a - b);
+    return { line: l.id, special: l.special, trigger: l.trigger, action: l.action, tag: l.tag, sectors,
+      closets: [...closet].sort((a, b) => a - b), monsters, teleportsTo };
+  });
 }
