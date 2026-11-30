@@ -532,3 +532,12 @@ describe('regionRouteGroups with items', () => {
     assert.deepEqual(g.routes.map(x => x.regions), [['a', 'got:super shotgun', 'b'], ['a', 'b', 'got:super shotgun']]);
   });
 });
+
+describe('routeIds', () => {
+  test('route steps as comparable milestones: repeat visits numbered, items as got:<item>', async () => {
+    const { routeIds } = await load();
+    const steps = [{ kind: 'visit', region: 'a', enter: 0 }, { kind: 'weapon', item: 'chaingun', tic: 5 },
+      { kind: 'visit', region: 'b', enter: 10 }, { kind: 'visit', region: 'a', enter: 20 }];
+    assert.deepEqual(routeIds(steps), [{ id: 'a', tic: 0 }, { id: 'got:chaingun', tic: 5 }, { id: 'b', tic: 10 }, { id: 'a#2', tic: 20 }]);
+  });
+});

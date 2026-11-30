@@ -265,3 +265,24 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
     assert.match(b.stderr, /--by must be regions or milestones/);
   });
 });
+
+describe('scripts/query.mjs compare --by regions and route end time', () => {
+  test('compare <a> <b> --by regions lines up the two region routes with deltas and the running gap', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const c = json(cli(sb, ['strg/strg04', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm', '--json']));
+    assert.deepEqual(c.segments.map(s => [s.from, s.to, s.delta]), [['start', 'yard', 0], ['yard', 'hall', -10], ['hall', 'exit', 0]]);
+    const txt = cli(sb, ['strg/strg04', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm']);
+    assert.equal(txt.code, 0, txt.stderr);
+    assert.match(txt.stdout, /yard -> hall/);
+    assert.match(txt.stdout, /end: strg04m-00239 0:03\.43, strg04m-00189 0:02\.86/);
+  });
+
+  test('route ends with the run time', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const r = cli(sb, ['strg/strg04', 'route', '239', '--cat', 'm']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stdout.trim().split(/\r?\n/).at(-1), /end 0:03\.43/);
+  });
+});

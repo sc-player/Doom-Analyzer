@@ -431,6 +431,18 @@ export function routeWithItems(regionByTic, events = []) {
   return steps.sort((a, b) => a.at - b.at || a.order - b.order).map(({ at, order, ...s }) => s);
 }
 
+// Route steps (routeWithItems) as milestones compareRuns can align: a visit is its region (a repeat visit region#2,
+// region#3), an item got:<item>. -> [{ id, tic }]
+export function routeIds(steps) {
+  const seen = new Map();
+  return steps.map(s => {
+    if (s.kind !== 'visit') return { id: `got:${s.item}`, tic: s.tic };
+    const k = (seen.get(s.region) ?? 0) + 1;
+    seen.set(s.region, k);
+    return { id: k === 1 ? s.region : `${s.region}#${k}`, tic: s.enter };
+  });
+}
+
 // Runs ({ name, regionByTic, milestones }) grouped by region route, fastest group first: per group the regions, its runs
 // (fastest first), best time (last milestone tic) and sum of best over the group's milestone sections. blocks: where
 // region routes differ (routeGroups over region entries), each variant with its time. opts.only (a Set): routes count

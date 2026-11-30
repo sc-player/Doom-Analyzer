@@ -5,7 +5,8 @@
 // Commands:
 //   runs                          finished runs of the category, fastest first
 //   milestones <run>              keys, secrets, trigger lines (by tag), exit
-//   compare <a> [<b>=pb]          segments between shared milestones: same section or route difference, running total
+//   compare <a> [<b>=pb] [--by regions]  segments between shared milestones (or region-route steps with --by regions):
+//                                 same section or route difference, running gap
 //   sections [--all]              per-section PB / best / median over runs, sum of best (--all: off-PB-route sections too)
 //   routes                        route variants where runs differ, whole-run routes
 //   bursts [--n 5]                fastest n kills per section by a non-PB run vs the PB
@@ -26,7 +27,7 @@ import { countsFor, runFolderName } from './lib/category.mjs';
 import { parseCsv, toCsv, formatTics } from './lib/demo.mjs';
 import {
   timeline, milestones, compareRuns, sectionTable, routeGroups, killBursts, pickupDiff, sectorDeltas, ticPositions,
-  regionTimes, routeWithItems, regionRouteGroups, deathsByRegion,
+  regionTimes, routeWithItems, routeIds, regionRouteGroups, deathsByRegion,
 } from './lib/timeline.mjs';
 import { sectorGraph, areaAt } from './lib/regions.mjs';
 
@@ -161,6 +162,25 @@ function main() {
     }
     case 'compare': {
       const a = pick(runs, pbRun, args[0]), b = pick(runs, pbRun, args[1]);
+      if (o.by !== 'milestones' && o.by !== 'regions') fail(`--by must be regions or milestones (got ${o.by})`);
+      if (o.by === 'regions') {
+        needRegions();
+        // both region routes (visits and items) lined up step by step
+        const asRun = r => ({ name: r.name, milestones: routeIds(routeWithItems(r.regionByTic, r.events)) });
+        const c = compareRuns(asRun(a), asRun(b));
+        const nm = id => {
+          if (id === 'start' || id === 'end') return id;
+          if (String(id).startsWith('got:')) return 'got ' + String(id).slice(4);
+          const [r, k] = String(id).split('#'); return (regions.name(r) ?? r) + (k ? ` (${k})` : '');
+        };
+        const rows = c.segments.map(s => ({ step: `${nm(s.from)} -> ${nm(s.to)}`, [a.name]: sec(s.a.tics), [b.name]: sec(s.b.tics),
+          delta: sec(s.delta), gap: sec(s.cumulative),
+          via: s.kind === 'route' ? `${s.a.ids.map(nm).join(' > ') || '-'} | ${s.b.ids.map(nm).join(' > ') || '-'}` : '' }));
+        const cols = ['step', a.name, b.name, 'delta', 'gap', 'via'];
+        out(c, rows, cols, `${a.name} vs ${b.name} by region (delta, gap = ${b.name} - ${a.name}; via: where the routes differ)` +
+          String.fromCharCode(10) + table(rows, cols) + String.fromCharCode(10) + `end: ${a.name} ${a.time}, ${b.name} ${b.time}`);
+        break;
+      }
       const c = compareRuns(a, b);
       const rows = c.segments.map(s => ({ kind: s.kind, from: s.from, to: s.to, [a.name]: sec(s.a.tics), [b.name]: sec(s.b.tics),
         delta: sec(s.delta), cumulative: sec(s.cumulative), route: s.kind === 'route' ? `${s.a.ids.join(' ')} | ${s.b.ids.join(' ')}` : '' }));
@@ -252,7 +272,7 @@ function main() {
         : { got: s.item, kind: s.kind, tic: s.tic }));
       const txt = steps.map(s => (s.kind === 'visit' ? { at: formatTics(s.enter), step: regions.name(s.region), time: sec(s.tics) }
         : { at: formatTics(s.tic), step: `  got ${s.item}`, time: '' }));
-      out(data, txt, ['at', 'step', 'time'], table(txt, ['at', 'step', 'time']));
+      out(data, txt, ['at', 'step', 'time'], table(txt, ['at', 'step', 'time']) + String.fromCharCode(10) + `end ${r.time}`);
       break;
     }
     case 'deaths': {
