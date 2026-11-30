@@ -374,3 +374,80 @@ export function regionTimes(runs, pbName, regions) {
   }).filter(Boolean);
   return rows.sort((a, b) => (a.pbFirst ?? Infinity) - (b.pbFirst ?? Infinity));
 }
+
+// ---- routes by region, deaths per region (BL7 + BL8) ----
+const BRIEF_TICS = 18; // a visit shorter than 0.5 s is brief
+
+// A run's regions in entry order (regionByTic: region id or null per tic row, tic = index). A region's entry is its first
+// visit of 18+ tics; a region only ever visited briefly keeps its first (brief) visit. tics: all tics spent in it.
+// -> [{ region, enter, tics }]
+export function regionRoute(regionByTic) {
+  const visits = new Map(); // region -> [{ start, len }]
+  let cur = null, start = 0;
+  const close = end => {
+    if (cur == null) return;
+    if (!visits.has(cur)) visits.set(cur, []);
+    visits.get(cur).push({ start, len: end - start });
+  };
+  regionByTic.forEach((r, i) => {
+    if (r === cur) return;
+    close(i);
+    cur = r; start = i;
+  });
+  close(regionByTic.length);
+  return [...visits].map(([region, vs]) => ({
+    region,
+    enter: (vs.find(v => v.len >= BRIEF_TICS) ?? vs[0]).start,
+    tics: vs.reduce((s, v) => s + v.len, 0),
+  })).sort((a, b) => a.enter - b.enter);
+}
+
+// Runs ({ name, regionByTic, milestones }) grouped by region route, fastest group first: per group the regions, its runs
+// (fastest first), best time (last milestone tic) and sum of best over the group's milestone sections. blocks: where
+// region routes differ (routeGroups over region entries), each variant with its time.
+// -> { routes: [{ regions, runs, best, sumOfBest }], blocks }
+export function regionRouteGroups(runs, pbName) {
+  const withRoute = runs.map(r => ({ ...r, route: regionRoute(r.regionByTic) }));
+  const groups = new Map();
+  for (const r of withRoute) {
+    const key = r.route.map(e => e.region).join(' ');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(r);
+  }
+  const end = r => r.milestones.at(-1)?.tic ?? Infinity;
+  const routes = [...groups.values()].map(list => {
+    const sorted = [...list].sort((a, b) => end(a) - end(b));
+    return { regions: sorted[0].route.map(e => e.region), runs: sorted.map(r => r.name), best: end(sorted[0]),
+      sumOfBest: sectionTable(sorted, sorted[0].name).pbRoute.sumOfBest };
+  }).sort((a, b) => a.best - b.best);
+  const asMilestones = withRoute.map(r => ({ name: r.name, milestones: r.route.map(e => ({ id: e.region, tic: e.enter })) }));
+  const { blocks } = routeGroups(asMilestones, pbName);
+  return { routes, blocks };
+}
+
+// Where attempts end, per region (attempts: attempts.csv rows; regionAt(sector, x, y) -> region id or null). A death is
+// placed by its death position (deathX/deathY), else by the end position. Per region: attempts ended there, deaths,
+// resets, killers (most first, ties by name) and the median end tic; most attempts first (ties: region id).
+// -> [{ region, attempts, deaths, resets, killers: [{ killer, n }], medianEnd }]
+export function deathsByRegion(attempts, regionAt) {
+  const by = new Map();
+  for (const a of attempts) {
+    const death = a.cause === 'death';
+    const useDeath = death && a.deathX !== '' && a.deathX != null;
+    const x = Number(useDeath ? a.deathX : a.endX), y = Number(useDeath ? a.deathY : a.endY);
+    const region = regionAt(Number(a.endSector), x, y) ?? null;
+    if (!by.has(region)) by.set(region, { region, attempts: 0, deaths: 0, resets: 0, k: new Map(), ends: [] });
+    const r = by.get(region);
+    r.attempts++;
+    if (death) {
+      r.deaths++;
+      if (a.killer) r.k.set(a.killer, (r.k.get(a.killer) ?? 0) + 1);
+    } else r.resets++;
+    r.ends.push(Number(a.endTic));
+  }
+  return [...by.values()].map(r => ({
+    region: r.region, attempts: r.attempts, deaths: r.deaths, resets: r.resets,
+    killers: [...r.k].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([killer, n]) => ({ killer, n })),
+    medianEnd: median(r.ends),
+  })).sort((a, b) => b.attempts - a.attempts || String(a.region).localeCompare(String(b.region)));
+}

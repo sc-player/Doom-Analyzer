@@ -381,3 +381,82 @@ describe('pickupDiff (BL6 AC6)', () => {
     assert.deepEqual([d.onlyRun[0].from, d.onlyRun[0].to, d.onlyRun[0].runTics, d.onlyRun[0].pbTics], ['x', 'exit', 190, null]);
   });
 });
+
+// BL7+BL8 AC2: regionRoute(regionByTic): regions in entry order; a region's entry is its first visit of 18+ tics, or its
+// first (brief) visit when it never has a longer one.
+const ticsOf = spec => spec.flatMap(([r, n]) => Array(n).fill(r));
+
+describe('regionRoute (BL7+BL8 AC2)', () => {
+  test('regions in the order they are entered, with entry tic and total tics', async () => {
+    const { regionRoute } = await load();
+    assert.deepEqual(regionRoute(ticsOf([['a', 30], ['b', 40], ['c', 20]])), [
+      { region: 'a', enter: 0, tics: 30 }, { region: 'b', enter: 30, tics: 40 }, { region: 'c', enter: 70, tics: 20 },
+    ]);
+  });
+
+  test('a brief visit (under 18 tics) moves to the later real visit of the same region', async () => {
+    const { regionRoute } = await load();
+    // a, cuts through the corner of c for 5 tics, b, then c for real
+    const r = regionRoute(ticsOf([['a', 30], ['c', 5], ['b', 40], ['c', 30]]));
+    assert.deepEqual(r.map(x => [x.region, x.enter, x.tics]), [['a', 0, 30], ['b', 35, 40], ['c', 75, 35]]);
+  });
+
+  test('a region only ever visited briefly keeps its brief visit', async () => {
+    const { regionRoute } = await load();
+    const r = regionRoute(ticsOf([['a', 30], ['c', 5], ['b', 40]]));
+    assert.deepEqual(r.map(x => [x.region, x.enter]), [['a', 0], ['c', 30], ['b', 35]]);
+  });
+
+  test('returning to a region does not add it again; tics without a region are skipped', async () => {
+    const { regionRoute } = await load();
+    const r = regionRoute(ticsOf([['a', 20], [null, 3], ['b', 20], ['a', 20]]));
+    assert.deepEqual(r.map(x => [x.region, x.enter, x.tics]), [['a', 0, 40], ['b', 23, 20]]);
+  });
+});
+
+// AC3: regionRouteGroups(runs, pbName): runs { name, regionByTic, milestones }
+describe('regionRouteGroups (BL7+BL8 AC3)', () => {
+  test('runs grouped by region route, fastest group first, each with its best time and sum of best', async () => {
+    const { regionRouteGroups } = await load();
+    const run = (name, spec, ms) => ({ name, regionByTic: ticsOf(spec), milestones: ms.map(([id, tic]) => ({ id, tic })) });
+    const runs = [
+      run('pb', [['a', 30], ['b', 40], ['c', 30]], [['k', 30], ['exit', 100]]),
+      run('r2', [['a', 20], ['c', 40], ['b', 45]], [['k', 20], ['exit', 105]]),
+      run('r3', [['a', 25], ['b', 45], ['c', 32]], [['k', 25], ['exit', 102]]),
+    ];
+    const g = regionRouteGroups(runs, 'pb');
+    assert.deepEqual(g.routes.map(x => [x.regions, x.runs, x.best, x.sumOfBest]), [
+      [['a', 'b', 'c'], ['pb', 'r3'], 100, 95], [['a', 'c', 'b'], ['r2'], 105, 105],
+    ]);
+    // the routes differ after region a: one block from a, with both variants
+    assert.equal(g.blocks.length, 1);
+    assert.equal(g.blocks[0].from, 'a');
+    assert.equal(g.blocks[0].variants.length, 2);
+  });
+});
+
+// AC4: deathsByRegion(attempts, regionAt)
+describe('deathsByRegion (BL7+BL8 AC4)', () => {
+  const att = (o) => ({ file: 'x.lmp', endTic: '100', endSector: '1', cause: 'death', killer: 'TROO', endX: '0', endY: '0',
+    deathX: '0', deathY: '0', deathTic: '90', ...o });
+  test('per region: attempts ended, deaths, resets, top killers and the median end time, most attempts first', async () => {
+    const { deathsByRegion } = await load();
+    const at = (sector, x) => (x >= 100 ? 'hall' : 'yard');
+    const rows = [
+      att({ deathX: '150', killer: 'SKEL', endTic: '300' }), att({ deathX: '120', killer: 'SKEL', endTic: '500' }),
+      att({ deathX: '110', killer: 'TROO', endTic: '400' }), att({ cause: 'reset', killer: '', deathX: '', deathY: '', endX: '10', endTic: '50' }),
+      att({ deathX: '20', killer: 'player', endTic: '70' }),
+    ];
+    assert.deepEqual(deathsByRegion(rows, at), [
+      { region: 'hall', attempts: 3, deaths: 3, resets: 0, killers: [{ killer: 'SKEL', n: 2 }, { killer: 'TROO', n: 1 }], medianEnd: 400 },
+      { region: 'yard', attempts: 2, deaths: 1, resets: 1, killers: [{ killer: 'player', n: 1 }], medianEnd: 60 },
+    ]);
+  });
+
+  test('a death without a position (older traces) uses the end position; no region at all is region null', async () => {
+    const { deathsByRegion } = await load();
+    const rows = [att({ deathX: '', deathY: '', endX: '150' })];
+    assert.equal(deathsByRegion(rows, (s, x) => (x >= 100 ? 'hall' : null))[0].region, 'hall');
+    assert.equal(deathsByRegion([att({ deathX: '5' })], () => null)[0].region, null);
+  });
+});
