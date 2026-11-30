@@ -34,7 +34,24 @@ function writeFile(p, data) {
   if (existsSync(p) && readFileSync(p).equals(bytes)) return;
   const tmp = `${p}.tmp`;
   writeFileSync(tmp, bytes);
-  renameSync(tmp, p);
+  renameRetry(tmp, p);
+}
+
+// On Windows a rename onto a file fails (EPERM, EACCES or EBUSY) while another process holds that file open without
+// delete sharing, as a virus scanner or the search indexer does for a moment after a file is written (BL15: the flaky
+// run-folder rebuild test). Such errors are retried, waiting a little longer each time (about 5 s in all by default);
+// any other error, or one that lasts, is thrown. opts.rename for tests.
+const TRANSIENT = new Set(['EPERM', 'EACCES', 'EBUSY']);
+// removals retry the same way (Node retries EBUSY, EPERM, ENOTEMPTY and EMFILE/ENFILE for rmSync)
+const RM_OPTS = { recursive: true, force: true, maxRetries: 10, retryDelay: 50 };
+const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+export function renameRetry(from, to, { rename = renameSync, tries = 20, waitMs = 25 } = {}) {
+  for (let n = 1; ; n++) {
+    try { return rename(from, to); } catch (e) {
+      if (!TRANSIENT.has(e?.code) || n >= tries) throw e;
+      pause(waitMs * n);
+    }
+  }
 }
 
 // index.csv / run.json source: relative to the demo dir ('/' separators) when inside it, else absolute.
@@ -126,7 +143,7 @@ function removeStaleRuns(dir, g) {
   }
   for (const name of readdirSync(runsDir)) {
     const stem = name.slice(name.indexOf('_') + 1);
-    if (keep.has(stem) && keep.get(stem) !== name) rmSync(join(runsDir, name), { recursive: true, force: true });
+    if (keep.has(stem) && keep.get(stem) !== name) rmSync(join(runsDir, name), RM_OPTS);
   }
 }
 
@@ -256,7 +273,7 @@ export async function processDemos(paths, opts = {}) {
         job.traceText = existsSync(traceTo) ? readFileSync(traceTo, 'utf8') : '';
       });
     } finally {
-      rmSync(work, { recursive: true, force: true });
+      rmSync(work, RM_OPTS);
     }
   }
 

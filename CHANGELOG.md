@@ -50,6 +50,12 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   heights (runs and jumps; generous on purpose). They make areas playable, but regions grow on foot only; jump-only
   areas join the nearest region by wall. strg04 before any run: 229 areas clipped, sector 82 playable, 23 regions.
 
+### Fixed
+- Flaky test "processDemos rebuilds an existing run folder in place" (BL15 d): on Windows, replacing a file by rename
+  fails with EPERM while another process (virus scanner, search indexer) holds it open for a moment after it was written,
+  as the test's freshly written run folder invited. Reproduced by holding run.json open from another process; category
+  runs now retry such renames (`renameRetry()`, about 5 s) and their folder removals (`rmSync` maxRetries).
+
 ### Removed
 - Region code superseded by passability sections (BL15 c): `assignRegions()` (seed growth, with its `nearest()` helper),
   `foldRegions()` (with `boundaries()`) and `roomsOf()` in `scripts/lib/regions.mjs`, and their 16 unit tests.

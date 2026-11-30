@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, normalize, relative } from 'node:path';
 import { createHash } from 'node:crypto';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 
@@ -927,6 +928,65 @@ describe('processDemos: safety (BL11 AC15)', () => {
 
 // ---- BL12 AC5-AC7 ----
 const sortedBy = (rows, key) => [...rows].sort((a, b) => (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0));
+
+// BL15 (d): the flaky "rebuilds an existing run folder in place". On Windows a rename onto a file fails with EPERM while
+// another process holds that file open without delete sharing, as a virus scanner or indexer does for a moment after a
+// file is written; the test's run folder is written just before processDemos replaces its files by rename.
+// holdOpen(path, ms): another process opens path that way for ms; resolves (to a promise of the release) once it is
+// held, or to null without pwsh.
+function holdOpen(path, ms) {
+  return new Promise(resolve => {
+    let ps;
+    try {
+      ps = spawn('pwsh', ['-NoProfile', '-NonInteractive', '-Command',
+        `$f = [System.IO.File]::Open('${path}', 'Open', 'Read', 'Read'); 'held'; Start-Sleep -Milliseconds ${ms}; $f.Close()`]);
+    } catch { resolve(null); return; }
+    const released = new Promise(r => ps.on('close', r));
+    ps.on('error', () => resolve(null));
+    ps.stdout.once('data', () => resolve({ released }));
+  });
+}
+
+describe('regression: renames retried while another process holds the file (BL15 d)', () => {
+  const eperm = () => Object.assign(new Error('EPERM: operation not permitted, rename'), { code: 'EPERM' });
+
+  test('renameRetry retries a transient EPERM / EACCES / EBUSY and then renames', async () => {
+    const { renameRetry } = await loadRun();
+    const calls = [];
+    const errs = [eperm(), Object.assign(new Error('busy'), { code: 'EBUSY' }), Object.assign(new Error('acc'), { code: 'EACCES' })];
+    renameRetry('a.tmp', 'a', { waitMs: 1, rename: (from, to) => { calls.push([from, to]); if (errs.length) throw errs.shift(); } });
+    assert.equal(calls.length, 4);
+    assert.deepEqual(calls.at(-1), ['a.tmp', 'a']);
+  });
+
+  test('renameRetry throws any other error at once, and a lasting EPERM after its tries', async () => {
+    const { renameRetry } = await loadRun();
+    let n = 0;
+    const enoent = Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+    assert.throws(() => renameRetry('a.tmp', 'a', { waitMs: 1, rename: () => { n++; throw enoent; } }), /ENOENT/);
+    assert.equal(n, 1);
+    n = 0;
+    assert.throws(() => renameRetry('a.tmp', 'a', { waitMs: 1, tries: 5, rename: () => { n++; throw eperm(); } }), /EPERM/);
+    assert.equal(n, 5);
+  });
+
+  test('processDemos rebuilds a run folder whose run.json another process holds open for a moment', async (t) => {
+    if (process.platform !== 'win32') { t.skip('Windows file sharing only'); return; }
+    const buf = demoBuf();
+    const ctx = setup(t, { [F189]: { buf } });
+    useFake(t, ctx.sb, { [F189]: FINISH() });
+    const folder = join(mapDir(ctx.sb), 'runs', '0610.17_strg04m-00189');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'run.json'), JSON.stringify({ tags: ['x'] }));
+    const held = await holdOpen(join(folder, 'run.json'), 800);
+    if (!held) { t.skip('pwsh not available'); return; }
+    const res = await run(ctx, [ctx.demo(F189)]);
+    await held.released;
+    assert.equal(res.outcomes[0].status, 'finished');
+    assert.equal(readJson(join(folder, 'run.json')).sha1, sha1hex(buf));
+    assert.deepEqual(readJson(join(folder, 'run.json')).tags, ['x']);
+  });
+});
 
 describe('processDemos: unknown intent (BL12 AC5)', () => {
   test('a demo with unknown intent is indexed and its attempt recorded but counted in no view', async (t) => {
