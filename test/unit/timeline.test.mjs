@@ -493,3 +493,42 @@ describe('regionRouteGroups with repeat visits (BL7+BL8 AC3)', () => {
     assert.deepEqual(g.blocks[0].variants.map(v => v.ids), [[], ['a#2']]);
   });
 });
+
+// Routes with items: routeWithItems(regionByTic, events): the visits of regionRoute plus a step for the first time each
+// weapon is obtained and for every key, in tic order (an item at the same tic as a visit's entry comes after it).
+describe('routeWithItems', () => {
+  const pick = (tic, thing) => ({ tic, type: 'pickup', detail: { thing } });
+  const key = (tic, card) => ({ tic, type: 'key', detail: { card: String(card) } });
+
+  test('weapons (first time per weapon) and keys become steps between the visits', async () => {
+    const { routeWithItems } = await load();
+    const r = routeWithItems(ticsOf([['a', 30], ['b', 40], ['c', 30]]), [
+      pick(10, 'SGN2'), pick(12, 'SHEL'), pick(40, 'SGN2'), key(50, 0), pick(80, 'MGUN'), key(85, 3),
+    ]);
+    assert.deepEqual(r.map(x => x.kind === 'visit' ? ['visit', x.region, x.enter] : [x.kind, x.item, x.tic]), [
+      ['visit', 'a', 0], ['weapon', 'super shotgun', 10], ['visit', 'b', 30], ['key', 'blue keycard', 50],
+      ['visit', 'c', 70], ['weapon', 'chaingun', 80], ['key', 'blue skull key', 85],
+    ]);
+  });
+
+  test('every weapon sprite has a name; unknown pickups and ammo are not steps', async () => {
+    const { routeWithItems } = await load();
+    const r = routeWithItems(ticsOf([['a', 100]]), ['SHOT', 'SGN2', 'MGUN', 'LAUN', 'PLAS', 'BFUG', 'CSAW', 'CLIP', 'MEDI'].map((s, i) => pick(i + 1, s)));
+    assert.deepEqual(r.filter(x => x.kind === 'weapon').map(x => x.item),
+      ['shotgun', 'super shotgun', 'chaingun', 'rocket launcher', 'plasma rifle', 'BFG9000', 'chainsaw']);
+  });
+});
+
+describe('regionRouteGroups with items', () => {
+  test('a weapon taken at a different point is a route difference', async () => {
+    const { regionRouteGroups } = await load();
+    const run = (name, spec, events, end) => ({ name, regionByTic: ticsOf(spec), events, milestones: [{ id: 'exit', tic: end }] });
+    const runs = [
+      run('pb', [['a', 30], ['b', 30]], [{ tic: 5, type: 'pickup', detail: { thing: 'SGN2' } }], 60),
+      run('r2', [['a', 30], ['b', 30]], [{ tic: 40, type: 'pickup', detail: { thing: 'SGN2' } }], 62),
+    ];
+    const g = regionRouteGroups(runs, 'pb');
+    assert.equal(g.routes.length, 2);
+    assert.deepEqual(g.routes.map(x => x.regions), [['a', 'got:super shotgun', 'b'], ['a', 'b', 'got:super shotgun']]);
+  });
+});

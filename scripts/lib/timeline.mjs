@@ -408,6 +408,29 @@ export function regionRoute(regionByTic) {
   return out;
 }
 
+const WEAPON_SPRITES = { SHOT: 'shotgun', SGN2: 'super shotgun', MGUN: 'chaingun', LAUN: 'rocket launcher', PLAS: 'plasma rifle',
+  BFUG: 'BFG9000', CSAW: 'chainsaw' };
+
+// A run's route with its items: the visits of regionRoute plus a step for the first time each weapon is obtained
+// (pickup events by sprite) and one for every key (key events), in tic order; an item on the same tic as a visit's
+// entry comes after it. -> [{ kind: 'visit', region, enter, tics } | { kind: 'weapon' | 'key', item, tic }]
+export function routeWithItems(regionByTic, events = []) {
+  const steps = regionRoute(regionByTic).map(v => ({ kind: 'visit', ...v, at: v.enter, order: 0 }));
+  const got = new Set();
+  for (const e of events) {
+    if (e.type === 'pickup') {
+      const w = WEAPON_SPRITES[e.detail?.thing];
+      if (!w || got.has(w)) continue;
+      got.add(w);
+      steps.push({ kind: 'weapon', item: w, tic: e.tic, at: e.tic, order: 1 });
+    } else if (e.type === 'key') {
+      const k = KEY_NAMES[Number(e.detail?.card)];
+      if (k) steps.push({ kind: 'key', item: k[1], tic: e.tic, at: e.tic, order: 1 });
+    }
+  }
+  return steps.sort((a, b) => a.at - b.at || a.order - b.order).map(({ at, order, ...s }) => s);
+}
+
 // Runs ({ name, regionByTic, milestones }) grouped by region route, fastest group first: per group the regions, its runs
 // (fastest first), best time (last milestone tic) and sum of best over the group's milestone sections. blocks: where
 // region routes differ (routeGroups over region entries), each variant with its time. opts.only (a Set): routes count
@@ -416,7 +439,9 @@ export function regionRoute(regionByTic) {
 export function regionRouteGroups(runs, pbName, opts = {}) {
   const only = opts.only ?? null;
   const keep = x => (only && !only.has(x) ? null : x);
-  const withRoute = runs.map(r => ({ ...r, route: regionRoute(only ? r.regionByTic.map(keep) : r.regionByTic) }));
+  // a route's steps: region visits, plus weapons obtained and keys (got:<item>) when the run has its events
+  const withRoute = runs.map(r => ({ ...r, route: routeWithItems(only ? r.regionByTic.map(keep) : r.regionByTic, r.events ?? [])
+    .map(s => (s.kind === 'visit' ? { region: s.region, enter: s.enter } : { region: `got:${s.item}`, enter: s.tic })) }));
   const groups = new Map();
   for (const r of withRoute) {
     const key = r.route.map(e => e.region).join(' ');

@@ -26,7 +26,7 @@ import { countsFor, runFolderName } from './lib/category.mjs';
 import { parseCsv, toCsv, formatTics } from './lib/demo.mjs';
 import {
   timeline, milestones, compareRuns, sectionTable, routeGroups, killBursts, pickupDiff, sectorDeltas, ticPositions,
-  regionTimes, regionRoute, regionRouteGroups, deathsByRegion,
+  regionTimes, routeWithItems, regionRouteGroups, deathsByRegion,
 } from './lib/timeline.mjs';
 import { sectorGraph, areaAt } from './lib/regions.mjs';
 
@@ -188,7 +188,10 @@ function main() {
         const only = o.all ? null : new Set(regions.list.map(r => r.id).filter(id => !String(id).startsWith('section:')));
         const g = regionRouteGroups(runs, pbRun.name, { only });
         // a repeat visit's id is region#k: the region's name, then #k
-        const nm = id => { const [r, k] = String(id).split('#'); return (regions.name(r) ?? r) + (k ? ` #${k}` : ''); };
+        const nm = id => {
+          if (String(id).startsWith('got:')) return 'got ' + String(id).slice(4);
+          const [r, k] = String(id).split('#'); return (regions.name(r) ?? r) + (k ? ` #${k}` : '');
+        };
         const rows = g.routes.map((x, i) => ({ route: `route ${i + 1}`, runs: x.runs.length, best: sec(x.best), sumOfBest: sec(x.sumOfBest),
           fastest: x.runs[0], members: x.runs.map(n => n.replace(/^.*-/, '')).join(' ') }));
         const brows = g.blocks.flatMap(b => b.variants.map(v => ({ block: `${nm(b.from) ?? b.from} -> ${nm(b.to) ?? b.to}`, pb: v.pb ? '*' : '',
@@ -243,9 +246,13 @@ function main() {
     case 'route': {
       needRegions();
       const r = pick(runs, pbRun, args[0]);
-      const rows = regionRoute(r.regionByTic).map(e => ({ region: e.region, name: regions.name(e.region), enter: e.enter, tics: e.tics }));
-      out(rows, rows, ['region', 'name', 'enter', 'tics'],
-        table(rows.map(x => ({ ...x, enterT: formatTics(x.enter), time: sec(x.tics) })), ['name', 'enterT', 'time']));
+      // visits, plus weapons obtained and keys as their own steps
+      const steps = routeWithItems(r.regionByTic, r.events);
+      const data = steps.map(s => (s.kind === 'visit' ? { region: s.region, name: regions.name(s.region), enter: s.enter, tics: s.tics }
+        : { got: s.item, kind: s.kind, tic: s.tic }));
+      const txt = steps.map(s => (s.kind === 'visit' ? { at: formatTics(s.enter), step: regions.name(s.region), time: sec(s.tics) }
+        : { at: formatTics(s.tic), step: `  got ${s.item}`, time: '' }));
+      out(data, txt, ['at', 'step', 'time'], table(txt, ['at', 'step', 'time']));
       break;
     }
     case 'deaths': {
