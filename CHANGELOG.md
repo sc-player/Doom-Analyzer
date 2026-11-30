@@ -8,6 +8,20 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- BL16 step 2 done (ammo across the route; backlog text updated, BL16 stays for steps 3-4). Integration checks on 189:
+  visits chain, every ammo type balances, all 737 fire rows and 12,956 tic rows counted once.
+- Query: `compare <a> <b> --by regions` also shows ammo spent per stretch for both runs (BL16 step 2 c): text columns
+  `a ammo`, `b ammo` (short WAD labels, non-zero types, `-` for a trace without ammo columns), `segments[].a/b.ammo`
+  (`{ clip, shell, misl, cell }` or null) in --json.
+- Query: `ammo <run> [--json]` (BL16 step 2 b): one row per region visit (entry time, region, time there, per ammo type
+  `entry->exit -spent +picked` with WAD labels, top 3 weapons by time held with attacks started), then run totals and
+  every weapon. Needs regions and a trace with ammo columns (else an error saying to retrace). --json: `{ run, labels,
+  visits, total }` with generic ammo keys and weapon numbers.
+- Ammo across a run (BL16 step 2 a): `scripts/lib/ammo.mjs` (pure) `ammoStretch(rows, start, end)` gives ammo held at entry
+  and exit, spent and picked up per type (generic keys clip/shell/misl/cell; every drop or rise between consecutive trace
+  rows, event rows included), fires per weapon (`fire` rows) and tics per weapon (`tic` rows); `ammoByVisit` per region
+  visit (each visit runs to the next one's entry, so exit = next entry) plus run totals; `ammoLabels(wad)` (vanilla
+  bullets/shells/rockets/cells, STRG bullets/shells/40mm/.223) and vanilla `WEAPON_NAMES`.
 - Trace build (BL13, fork 8e5597d13): kill rows carry the monster's thing id (`id=<THINGS lump index>`, the `id` in
   `map/things.json`; `id=-` for monsters spawned during play); new `hit` rows for damage dealt to anything but the player
   (target, id, amount, source, inflictor, target_health before the hit). 189: all 224 kills map to a placed monster of

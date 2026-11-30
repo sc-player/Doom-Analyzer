@@ -6,8 +6,8 @@
 //   runs                          finished runs of the category, fastest first
 //   milestones <run>              keys, secrets, trigger lines (by tag), exit
 //   compare <a> [<b>=pb] [--by regions]  segments between shared milestones (or region-route steps with --by regions):
-//                                 same section or route difference, running gap; --by regions also kills and
-//                                 damage taken per stretch for both runs
+//                                 same section or route difference, running gap; --by regions also kills,
+//                                 damage taken and ammo spent per stretch for both runs
 //   sections [--all]              per-section PB / best / median over runs, sum of best (--all: off-PB-route sections too)
 //   routes                        route variants where runs differ, whole-run routes
 //   bursts [--n 5]                fastest n kills per section by a non-PB run vs the PB
@@ -17,6 +17,8 @@
 //   route <run>                   a run's regions in entry order, with time spent in each
 //   routes --by regions           runs grouped by region route: best time, sum of best; where routes differ
 //   deaths                        where attempts of the category end, per region: deaths, resets, killers
+//   ammo <run>                    ammo per region visit: held at entry -> exit, spent, picked up; time and attacks per
+//                                 weapon; run totals (BL16; needs regions and a trace with ammo columns)
 // With map/region-map.json (scripts/regions.mjs), milestones, sectors, bursts and pickups also name the region.
 // Monsters and items are shown by name (things.json, DEHACKED renames included), not by sprite (BL15).
 // Times in text output are seconds; --json / --csv print the raw rows (tics).
@@ -29,15 +31,17 @@ import { countsFor, runFolderName } from './lib/category.mjs';
 import { parseCsv, toCsv, formatTics } from './lib/demo.mjs';
 import {
   timeline, milestones, compareRuns, sectionTable, routeGroups, killBursts, pickupDiff, sectorDeltas, ticPositions,
-  regionTimes, routeWithItems, routeIds, regionRouteGroups, deathsByRegion, stretchTotals,
+  regionTimes, routeWithItems, routeIds, regionRouteGroups, deathsByRegion, stretchTotals, regionRoute,
 } from './lib/timeline.mjs';
 import { sectorGraph, areaAt } from './lib/regions.mjs';
 import { thingNamer } from './lib/names.mjs';
+import { parseTrace } from './lib/trace.mjs';
+import { AMMO_TYPES, WEAPON_NAMES, ammoByVisit, ammoLabels, ammoStretch } from './lib/ammo.mjs';
 
 const USAGE = 'usage: node scripts/query.mjs <map path> <command> [args] [--cat <code>] [--json | --csv]\n' +
   '  commands: runs | milestones <run> | compare <a> [b] | sections [--all] | routes | bursts [--n N]\n' +
   '            | pickups <run> [b] [--all] | sectors <a> [b] [--from M] [--to M] | regions | route <run>\n' +
-  '            | routes --by regions | deaths   (b defaults to the PB)';
+  '            | routes --by regions | deaths | ammo <run>   (b defaults to the PB)';
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);
@@ -70,7 +74,7 @@ function load(mapPath, code) {
       if (!existsSync(tp)) return null;
       const text = readFileSync(tp, 'utf8');
       const tl = timeline(text);
-      const run = { name: stem(r.file).toLowerCase(), file: r.file, time: r.time, timeTics: Number(r.timeTics), tl,
+      const run = { name: stem(r.file).toLowerCase(), file: r.file, wad: r.wad || parts[0], tracePath: tp, time: r.time, timeTics: Number(r.timeTics), tl,
         milestones: milestones(tl, lines), events: tl.events, pb: !!pbFile && r.file.toLowerCase() === pbFile.toLowerCase() };
       if (regions) {
         const pos = ticPositions(text);
@@ -110,6 +114,35 @@ function loadRegions(dir, lines) {
   };
 }
 
+// a run's trace as parseTrace rows (ammo and weapon on every row), null when it has no ammo columns (traces before
+// BL16); read on demand (only the ammo views need them)
+function ammoRows(r) {
+  const rows = parseTrace(readFileSync(r.tracePath, 'utf8'));
+  return rows.length && rows[0].ammo ? rows : null;
+}
+function traceRows(r) {
+  return ammoRows(r) ?? fail(`the trace of ${r.name} has no ammo columns (retrace: node scripts/category.mjs update <map path> --retrace)`);
+}
+// ammo spent in a stretch, short labels, non-zero types only ('0' when none, '-' without ammo data)
+function spentCell(spent, short) {
+  if (!spent) return '-';
+  return AMMO_TYPES.filter(k => spent[k]).map(k => `${short[k]} ${spent[k]}`).join(', ') || '0';
+}
+// one ammo type of a stretch: entry->exit -spent +picked (just the count when nothing changed)
+function ammoCell(s, k) {
+  if (!s.entry) return '-';
+  const e = s.entry[k], x = s.exit[k], sp = s.spent[k], pu = s.pickedUp[k];
+  if (e === x && !sp && !pu) return String(e);
+  return `${e}->${x}${sp ? ` -${sp}` : ''}${pu ? ` +${pu}` : ''}`;
+}
+// weapons by time held, most first (up to max): name, seconds, attacks started
+function weaponList(s, max = Infinity) {
+  return Object.entries(s.weaponTics).sort((x, y) => y[1] - x[1] || x[0] - y[0]).slice(0, max).map(([w, tics]) => {
+    const n = s.fires[w] ?? 0;
+    return `${WEAPON_NAMES[w] ?? 'weapon ' + w} ${sec(tics)}s${n ? ` (${n} shot${n === 1 ? '' : 's'})` : ''}`;
+  }).join(', ');
+}
+
 function pick(runs, pbRun, name) {
   if (name === undefined || name === 'pb') {
     if (!pbRun) fail('no PB for this category');
@@ -135,7 +168,8 @@ function main() {
   } catch (e) { usage(e.message); }
   const { values: o, positionals: [mapPath, command, ...args] } = parsed;
   if (!mapPath || !command) usage('');
-  const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'deaths'];
+  const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'deaths',
+    'ammo'];
   if (!COMMANDS.includes(command)) usage(`unknown command: ${command}`);
   const { runs, things, pbRun, regions, dir } = load(mapPath, o.cat);
   const needRegions = () => { if (!regions) fail('no regions for this map: run node scripts/regions.mjs <map path> first'); };
@@ -173,8 +207,14 @@ function main() {
         // both region routes (visits and items) lined up step by step
         const asRun = r => ({ name: r.name, milestones: routeIds(routeWithItems(r.regionByTic, r.events)) });
         const cmp = compareRuns(asRun(a), asRun(b));
-        // kills and damage taken in each stretch, for both runs
-        const totals = (r, side) => ({ ...side, ...stretchTotals(r.events, side.start, side.end) });
+        // kills, damage taken and ammo spent in each stretch, for both runs
+        const rowsOf = new Map([a, b].map(r => [r.name, ammoRows(r)]));
+        const totals = (r, side) => {
+          const rows = rowsOf.get(r.name);
+          return { ...side, ...stretchTotals(r.events, side.start, side.end),
+            ammo: rows ? ammoStretch(rows, side.start, side.end).spent : null };
+        };
+        const short = ammoLabels(a.wad).short, long = ammoLabels(a.wad).long;
         const c = { ...cmp, segments: cmp.segments.map(s => ({ ...s, a: totals(a, s.a), b: totals(b, s.b) })) };
         const nm = id => {
           if (id === 'start' || id === 'end') return id;
@@ -182,12 +222,13 @@ function main() {
           const [r, k] = String(id).split('#'); return (regions.name(r) ?? r) + (k ? ` (${k})` : '');
         };
         const rows = c.segments.map(s => ({ step: `${nm(s.from)} -> ${nm(s.to)}`, [a.name]: sec(s.a.tics), [b.name]: sec(s.b.tics),
-          delta: sec(s.delta), gap: sec(s.cumulative),
+          delta: sec(s.delta), gap: sec(s.cumulative), 'a ammo': spentCell(s.a.ammo, short), 'b ammo': spentCell(s.b.ammo, short),
           'a kills': s.a.kills, 'b kills': s.b.kills, 'a dmg': s.a.damage, 'b dmg': s.b.damage,
           via: s.kind === 'route' ? `${s.a.ids.map(nm).join(' > ') || '-'} | ${s.b.ids.map(nm).join(' > ') || '-'}` : '' }));
-        const cols = ['step', a.name, b.name, 'delta', 'gap', 'a kills', 'b kills', 'a dmg', 'b dmg', 'via'];
+        const cols = ['step', a.name, b.name, 'delta', 'gap', 'a ammo', 'b ammo', 'a kills', 'b kills', 'a dmg', 'b dmg', 'via'];
         out(c, rows, cols, `${a.name} vs ${b.name} by region (delta, gap = ${b.name} - ${a.name}; via: where the routes differ)` +
-          String.fromCharCode(10) + `a = ${a.name}, b = ${b.name}; kills and dmg (damage taken) per stretch` +
+          String.fromCharCode(10) + `a = ${a.name}, b = ${b.name}; kills, dmg (damage taken) and ammo = spent (` +
+          AMMO_TYPES.map(k => `${short[k]} ${long[k]}`).join(', ') + ') per stretch' +
           String.fromCharCode(10) + table(rows, cols) + String.fromCharCode(10) + `end: ${a.name} ${a.time}, ${b.name} ${b.time}`);
         break;
       }
@@ -285,6 +326,23 @@ function main() {
       const txt = steps.map(s => (s.kind === 'visit' ? { at: formatTics(s.enter), step: regions.name(s.region), time: sec(s.tics) }
         : { at: formatTics(s.tic), step: `  got ${s.item}`, time: '' }));
       out(data, txt, ['at', 'step', 'time'], table(txt, ['at', 'step', 'time']) + String.fromCharCode(10) + `end ${r.time}`);
+      break;
+    }
+    case 'ammo': {
+      needRegions();
+      const r = pick(runs, pbRun, args[0]);
+      const labels = ammoLabels(r.wad).long;
+      const a = ammoByVisit(traceRows(r), regionRoute(r.regionByTic));
+      const data = { run: r.name, labels, visits: a.visits.map(v => ({ region: v.region, name: regions.name(v.region), ...v })),
+        total: a.total };
+      const txt = data.visits.map(v => ({ at: formatTics(v.enter), region: v.name, time: sec(v.tics),
+        ...Object.fromEntries(AMMO_TYPES.map(k => [labels[k], ammoCell(v, k)])), weapons: weaponList(v, 3) }));
+      const cols = ['at', 'region', 'time', ...AMMO_TYPES.map(k => labels[k]), 'weapons'];
+      const NL = String.fromCharCode(10);
+      out(data, txt, cols, `${r.name}: ammo per region visit (held at entry->exit, -spent, +picked up; a visit runs to the next ` +
+        'entry; weapons: time held and attacks)' + NL + table(txt, cols) + NL +
+        'total: ' + AMMO_TYPES.map(k => `${labels[k]} ${ammoCell(a.total, k)}`).join('; ') + NL +
+        'weapons: ' + weaponList(a.total) + NL + `end ${r.time}`);
       break;
     }
     case 'deaths': {

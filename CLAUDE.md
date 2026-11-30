@@ -72,7 +72,10 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    map's finished runs from their traces (`scripts/lib/timeline.mjs`, pure): milestones (keys, secrets, first activation
    of W1/S1/G1/WR/SR/GR lines keyed by tag, exit), `compare <a> [b]`, `sections` (PB/best/median, sum of best), `routes`,
    `bursts`, `pickups`, `sectors`, `regions` (time per region), `route <run>`, `routes --by regions` (named regions only
-   unless `--all`), `deaths` (where attempts end, per region; needs attempts.csv end/death positions). Computed on the fly; nothing stored. With
+   unless `--all`), `deaths` (where attempts end, per region; needs attempts.csv end/death positions), `ammo <run>` (BL16: per region visit ammo held
+   at entry/exit, spent, picked up, time and attacks per weapon; `scripts/lib/ammo.mjs`, pure, over `parseTrace` rows; generic
+   keys clip/shell/misl/cell, labelled per WAD in text, e.g. STRG 40mm/.223); `compare --by regions` adds kills, damage taken
+   and ammo spent per stretch. Computed on the fly; nothing stored. With
    `map/region-map.json` the output names regions. Attempts (BL8) come later.
 
 ## Trace build (submodule `dsda-doom/`)

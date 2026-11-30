@@ -340,3 +340,98 @@ describe('scripts/query.mjs compare --by regions and route end time', () => {
     assert.match(r.stdout.trim().split(/\r?\n/).at(-1), /end 0:03\.43/);
   });
 });
+
+// BL16 step 2: ammo across the route. 239's trace with ammo columns: sectors 1 (yard) 0-29, 2 (hall) 30-69, 3 (exit room)
+// 70-120; pistol until tic 39, then the shotgun. 50 bullets at the start; a pistol shot at 10; shells (8) at 35; shotgun
+// shots at 45 and 50; a clip (10) at 80. Fire rows show the ammo before the shot, the tic row after it.
+const AMMO_HEADER = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,' +
+  'ammo_clip,ammo_shell,ammo_misl,ammo_cell,detail';
+function ammoTrace() {
+  const rows = [];
+  const r = (tic, type, sector, weapon, [clip, shell], detail = '') =>
+    rows.push(`${tic},${type},0.00,0.00,0.00,90.00,0.000,${sector},100,0,${weapon},0,0,0,0,0,0,0,${clip},${shell},0,0,${detail}`);
+  let clip = 50, shell = 0;
+  for (let t = 0; t <= 120; t++) {
+    const sector = t < 30 ? 1 : t < 70 ? 2 : 3, weapon = t < 40 ? 1 : 2;
+    if (t === 30) r(t, 'line_cross', sector, weapon, [clip, shell], 'line=10;special=38;tag=3');
+    if (t === 70) r(t, 'line_use', sector, weapon, [clip, shell], 'line=11;special=103;tag=4');
+    if (t === 10) { r(t, 'fire', sector, 1, [clip, shell], 'weapon=1;refire=0'); clip--; }
+    if (t === 35) { shell += 8; r(t, 'pickup', sector, weapon, [clip, shell], 'thing=SHEL;type=69;counted=0;tx=0;ty=0'); }
+    if (t === 45 || t === 50) { r(t, 'fire', sector, 2, [clip, shell], 'weapon=2;refire=0'); shell--; }
+    if (t === 80) { clip += 10; r(t, 'pickup', sector, weapon, [clip, shell], 'thing=CLIP;type=63;counted=0;tx=0;ty=0'); }
+    if (t === 120) {
+      r(t, 'line_use', sector, weapon, [clip, shell], 'line=12;special=11;tag=0');
+      r(t, 'exit', sector, weapon, [clip, shell], 'secret=0');
+    }
+    r(t, 'tic', sector, weapon, [clip, shell]);
+  }
+  return [AMMO_HEADER, ...rows].join('\n') + '\n';
+}
+const put239 = (sb, text) => writeFileSync(join(sb.paths.data, 'strg', 'strg04', 'runs', '0003.43_strg04m-00239', 'trace.csv'), text);
+const A = (clip, shell = 0) => ({ clip, shell, misl: 0, cell: 0 });
+
+describe('scripts/query.mjs ammo (BL16 step 2)', () => {
+  test('ammo <run> --json: per region visit held at entry and exit, spent, picked up, fires and tics per weapon; totals', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    put239(sb, ammoTrace());
+    const a = json(cli(sb, ['strg/strg04', 'ammo', '239', '--cat', 'm', '--json']));
+    assert.equal(a.run, 'strg04m-00239');
+    assert.deepEqual(a.labels, { clip: 'bullets', shell: 'shells', misl: '40mm', cell: '.223' });
+    assert.deepEqual(a.visits.map(v => [v.region, v.name, v.enter, v.tics, v.end]),
+      [['yard', 'yard', 0, 30, 30], ['hall', 'hall', 30, 40, 70], ['exit', 'exit room', 70, 51, null]]);
+    const [yard, hall, exit] = a.visits;
+    assert.deepEqual([yard.entry, yard.exit, yard.spent, yard.pickedUp, yard.fires, yard.weaponTics],
+      [A(50), A(49), A(1), A(0), { 1: 1 }, { 1: 30 }]);
+    assert.deepEqual([hall.entry, hall.exit, hall.spent, hall.pickedUp, hall.fires, hall.weaponTics],
+      [A(49), A(49, 6), A(0, 2), A(0, 8), { 2: 2 }, { 1: 10, 2: 30 }]);
+    assert.deepEqual([exit.entry, exit.exit, exit.pickedUp], [A(49, 6), A(59, 6), A(10)]);
+    assert.deepEqual([a.total.entry, a.total.exit, a.total.spent, a.total.pickedUp, a.total.fires, a.total.weaponTics],
+      [A(50), A(59, 6), A(1, 2), A(10, 8), { 1: 1, 2: 2 }, { 1: 40, 2: 81 }]);
+  });
+
+  test('ammo <run> text: a row per visit with entry->exit -spent +picked per ammo type and main weapons, then totals', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    put239(sb, ammoTrace());
+    const r = cli(sb, ['strg/strg04', 'ammo', '239', '--cat', 'm']);
+    assert.equal(r.code, 0, r.stderr);
+    const lines = r.stdout.split(/\r?\n/);
+    assert.match(lines.find(l => l.startsWith('at')), /region\s+time\s+bullets\s+shells\s+40mm\s+\.223\s+weapons/);
+    const hall = lines.find(l => /^\S+\s+hall\s/.test(l));
+    assert.match(hall, /49\s+0->6 -2 \+8\s+0\s+0\s+shotgun 0\.86s \(2 shots\), pistol 0\.29s/);
+    assert.match(lines.find(l => /^\S+\s+yard\s/.test(l)), /50->49 -1\s/);
+    assert.match(r.stdout, /total: bullets 50->59 -1 \+10; shells 0->6 -2 \+8; 40mm 0; \.223 0/);
+  });
+
+  test('ammo needs regions and a trace with ammo columns', (t) => {
+    const sb = setup(t);
+    const nr = cli(sb, ['strg/strg04', 'ammo', '239', '--cat', 'm']);
+    assert.equal(nr.code, 1);
+    assert.match(nr.stderr, /no regions for this map/);
+    withRegions(sb);
+    const old = cli(sb, ['strg/strg04', 'ammo', '189', '--cat', 'm']);
+    assert.equal(old.code, 1);
+    assert.match(old.stderr, /no ammo columns.*--retrace/);
+  });
+});
+
+describe('scripts/query.mjs compare --by regions with ammo (BL16 step 2)', () => {
+  test('ammo spent per stretch for both runs (null for a trace without ammo columns); text columns a ammo, b ammo', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    put239(sb, ammoTrace());
+    const c = json(cli(sb, ['strg/strg04', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm', '--json']));
+    assert.deepEqual(c.segments.map(s => [s.from, s.to, s.a.ammo, s.b.ammo]), [
+      ['start', 'yard', A(0), null], ['yard', 'hall', A(1), null], ['hall', 'exit', A(0, 2), null],
+    ]);
+    const txt = cli(sb, ['strg/strg04', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm']);
+    assert.equal(txt.code, 0, txt.stderr);
+    const lines = txt.stdout.split(/\r?\n/);
+    assert.match(lines.find(l => l.startsWith('step')), /gap\s+a ammo\s+b ammo\s+a kills/);
+    assert.match(lines.find(l => l.startsWith('yard -> hall')), /\sbul 1\s+-\s/);
+    assert.match(lines.find(l => l.startsWith('hall -> exit room')), /\ssh 2\s+-\s/);
+    assert.match(lines.find(l => l.startsWith('start -> yard')), /\s0\s+-\s/);
+    assert.match(txt.stdout, /ammo = spent \(bul bullets, sh shells, 40mm 40mm, \.223 \.223\)/);
+  });
+});
