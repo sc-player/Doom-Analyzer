@@ -1,0 +1,26 @@
+{
+  "feature": "Monster herding analysis",
+  "slug": "bl14-herding",
+  "backlogId": "BL14",
+  "status": "in-progress",
+  "created": "2026-11-30T12:00:00.000Z",
+  "updated": "2026-11-30T12:00:00.000Z",
+  "settings": {
+    "commitPerAC": false,
+    "approveEachStep": false,
+    "mode": "cowboy",
+    "testCommand": "npm test",
+    "integrationCommand": "npm run test:integration"
+  },
+  "acceptanceCriteria": [
+    { "id": "AC1", "title": "monsterKills + hitKind + sector locator", "status": "todo" },
+    { "id": "AC2", "title": "killFights + isStray", "status": "todo" },
+    { "id": "AC3", "title": "herding + herdingAcross", "status": "todo" },
+    { "id": "AC4", "title": "query herding <run>", "status": "todo" },
+    { "id": "AC5", "title": "query herding --all [--things]", "status": "todo" },
+    { "id": "AC6", "title": "real data, docs, close BL14", "status": "todo" }
+  ],
+  "log": [
+    { "at": "2026-11-30T12:00:00.000Z", "event": "baseline: unit 851, integration 47; decisions in interview.md" }
+  ]
+}

@@ -207,10 +207,12 @@ export function buildSectorLocator(map, geo) {
       }
     };
   }
-  return buildRaycastLocator(geo);
+  return raycastSectorLocator(geo);
 }
 
-function buildRaycastLocator(geo) {
+// Point-in-sector lookup by ray casting alone: geo = { vertices, lines with frontSector/backSector } (parseDoomMap's
+// geometry, or map.json). (x, y) -> the smallest sector containing the point; null outside every sector.
+export function raycastSectorLocator(geo) {
   const bySector = new Map();
   for (const l of geo.lines) {
     for (const s of [l.frontSector, l.backSector]) {

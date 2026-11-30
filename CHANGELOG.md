@@ -8,6 +8,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Herding (BL14 a): `scripts/lib/herding.mjs` (pure): per counted kill (placed monsters, lost souls ignored) its spawn and
+  death region, distance moved, damage split (direct player fire / player projectile or splash / infighting / other) and
+  killing blow; big fights (kills no more than 3 s apart, 6+ kills); herded strays (died in a big fight away from a known
+  spawn region, moved 256+, killing blow not direct and under half its damage direct); runs side by side. Thresholds are
+  parameters (`HERDING_DEFAULTS`). `raycastSectorLocator` exported from `wad.mjs` (point -> sector from map.json).
 - Trace build (BL13, fork 8e5597d13): kill rows carry the monster's thing id (`id=<THINGS lump index>`, the `id` in
   `map/things.json`; `id=-` for monsters spawned during play); new `hit` rows for damage dealt to anything but the player
   (target, id, amount, source, inflictor, target_health before the hit). 189: all 224 kills map to a placed monster of
