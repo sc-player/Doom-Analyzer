@@ -168,3 +168,64 @@ describe('milestones (BL6 AC2)', () => {
     assert.deepEqual(milestones(tl, { lines: LINES }), milestones(tl, LINES));
   });
 });
+
+// BL6 AC3: compareRuns(a, b), runs as { name, milestones: [{ id, tic }] }; a virtual 'start' anchor at tic 0.
+const ms = (...pairs) => pairs.map(([id, tic]) => ({ id, tic, kind: 'x', label: id }));
+const R = (name, ...pairs) => ({ name, milestones: ms(...pairs) });
+
+describe('compareRuns (BL6 AC3)', () => {
+  test('identical routes: one same segment per anchor with deltas and the running total', async () => {
+    const { compareRuns } = await load();
+    const a = R('a', ['k', 100], ['s', 250], ['exit', 400]);
+    const b = R('b', ['k', 120], ['s', 260], ['exit', 450]);
+    const c = compareRuns(a, b);
+    assert.deepEqual(c.segments, [
+      { from: 'start', to: 'k', kind: 'same', a: { start: 0, end: 100, tics: 100, ids: [] },
+        b: { start: 0, end: 120, tics: 120, ids: [] }, delta: 20, cumulative: 20 },
+      { from: 'k', to: 's', kind: 'same', a: { start: 100, end: 250, tics: 150, ids: [] },
+        b: { start: 120, end: 260, tics: 140, ids: [] }, delta: -10, cumulative: 10 },
+      { from: 's', to: 'exit', kind: 'same', a: { start: 250, end: 400, tics: 150, ids: [] },
+        b: { start: 260, end: 450, tics: 190, ids: [] }, delta: 40, cumulative: 50 },
+    ]);
+    assert.deepEqual(c.total, { a: 400, b: 450, delta: 50 });
+  });
+
+  test('a swapped pair becomes one route segment listing each run\'s milestones in between', async () => {
+    const { compareRuns } = await load();
+    const a = R('a', ['k', 100], ['x', 150], ['y', 200], ['s', 300], ['exit', 500]);
+    const b = R('b', ['k', 100], ['y', 140], ['x', 190], ['s', 280], ['exit', 490]);
+    const c = compareRuns(a, b);
+    const route = c.segments.filter(s => s.kind === 'route');
+    assert.equal(route.length, 1);
+    const r = route[0];
+    assert.equal(r.from, 'k');
+    assert.equal(r.to, 's');
+    assert.equal(r.a.tics, 200);
+    assert.equal(r.b.tics, 180);
+    assert.equal(r.delta, -20);
+    // adjacent route segments merge: the anchor LCS kept (x or y) is listed in between too
+    assert.deepEqual([r.a.ids, r.b.ids], [['x', 'y'], ['y', 'x']]);
+    assert.deepEqual(c.segments.map(s => s.to).at(-1), 'exit');
+  });
+
+  test('a milestone only one run hits makes a route segment', async () => {
+    const { compareRuns } = await load();
+    const a = R('a', ['k', 100], ['exit', 300]);
+    const b = R('b', ['k', 90], ['sec', 150], ['exit', 320]);
+    const c = compareRuns(a, b);
+    assert.deepEqual(c.segments.map(s => [s.from, s.to, s.kind, s.a.ids, s.b.ids, s.delta, s.cumulative]), [
+      ['start', 'k', 'same', [], [], -10, -10],
+      ['k', 'exit', 'route', [], ['sec'], 30, 20],
+    ]);
+  });
+
+  test('the running total always ends at the difference in final tics', async () => {
+    const { compareRuns } = await load();
+    const a = R('a', ['p', 10], ['q', 20], ['r', 30], ['exit', 40]);
+    const b = R('b', ['r', 15], ['q', 25], ['p', 35], ['exit', 55]);
+    const c = compareRuns(a, b);
+    assert.equal(c.segments.at(-1).cumulative, 15);
+    assert.equal(c.segments.reduce((s, x) => s + x.delta, 0), 15);
+    assert.deepEqual(c.total, { a: 40, b: 55, delta: 15 });
+  });
+});

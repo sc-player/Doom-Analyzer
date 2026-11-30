@@ -93,3 +93,67 @@ export function milestones(tl, lines) {
   }
   return out.sort((a, b) => a.tic - b.tic);
 }
+
+// Longest common subsequence of two id lists -> [[i, j], ...] index pairs (deterministic).
+function lcsPairs(x, y) {
+  const n = x.length, m = y.length;
+  const L = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  }
+  const out = [];
+  for (let i = 0, j = 0; i < n && j < m;) {
+    if (x[i] === y[j]) { out.push([i, j]); i++; j++; }
+    else if (L[i + 1][j] >= L[i][j + 1]) i++;
+    else j++;
+  }
+  return out;
+}
+
+// Adjacent route segments become one block (a swap of x and y is one difference, not two): the anchors between them
+// join each side's ids.
+function mergeRoutes(segments) {
+  const out = [];
+  for (const s of segments) {
+    const p = out.at(-1);
+    if (p && p.kind === 'route' && s.kind === 'route' && s.to !== 'end') {
+      const join = (x, y) => ({ start: x.start, end: y.end, tics: y.end - x.start, ids: [...x.ids, s.from, ...y.ids] });
+      const a = join(p.a, s.a), b = join(p.b, s.b);
+      out[out.length - 1] = { ...p, to: s.to, a, b, delta: b.tics - a.tics, cumulative: s.cumulative };
+    } else out.push(s);
+  }
+  return out;
+}
+
+// Two runs ({ name, milestones }) aligned on their milestone ids (LCS; a virtual 'start' anchor at tic 0).
+// Between consecutive shared anchors a segment is 'same' (no other milestone in between in either run) or 'route'
+// (ids: the milestones each run hits in between); adjacent route segments are merged into one. delta = b.tics - a.tics (positive: b is slower there); cumulative =
+// b.end - a.end. -> { segments: [{ from, to, kind, a: { start, end, tics, ids }, b: {...}, delta, cumulative }],
+//    total: { a, b, delta } } (total: the last milestone's tic of each run)
+export function compareRuns(a, b) {
+  const ma = [{ id: 'start', tic: 0 }, ...a.milestones];
+  const mb = [{ id: 'start', tic: 0 }, ...b.milestones];
+  const pairs = lcsPairs(ma.map(m => m.id), mb.map(m => m.id));
+  const segments = [];
+  for (let k = 1; k < pairs.length; k++) {
+    const [i0, j0] = pairs[k - 1], [i1, j1] = pairs[k];
+    const side = (list, s, e) => ({
+      start: list[s].tic, end: list[e].tic, tics: list[e].tic - list[s].tic, ids: list.slice(s + 1, e).map(m => m.id),
+    });
+    const sa = side(ma, i0, i1), sb = side(mb, j0, j1);
+    segments.push({
+      from: ma[i0].id, to: ma[i1].id, kind: sa.ids.length || sb.ids.length ? 'route' : 'same',
+      a: sa, b: sb, delta: sb.tics - sa.tics, cumulative: sb.end - sa.end,
+    });
+  }
+  // milestones after the last shared anchor (normally none: both end at the exit)
+  const [il, jl] = pairs.at(-1);
+  if (il < ma.length - 1 || jl < mb.length - 1) {
+    const sa = { start: ma[il].tic, end: ma.at(-1).tic, tics: ma.at(-1).tic - ma[il].tic, ids: ma.slice(il + 1).map(m => m.id) };
+    const sb = { start: mb[jl].tic, end: mb.at(-1).tic, tics: mb.at(-1).tic - mb[jl].tic, ids: mb.slice(jl + 1).map(m => m.id) };
+    segments.push({ from: ma[il].id, to: 'end', kind: 'route', a: sa, b: sb, delta: sb.tics - sa.tics,
+      cumulative: sb.end - sa.end });
+  }
+  const ta = ma.at(-1).tic, tb = mb.at(-1).tic;
+  return { segments: mergeRoutes(segments), total: { a: ta, b: tb, delta: tb - ta } };
+}
