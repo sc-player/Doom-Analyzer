@@ -10,7 +10,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ### In progress
 - **BL7 + BL8 Routes by region; deaths and resets per region** (`.tdd/bl7-bl8-routes-deaths/`): attempts.csv gains
   `endX`, `endY`, `deathX`, `deathY` (strg04 retraced). `regionRoute()` (entry order; brief visits move to a later
-  real visit), `regionRouteGroups()` (routes by region with sum of best), `deathsByRegion()`.
+  real visit), `regionRouteGroups()` (routes by region with sum of best; named regions only by default), `deathsByRegion()`.
+  Query CLI: `route <run>`, `routes --by regions [--all]`, `deaths`.
 
 ### Changed
 - Regions are now passability sections (worked out with the user on STRG MAP01-04): stretches you can move around in

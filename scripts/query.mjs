@@ -12,6 +12,9 @@
 //   pickups <run> [<b>=pb] [--all] items one takes and the other skips (placed items only unless --all)
 //   sectors <a> [<b>=pb] [--from M] [--to M]  first sector entries after milestone M (default start), relative times
 //   regions                       time spent in each region: PB, best, median (needs scripts/regions.mjs)
+//   route <run>                   a run's regions in entry order, with time spent in each
+//   routes --by regions           runs grouped by region route: best time, sum of best; where routes differ
+//   deaths                        where attempts of the category end, per region: deaths, resets, killers
 // With map/region-map.json (scripts/regions.mjs), milestones, sectors, bursts and pickups also name the region.
 // Times in text output are seconds; --json / --csv print the raw rows (tics).
 import { existsSync, readFileSync } from 'node:fs';
@@ -23,13 +26,14 @@ import { countsFor, runFolderName } from './lib/category.mjs';
 import { parseCsv, toCsv, formatTics } from './lib/demo.mjs';
 import {
   timeline, milestones, compareRuns, sectionTable, routeGroups, killBursts, pickupDiff, sectorDeltas, ticPositions,
-  regionTimes,
+  regionTimes, regionRoute, regionRouteGroups, deathsByRegion,
 } from './lib/timeline.mjs';
 import { sectorGraph, areaAt } from './lib/regions.mjs';
 
 const USAGE = 'usage: node scripts/query.mjs <map path> <command> [args] [--cat <code>] [--json | --csv]\n' +
   '  commands: runs | milestones <run> | compare <a> [b] | sections [--all] | routes | bursts [--n N]\n' +
-  '            | pickups <run> [b] [--all] | sectors <a> [b] [--from M] [--to M] | regions   (b defaults to the PB)';
+  '            | pickups <run> [b] [--all] | sectors <a> [b] [--from M] [--to M] | regions | route <run>\n' +
+  '            | routes --by regions | deaths   (b defaults to the PB)';
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);
@@ -73,7 +77,7 @@ function load(mapPath, code) {
     })
     .filter(Boolean)
     .sort((a, b) => a.timeTics - b.timeTics || a.name.localeCompare(b.name));
-  return { runs, things, pbRun: runs.find(r => r.pb) ?? null, regions };
+  return { runs, things, pbRun: runs.find(r => r.pb) ?? null, regions, dir };
 }
 
 // map/region-map.json (scripts/regions.mjs) + map/map.json: { list: [{ id, name }], name(id), at({ sector, x, y }) ->
@@ -122,13 +126,15 @@ function main() {
     parsed = parseArgs({ allowPositionals: true, options: {
       cat: { type: 'string', default: '' }, json: { type: 'boolean' }, csv: { type: 'boolean' }, all: { type: 'boolean' },
       n: { type: 'string', default: '5' }, from: { type: 'string', default: 'start' }, to: { type: 'string' },
+      by: { type: 'string', default: 'milestones' },
     } });
   } catch (e) { usage(e.message); }
   const { values: o, positionals: [mapPath, command, ...args] } = parsed;
   if (!mapPath || !command) usage('');
-  const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions'];
+  const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'deaths'];
   if (!COMMANDS.includes(command)) usage(`unknown command: ${command}`);
-  const { runs, things, pbRun, regions } = load(mapPath, o.cat);
+  const { runs, things, pbRun, regions, dir } = load(mapPath, o.cat);
+  const needRegions = () => { if (!regions) fail('no regions for this map: run node scripts/regions.mjs <map path> first'); };
   // the region name where run r is at tic (without regions the field is left out)
   const regionOf = (r, tic) => regions.name(r.regionAtTic.get(tic) ?? null);
   const withRegion = (obj, r, tic) => (regions ? { ...obj, region: regionOf(r, tic) } : obj);
@@ -175,6 +181,24 @@ function main() {
     }
     case 'routes': {
       if (!pbRun) fail('no PB for this category');
+      if (o.by !== 'milestones' && o.by !== 'regions') fail(`--by must be regions or milestones (got ${o.by})`);
+      if (o.by === 'regions') {
+        needRegions();
+        // named regions only (unnamed ones are section:N) unless --all: small unnamed sections would split every route
+        const only = o.all ? null : new Set(regions.list.map(r => r.id).filter(id => !String(id).startsWith('section:')));
+        const g = regionRouteGroups(runs, pbRun.name, { only });
+        const nm = id => regions.name(id);
+        const rows = g.routes.map((x, i) => ({ route: `route ${i + 1}`, runs: x.runs.length, best: sec(x.best), sumOfBest: sec(x.sumOfBest),
+          fastest: x.runs[0], members: x.runs.map(n => n.replace(/^.*-/, '')).join(' ') }));
+        const brows = g.blocks.flatMap(b => b.variants.map(v => ({ block: `${nm(b.from) ?? b.from} -> ${nm(b.to) ?? b.to}`, pb: v.pb ? '*' : '',
+          best: sec(v.best), median: sec(v.median), runs: v.runs.length, via: v.ids.map(nm).join(' > ') })));
+        const NL = String.fromCharCode(10);
+        out(g, rows, ['route', 'runs', 'best', 'sumOfBest', 'fastest', 'members'],
+          `${g.routes.length} region routes over ${runs.length} runs (${o.all ? 'every region' : 'named regions only; --all for every region'}); full routes in --json` + NL +
+          table(rows, ['route', 'runs', 'best', 'sumOfBest', 'fastest', 'members']) +
+          (brows.length ? NL + NL + 'where routes differ (* = the PB)' + NL + table(brows, ['block', 'pb', 'best', 'median', 'runs', 'via']) : ''));
+        break;
+      }
       const g = routeGroups(runs, pbRun.name);
       const rows = g.blocks.flatMap(b => b.variants.map(v => ({ block: `${b.from} -> ${b.to}`, pb: v.pb ? '*' : '',
         best: sec(v.best), median: sec(v.median), runs: v.runs.length, via: v.ids.join(' ') })));
@@ -213,6 +237,28 @@ function main() {
       const txt = rows.map(r => ({ sector: r.sector, region: r.region, [a.name]: sec(r.a), [b.name]: sec(r.b), delta: sec(r.delta) }));
       out(rows, rows, ['sector', ...rc, 'a', 'b', 'delta'], `delta = ${b.name} - ${a.name}, seconds after ${o.from}\n` +
         table(txt, ['sector', ...rc, a.name, b.name, 'delta']));
+      break;
+    }
+    case 'route': {
+      needRegions();
+      const r = pick(runs, pbRun, args[0]);
+      const rows = regionRoute(r.regionByTic).map(e => ({ region: e.region, name: regions.name(e.region), enter: e.enter, tics: e.tics }));
+      out(rows, rows, ['region', 'name', 'enter', 'tics'],
+        table(rows.map(x => ({ ...x, enterT: formatTics(x.enter), time: sec(x.tics) })), ['name', 'enterT', 'time']));
+      break;
+    }
+    case 'deaths': {
+      needRegions();
+      const ap = join(dir, 'attempts.csv');
+      if (!existsSync(ap)) fail(`no attempts.csv for this map (${ap})`);
+      const attempts = parseCsv(readFileSync(ap, 'utf8')).filter(a => a.intended === o.cat);
+      const rows = deathsByRegion(attempts, (sector, x, y) => regions.at({ sector, x, y }))
+        .map(r => ({ region: r.region, name: regions.name(r.region), ...Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'region')) }));
+      const txt = rows.map(r => ({ ...r, name: r.name ?? '(no region)', killers: r.killers.slice(0, 3).map(k => `${k.killer} ${k.n}`).join(', '),
+        medianEndT: formatTics(r.medianEnd) }));
+      out(rows, rows, ['region', 'name', 'attempts', 'deaths', 'resets', 'medianEnd'],
+        `${attempts.length} attempts, where they ended` + String.fromCharCode(10) +
+        table(txt, ['name', 'attempts', 'deaths', 'resets', 'killers', 'medianEndT']));
       break;
     }
     case 'regions': {

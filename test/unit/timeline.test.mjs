@@ -460,3 +460,16 @@ describe('deathsByRegion (BL7+BL8 AC4)', () => {
     assert.equal(deathsByRegion([att({ deathX: '5' })], () => null)[0].region, null);
   });
 });
+
+describe('regionRouteGroups with only some regions (BL7+BL8 AC3)', () => {
+  test('opts.only: routes count only those regions (e.g. the named ones); others are ignored', async () => {
+    const { regionRouteGroups } = await load();
+    const run = (name, spec, end) => ({ name, regionByTic: ticsOf(spec), milestones: [{ id: 'exit', tic: end }] });
+    // the runs differ only in the order of the unnamed regions x and y
+    const runs = [run('pb', [['a', 20], ['x', 20], ['y', 20], ['b', 20]], 80), run('r2', [['a', 20], ['y', 20], ['x', 20], ['b', 20]], 82)];
+    assert.equal(regionRouteGroups(runs, 'pb').routes.length, 2);
+    const g = regionRouteGroups(runs, 'pb', { only: new Set(['a', 'b']) });
+    assert.deepEqual(g.routes.map(x => [x.regions, x.runs]), [[['a', 'b'], ['pb', 'r2']]]);
+    assert.deepEqual(g.blocks, []);
+  });
+});

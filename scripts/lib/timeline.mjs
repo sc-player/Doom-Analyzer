@@ -404,10 +404,13 @@ export function regionRoute(regionByTic) {
 
 // Runs ({ name, regionByTic, milestones }) grouped by region route, fastest group first: per group the regions, its runs
 // (fastest first), best time (last milestone tic) and sum of best over the group's milestone sections. blocks: where
-// region routes differ (routeGroups over region entries), each variant with its time.
+// region routes differ (routeGroups over region entries), each variant with its time. opts.only (a Set): routes count
+// only these regions (e.g. the named ones), so small unnamed sections entered in a different order do not split routes.
 // -> { routes: [{ regions, runs, best, sumOfBest }], blocks }
-export function regionRouteGroups(runs, pbName) {
-  const withRoute = runs.map(r => ({ ...r, route: regionRoute(r.regionByTic) }));
+export function regionRouteGroups(runs, pbName, opts = {}) {
+  const only = opts.only ?? null;
+  const keep = x => (only && !only.has(x) ? null : x);
+  const withRoute = runs.map(r => ({ ...r, route: regionRoute(only ? r.regionByTic.map(keep) : r.regionByTic) }));
   const groups = new Map();
   for (const r of withRoute) {
     const key = r.route.map(e => e.region).join(' ');

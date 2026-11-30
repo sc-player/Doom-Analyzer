@@ -207,3 +207,61 @@ describe('scripts/query.mjs with regions (BL5 AC7)', () => {
     assert.match(r.stderr, /no regions for this map.*scripts\/regions\.mjs/);
   });
 });
+
+// BL7+BL8 AC5: route, routes --by regions, deaths
+function withAttempts(sb) {
+  const md = join(sb.paths.data, 'strg', 'strg04');
+  const cols = 'file,intended,sha1,endTic,endTime,endSector,health,cause,kills,items,secrets,deathTic,killer,inflictor,damage,endX,endY,deathX,deathY';
+  const row = (file, intended, endTic, sector, cause, killer = '') =>
+    `${file},${intended},x,${endTic},0:01.00,${sector},0,${cause},0,0,0,${cause === 'death' ? endTic - 10 : ''},${killer},${killer},${cause === 'death' ? 20 : ''},300,64,${cause === 'death' ? '300,64' : ','}`;
+  writeFileSync(join(md, 'attempts.csv'), [cols,
+    row('strg04m-00001.lmp', 'm', 500, 2, 'death', 'SKEL'), row('strg04m-00002.lmp', 'm', 700, 2, 'death', 'SKEL'),
+    row('strg04m-00003.lmp', 'm', 100, 1, 'reset'), row('strg04o-00004.lmp', 'o', 300, 3, 'death', 'TROO'),
+  ].join('\n') + '\n');
+}
+
+describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
+  test('route <run>: the regions in entry order with entry tic and time spent', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'route', '239', '--cat', 'm', '--json'])), [
+      { region: 'yard', name: 'yard', enter: 0, tics: 30 }, { region: 'hall', name: 'hall', enter: 30, tics: 40 },
+      { region: 'exit', name: 'exit room', enter: 70, tics: 51 },
+    ]);
+  });
+
+  test('routes --by regions groups runs by region route with best time and sum of best', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const g = json(cli(sb, ['strg/strg04', 'routes', '--by', 'regions', '--cat', 'm', '--json']));
+    assert.deepEqual(g.routes.map(x => [x.regions, x.runs, x.best, x.sumOfBest]),
+      [[['yard', 'hall', 'exit'], ['strg04m-00189', 'strg04m-00300', 'strg04m-00239'], 100, 100]]);
+    assert.deepEqual(g.blocks, []);
+  });
+
+  test('deaths: attempts of the category per region, deaths, resets, killers, median end', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    withAttempts(sb);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'deaths', '--cat', 'm', '--json'])), [
+      { region: 'hall', name: 'hall', attempts: 2, deaths: 2, resets: 0, killers: [{ killer: 'SKEL', n: 2 }], medianEnd: 600 },
+      { region: 'yard', name: 'yard', attempts: 1, deaths: 0, resets: 1, killers: [], medianEnd: 100 },
+    ]);
+  });
+
+  test('route, routes --by regions and deaths need regions; deaths needs attempts.csv; --by takes regions or milestones', (t) => {
+    const sb = setup(t);
+    for (const args of [['route', '239'], ['routes', '--by', 'regions'], ['deaths']]) {
+      const r = cli(sb, ['strg/strg04', ...args, '--cat', 'm']);
+      assert.equal(r.code, 1, args.join(' '));
+      assert.match(r.stderr, /no regions for this map/);
+    }
+    withRegions(sb);
+    const d = cli(sb, ['strg/strg04', 'deaths', '--cat', 'm']);
+    assert.equal(d.code, 1);
+    assert.match(d.stderr, /no attempts\.csv/);
+    const b = cli(sb, ['strg/strg04', 'routes', '--by', 'sectors', '--cat', 'm']);
+    assert.equal(b.code, 1);
+    assert.match(b.stderr, /--by must be regions or milestones/);
+  });
+});
