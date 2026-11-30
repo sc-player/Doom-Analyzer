@@ -103,7 +103,7 @@ export function isStray(kill, opts = {}) {
 }
 
 // A run's herding: its big fights, each with the strays it collected, and a summary. ctx as monsterKills.
-// -> { params, fights: [{ start, end, region, regions, kills, strays }], strays, summary: { kills, bigFights,
+// -> { params, kills (every counted kill), fights: [{ start, end, region, regions, kills, strays }], strays, summary: { kills, bigFights,
 //      inBigFights, strays, byBlow: { projectile, infight, other } } }
 export function herding(events, ctx, opts = {}) {
   const params = { ...HERDING_DEFAULTS, ...opts };
@@ -112,7 +112,7 @@ export function herding(events, ctx, opts = {}) {
   const strays = fights.flatMap(f => f.strays);
   const byBlow = { projectile: 0, infight: 0, other: 0 };
   for (const s of strays) byBlow[s.blow.kind]++;
-  return { params, fights, strays, summary: { kills: kills.length, bigFights: fights.length,
+  return { params, kills, fights, strays, summary: { kills: kills.length, bigFights: fights.length,
     inBigFights: fights.reduce((n, f) => n + f.kills.length, 0), strays: strays.length, byBlow } };
 }
 

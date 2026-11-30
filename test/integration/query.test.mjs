@@ -110,3 +110,39 @@ describe('BL7+BL8: routes and deaths by region on the real strg04 data', () => {
     }
   });
 });
+
+// BL14: herding on the real strg04 runs. The two cacodemons that start in the eastern canyon trench (things 710, 711):
+// 189 (the PB) rockets 711 on the way to the blue key (3:18.43) and herds 710 into the final fight (5:38.94); 239
+// kills both in the trench about a second apart (3:09.63, 3:10.69), so neither is a stray there.
+describe('BL14: herding on the real strg04 runs', () => {
+  const missing = [T189, T239].filter(p => !existsSync(p));
+  const ready = t => { if (missing.length) { t.skip(`missing ${missing.join(', ')}`); return false; } return true; };
+
+  test('189: both trench cacos are herded strays, killed by splash; closet monsters never are', (t) => {
+    if (!ready(t)) return;
+    const h = q(['herding', '189', '--cat', 'm']);
+    assert.equal(h.summary.kills, 224);
+    const strays = h.fights.flatMap(f => f.strays.map(s => ({ ...s, fight: f.name })));
+    const caco = id => strays.find(s => s.id === id);
+    assert.deepEqual([caco(711).tic, caco(711).from, caco(711).fight, caco(711).blow.kind],
+      [6945, 'eastern canyon trench', 'path to blue key', 'projectile']);
+    assert.deepEqual([caco(710).tic, caco(710).from, caco(710).fight, caco(710).blow.inflictor], [11863, 'eastern canyon trench', 'final fight', 'MISL']);
+    for (const s of strays) assert.ok(s.from && s.to && s.from !== s.to && s.moved >= 256 && s.share.direct < 0.5, JSON.stringify(s));
+    assert.equal(h.summary.strays, strays.length);
+  });
+
+  test('herding --all --things 710,711: 239 kills both in the trench within 2 s; the text shows at most 6 regions + other', (t) => {
+    if (!ready(t)) return;
+    const x = q(['herding', '--all', '--things', '710,711', '--cat', 'm']);
+    const r239 = x.things.filter(k => k.run === 'strg04m-00239');
+    assert.deepEqual(r239.map(k => [k.id, k.to, k.stray]), [[710, 'eastern canyon trench', false], [711, 'eastern canyon trench', false]]);
+    assert.ok(Math.abs(r239[0].tic - r239[1].tic) <= 70);
+    assert.equal(x.runs[0].name, 'strg04m-00189');
+    const r = spawnSync(process.execPath, [CLI, 'strg/strg04', 'herding', '--all', '--cat', 'm'], { env, encoding: 'utf8', timeout: 60000 });
+    assert.equal(r.status, 0, r.stderr);
+    const header = r.stdout.split(/\r?\n/).find(l => l.startsWith('run '));
+    assert.ok(x.regions.length > 6);
+    assert.match(header, /^run\s+time\s+strays\s+.*\s+other$/);
+    assert.equal(header.split(/\s{2,}/).length, 3 + 6 + 1, header);
+  });
+});

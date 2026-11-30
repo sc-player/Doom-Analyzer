@@ -8,6 +8,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Query (BL14 b): `herding <run>` lists a run's big fights (region, span, kills, strays) and each herded stray (where it
+  spawned, how far it moved, killing blow, direct / splash / infighting share), with a summary; `herding --all` gives
+  strays per run and fight region, fastest run first (text: top 6 regions + other), `--things 710,711` when, where and
+  how those things died in each run. Region lookups without a sector find it from map.json (death points).
 - Herding (BL14 a): `scripts/lib/herding.mjs` (pure): per counted kill (placed monsters, lost souls ignored) its spawn and
   death region, distance moved, damage split (direct player fire / player projectile or splash / infighting / other) and
   killing blow; big fights (kills no more than 3 s apart, 6+ kills); herded strays (died in a big fight away from a known
