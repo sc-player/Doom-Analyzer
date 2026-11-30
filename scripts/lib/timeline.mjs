@@ -197,3 +197,50 @@ export function sectionTable(runs, pbName) {
   const sumOfBest = onRoute.reduce((s, r) => s + r.best, 0);
   return { sections: [...onRoute, ...rows.filter(r => !r.onPbRoute)], pbRoute: { pb: pbTotal, sumOfBest, loss: pbTotal - sumOfBest } };
 }
+
+// Route variants (runs: { name, milestones }). blocks: the route segments of every run compared with the PB
+// (compareRuns(pb, run)), unique by from/to, in the PB's order of 'from'. For each block, every run that hits both
+// anchors (from before to) has a variant = the milestone ids it hits in between; variants group runs with the same ids,
+// fastest best first. routes: runs grouped by their whole milestone order, fastest first.
+// -> { blocks: [{ from, to, variants: [{ ids, runs: [{ name, tics }], best, median, pb }] }],
+//      routes: [{ ids, runs: [names], best }] }
+export function routeGroups(runs, pbName) {
+  const pbRun = runs.find(r => r.name === pbName);
+  if (!pbRun) throw new Error(`no run named ${pbName}`);
+  const pbOrder = new Map([['start', -1], ...pbRun.milestones.map((m, i) => [m.id, i])]);
+  const keys = new Map();
+  for (const r of runs) {
+    if (r === pbRun) continue;
+    for (const s of compareRuns(pbRun, r).segments) {
+      if (s.kind === 'route' && s.to !== 'end') keys.set(`${s.from}>${s.to}`, { from: s.from, to: s.to });
+    }
+  }
+  const blocks = [...keys.values()]
+    .sort((x, y) => (pbOrder.get(x.from) ?? 1e9) - (pbOrder.get(y.from) ?? 1e9) || (pbOrder.get(x.to) ?? 1e9) - (pbOrder.get(y.to) ?? 1e9))
+    .map(({ from, to }) => {
+      const variants = new Map();
+      for (const r of runs) {
+        const m = [{ id: 'start', tic: 0 }, ...r.milestones];
+        const i = m.findIndex(x => x.id === from), j = m.findIndex(x => x.id === to);
+        if (i < 0 || j <= i) continue;
+        const ids = m.slice(i + 1, j).map(x => x.id);
+        const key = ids.join(' ');
+        if (!variants.has(key)) variants.set(key, { ids, runs: [] });
+        variants.get(key).runs.push({ name: r.name, tics: m[j].tic - m[i].tic });
+      }
+      const vs = [...variants.values()].map(v => {
+        const t = v.runs.map(x => x.tics);
+        return { ids: v.ids, runs: v.runs, best: Math.min(...t), median: median(t), pb: v.runs.some(x => x.name === pbName) };
+      }).sort((a, b) => a.best - b.best);
+      return { from, to, variants: vs };
+    });
+  const routes = new Map();
+  for (const r of runs) {
+    const ids = r.milestones.map(m => m.id), key = ids.join(' ');
+    if (!routes.has(key)) routes.set(key, { ids, runs: [], best: Infinity });
+    const g = routes.get(key);
+    g.runs.push(r.name);
+    g.best = Math.min(g.best, r.milestones.at(-1)?.tic ?? 0);
+  }
+  return { blocks, routes: [...routes.values()].sort((a, b) => a.best - b.best) };
+}

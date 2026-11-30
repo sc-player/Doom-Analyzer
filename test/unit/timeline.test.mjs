@@ -275,3 +275,55 @@ describe('sectionTable (BL6 AC4)', () => {
     assert.throws(() => sectionTable(runs(), 'nope'), /no run named nope/);
   });
 });
+
+// BL6 AC5: routeGroups(runs, pbName). Blocks = the route segments of every run compared with the PB; per block, each
+// run that hits both anchors (from before to) has a variant: the milestones it hits in between.
+describe('routeGroups (BL6 AC5)', () => {
+  test('a swap gives one block with two variants, each with its runs, best and median', async () => {
+    const { routeGroups } = await load();
+    const rs = [
+      R('pb', ['k', 100], ['x', 150], ['y', 200], ['s', 300], ['exit', 500]),
+      R('r2', ['k', 100], ['y', 140], ['x', 190], ['s', 270], ['exit', 480]),
+      R('r3', ['k', 90], ['x', 140], ['y', 190], ['s', 280], ['exit', 470]),
+      R('r4', ['k', 95], ['y', 130], ['x', 180], ['s', 255], ['exit', 470]),
+    ];
+    const g = routeGroups(rs, 'pb');
+    assert.deepEqual(g.blocks, [{
+      from: 'k', to: 's',
+      variants: [
+        { ids: ['y', 'x'], runs: [{ name: 'r2', tics: 170 }, { name: 'r4', tics: 160 }], best: 160, median: 165, pb: false },
+        { ids: ['x', 'y'], runs: [{ name: 'pb', tics: 200 }, { name: 'r3', tics: 190 }], best: 190, median: 195, pb: true },
+      ],
+    }]);
+  });
+
+  test('whole-run routes group runs with the same milestone order', async () => {
+    const { routeGroups } = await load();
+    const rs = [
+      R('pb', ['a', 1], ['b', 2], ['exit', 3]), R('r2', ['b', 1], ['a', 2], ['exit', 4]), R('r3', ['a', 1], ['b', 3], ['exit', 5]),
+    ];
+    assert.deepEqual(routeGroups(rs, 'pb').routes, [
+      { ids: ['a', 'b', 'exit'], runs: ['pb', 'r3'], best: 3 },
+      { ids: ['b', 'a', 'exit'], runs: ['r2'], best: 4 },
+    ]);
+  });
+
+  test('a run missing an anchor of a block has no variant there', async () => {
+    const { routeGroups } = await load();
+    const rs = [
+      R('pb', ['k', 100], ['x', 150], ['s', 300], ['exit', 500]),
+      R('r2', ['k', 100], ['z', 150], ['s', 290], ['exit', 490]),
+      R('r3', ['x', 100], ['s', 200], ['exit', 400]),
+    ];
+    const b = routeGroups(rs, 'pb').blocks;
+    // r3 skips k: its own block start -> x
+    assert.deepEqual(b.map(x => `${x.from}>${x.to}`), ['start>x', 'k>s']);
+    assert.deepEqual(b[1].variants.flatMap(v => v.runs.map(r => r.name)).sort(), ['pb', 'r2']);
+  });
+
+  test('runs on the same route as the PB give no blocks', async () => {
+    const { routeGroups } = await load();
+    const rs = [R('pb', ['k', 100], ['exit', 300]), R('r2', ['k', 90], ['exit', 320])];
+    assert.deepEqual(routeGroups(rs, 'pb').blocks, []);
+  });
+});
