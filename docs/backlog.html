@@ -133,8 +133,9 @@
         <span class="why"><code>summary.html</code> for you, <code>summary.json</code> as Claude's context before analysing runs.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
       <li><span class="id">BL13</span><div class="body"><span class="title">Monster identity and damage in the trace</span>
-        <span class="why">Fork change: kill rows carry the monster's spawn point (<code>mobj-&gt;spawnpoint</code>: x, y, type), so every kill maps to
-        an exact placed monster instead of a nearest-start guess (which mixed up demons and hell knights, and the trench cacos); and a
+        <span class="why">Fork change: kill rows carry the monster's thing id (<code>mobj-&gt;index</code>, set from the THINGS lump index in
+        <code>P_SpawnMapThing</code>: the same numbering as <code>things.json</code> ids; printed only when the monster has a spawn point, so
+        monsters spawned during play such as lost souls are marked as such), so every kill maps to an exact placed monster instead of a nearest-start guess (which mixed up demons and hell knights, and the trench cacos); and a
         damage row for damage dealt to monsters (target, amount, source, inflictor: rocket, BFG, another monster). Needs a rebuild,
         sync re-check (189 = 6:10.17) and <code>--retrace</code>. Prerequisite for BL14.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
