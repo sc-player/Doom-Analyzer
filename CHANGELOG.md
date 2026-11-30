@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Query: `compare <a> <b> --by regions` shows kills and damage taken per stretch for both runs (text columns `a kills`,
+  `b kills`, `a dmg`, `b dmg`; `segments[].a/b.kills` and `.damage` in --json), from the trace's kill and damage rows
+  between the stretch's start and end tics (`stretchTotals()`) (BL15 b).
 - Query output names things instead of sprite codes (BL15 a): `bursts` (text column, `best.names` in --json), `deaths`
   killers (text) and `pickups` (`name` field). Names come from the map's things.json (DEHACKED renames included) by type
   index; sprites are paired with types by the runs' kill and pickup rows (a shared sprite lists every name, e.g. strg04's

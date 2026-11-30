@@ -6,7 +6,8 @@
 //   runs                          finished runs of the category, fastest first
 //   milestones <run>              keys, secrets, trigger lines (by tag), exit
 //   compare <a> [<b>=pb] [--by regions]  segments between shared milestones (or region-route steps with --by regions):
-//                                 same section or route difference, running gap
+//                                 same section or route difference, running gap; --by regions also kills and
+//                                 damage taken per stretch for both runs
 //   sections [--all]              per-section PB / best / median over runs, sum of best (--all: off-PB-route sections too)
 //   routes                        route variants where runs differ, whole-run routes
 //   bursts [--n 5]                fastest n kills per section by a non-PB run vs the PB
@@ -28,7 +29,7 @@ import { countsFor, runFolderName } from './lib/category.mjs';
 import { parseCsv, toCsv, formatTics } from './lib/demo.mjs';
 import {
   timeline, milestones, compareRuns, sectionTable, routeGroups, killBursts, pickupDiff, sectorDeltas, ticPositions,
-  regionTimes, routeWithItems, routeIds, regionRouteGroups, deathsByRegion,
+  regionTimes, routeWithItems, routeIds, regionRouteGroups, deathsByRegion, stretchTotals,
 } from './lib/timeline.mjs';
 import { sectorGraph, areaAt } from './lib/regions.mjs';
 import { thingNamer } from './lib/names.mjs';
@@ -171,7 +172,10 @@ function main() {
         needRegions();
         // both region routes (visits and items) lined up step by step
         const asRun = r => ({ name: r.name, milestones: routeIds(routeWithItems(r.regionByTic, r.events)) });
-        const c = compareRuns(asRun(a), asRun(b));
+        const cmp = compareRuns(asRun(a), asRun(b));
+        // kills and damage taken in each stretch, for both runs
+        const totals = (r, side) => ({ ...side, ...stretchTotals(r.events, side.start, side.end) });
+        const c = { ...cmp, segments: cmp.segments.map(s => ({ ...s, a: totals(a, s.a), b: totals(b, s.b) })) };
         const nm = id => {
           if (id === 'start' || id === 'end') return id;
           if (String(id).startsWith('got:')) return 'got ' + String(id).slice(4);
@@ -179,9 +183,11 @@ function main() {
         };
         const rows = c.segments.map(s => ({ step: `${nm(s.from)} -> ${nm(s.to)}`, [a.name]: sec(s.a.tics), [b.name]: sec(s.b.tics),
           delta: sec(s.delta), gap: sec(s.cumulative),
+          'a kills': s.a.kills, 'b kills': s.b.kills, 'a dmg': s.a.damage, 'b dmg': s.b.damage,
           via: s.kind === 'route' ? `${s.a.ids.map(nm).join(' > ') || '-'} | ${s.b.ids.map(nm).join(' > ') || '-'}` : '' }));
-        const cols = ['step', a.name, b.name, 'delta', 'gap', 'via'];
+        const cols = ['step', a.name, b.name, 'delta', 'gap', 'a kills', 'b kills', 'a dmg', 'b dmg', 'via'];
         out(c, rows, cols, `${a.name} vs ${b.name} by region (delta, gap = ${b.name} - ${a.name}; via: where the routes differ)` +
+          String.fromCharCode(10) + `a = ${a.name}, b = ${b.name}; kills and dmg (damage taken) per stretch` +
           String.fromCharCode(10) + table(rows, cols) + String.fromCharCode(10) + `end: ${a.name} ${a.time}, ${b.name} ${b.time}`);
         break;
       }

@@ -447,6 +447,18 @@ export function routeIds(steps) {
   });
 }
 
+// Kills and damage taken in a stretch of a run (events: timeline events), start <= tic < end: 'kill' rows and the summed
+// amount of the player's 'damage' rows (BL15). -> { kills, damage }
+export function stretchTotals(events = [], start, end) {
+  let kills = 0, damage = 0;
+  for (const e of events ?? []) {
+    if (e.tic < start || e.tic >= end) continue;
+    if (e.type === 'kill') kills++;
+    else if (e.type === 'damage') damage += Number(e.detail?.amount) || 0;
+  }
+  return { kills, damage };
+}
+
 // Runs ({ name, regionByTic, milestones }) grouped by region route, fastest group first: per group the regions, its runs
 // (fastest first), best time (last milestone tic) and sum of best over the group's milestone sections. blocks: where
 // region routes differ (routeGroups over region entries), each variant with its time. opts.only (a Set): routes count
