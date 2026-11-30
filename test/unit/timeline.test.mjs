@@ -327,3 +327,57 @@ describe('routeGroups (BL6 AC5)', () => {
     assert.deepEqual(routeGroups(rs, 'pb').blocks, []);
   });
 });
+
+// BL6 AC6: killBursts(runs, pbName, n) and pickupDiff(run, pb). Runs carry { name, milestones, events }.
+const kill = (tic, thing = 'TROO') => ({ tic, type: 'kill', sector: 1, x: 0, y: 0, detail: { thing, type: '11', tx: '0', ty: '0' } });
+const pickup = (tic, thing, tx, ty) => ({ tic, type: 'pickup', sector: 1, x: 0, y: 0,
+  detail: { thing, type: '0', counted: '0', tx: String(tx), ty: String(ty) } });
+const RE = (name, events, ...pairs) => ({ ...R(name, ...pairs), events });
+
+describe('killBursts (BL6 AC6)', () => {
+  test('per section, the fastest n kills of any run against the PB\'s fastest n there, biggest gain first', async () => {
+    const { killBursts } = await load();
+    const rs = [
+      RE('pb', [kill(10), kill(20), kill(40), kill(110), kill(150), kill(190)], ['k', 100], ['exit', 300]),
+      RE('r2', [kill(10), kill(15), kill(18), kill(120), kill(125), kill(200)], ['k', 100], ['exit', 300]),
+    ];
+    const b = killBursts(rs, 'pb', 3);
+    assert.deepEqual(b, [
+      { from: 'k', to: 'exit', n: 3, best: { run: 'r2', start: 120, tics: 80, things: ['TROO', 'TROO', 'TROO'] },
+        pb: { start: 110, tics: 80 }, gain: 0 },
+      { from: 'start', to: 'k', n: 3, best: { run: 'r2', start: 10, tics: 8, things: ['TROO', 'TROO', 'TROO'] },
+        pb: { start: 10, tics: 30 }, gain: 22 },
+    ].sort((x, y) => y.gain - x.gain));
+  });
+
+  test('a section where the PB kills fewer than n has pb null and no gain', async () => {
+    const { killBursts } = await load();
+    const rs = [
+      RE('pb', [kill(10)], ['exit', 100]),
+      RE('r2', [kill(10, 'SKEL'), kill(12, 'SKEL')], ['exit', 100]),
+    ];
+    assert.deepEqual(killBursts(rs, 'pb', 2), [
+      { from: 'start', to: 'exit', n: 2, best: { run: 'r2', start: 10, tics: 2, things: ['SKEL', 'SKEL'] }, pb: null, gain: null },
+    ]);
+  });
+});
+
+describe('pickupDiff (BL6 AC6)', () => {
+  test('items one run takes and the other skips, keyed by thing and position, with the section', async () => {
+    const { pickupDiff } = await load();
+    const pb = RE('pb', [pickup(50, 'MEDI', 64, 32), pickup(150, 'SHEL', 0, 0)], ['k', 100], ['exit', 300]);
+    const run = RE('r2', [pickup(40, 'MEDI', 64, 32), pickup(130, 'MEGA', -96, 512)], ['k', 90], ['exit', 280]);
+    assert.deepEqual(pickupDiff(run, pb), {
+      onlyRun: [{ thing: 'MEGA', tx: -96, ty: 512, tic: 130, from: 'k', to: 'exit', runTics: 190, pbTics: 200 }],
+      onlyPb: [{ thing: 'SHEL', tx: 0, ty: 0, tic: 150, from: 'k', to: 'exit', runTics: 190, pbTics: 200 }],
+    });
+  });
+
+  test('a section the other run does not have gives null for its time', async () => {
+    const { pickupDiff } = await load();
+    const pb = RE('pb', [], ['k', 100], ['exit', 300]);
+    const run = RE('r2', [pickup(130, 'MEGA', 1, 2)], ['x', 90], ['exit', 280]);
+    const d = pickupDiff(run, pb);
+    assert.deepEqual([d.onlyRun[0].from, d.onlyRun[0].to, d.onlyRun[0].runTics, d.onlyRun[0].pbTics], ['x', 'exit', 190, null]);
+  });
+});

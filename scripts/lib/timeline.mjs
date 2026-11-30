@@ -244,3 +244,69 @@ export function routeGroups(runs, pbName) {
   }
   return { blocks, routes: [...routes.values()].sort((a, b) => a.best - b.best) };
 }
+
+// The section (consecutive milestone pair, from a virtual 'start' at tic 0) a tic falls in: from.tic <= tic < to.tic.
+function sectionAt(run, tic) {
+  const m = [{ id: 'start', tic: 0 }, ...run.milestones];
+  for (let i = 1; i < m.length; i++) if (tic < m[i].tic) return { from: m[i - 1].id, to: m[i].id, tics: m[i].tic - m[i - 1].tic };
+  return null;
+}
+// a run's time for the section from -> to (null unless it hits the two in a row)
+function sectionTics(run, from, to) {
+  const m = [{ id: 'start', tic: 0 }, ...run.milestones];
+  const i = m.findIndex(x => x.id === from);
+  return i >= 0 && m[i + 1]?.id === to ? m[i + 1].tic - m[i].tic : null;
+}
+
+// Fastest n consecutive kills inside one section, per section: the best of the runs other than the PB against the
+// PB's own fastest n there (runs: { name, milestones, events }). gain = pb.tics - best.tics (null when the PB has fewer
+// than n kills there). Sections no other run has n kills in are left out. Biggest gain first (null last).
+// -> [{ from, to, n, best: { run, start, tics, things }, pb: { start, tics } | null, gain }]
+export function killBursts(runs, pbName, n = 5) {
+  const fastest = run => {
+    const out = new Map();
+    const kills = run.events.filter(e => e.type === 'kill');
+    for (let i = 0; i + n - 1 < kills.length; i++) {
+      const a = kills[i], b = kills[i + n - 1];
+      const s = sectionAt(run, a.tic);
+      if (!s || sectionAt(run, b.tic)?.from !== s.from) continue;
+      const key = `${s.from}>${s.to}`, tics = b.tic - a.tic;
+      if (!out.has(key) || tics < out.get(key).tics) {
+        out.set(key, { from: s.from, to: s.to, start: a.tic, tics, things: kills.slice(i, i + n).map(k => k.detail.thing) });
+      }
+    }
+    return out;
+  };
+  const pbRun = runs.find(r => r.name === pbName);
+  if (!pbRun) throw new Error(`no run named ${pbName}`);
+  const pbBest = fastest(pbRun);
+  const best = new Map();
+  for (const r of runs) {
+    if (r === pbRun) continue;
+    for (const [key, w] of fastest(r)) if (!best.has(key) || w.tics < best.get(key).tics) best.set(key, { run: r.name, ...w });
+  }
+  return [...best.entries()].map(([key, w]) => {
+    const p = pbBest.get(key);
+    return { from: w.from, to: w.to, n, best: { run: w.run, start: w.start, tics: w.tics, things: w.things },
+      pb: p ? { start: p.start, tics: p.tics } : null, gain: p ? p.tics - w.tics : null };
+  }).sort((a, b) => (b.gain ?? -Infinity) - (a.gain ?? -Infinity));
+}
+
+// Pickups one run makes and the other does not (runs: { name, milestones, events }), keyed by thing and position
+// (dropped items rarely match: they land where the monster died). Each item with the section it was taken in (in the
+// run that took it) and both runs' times for that section (null when a run does not have it).
+// -> { onlyRun: [{ thing, tx, ty, tic, from, to, runTics, pbTics }], onlyPb: [...] }
+export function pickupDiff(run, pb) {
+  const items = r => r.events.filter(e => e.type === 'pickup')
+    .map(e => ({ key: `${e.detail.thing}@${e.detail.tx},${e.detail.ty}`, thing: e.detail.thing, tx: Number(e.detail.tx),
+      ty: Number(e.detail.ty), tic: e.tic }));
+  const only = (taker, other) => {
+    const keys = new Set(items(other).map(i => i.key));
+    return items(taker).filter(i => !keys.has(i.key)).map(({ key, ...i }) => {
+      const s = sectionAt(taker, i.tic);
+      return { ...i, from: s?.from ?? null, to: s?.to ?? null,
+        runTics: s ? sectionTics(run, s.from, s.to) : null, pbTics: s ? sectionTics(pb, s.from, s.to) : null };
+    });
+  };
+  return { onlyRun: only(run, pb), onlyPb: only(pb, run) };
+}

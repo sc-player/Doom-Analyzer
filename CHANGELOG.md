@@ -12,7 +12,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   visits, events) and `milestones()` (keys, secrets, first activation of W1/S1/G1/WR/SR/GR lines keyed by tag, exit),
   `compareRuns()` (LCS-aligned segments: same section or route difference, deltas, running total),
   `sectionTable()` (per-section PB / best / median across runs, sum of best on the PB route),
-  `routeGroups()` (route variants per differing block, whole-run routes).
+  `routeGroups()` (route variants per differing block, whole-run routes),
+  `killBursts()` (fastest n kills per section vs the PB) and `pickupDiff()` (items one run takes and the other skips).
 
 ### Done
 - **BL1 Player death event in the trace** (`.tdd/bl1-death-event/`, 6 ACs): the fork writes a `death` row
