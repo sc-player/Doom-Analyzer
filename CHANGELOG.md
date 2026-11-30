@@ -8,6 +8,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Weapon and monster data (BL16 step 3 a): `scripts/lib/balance.mjs` `weaponStats(runs)` measures each weapon from traces
+  (attacks, the ammo type it spends, ammo and tics per attack, damage capped at the target's health, dps, damage per ammo;
+  projectile hits count for the last projectile weapon fired, barrels for none), `monsterHealth(runs)` (spawn health per
+  sprite from first hits), `DOOM2_BALANCE` (Doom II names, ammo worth, weapon/monster pairings with a reason each) and
+  `mergeBalance` / `readBalance(dataDir, wad)` (a WAD's `data/<wad>/balance.json` over the defaults).
 - BL16 step 2 done (ammo across the route; backlog text updated, BL16 stays for steps 3-4). Integration checks on 189:
   visits chain, every ammo type balances, all 737 fire rows and 12,956 tic rows counted once.
 - Query: `compare <a> <b> --by regions` also shows ammo spent per stretch for both runs (BL16 step 2 c): text columns
