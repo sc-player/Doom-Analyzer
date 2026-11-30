@@ -93,6 +93,12 @@ describe('balance data (BL16 step 3)', () => {
     assert.equal(DOOM2_BALANCE.monsters.SKUL.ignore, true, 'lost souls are incidental');
   });
 
+  test('the fist is the berserk fist (the plain fist is never used): named so, with berserk damage in its note', () => {
+    assert.equal(DOOM2_BALANCE.weapons[0].name, 'berserk fist');
+    assert.match(DOOM2_BALANCE.weapons[0].note, /20-200/);
+    assert.ok(DOOM2_BALANCE.monsters.SARG.use.some(u => u.weapon === 0), 'demons list the berserk fist');
+  });
+
   test('a WAD override replaces the fields it gives and keeps the rest; a monster\'s use list is replaced whole', () => {
     const b = mergeBalance(DOOM2_BALANCE, {
       ammo: { misl: { name: '40mm', worth: 10, why: 'max 18' } },

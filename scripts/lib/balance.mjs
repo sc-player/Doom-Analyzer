@@ -95,7 +95,8 @@ export const DOOM2_BALANCE = Object.freeze({
     cell: { name: 'cells', max: 300, worth: 2, why: 'a plasma cell is about 22 damage, but cells also feed the BFG (40 a shot)' },
   },
   weapons: {
-    0: { name: 'fist', ammo: null }, 1: { name: 'pistol', ammo: 'clip' }, 2: { name: 'shotgun', ammo: 'shell' },
+    0: { name: 'berserk fist', ammo: null, note: 'only used with berserk: 20-200 a punch (about 110), one every 22 tics, ' +
+      'melee range (64), wakes monsters like any weapon; the plain fist (2-20) is never worth using' }, 1: { name: 'pistol', ammo: 'clip' }, 2: { name: 'shotgun', ammo: 'shell' },
     3: { name: 'chaingun', ammo: 'clip' }, 4: { name: 'rocket launcher', ammo: 'misl' }, 5: { name: 'plasma rifle', ammo: 'cell' },
     6: { name: 'bfg9000', ammo: 'cell' }, 7: { name: 'chainsaw', ammo: null }, 8: { name: 'super shotgun', ammo: 'shell' },
   },
@@ -114,6 +115,7 @@ export const DOOM2_BALANCE = Object.freeze({
       { weapon: 3, why: 'at range, a burst is cheaper than closing in' }] },
     SARG: { name: 'demon', health: 150, use: [
       { weapon: 8, why: '150 health: one point-blank super shotgun blast (about 200 average)' },
+      { weapon: 0, why: 'with berserk: one or two punches (about 110 each) for no ammo' },
       { weapon: 7, why: 'the chainsaw stunlocks it (high pain chance) for no ammo' },
       { weapon: 4, why: 'only when several are packed together; one rocket each is wasteful' }] },
     SKUL: { name: 'lost soul', health: 100, ignore: true, use: [

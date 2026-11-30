@@ -76,6 +76,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   pillars the user flagged (unnamed 20, 22, 24, 32) are now unreachable; 297 areas clipped, 43 regions.
 
 ### Changed
+- Balance (BL16 step 3, user): weapon 0 is the berserk fist (20-200 a punch, 22 tics; the plain fist is never used);
+  demons list it after the super shotgun.
 - Regions are now passability sections (worked out with the user on STRG MAP01-04): stretches you can move around in
   both directions, cut at one-way passages (drops, teleports, jumps up more than 24), keyed doors and narrow openings
   (under 128 units, or under 15% of the smaller side's outline). Stairs, plain doors and floor detail do not cut;
