@@ -9,8 +9,10 @@ import { makeSandbox } from '../helpers/sandbox.mjs';
 
 // BL5 AC8 (passability rework): scripts/regions.mjs on the real prepared STRG MAP04 (data/strg/strg04/map, copied into a
 // sandbox data dir so the repo's data/ is never written). Known answers (2026-11-29), with no runs (as before any run):
-// 1,080 areas, 229 clipped (unreachable on foot or by a jump across a lower sector; sector 82, reached by a gap run, is
-// playable), 30 auto seeds, 52 regions (32 unnamed). Checked with the user: the stairs and both rooms below them (switch
+// 1,080 areas, 297 clipped (unreachable on foot or by a jump across a lower sector landing at most 24 above takeoff,
+// with moved floors at their end heights; sector 82, reached by a gap run, is playable), 30 auto seeds, 45 regions (26
+// unnamed). The rock ledges and pillars the user flagged as impassable (sectors 228, 233, 221/222, 281 and 519-525) are
+// clipped. Checked with the user: the stairs and both rooms below them (switch
 // sector 412) are one region; the backpack ledge (106) is apart from the secret rocket launcher floor (103); the drop from
 // sector 554 to 553 is a border. Line 5666 (W1, tag 22) releases 47 monsters through monster-only teleports.
 const CLI = fileURLToPath(new URL('../../scripts/regions.mjs', import.meta.url));
@@ -36,14 +38,15 @@ describe('BL5: regions of the real STRG MAP04', () => {
   });
   after(() => sb?.cleanup());
 
-  test('before any run: 229 areas clipped, 30 auto seeds, 52 regions (32 unnamed)', (t) => {
+  test('before any run: 297 areas clipped, 30 auto seeds, 45 regions (26 unnamed)', (t) => {
     if (!ready(t)) return;
     assert.equal(r.code, 0, r.stderr);
     assert.equal(cfg.seeds.length, 30);
     assert.equal(rm.areaRegion.length, 1080);
-    assert.equal(rm.regions.length, 52);
-    assert.equal(rm.regions.filter(x => !x.seeds.length).length, 32);
-    assert.equal(rm.clipped.length, 229);
+    assert.equal(rm.regions.length, 45);
+    assert.equal(rm.regions.filter(x => !x.seeds.length).length, 26);
+    assert.equal(rm.clipped.length, 297);
+    for (const s of [228, 233, 221, 222, 281, 519, 520, 521, 522, 523, 524, 525]) assert.equal(rm.sectorRegions[s], undefined, `sector ${s} should be unreachable`);
     assert.deepEqual(rm.fromRuns, []);
     assert.ok(rm.sectorRegions[82]?.length, 'sector 82 (the gap run platform) has no region');
     for (const id of ['start', 'key:10', 'key:228', 'weapon:7', 'secret:591', 'exit:5874', 's1:5309']) {

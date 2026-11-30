@@ -12,6 +12,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   the published page's database (collection `names`), which Claude reads back into regions.json. Opened as a file, the
   highlight works and Save is off.
 - Regions given the same name (case and outer spaces aside) merge into one region, adjacent or not.
+- Floors and ceilings that triggers move are linked at the height they end at (lower to lowest/highest adjacent, 8 above
+  highest, raise to next higher, raise to lowest ceiling, ceiling raise to highest), not as passable at any height; only
+  stairs builders and generalized movers stay wildcards. Jumps land at most 24 above takeoff. strg04: the rock ledges and
+  pillars the user flagged (unnamed 20, 22, 24, 32) are now unreachable; 297 areas clipped, 43 regions.
 
 ### Changed
 - Regions are now passability sections (worked out with the user on STRG MAP01-04): stretches you can move around in

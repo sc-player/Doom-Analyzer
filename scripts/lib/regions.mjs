@@ -94,10 +94,44 @@ export function areaAt(map, graph, sector, x, y) {
   return list[0];
 }
 
+// Floor and ceiling heights each sector ends at once the triggers that move it have run, as Doom computes them from the
+// neighbouring sectors' starting heights (P_FindLowestFloorSurrounding and friends). known: sectors whose end height
+// is computed; other movers (stairs builders, generalized types) keep their start height and stay 'moving'.
+// -> { floors, ceilings, known: Set of sector ids }
+export function endHeights(map, lines) {
+  const S = map.sectors;
+  const adj = S.map(() => new Set());
+  for (const l of map.lines) {
+    if (l.backSector == null || l.frontSector == null || l.frontSector === l.backSector) continue;
+    adj[l.frontSector].add(l.backSector); adj[l.backSector].add(l.frontSector);
+  }
+  const floors = S.map(s => s.floor), ceilings = S.map(s => s.ceiling), known = new Set();
+  const nf = s => [...adj[s]].map(o => S[o].floor), nc = s => [...adj[s]].map(o => S[o].ceiling);
+  const rules = [
+    [/^Floor lower to lowest adjacent/i, s => Math.min(S[s].floor, ...nf(s)), 'f'],
+    [/^Floor lower to 8 above highest adjacent/i, s => (nf(s).length ? Math.max(...nf(s)) : S[s].floor - 8) + 8, 'f'],
+    [/^Floor lower to highest adjacent/i, s => (nf(s).length ? Math.max(...nf(s)) : S[s].floor), 'f'],
+    [/^Floor raise to next higher/i, s => { const up = nf(s).filter(h => h > S[s].floor); return up.length ? Math.min(...up) : S[s].floor; }, 'f'],
+    [/^Floor raise to lowest adjacent ceiling/i, s => (nc(s).length ? Math.min(...nc(s)) : S[s].floor), 'f'],
+    [/^Ceiling raise to highest adjacent/i, s => (nc(s).length ? Math.max(...nc(s)) : S[s].ceiling), 'c'],
+  ];
+  for (const l of lines) {
+    if (!['floor', 'ceiling'].includes(l.category)) continue;
+    const rule = rules.find(([re]) => re.test(l.action ?? ''));
+    if (!rule) continue;
+    for (const s of l.affects ?? []) {
+      if (s == null || !S[s] || known.has(s)) continue; // the first trigger listed decides
+      if (rule[2] === 'f') floors[s] = rule[1](s); else ceilings[s] = rule[1](s);
+      known.add(s);
+    }
+  }
+  return { floors, ceilings, known };
+}
+
 // Gap links: across a lower area Z, two of its neighbours whose walls with Z are less than GAP_RANGE apart, whatever their
 // heights (a run or jump over a pit). Impassable walls never take part. Both ways; cost = the distance.
-function gapLinks(map, areas, links) {
-  const floor = a => map.sectors[areas[a].sector].floor;
+function gapLinks(map, areas, links, floors) {
+  const floor = a => floors[areas[a].sector];
   const byId = new Map(map.lines.map(l => [l.id, l]));
   const around = new Map();
   for (const l of links) {
@@ -128,7 +162,7 @@ function gapLinks(map, areas, links) {
     }
   }
   return [...best.values()].sort((x, y) => x.a - y.a || x.b - y.b)
-    .map(({ a, b, d }) => ({ a, b, kind: 'gap', ab: true, ba: true, lines: [], cost: d }));
+    .map(({ a, b, d }) => ({ a, b, kind: 'gap', ab: floor(b) <= floor(a) + MAX_STEP, ba: floor(a) <= floor(b) + MAX_STEP, lines: [], cost: d }));
 }
 
 // Connectivity of the map's areas (map: map.json; lines: lines.json special lines). Nodes are areas (pieces of sectors,
@@ -149,6 +183,8 @@ export function sectorGraph(map, lines) {
     for (const v of vs) { x += map.vertices[v].x; y += map.vertices[v].y; }
     return vs.size ? { x: x / vs.size, y: y / vs.size } : { x: 0, y: 0 };
   });
+  const ends = endHeights(map, lines);
+  const S2 = S.map((s, i) => ({ ...s, floor: ends.floors[i], ceiling: ends.ceilings[i] }));
   const door = new Map(), lift = new Set(), moving = new Set();
   for (const l of lines) {
     if (l.category === 'door') {
@@ -157,7 +193,8 @@ export function sectorGraph(map, lines) {
       for (const s of secs) door.set(s, door.get(s) || !!l.key);
     } else if (l.category === 'lift') for (const s of l.affects ?? []) lift.add(s);
     else if (l.category !== 'teleport' && l.trigger !== '-' && !String(l.trigger).startsWith('D')) {
-      for (const s of l.affects ?? []) moving.add(s);
+      // a mover whose end height is known is linked at that height; the rest (stairs builders, generalized) pass
+      for (const s of l.affects ?? []) if (!ends.known.has(s)) moving.add(s);
     }
   }
   const classify = (l, a, b) => {
@@ -177,7 +214,7 @@ export function sectorGraph(map, lines) {
     if (fa == null || bk == null || fa === bk) return;
     const lo = Math.min(fa, bk), hi = Math.max(fa, bk);
     // classified from the lower area's side, so ab / ba match a / b
-    const c = classify(l, S[pieces.areas[lo].sector], S[pieces.areas[hi].sector]);
+    const c = classify(l, S2[pieces.areas[lo].sector], S2[pieces.areas[hi].sector]);
     const key = `${lo},${hi}`;
     const p = pairs.get(key);
     if (!p) pairs.set(key, { a: lo, b: hi, kind: c.kind, ab: c.ab, ba: c.ba, lines: [l.id] });
@@ -188,10 +225,11 @@ export function sectorGraph(map, lines) {
     }
   });
   const links = [...pairs.values()].map(p => ({ ...p, lines: p.lines.sort((x, y) => x - y) }));
-  links.push(...gapLinks(map, pieces.areas, links));
+  links.push(...gapLinks(map, pieces.areas, links, ends.floors));
   const graph = {
     areas: pieces.areas.map(({ id, sector, lines: ls }) => ({ id, sector, lines: ls })),
     sectorAreas: pieces.sectorAreas, centroids: cent, links, edges: null,
+    floors: ends.floors, ceilings: ends.ceilings,
   };
   const lineIdx = new Map(map.lines.map((l, i) => [l.id, i]));
   for (const l of lines) {
@@ -623,7 +661,7 @@ export function passabilitySections(map, graph, opts = {}) {
   const { playable = new Set(graph.areas.map(a => a.id)) } = opts;
   const V = map.vertices;
   const byId = new Map(map.lines.map(l => [l.id, l]));
-  const floor = a => map.sectors[graph.areas[a].sector].floor;
+  const floor = a => (graph.floors ?? map.sectors.map(s => s.floor))[graph.areas[a].sector];
   const len = l => Math.hypot(V[l.v1].x - V[l.v2].x, V[l.v1].y - V[l.v2].y);
   const width = l => l.lines.filter(id => !(byId.get(id).flags & ML_BLOCKING)).reduce((s, id) => s + len(byId.get(id)), 0);
   const parent = graph.areas.map((_, i) => i);

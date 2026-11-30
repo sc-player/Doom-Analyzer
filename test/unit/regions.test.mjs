@@ -77,12 +77,42 @@ describe('sectorGraph (BL5 AC1)', () => {
     assert.deepEqual(pick(pair(g, 4, 5)), { kind: 'lift', ab: true, ba: true });
   });
 
-  test('a sector a trigger moves (floor, ceiling, stairs) is linked as moving and passable', async () => {
+  test('a stairs builder (or a mover whose end height is unknown) is linked as moving and passable', async () => {
     const { sectorGraph } = await load();
-    const m = rowMap([{}, { floor: 128, ceiling: 128 }, {}]);
-    const lines = [sp(7, { special: 38, tag: 4, trigger: 'W1', category: 'floor', action: 'Floor lower', affects: [1] })];
+    const m = rowMap([{}, { floor: 128, ceiling: 256 }, {}]);
+    const lines = [sp(7, { special: 8, tag: 4, trigger: 'W1', category: 'stairs', action: 'Stairs raise 8', affects: [1] })];
     const g = sectorGraph(m, lines);
     assert.deepEqual(pick(pair(g, 0, 1)), { kind: 'moving', ab: true, ba: true });
+  });
+
+  test('a floor a trigger moves is linked at the height it ends at (lower to lowest adjacent)', async () => {
+    const { sectorGraph } = await load();
+    // sector 1 starts at 128 (blocked) and is lowered to its lowest neighbour, 0
+    const m = rowMap([{}, { floor: 128, ceiling: 256 }, {}]);
+    const lines = [sp(7, { special: 38, tag: 4, trigger: 'W1', category: 'floor', action: 'Floor lower to lowest adjacent', affects: [1] })];
+    const g = sectorGraph(m, lines);
+    assert.deepEqual(pick(pair(g, 0, 1)), { kind: 'open', ab: true, ba: true });
+    assert.equal(g.floors[1], 0);
+  });
+
+  test('end heights: raise to next higher, lower to highest adjacent, 8 above highest, raise to lowest ceiling', async () => {
+    const { sectorGraph } = await load();
+    const m = rowMap([{ floor: 0, ceiling: 200 }, { floor: -64, ceiling: 256 }, { floor: 40, ceiling: 160 }]);
+    const end = action => sectorGraph(m, [sp(7, { special: 1, tag: 1, trigger: 'W1', category: 'floor', action, affects: [1] })]).floors[1];
+    assert.equal(end('Floor raise to next higher'), 0);
+    assert.equal(end('Floor raise to next higher (fast)'), 0);
+    assert.equal(end('Floor lower to highest adjacent'), 40);
+    assert.equal(end('Floor lower to 8 above highest adjacent (fast)'), 48);
+    assert.equal(end('Floor raise to lowest adjacent ceiling'), 160);
+    assert.equal(end('Floor lower to lowest adjacent'), -64);
+  });
+
+  test('regression: a raised pillar is not climbable from below just because a trigger moves it', async () => {
+    const { sectorGraph } = await load();
+    // pillar 1 at -136 beside a floor at -176; it rises to the next higher floor (0), further out of reach
+    const m = rowMap([{ floor: -176, ceiling: 256 }, { floor: -136, ceiling: 256 }, { floor: 0, ceiling: 256 }], { 1: { flags: 5 } });
+    const g = sectorGraph(m, [sp(7, { special: 119, tag: 23, trigger: 'W1', category: 'floor', action: 'Floor raise to next higher', affects: [1] })]);
+    assert.equal(pair(g, 0, 1).ab, false);
   });
 
   test('player teleports are one-way links to the destination; monster-only teleports are not', async () => {
@@ -458,12 +488,13 @@ describe('switch seeds and shared rooms (BL5 follow-up)', () => {
 });
 
 describe('gap links (BL5 follow-up)', () => {
-  test('across a lower sector, areas whose walls are within 256 units are linked both ways, whatever their heights', async () => {
+  test('across a lower sector, areas whose walls are within 256 units are linked; a jump lands at most 24 above takeoff', async () => {
     const { sectorGraph, reachable } = await load();
     // ledge 0 (floor 72) | pit 1 (floor -88) | platform 2 (floor 8): 128 across the pit
     const g = sectorGraph(rowMap([{ floor: 72, ceiling: 200 }, { floor: -88, ceiling: 200 }, { floor: 8, ceiling: 200 }]), []);
     const gap = g.links.filter(l => l.kind === 'gap');
-    assert.deepEqual(gap.map(l => [l.a, l.b, l.ab, l.ba]), [[0, 2, true, true]]);
+    // ledge (72) -> platform (8) is a drop; platform -> ledge would climb 64
+    assert.deepEqual(gap.map(l => [l.a, l.b, l.ab, l.ba]), [[0, 2, true, false]]);
     assert.deepEqual([...reachable(g, 0)].sort(), [0, 1, 2]);
     assert.deepEqual(edge(g, 0, 2), { to: 2, kind: 'gap', cost: 128 });
   });
@@ -600,8 +631,8 @@ describe('passabilitySections (BL5 rework)', () => {
     assert.notEqual(s[0], s[2]);
   });
 
-  test('a floor a trigger moves joins only when the height difference is 24 or less', async () => {
-    const lines = [{ id: 7, special: 38, tag: 4, trigger: 'W1', category: 'floor', action: 'Floor lower', key: null,
+  test('a floor a trigger moves joins only when the height difference (at its end height) is 24 or less', async () => {
+    const lines = [{ id: 7, special: 119, tag: 4, trigger: 'W1', category: 'floor', action: 'Floor raise to next higher', key: null,
       monstersOnly: false, frontSector: 0, backSector: null, secretLine: false, affects: [1] }];
     const s = await run(rects([BIG, { w: 256, h: 1024, floor: 128 }, BIG]), lines);
     assert.notEqual(s[0], s[2]);
@@ -654,5 +685,16 @@ describe('regions with the same name merge (BL5 naming)', () => {
     const r = regionsFromSections([0, 1, 2], [seed('a', 0, 'x'), seed('c', 2, 'X')], { pins: { 1: 'c' } });
     assert.deepEqual(r.areaRegion, ['a', 'a', 'a']);
     assert.equal(r.regions.length, 1);
+  });
+});
+
+describe('end heights in jumps (BL5 follow-up)', () => {
+  test('regression: a jump used the start height of a floor that a trigger lowers', async () => {
+    const { sectorGraph, reachable } = await load();
+    // 0 (floor -32) | 1 starts at 32, lowered to the lowest neighbour (-32) | pit 2 (-80) | ledge 3 (8)
+    // before the trigger 1 cannot be climbed onto; after it, the ledge is 40 above it: never reachable
+    const m = rowMap([{ floor: -32, ceiling: 256 }, { floor: 32, ceiling: 256 }, { floor: -80, ceiling: 256 }, { floor: 8, ceiling: 256 }]);
+    const g = sectorGraph(m, [sp(7, { special: 38, tag: 4, trigger: 'W1', category: 'floor', action: 'Floor lower to lowest adjacent', affects: [1] })]);
+    assert.ok(!reachable(g, 0).has(3));
   });
 });
