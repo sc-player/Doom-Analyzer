@@ -266,3 +266,75 @@ export function autoSeeds(things, lines, sectors, graph) {
   return out.sort((a, b) => SEED_ORDER.indexOf(a.kind) - SEED_ORDER.indexOf(b.kind) || a.n - b.n)
     .map(({ n, ...s }) => s);
 }
+
+// Multi-source shortest paths: sources [[area, rank]], next(area) -> [{ to, cost }]. Returns best rank per area (lowest
+// distance; equal distance: lowest rank). Only areas in `open` (a predicate) are entered.
+function nearest(n, sources, next, open = () => true) {
+  const dist = new Array(n).fill(Infinity), rank = new Array(n).fill(null);
+  const heap = [];
+  const push = (d, r, a) => { heap.push([d, r, a]); heap.sort((x, y) => x[0] - y[0] || x[1] - y[1]); };
+  for (const [a, r] of sources) if (d0(a, r)) push(0, r, a);
+  function d0(a, r) { if (dist[a] < 0 || (dist[a] === 0 && rank[a] <= r)) return false; dist[a] = 0; rank[a] = r; return true; }
+  const done = new Set();
+  while (heap.length) {
+    const [d, r, a] = heap.shift();
+    if (done.has(a)) continue;
+    done.add(a);
+    for (const e of next(a)) {
+      if (!open(e.to)) continue;
+      const nd = d + e.cost;
+      if (nd < dist[e.to] || (nd === dist[e.to] && r < rank[e.to])) { dist[e.to] = nd; rank[e.to] = r; push(nd, r, e.to); }
+    }
+  }
+  return rank;
+}
+
+// Regions from seeds ([{ id, area, label }], in priority order). Seeds sharing an area make one region (id: the first
+// seed's; name: the seeds' labels joined). Every other area joins the region nearest by walking (passable edges;
+// equal distance: the region listed first). opts.pins { area: regionId } overrides; opts.triggers (triggerTable): an
+// area no seed reaches that is one of a trigger's closets joins the region of its first teleport destination, else of
+// the trigger's own areas; any other leftover joins the region nearest over any wall (impassable ones too).
+// -> { regions: [{ id, name, seeds, areas }], areaRegion: [region id | null per area] }
+export function assignRegions(graph, seeds, opts = {}) {
+  const { pins = {}, triggers = [] } = opts;
+  const n = graph.edges.length;
+  const regions = [];
+  const byArea = new Map();
+  for (const s of seeds) {
+    if (s.area == null) continue;
+    if (byArea.has(s.area)) {
+      const r = byArea.get(s.area);
+      r.seeds.push(s.id);
+      if (!r.labels.includes(s.label)) r.labels.push(s.label);
+    } else {
+      const r = { id: s.id, seeds: [s.id], labels: [s.label], area: s.area };
+      byArea.set(s.area, r);
+      regions.push(r);
+    }
+  }
+  const index = new Map(regions.map((r, i) => [r.id, i]));
+  const rank = nearest(n, regions.map((r, i) => [r.area, i]), a => graph.edges[a]);
+  const areaRegion = rank.map(r => (r == null ? null : regions[r].id));
+  // closets: the region their trigger releases into
+  for (const t of triggers) {
+    const target = [...(t.teleportsTo ?? []), ...(t.sectors ?? []).flatMap(s => graph.sectorAreas[s] ?? [])]
+      .map(a => areaRegion[a]).find(r => r != null);
+    if (target == null) continue;
+    for (const a of t.closets ?? []) if (areaRegion[a] == null) areaRegion[a] = target;
+  }
+  // other leftovers: nearest over any wall
+  if (areaRegion.some(r => r == null)) {
+    const nb = graph.edges.map(() => []);
+    const c = graph.centroids, dist = (a, b) => Math.hypot(c[a].x - c[b].x, c[a].y - c[b].y);
+    for (const l of graph.links) if (l.kind !== 'teleport') { nb[l.a].push({ to: l.b, cost: dist(l.a, l.b) }); nb[l.b].push({ to: l.a, cost: dist(l.a, l.b) }); }
+    const fixed = areaRegion.map((r, a) => [a, r]).filter(([, r]) => r != null).map(([a, r]) => [a, index.get(r)]);
+    const r2 = nearest(n, fixed, a => nb[a]);
+    areaRegion.forEach((r, a) => { if (r == null && r2[a] != null) areaRegion[a] = regions[r2[a]].id; });
+  }
+  for (const [a, r] of Object.entries(pins)) if (index.has(r) && Number(a) < n) areaRegion[Number(a)] = r;
+  return {
+    regions: regions.map(r => ({ id: r.id, name: r.labels.join(' + '), seeds: r.seeds,
+      areas: areaRegion.map((x, a) => (x === r.id ? a : -1)).filter(a => a >= 0) })),
+    areaRegion,
+  };
+}

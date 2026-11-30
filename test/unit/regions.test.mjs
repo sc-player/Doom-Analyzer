@@ -229,3 +229,48 @@ describe('autoSeeds (BL5 AC3)', () => {
     for (const id of ['weapon:8', 'item:6', 'item:9', 's1:103', 'exit:103']) assert.ok(!ids.includes(id), id);
   });
 });
+
+const seed = (id, area, label = id) => ({ id, kind: 'x', area, sector: area, label });
+
+describe('assignRegions (BL5 AC4)', () => {
+  test('every area joins the seed nearest by walking; a tie goes to the seed listed first', async () => {
+    const { sectorGraph, assignRegions } = await load();
+    const g = sectorGraph(rowMap([{}, {}, {}, {}, {}]), []);
+    const r = assignRegions(g, [seed('a', 0), seed('b', 4)]);
+    assert.deepEqual(r.areaRegion, ['a', 'a', 'a', 'b', 'b']);
+    assert.deepEqual(r.regions, [
+      { id: 'a', name: 'a', seeds: ['a'], areas: [0, 1, 2] },
+      { id: 'b', name: 'b', seeds: ['b'], areas: [3, 4] },
+    ]);
+  });
+
+  test('walking distance, not straight-line: an area behind an impassable wall goes to the seed you can walk from', async () => {
+    const { sectorGraph, assignRegions } = await load();
+    // ssg platform (area 0) | impassable | area 1 | open | button (area 2)
+    const g = sectorGraph(rowMap([{}, {}, {}], { 0: { flags: 5 } }), []);
+    assert.deepEqual(assignRegions(g, [seed('ssg', 0), seed('button', 2)]).areaRegion, ['ssg', 'button', 'button']);
+  });
+
+  test('seeds in one area make one region named after all of them', async () => {
+    const { sectorGraph, assignRegions } = await load();
+    const g = sectorGraph(rowMap([{}, {}]), []);
+    const r = assignRegions(g, [seed('weapon:1', 0, 'rocket launcher'), seed('secret:0', 0, 'secret (sector 0)'), seed('b', 1)]);
+    assert.deepEqual(r.regions[0], { id: 'weapon:1', name: 'rocket launcher + secret (sector 0)', seeds: ['weapon:1', 'secret:0'], areas: [0] });
+  });
+
+  test('pinned areas go to their region whatever the distance', async () => {
+    const { sectorGraph, assignRegions } = await load();
+    const g = sectorGraph(rowMap([{}, {}, {}, {}]), []);
+    assert.deepEqual(assignRegions(g, [seed('a', 0), seed('b', 3)], { pins: { 1: 'b' } }).areaRegion, ['a', 'b', 'b', 'b']);
+    assert.deepEqual(assignRegions(g, [seed('a', 0), seed('b', 3)], { pins: { 2: 'a', 0: 'nope' } }).areaRegion, ['a', 'a', 'a', 'b']);
+  });
+
+  test('unreachable closets join the region their trigger releases into; other leftovers the nearest region', async () => {
+    const { sectorGraph, assignRegions } = await load();
+    // 0 a | 1 | 2 b | blocked | 3 closet (released to area 0 by a trigger) | blocked | 4 (unreachable, no trigger)
+    const g = sectorGraph(rowMap([{}, {}, {}, {}, {}], { 2: { flags: 5 }, 3: { flags: 5 } }), []);
+    const triggers = [{ line: 9, sectors: [2], closets: [3], teleportsTo: [0], monsters: [] }];
+    const r = assignRegions(g, [seed('a', 0), seed('b', 2)], { triggers });
+    assert.deepEqual(r.areaRegion, ['a', 'a', 'b', 'a', 'a']);
+  });
+});

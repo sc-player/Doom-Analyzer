@@ -12,6 +12,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   links: open, step, low, blocked, door, keyed-door, lift, moving, teleport; passable edges with costs). Graph nodes are areas: the disjoint pieces of a sector (193 of MAP04's 598 sectors
   have several; sector 0 has 49, including the start and a 51-monster holding pen). `triggerTable()`: each trigger ->
   sectors it moves, closets behind them, monsters released, monster teleport destinations; `placeThings()`, `areaAt()`.
+  `autoSeeds()` (start, keys, weapons, big items, secrets, S1 switches, exit) and `assignRegions()` (nearest seed by
+  walking; pins; closets follow their trigger). MAP04: 30 seeds, 27 regions.
 
 ### Done
 - **BL6 Run timelines and comparison** (`.tdd/bl6-run-timelines/`, 8 ACs): `scripts/lib/timeline.mjs` `timeline()` (sector
