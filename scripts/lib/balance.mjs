@@ -95,7 +95,7 @@ export const DOOM2_BALANCE = Object.freeze({
     cell: { name: 'cells', max: 300, worth: 2, why: 'a plasma cell is about 22 damage, but cells also feed the BFG (40 a shot)' },
   },
   weapons: {
-    0: { name: 'berserk fist', ammo: null, note: 'only used with berserk: 20-200 a punch (about 110), one every 22 tics, ' +
+    0: { name: 'berserk fist', ammo: null, note: 'only used with berserk: 20-200 a punch (about 110), one every 17 tics held, ' +
       'melee range (64), wakes monsters like any weapon; the plain fist (2-20) is never worth using' }, 1: { name: 'pistol', ammo: 'clip' }, 2: { name: 'shotgun', ammo: 'shell' },
     3: { name: 'chaingun', ammo: 'clip' }, 4: { name: 'rocket launcher', ammo: 'misl' }, 5: { name: 'plasma rifle', ammo: 'cell' },
     6: { name: 'bfg9000', ammo: 'cell' }, 7: { name: 'chainsaw', ammo: null }, 8: { name: 'super shotgun', ammo: 'shell' },
