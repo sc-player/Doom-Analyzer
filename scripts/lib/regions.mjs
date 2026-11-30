@@ -312,7 +312,8 @@ export function assignRegions(graph, seeds, opts = {}) {
       regions.push(r);
     }
   }
-  const index = new Map(regions.map((r, i) => [r.id, i]));
+  // any seed id names its region (seeds merged into another seed's area name that region)
+  const index = new Map(regions.flatMap((r, i) => r.seeds.map(id => [id, i])));
   const rank = nearest(n, regions.map((r, i) => [r.area, i]), a => graph.edges[a]);
   const areaRegion = rank.map(r => (r == null ? null : regions[r].id));
   // closets: the region their trigger releases into
@@ -331,10 +332,81 @@ export function assignRegions(graph, seeds, opts = {}) {
     const r2 = nearest(n, fixed, a => nb[a]);
     areaRegion.forEach((r, a) => { if (r == null && r2[a] != null) areaRegion[a] = regions[r2[a]].id; });
   }
-  for (const [a, r] of Object.entries(pins)) if (index.has(r) && Number(a) < n) areaRegion[Number(a)] = r;
+  for (const [a, r] of Object.entries(pins)) if (index.has(r) && Number(a) < n) areaRegion[Number(a)] = regions[index.get(r)].id;
   return {
     regions: regions.map(r => ({ id: r.id, name: r.labels.join(' + '), seeds: r.seeds,
       areas: areaRegion.map((x, a) => (x === r.id ? a : -1)).filter(a => a >= 0) })),
     areaRegion,
   };
+}
+
+// Names made unique in order: the second 'shotgun' becomes 'shotgun 2', the third 'shotgun 3'.
+function numbered(names, taken = []) {
+  const count = new Map();
+  for (const n of taken) count.set(n, (count.get(n) ?? 0) + 1);
+  return names.map(n => {
+    const c = (count.get(n) ?? 0) + 1;
+    count.set(n, c);
+    return c === 1 ? n : `${n} ${c}`;
+  });
+}
+
+// A new regions.json from the auto seeds: { seeds: [{ id, name }], exclude: [], sectors: {} }.
+export function createRegionsConfig(auto) {
+  const names = numbered(auto.map(s => s.label));
+  return { seeds: auto.map((s, i) => ({ id: s.id, name: names[i] })), exclude: [], sectors: {} };
+}
+
+// regions.json -> the seeds and pins assignRegions uses. The file decides:
+//   seeds: [{ id, name, sector?, x?, y? }] in priority order. Without a sector an entry names an auto seed (its area);
+//     with one it is the user's own seed (the area of that sector containing x, y, or its first).
+//   exclude: auto seed ids not to use. sectors: { sector: region (seed) id } pins every area of a sector.
+// Auto seeds neither listed nor excluded are appended to the file (changed: true) with a warning. Problems are warned
+// and skipped, never fatal; a file that is not an object with a seeds list throws.
+// -> { seeds: [{ id, area, sector, label }], pins: { area: id }, warnings, config, changed }
+export function resolveRegionsConfig(config, auto, map, graph) {
+  if (!config || typeof config !== 'object' || Array.isArray(config) || !Array.isArray(config.seeds)) {
+    throw new Error('regions.json must be an object with a "seeds" list');
+  }
+  const warnings = [];
+  const autoById = new Map(auto.map(s => [s.id, s]));
+  const exclude = new Set(Array.isArray(config.exclude) ? config.exclude : []);
+  const seeds = [], seen = new Set();
+  for (const e of config.seeds) {
+    const id = e?.id;
+    if (id == null) { warnings.push('a seed without an id (skipped)'); continue; }
+    if (seen.has(id)) { warnings.push(`seed ${id}: listed twice (the first one counts)`); continue; }
+    seen.add(id);
+    if (e.sector != null) {
+      const sec = Number(e.sector);
+      if (!Number.isInteger(sec) || !graph.sectorAreas[sec]?.length) { warnings.push(`seed ${id}: no sector ${e.sector}`); continue; }
+      const area = e.x != null && e.y != null ? areaAt(map, graph, sec, Number(e.x), Number(e.y)) : graph.sectorAreas[sec][0];
+      seeds.push({ id, area, sector: sec, label: e.name ?? id });
+    } else if (autoById.has(id)) {
+      if (exclude.has(id)) continue;
+      const a = autoById.get(id);
+      seeds.push({ id, area: a.area, sector: a.sector, label: e.name ?? a.label });
+    } else warnings.push(`seed ${id}: not on this map (kept in regions.json, skipped)`);
+  }
+  let out = config, changed = false;
+  const fresh = auto.filter(s => !seen.has(s.id) && !exclude.has(s.id));
+  if (fresh.length) {
+    const names = numbered(fresh.map(s => s.label), config.seeds.map(e => e?.name).filter(Boolean)
+      .map(n => n.replace(/ \d+$/, '')));
+    out = { ...config, seeds: [...config.seeds, ...fresh.map((s, i) => ({ id: s.id, name: names[i] }))] };
+    changed = true;
+    fresh.forEach((s, i) => {
+      seeds.push({ id: s.id, area: s.area, sector: s.sector, label: names[i] });
+      warnings.push(`new seed ${s.id} (${names[i]}) added to regions.json`);
+    });
+  }
+  const ids = new Set(seeds.map(s => s.id));
+  const pins = {};
+  for (const [k, v] of Object.entries(config.sectors && typeof config.sectors === 'object' ? config.sectors : {})) {
+    if (!ids.has(v)) { warnings.push(`sectors.${k}: no region ${v}`); continue; }
+    const list = graph.sectorAreas[Number(k)];
+    if (!list?.length) { warnings.push(`sectors.${k}: no sector ${k}`); continue; }
+    for (const a of list) pins[a] = v;
+  }
+  return { seeds, pins, warnings, config: out, changed };
 }

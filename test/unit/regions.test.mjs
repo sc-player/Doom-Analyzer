@@ -274,3 +274,79 @@ describe('assignRegions (BL5 AC4)', () => {
     assert.deepEqual(r.areaRegion, ['a', 'a', 'b', 'a', 'a']);
   });
 });
+
+describe('regions.json (BL5 AC5)', () => {
+  const AUTO = [
+    { id: 'start', kind: 'start', area: 0, sector: 0, label: 'start' },
+    { id: 'weapon:2', kind: 'weapon', area: 1, sector: 1, label: 'shotgun' },
+    { id: 'weapon:5', kind: 'weapon', area: 3, sector: 3, label: 'shotgun' },
+    { id: 's1:100', kind: 's1', area: 2, sector: 2, label: 'S1 door open stay (tag 7)' },
+  ];
+  const graphMap = async () => {
+    const { sectorGraph } = await load();
+    const m = rowMap([{}, {}, {}, {}, {}]);
+    return { m, g: sectorGraph(m, []) };
+  };
+
+  test('createRegionsConfig lists the auto seeds in order with names; repeated names are numbered', async () => {
+    const { createRegionsConfig } = await load();
+    assert.deepEqual(createRegionsConfig(AUTO), {
+      seeds: [{ id: 'start', name: 'start' }, { id: 'weapon:2', name: 'shotgun' }, { id: 'weapon:5', name: 'shotgun 2' },
+        { id: 's1:100', name: 'S1 door open stay (tag 7)' }],
+      exclude: [], sectors: {},
+    });
+  });
+
+  test('the file decides: names, order, own seeds by sector, exclusions and sector pins', async () => {
+    const { resolveRegionsConfig } = await load();
+    const { m, g } = await graphMap();
+    const config = {
+      seeds: [{ id: 's1:100', name: 'SSG button' }, { id: 'start', name: 'courtyard' }, { id: 'weapon:2', name: 'shotgun' },
+        { id: 'mine', name: 'my room', sector: 4 }],
+      exclude: ['weapon:5'], sectors: { 3: 'mine' },
+    };
+    const r = resolveRegionsConfig(config, AUTO, m, g);
+    assert.deepEqual(r.seeds, [
+      { id: 's1:100', area: 2, sector: 2, label: 'SSG button' }, { id: 'start', area: 0, sector: 0, label: 'courtyard' },
+      { id: 'weapon:2', area: 1, sector: 1, label: 'shotgun' }, { id: 'mine', area: 4, sector: 4, label: 'my room' },
+    ]);
+    assert.deepEqual(r.pins, { 3: 'mine' });
+    assert.deepEqual(r.warnings, []);
+    assert.equal(r.changed, false);
+    assert.deepEqual(r.config, config);
+  });
+
+  test('a new auto seed is added to the file with a warning; a seed the map no longer has is warned and skipped', async () => {
+    const { resolveRegionsConfig } = await load();
+    const { m, g } = await graphMap();
+    const config = { seeds: [{ id: 'start', name: 'start' }, { id: 'weapon:99', name: 'gone' }, { id: 'weapon:2', name: 'shotgun' }],
+      exclude: ['s1:100'], sectors: {} };
+    const r = resolveRegionsConfig(config, AUTO, m, g);
+    assert.deepEqual(r.seeds.map(s => s.id), ['start', 'weapon:2', 'weapon:5']);
+    assert.equal(r.changed, true);
+    assert.deepEqual(r.config.seeds.at(-1), { id: 'weapon:5', name: 'shotgun 2' });
+    assert.deepEqual(r.config.seeds.slice(0, 3), config.seeds);
+    assert.deepEqual(r.warnings, ['seed weapon:99: not on this map (kept in regions.json, skipped)',
+      'new seed weapon:5 (shotgun 2) added to regions.json']);
+  });
+
+  test('invalid entries are warned and skipped: bad sector, duplicate id, pin to an unknown region or sector', async () => {
+    const { resolveRegionsConfig } = await load();
+    const { m, g } = await graphMap();
+    const config = { seeds: [{ id: 'start', name: 'start' }, { id: 'start', name: 'again' }, { id: 'x', name: 'x', sector: 77 },
+      { id: 'y' }], exclude: ['weapon:2', 'weapon:5', 's1:100'], sectors: { 1: 'nope', 99: 'start', 2: 'start' } };
+    const r = resolveRegionsConfig(config, AUTO, m, g);
+    assert.deepEqual(r.seeds.map(s => s.id), ['start']);
+    assert.deepEqual(r.pins, { 2: 'start' });
+    assert.deepEqual(r.warnings, [
+      'seed start: listed twice (the first one counts)', 'seed x: no sector 77', 'seed y: not on this map (kept in regions.json, skipped)',
+      'sectors.1: no region nope', 'sectors.99: no sector 99',
+    ]);
+  });
+
+  test('a regions.json that is not an object with a seeds list is an error', async () => {
+    const { resolveRegionsConfig } = await load();
+    const { m, g } = await graphMap();
+    for (const bad of [null, [], { seeds: 'x' }]) assert.throws(() => resolveRegionsConfig(bad, AUTO, m, g), /regions.json/);
+  });
+});
