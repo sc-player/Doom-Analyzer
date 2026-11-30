@@ -1,0 +1,20 @@
+{
+  "feature": "Player death event in the trace",
+  "slug": "bl1-death-event",
+  "backlogId": "BL1",
+  "status": "planning",
+  "created": "2026-11-29T22:00:00.000Z",
+  "updated": "2026-11-29T22:00:00.000Z",
+  "settings": { "commitPerAC": true, "approveEachStep": false, "mode": "fast",
+    "testCommand": "npm test", "integrationCommand": "npm run test:integration" },
+  "acceptanceCriteria": [
+    {"id": "AC1", "title": "death event row in the fork trace", "status": "pending"},
+    {"id": "AC2", "title": "analysis.txt prints any_secrets/any_counted_monsters/any_monsters", "status": "pending"},
+    {"id": "AC3", "title": "attemptSummary uses the death event; attempts.csv killer/inflictor/damage", "status": "pending"},
+    {"id": "AC4", "title": "satisfiedCategories uses printed any_* values", "status": "pending"},
+    {"id": "AC5", "title": "--retrace option", "status": "pending"},
+    {"id": "AC6", "title": "rebuild, sync check, retrace strg04, docs", "status": "pending"}
+  ],
+  "followUps": [],
+  "log": [{"at": "2026-11-29T22:00:00.000Z", "event": "feature started from backlog BL1 (plan item 3)"}]
+}
