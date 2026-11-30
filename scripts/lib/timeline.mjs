@@ -310,3 +310,27 @@ export function pickupDiff(run, pb) {
   };
   return { onlyRun: only(run, pb), onlyPb: only(pb, run) };
 }
+
+// First sector entries of two runs ({ name, milestones, tl }) between milestones from and to (default: start and the
+// run's last tic), relative to each run's from tic: sectors both runs first enter inside their window (from <= tic <= to),
+// in a's order. delta = b - a. A missing milestone is an error.
+// -> [{ sector, a, b, delta }]
+export function sectorDeltas(a, b, from = 'start', to) {
+  const window = r => {
+    const at = id => {
+      if (id === 'start') return 0;
+      const m = r.milestones.find(x => x.id === id);
+      if (!m) throw new Error(`${r.name} has no milestone ${id}`);
+      return m.tic;
+    };
+    return [at(from), to ? at(to) : r.tl.lastTic];
+  };
+  const [a0, a1] = window(a), [b0, b1] = window(b);
+  const rows = [];
+  for (const [s, ta] of Object.entries(a.tl.firstEntry)) {
+    const tb = b.tl.firstEntry[s];
+    if (ta < a0 || ta > a1 || tb === undefined || tb < b0 || tb > b1) continue;
+    rows.push({ sector: Number(s), a: ta - a0, b: tb - b0, delta: (tb - b0) - (ta - a0) });
+  }
+  return rows.sort((x, y) => x.a - y.a || x.sector - y.sector);
+}

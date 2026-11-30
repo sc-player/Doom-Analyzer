@@ -14,6 +14,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   `sectionTable()` (per-section PB / best / median across runs, sum of best on the PB route),
   `routeGroups()` (route variants per differing block, whole-run routes),
   `killBursts()` (fastest n kills per section vs the PB) and `pickupDiff()` (items one run takes and the other skips).
+  Query CLI `node scripts/query.mjs <map path> <command> [--cat <code>] [--json|--csv]`: runs, milestones, compare,
+  sections, routes, bursts, pickups, sectors.
 
 ### Done
 - **BL1 Player death event in the trace** (`.tdd/bl1-death-event/`, 6 ACs): the fork writes a `death` row

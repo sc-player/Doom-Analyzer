@@ -1,0 +1,157 @@
+// BL6 AC7: the query CLI scripts/query.mjs, run as a child process against a sandbox data dir holding one map
+// (strg/strg04): index.csv, runs/<run>/trace.csv, map/lines.json + things.json and the strg04m view's pb.json.
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { INDEX_COLUMNS } from '../../scripts/lib/category.mjs';
+import { toCsv } from '../../scripts/lib/demo.mjs';
+import { withSandbox } from '../helpers/sandbox.mjs';
+
+const CLI = fileURLToPath(new URL('../../scripts/query.mjs', import.meta.url));
+const HEADER = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,detail';
+const row = ({ tic, type = 'tic', sector = 0, kills = 0, detail = '' }) =>
+  `${tic},${type},0.00,0.00,0.00,90.00,0.000,${sector},100,0,1,${kills},0,0,0,0,0,0,${detail}`;
+const trace = rows => [HEADER, ...rows.map(row)].join('\n') + '\n';
+
+const LINES = [
+  { id: 10, special: 38, tag: 3, trigger: 'W1', action: 'Floor lower to lowest adjacent' },
+  { id: 11, special: 103, tag: 4, trigger: 'S1', action: 'Door open stay' },
+  { id: 12, special: 11, tag: 0, trigger: 'S1', action: 'Exit level' },
+];
+const THINGS = [{ id: 0, x: 64, y: 32, type: 2012, name: 'Medikit' }];
+
+// a run: tag 3 at t3, tag 4 at t4, exit at end; sectors 1 -> 2 (at t3) -> 3 (at t4); a medikit at tic 5 if medi
+function runTrace({ t3, t4, end, swap = false, medi = false, kills = [] }) {
+  const ev = [
+    { tic: t3, type: 'line_cross', sector: 1, detail: 'line=10;special=38;tag=3' },
+    { tic: t4, type: 'line_use', sector: 2, detail: 'line=11;special=103;tag=4' },
+  ];
+  if (swap) { ev[0].tic = t4; ev[1].tic = t3; }
+  const rows = [];
+  for (let t = 0; t <= end; t++) rows.push({ tic: t, sector: t < t3 ? 1 : t < t4 ? 2 : 3 });
+  for (const e of ev) rows.push(e);
+  for (const k of kills) rows.push({ tic: k, type: 'kill', sector: 1, detail: 'thing=TROO;type=11;tx=0;ty=0' });
+  if (medi) rows.push({ tic: 5, type: 'pickup', sector: 1, detail: 'thing=MEDI;type=60;counted=1;tx=64;ty=32' });
+  rows.push({ tic: end, type: 'line_use', sector: 3, detail: 'line=12;special=11;tag=0' });
+  rows.push({ tic: end, type: 'exit', sector: 3, detail: 'secret=0' });
+  return trace(rows.sort((a, b) => a.tic - b.tic));
+}
+
+const idx = (file, time, timeTics, satisfied) => ({
+  ...Object.fromEntries(INDEX_COLUMNS.map(c => [c, ''])),
+  file, intended: 'm', source: `strg/strg04/${file}`, recorded: '2026-11-20T10:00:00.000Z', wad: 'strg', map: 'MAP04',
+  tics: String(timeTics + 10), finished: 'true', time, timeTics: String(timeTics), category: 'UV Max', satisfied,
+});
+
+// three UV Max runs (00189 = PB, 00239, 00300 swapped route) and one UV Speed-only run (00400)
+function setup(t) {
+  const sb = withSandbox(t, {});
+  const md = join(sb.paths.data, 'strg', 'strg04');
+  const put = (rel, text) => { const p = join(md, ...rel.split('/')); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, text); };
+  put('map/lines.json', JSON.stringify(LINES));
+  put('map/things.json', JSON.stringify(THINGS));
+  put('index.csv', toCsv([
+    idx('strg04m-00189.lmp', '0:02.86', 100, 'm'), idx('strg04m-00239.lmp', '0:03.43', 120, 'm'),
+    idx('strg04m-00300.lmp', '0:03.14', 110, 'm'), idx('strg04-00400.lmp', '0:01.43', 50, ''),
+  ], INDEX_COLUMNS));
+  put('runs/0002.86_strg04m-00189/trace.csv', runTrace({ t3: 20, t4: 60, end: 100, medi: true, kills: [10, 12, 14] }));
+  put('runs/0003.43_strg04m-00239/trace.csv', runTrace({ t3: 30, t4: 70, end: 120, kills: [10, 11, 12] }));
+  put('runs/0003.14_strg04m-00300/trace.csv', runTrace({ t3: 25, t4: 50, end: 110, swap: true }));
+  put('runs/0001.43_strg04-00400/trace.csv', runTrace({ t3: 10, t4: 20, end: 50 }));
+  put('strg04m/analysis/pb.json', JSON.stringify({ pb: 'runs/0002.86_strg04m-00189', file: 'strg04m-00189.lmp' }));
+  put('strg04/analysis/pb.json', JSON.stringify({ pb: 'runs/0001.43_strg04-00400', file: 'strg04-00400.lmp' }));
+  return sb;
+}
+
+function cli(sb, args) {
+  const r = spawnSync(process.execPath, [CLI, ...args], { cwd: sb.root, env: { ...process.env, ...sb.env }, encoding: 'utf8', timeout: 30000 });
+  return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
+}
+const json = r => { assert.equal(r.code, 0, r.stderr); return JSON.parse(r.stdout); };
+
+describe('scripts/query.mjs (BL6 AC7)', () => {
+  test('runs lists the category\'s finished runs with time and PB mark (--json)', (t) => {
+    const sb = setup(t);
+    const rs = json(cli(sb, ['strg/strg04', 'runs', '--cat', 'm', '--json']));
+    assert.deepEqual(rs.map(r => [r.name, r.time, r.pb]), [
+      ['strg04m-00189', '0:02.86', true], ['strg04m-00300', '0:03.14', false], ['strg04m-00239', '0:03.43', false],
+    ]);
+  });
+
+  test('without --cat the UV Speed view: every finished run, its PB from strg04/analysis/pb.json', (t) => {
+    const sb = setup(t);
+    const rs = json(cli(sb, ['strg/strg04', 'runs', '--json']));
+    assert.equal(rs.length, 4);
+    assert.deepEqual(rs.filter(r => r.pb).map(r => r.name), ['strg04-00400']);
+  });
+
+  test('milestones <run> takes a unique part of the name or pb', (t) => {
+    const sb = setup(t);
+    const ms = json(cli(sb, ['strg/strg04', 'milestones', '239', '--cat', 'm', '--json']));
+    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 30], ['tag:4', 70], ['line:12', 120], ['exit', 120]]);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'milestones', 'pb', '--cat', 'm', '--json']))[0], {
+      id: 'tag:3', tic: 20, kind: 'line', label: 'W1 Floor lower to lowest adjacent (tag 3, line 10)' });
+  });
+
+  test('an ambiguous or unknown run name is an error naming the candidates', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, ['strg/strg04', 'milestones', '00', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /ambiguous.*strg04m-00189.*strg04m-00239/s);
+    const u = cli(sb, ['strg/strg04', 'milestones', '999', '--cat', 'm']);
+    assert.equal(u.code, 1);
+    assert.match(u.stderr, /no run matching 999/);
+  });
+
+  test('compare <a> [b] defaults b to the PB; text output shows segments and the running total', (t) => {
+    const sb = setup(t);
+    const c = json(cli(sb, ['strg/strg04', 'compare', '239', '--cat', 'm', '--json']));
+    assert.deepEqual(c.total, { a: 120, b: 100, delta: -20 });
+    assert.deepEqual(c.segments.map(s => [s.from, s.to, s.kind, s.delta]),
+      [['start', 'tag:3', 'same', -10], ['tag:3', 'tag:4', 'same', 0], ['tag:4', 'line:12', 'same', -10], ['line:12', 'exit', 'same', 0]]);
+    const txt = cli(sb, ['strg/strg04', 'compare', '239', 'pb', '--cat', 'm']);
+    assert.equal(txt.code, 0, txt.stderr);
+    assert.match(txt.stdout, /strg04m-00239 vs strg04m-00189/);
+    assert.match(txt.stdout, /tag:3 .*-0\.29/);
+  });
+
+  test('sections, routes, bursts give the library results as --json', (t) => {
+    const sb = setup(t);
+    const s = json(cli(sb, ['strg/strg04', 'sections', '--cat', 'm', '--json']));
+    assert.deepEqual(s.pbRoute, { pb: 100, sumOfBest: 100, loss: 0 });
+    const r = json(cli(sb, ['strg/strg04', 'routes', '--cat', 'm', '--json']));
+    assert.equal(r.routes.length, 2);
+    assert.deepEqual(r.blocks.map(b => [b.from, b.to]), [['start', 'line:12']]);
+    const b = json(cli(sb, ['strg/strg04', 'bursts', '--cat', 'm', '--n', '3', '--json']));
+    assert.deepEqual(b.map(x => [x.best.run, x.best.tics, x.pb.tics, x.gain]), [['strg04m-00239', 2, 4, 2]]);
+  });
+
+  test('pickups <run> shows placed items only unless --all; placed items are matched with things.json', (t) => {
+    const sb = setup(t);
+    const d = json(cli(sb, ['strg/strg04', 'pickups', '239', '--cat', 'm', '--json']));
+    assert.deepEqual(d.onlyPb.map(i => [i.thing, i.tx, i.ty, i.placed]), [['MEDI', 64, 32, true]]);
+    assert.deepEqual(d.onlyRun, []);
+  });
+
+  test('sectors <a> <b> lists first entries relative to --from, with the delta', (t) => {
+    const sb = setup(t);
+    const rows = json(cli(sb, ['strg/strg04', 'sectors', '239', 'pb', '--cat', 'm', '--from', 'tag:3', '--to', 'exit', '--json']));
+    assert.deepEqual(rows.map(r => [r.sector, r.a, r.b, r.delta]), [[2, 0, 0, 0], [3, 40, 40, 0]]);
+  });
+
+  test('usage errors: missing args, unknown command, a map without data', (t) => {
+    const sb = setup(t);
+    assert.equal(cli(sb, []).code, 1);
+    const u = cli(sb, ['strg/strg04', 'bogus']);
+    assert.equal(u.code, 1);
+    assert.match(u.stderr, /unknown command: bogus/);
+    assert.match(u.stderr, /usage/);
+    const m = cli(sb, ['strg/strg09', 'runs']);
+    assert.equal(m.code, 1);
+    assert.match(m.stderr, /no map data/);
+  });
+});
