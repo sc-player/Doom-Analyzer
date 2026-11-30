@@ -42,7 +42,7 @@
     },
     {
       "id": "weapon:390",
-      "name": "lower canyon blue bridge side"
+      "name": "blue bridge"
     },
     {
       "id": "weapon:516",
@@ -94,7 +94,7 @@
     },
     {
       "id": "s1:2155",
-      "name": "blue bridge switch"
+      "name": "blue bridge"
     },
     {
       "id": "s1:4175",
@@ -152,11 +152,6 @@
       "sector": 131,
       "x": -1208,
       "y": 939
-    },
-    {
-      "id": "red-keycard",
-      "name": "red keycard",
-      "sector": 155
     },
     {
       "id": "canyon-return-ledge",
@@ -251,7 +246,7 @@
     },
     {
       "id": "blue-bridge-other-side",
-      "name": "blue bridge other side",
+      "name": "blue bridge",
       "sector": 29,
       "x": -960,
       "y": 2007
