@@ -12,6 +12,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   the published page's database (collection `names`), which Claude reads back into regions.json. Opened as a file, the
   highlight works and Save is off.
 - Regions given the same name (case and outer spaces aside) merge into one region, adjacent or not.
+- Region routes list every visit to a region, not only the first (visits under 0.5 s left out unless a region is only
+  ever visited briefly; repeat visits are numbered region #2, #3 in route comparisons). 189: 65 visits over 39 regions.
 - Floors and ceilings that triggers move are linked at the height they end at (lower to lowest/highest adjacent, 8 above
   highest, raise to next higher, raise to lowest ceiling, ceiling raise to highest), not as passable at any height; only
   stairs builders and generalized movers stay wildcards. Jumps land at most 24 above takeoff. strg04: the rock ledges and

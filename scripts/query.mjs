@@ -187,7 +187,8 @@ function main() {
         // named regions only (unnamed ones are section:N) unless --all: small unnamed sections would split every route
         const only = o.all ? null : new Set(regions.list.map(r => r.id).filter(id => !String(id).startsWith('section:')));
         const g = regionRouteGroups(runs, pbRun.name, { only });
-        const nm = id => regions.name(id);
+        // a repeat visit's id is region#k: the region's name, then #k
+        const nm = id => { const [r, k] = String(id).split('#'); return (regions.name(r) ?? r) + (k ? ` #${k}` : ''); };
         const rows = g.routes.map((x, i) => ({ route: `route ${i + 1}`, runs: x.runs.length, best: sec(x.best), sumOfBest: sec(x.sumOfBest),
           fastest: x.runs[0], members: x.runs.map(n => n.replace(/^.*-/, '')).join(' ') }));
         const brows = g.blocks.flatMap(b => b.variants.map(v => ({ block: `${nm(b.from) ?? b.from} -> ${nm(b.to) ?? b.to}`, pb: v.pb ? '*' : '',

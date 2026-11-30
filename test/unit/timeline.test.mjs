@@ -382,23 +382,24 @@ describe('pickupDiff (BL6 AC6)', () => {
   });
 });
 
-// BL7+BL8 AC2: regionRoute(regionByTic): regions in entry order; a region's entry is its first visit of 18+ tics, or its
-// first (brief) visit when it never has a longer one.
+// BL7+BL8 AC2 (every visit): regionRoute(regionByTic): every visit to a region in order. Visits under 18 tics are left out,
+// except for a region that is only ever visited briefly (its first brief visit stays); visits to the same region that
+// end up next to each other join.
 const ticsOf = spec => spec.flatMap(([r, n]) => Array(n).fill(r));
 
 describe('regionRoute (BL7+BL8 AC2)', () => {
-  test('regions in the order they are entered, with entry tic and total tics', async () => {
+  test('regions in the order they are entered, with entry tic and the tics of that visit', async () => {
     const { regionRoute } = await load();
     assert.deepEqual(regionRoute(ticsOf([['a', 30], ['b', 40], ['c', 20]])), [
       { region: 'a', enter: 0, tics: 30 }, { region: 'b', enter: 30, tics: 40 }, { region: 'c', enter: 70, tics: 20 },
     ]);
   });
 
-  test('a brief visit (under 18 tics) moves to the later real visit of the same region', async () => {
+  test('a brief visit (under 18 tics) to a region visited for real later is left out', async () => {
     const { regionRoute } = await load();
     // a, cuts through the corner of c for 5 tics, b, then c for real
     const r = regionRoute(ticsOf([['a', 30], ['c', 5], ['b', 40], ['c', 30]]));
-    assert.deepEqual(r.map(x => [x.region, x.enter, x.tics]), [['a', 0, 30], ['b', 35, 40], ['c', 75, 35]]);
+    assert.deepEqual(r.map(x => [x.region, x.enter, x.tics]), [['a', 0, 30], ['b', 35, 40], ['c', 75, 30]]);
   });
 
   test('a region only ever visited briefly keeps its brief visit', async () => {
@@ -407,10 +408,17 @@ describe('regionRoute (BL7+BL8 AC2)', () => {
     assert.deepEqual(r.map(x => [x.region, x.enter]), [['a', 0], ['c', 30], ['b', 35]]);
   });
 
-  test('returning to a region does not add it again; tics without a region are skipped', async () => {
+  test('every return to a region is a new visit; tics without a region are skipped', async () => {
     const { regionRoute } = await load();
-    const r = regionRoute(ticsOf([['a', 20], [null, 3], ['b', 20], ['a', 20]]));
-    assert.deepEqual(r.map(x => [x.region, x.enter, x.tics]), [['a', 0, 40], ['b', 23, 20]]);
+    const r = regionRoute(ticsOf([['a', 20], [null, 3], ['b', 20], ['a', 20], ['b', 25]]));
+    assert.deepEqual(r.map(x => [x.region, x.enter, x.tics]), [['a', 0, 20], ['b', 23, 20], ['a', 43, 20], ['b', 63, 25]]);
+  });
+
+  test('a visit to the same region on both sides of a left-out brief visit is one visit', async () => {
+    const { regionRoute } = await load();
+    // a, brushes b for 4 tics, back in a; b is visited for real later
+    const r = regionRoute(ticsOf([['a', 20], ['b', 4], ['a', 20], ['b', 30]]));
+    assert.deepEqual(r.map(x => [x.region, x.enter, x.tics]), [['a', 0, 44], ['b', 44, 30]]);
   });
 });
 
@@ -471,5 +479,17 @@ describe('regionRouteGroups with only some regions (BL7+BL8 AC3)', () => {
     const g = regionRouteGroups(runs, 'pb', { only: new Set(['a', 'b']) });
     assert.deepEqual(g.routes.map(x => [x.regions, x.runs]), [[['a', 'b'], ['pb', 'r2']]]);
     assert.deepEqual(g.blocks, []);
+  });
+});
+
+describe('regionRouteGroups with repeat visits (BL7+BL8 AC3)', () => {
+  test('a route that goes back through a region is its own route; blocks number repeat visits', async () => {
+    const { regionRouteGroups } = await load();
+    const run = (name, spec, end) => ({ name, regionByTic: ticsOf(spec), milestones: [{ id: 'exit', tic: end }] });
+    const runs = [run('pb', [['a', 20], ['b', 20], ['c', 20]], 60), run('r2', [['a', 20], ['b', 20], ['a', 20], ['c', 20]], 80)];
+    const g = regionRouteGroups(runs, 'pb');
+    assert.deepEqual(g.routes.map(x => [x.regions, x.runs]), [[['a', 'b', 'c'], ['pb']], [['a', 'b', 'a', 'c'], ['r2']]]);
+    assert.equal(g.blocks.length, 1);
+    assert.deepEqual(g.blocks[0].variants.map(v => v.ids), [[], ['a#2']]);
   });
 });

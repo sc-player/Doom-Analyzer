@@ -378,28 +378,34 @@ export function regionTimes(runs, pbName, regions) {
 // ---- routes by region, deaths per region (BL7 + BL8) ----
 const BRIEF_TICS = 18; // a visit shorter than 0.5 s is brief
 
-// A run's regions in entry order (regionByTic: region id or null per tic row, tic = index). A region's entry is its first
-// visit of 18+ tics; a region only ever visited briefly keeps its first (brief) visit. tics: all tics spent in it.
+// Every visit a run makes to a region, in order (regionByTic: region id or null per tic row, tic = index). A visit
+// under 18 tics (0.5 s) is left out unless its region is only ever visited briefly (then its first visit stays);
+// visits to the same region that end up next to each other join (enter: the first one's, tics: through the last).
 // -> [{ region, enter, tics }]
 export function regionRoute(regionByTic) {
-  const visits = new Map(); // region -> [{ start, len }]
+  const visits = [];
   let cur = null, start = 0;
-  const close = end => {
-    if (cur == null) return;
-    if (!visits.has(cur)) visits.set(cur, []);
-    visits.get(cur).push({ start, len: end - start });
-  };
   regionByTic.forEach((r, i) => {
     if (r === cur) return;
-    close(i);
+    if (cur != null) visits.push({ region: cur, start, len: i - start });
     cur = r; start = i;
   });
-  close(regionByTic.length);
-  return [...visits].map(([region, vs]) => ({
-    region,
-    enter: (vs.find(v => v.len >= BRIEF_TICS) ?? vs[0]).start,
-    tics: vs.reduce((s, v) => s + v.len, 0),
-  })).sort((a, b) => a.enter - b.enter);
+  if (cur != null) visits.push({ region: cur, start, len: regionByTic.length - start });
+  const real = new Set(visits.filter(v => v.len >= BRIEF_TICS).map(v => v.region));
+  const firstBrief = new Set();
+  const kept = visits.filter(v => {
+    if (v.len >= BRIEF_TICS) return true;
+    if (real.has(v.region) || firstBrief.has(v.region)) return false;
+    firstBrief.add(v.region);
+    return true;
+  });
+  const out = [];
+  for (const v of kept) {
+    const last = out.at(-1);
+    if (last && last.region === v.region) last.tics = v.start + v.len - last.enter;
+    else out.push({ region: v.region, enter: v.start, tics: v.len });
+  }
+  return out;
 }
 
 // Runs ({ name, regionByTic, milestones }) grouped by region route, fastest group first: per group the regions, its runs
@@ -423,7 +429,15 @@ export function regionRouteGroups(runs, pbName, opts = {}) {
     return { regions: sorted[0].route.map(e => e.region), runs: sorted.map(r => r.name), best: end(sorted[0]),
       sumOfBest: sectionTable(sorted, sorted[0].name).pbRoute.sumOfBest };
   }).sort((a, b) => a.best - b.best);
-  const asMilestones = withRoute.map(r => ({ name: r.name, milestones: r.route.map(e => ({ id: e.region, tic: e.enter })) }));
+  // repeat visits get their own ids (region#2, region#3) so the alignment can tell them apart
+  const asMilestones = withRoute.map(r => {
+    const seen = new Map();
+    return { name: r.name, milestones: r.route.map(e => {
+      const k = (seen.get(e.region) ?? 0) + 1;
+      seen.set(e.region, k);
+      return { id: k === 1 ? e.region : `${e.region}#${k}`, tic: e.enter };
+    }) };
+  });
   const { blocks } = routeGroups(asMilestones, pbName);
   return { routes, blocks };
 }
