@@ -80,8 +80,14 @@ Submodule of the user's fork https://github.com/sc-player/dsda-doom-trace-analyz
 `run-trace`; remote `upstream` = kraflab/dsda-doom. Exe: `dsda-doom\build\Release\dsda-doom.exe`
 (own build dir; the user's normal build in `repos\dsda-doom` is never touched).
 Adds `-trace <file.csv>`: one row per tic plus event rows
-(kill, pickup, line_cross/use/shoot, damage, death, secret, key, exit; `death` = the player's health reached 0, with
-killer, inflictor and damage). Code: `prboom2/src/dsda/trace.c`. The fork's `analysis.txt` also prints `any_secrets`,
+(kill, pickup, line_cross/use/shoot, damage, hit, fire, death, secret, key, exit; `death` = the player's health reached 0,
+with killer, inflictor and damage). Columns: `tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,
+fwd,side,turn,buttons,ammo_clip,ammo_shell,ammo_misl,ammo_cell,detail` (parse by header name; `detail` stays last,
+`key=value;...`). `kill`: `thing;type;tx;ty;id` with `id` = the THINGS lump index (= `id` in `map/things.json`), `-` for
+monsters spawned during play (BL13). `damage` = damage to the player; `hit` = damage to anything else (monsters,
+barrels): `target;id;amount;source;inflictor;target_health` (health before the hit). `fire`: one per attack started in
+`P_FireWeapon` (trigger pull or refire, not per bullet): `weapon` (readyweapon), `refire`; ammo columns are before the
+shot's ammo is taken (BL16 step 1). Code: `prboom2/src/dsda/trace.c`. The fork's `analysis.txt` also prints `any_secrets`,
 `any_counted_monsters`, `any_monsters` (BL1). After a trace build change: `node scripts/category.mjs update <path> --retrace`.
 
 Build: `cmake --build build --config Release --target dsda-doom -- -m -v:minimal` (run from Bash;
@@ -108,7 +114,7 @@ Plan: `docs/test-plan.html`. Built in B-01 (`.tdd/b01-test-harness/`).
 - Integration tests use real files (dsda-doom exe, STRG.wad, strg04m demos) and must skip with a
   clear message when a file is missing (`test/helpers/paths.mjs`). Known answers:
   strg04m-00189 = 6:10.17, K 224/224, I 43/114, S 3/3, UV Max (13,331 tics statically; trace 12,956
-  tic rows, 579 events). The strg04m folder grows, so tests use fixed demo lists, never a folder total.
+  tic rows, 3,007 events: 579 + 1,691 hit + 737 fire). The strg04m folder grows, so tests use fixed demo lists, never a folder total.
   A change to prepare-map output means regenerating `data/strg/strg04/map` (the trace test compares it).
 - Demos whose footer names a renamed WAD (`sod.wad`, `MSCP.wad`, `mscp.wad`: the user renamed
   SODfinal.wad / MSCP_v1a.wad) are identified through aliases in `data/wads.json`, but stay excluded

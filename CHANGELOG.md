@@ -8,6 +8,14 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Trace build (BL13, fork 8e5597d13): kill rows carry the monster's thing id (`id=<THINGS lump index>`, the `id` in
+  `map/things.json`; `id=-` for monsters spawned during play); new `hit` rows for damage dealt to anything but the player
+  (target, id, amount, source, inflictor, target_health before the hit). 189: all 224 kills map to a placed monster of
+  the same type; 1,691 hits. `checkTrace` adds the check "kill ids are placed monsters of the same type" when kills
+  carry ids (prepare-map validation: 10 checks with a new trace).
+- Trace build (BL16 step 1, same fork commit): `ammo_clip`, `ammo_shell`, `ammo_misl`, `ammo_cell` columns before
+  `detail` on every row, and `fire` rows (one per attack started in `P_FireWeapon`: trigger pull or refire; `weapon`,
+  `refire`). 189: 737 fires. `parseTrace` returns `weapon` and `ammo` (null for older traces). strg04 data retraced.
 - regions.html: region names are editable fields; focusing one highlights its region on the map; Save stores changed names in
   the published page's database (collection `names`), which Claude reads back into regions.json. Opened as a file, the
   highlight works and Save is off.

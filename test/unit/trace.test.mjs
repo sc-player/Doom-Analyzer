@@ -189,3 +189,47 @@ test('parseTrace returns no events for an empty or header-only trace', () => {
 test("checkTrace reports a failed 'trace has events' check for a trace without events", () => {
   assert.deepEqual(checkTrace([], ctx()), [{ name: 'trace has events', ok: false, detail: '0 events' }]);
 });
+
+// ---- ammo columns and thing ids (BL13, BL16 step 1)
+
+const AMMO_HEADER = HEADER.replace(',detail', ',ammo_clip,ammo_shell,ammo_misl,ammo_cell,detail');
+const ammoRow = ({ tic, type, weapon = 1, ammo = [50, 0, 0, 0], detail = '' }) =>
+  `${tic},${type},64.00,64.00,0.00,90.00,0.000,0,100,0,${weapon},0,0,0,0,0,0,0,${ammo.join(',')},${detail}`;
+
+test('parseTrace reads the weapon and the four ammo columns by header name', () => {
+  const [t, f] = parseTrace([AMMO_HEADER,
+    ammoRow({ tic: 3, type: 'tic', weapon: 2, ammo: [40, 8, 2, 0] }),
+    ammoRow({ tic: 4, type: 'fire', weapon: 2, ammo: [40, 8, 2, 0], detail: 'weapon=2;refire=0' }),
+  ].join('\n'));
+  assert.equal(t.weapon, 2);
+  assert.deepEqual(t.ammo, { clip: 40, shell: 8, misl: 2, cell: 0 });
+  assert.deepEqual(f.detail, { weapon: '2', refire: '0' });
+});
+
+test('parseTrace gives ammo null for traces from builds without the ammo columns', () => {
+  const [e] = parseTrace([HEADER, KILL_ROW].join('\n'));
+  assert.equal(e.ammo, null);
+  assert.equal(e.weapon, 1);
+});
+
+const KILL_ID_CHECK = 'kill ids are placed monsters of the same type';
+const idCtx = () => {
+  const c = ctx();
+  c.things = c.things.map((t, id) => ({ ...t, id }));
+  return c;
+};
+
+test('checkTrace adds the kill id check only when kills carry ids', () => {
+  assert.ok(!checkTrace(consistentEvents(), idCtx()).some((c) => c.name === KILL_ID_CHECK));
+  const events = [kill(T.POSSESSED, { detail: { thing: 'POSS', type: String(T.POSSESSED), tx: '190', ty: '30', id: '2' } })];
+  const c = byName(checkTrace(events, idCtx()), KILL_ID_CHECK);
+  assert.equal(c.ok, true, c.detail);
+  assert.equal(c.detail, '1 kills with an id, 0 spawned during play, 0 mismatches');
+});
+
+test('checkTrace flags a kill id that is missing or of another type, and counts kills without one', () => {
+  const k = (id, type = T.POSSESSED) => kill(type, { detail: { thing: 'POSS', type: String(type), tx: '0', ty: '0', id } });
+  const c = byName(checkTrace([k('2'), k('1'), k('99'), k('-')], idCtx()), KILL_ID_CHECK);
+  assert.equal(c.ok, false);
+  assert.equal(c.detail, '3 kills with an id, 1 spawned during play, 2 mismatches (id 1 type 1, id 99 type 1)');
+});

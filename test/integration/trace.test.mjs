@@ -18,7 +18,7 @@ const REPO = fileURLToPath(new URL('../../', import.meta.url));
 const REPO_WAD_JSON = join(REPO, 'data', 'strg', 'wad.json');
 const CACHED_MAP = join(REPO, 'data', 'strg', 'strg04', 'map');
 const MAP_FILES = ['map.json', 'things.json', 'lines.json', 'sectors.json'];
-const TRACE_HEADER = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,detail';
+const TRACE_HEADER = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,ammo_clip,ammo_shell,ammo_misl,ammo_cell,detail';
 
 function cli(sb, script, args, timeout) {
   const r = spawnSync(process.execPath, [script, ...args], {
@@ -76,7 +76,7 @@ describe('STRG MAP04: trace of strg04m-00189 and map prep', () => {
     assert.ok(!out.some((l) => l.trimStart().startsWith('! ')), `problem line in: ${tr.stdout}`);
   });
 
-  test('trace of strg04m-00189 has one row per tic, 579 events and the exit on tic 12,955', (t) => {
+  test('trace of strg04m-00189 has one row per tic, 3,007 events (579 + 1,691 hit + 737 fire) and the exit on tic 12,955', (t) => {
     if (!ready(t)) return;
     assert.ok(traceText, `no trace CSV written; demo.mjs said: ${tr.stdout}${tr.stderr}`);
     const rows = traceText.split(/\r?\n/).filter(Boolean);
@@ -89,8 +89,10 @@ describe('STRG MAP04: trace of strg04m-00189 and map prep', () => {
 
     const events = parseTrace(traceText).filter((e) => e.type !== 'tic');
     const counts = countBy(events);
-    assert.equal(events.length, 579, `expected 579, got ${events.length} (${fmtCounts(counts)})`);
+    assert.equal(events.length, 3007, `expected 3007, got ${events.length} (${fmtCounts(counts)})`);
     assert.equal(counts.kill, 224, `kill events (${fmtCounts(counts)})`);
+    assert.equal(counts.hit, 1691, `hit events (${fmtCounts(counts)})`);
+    assert.equal(counts.fire, 737, `fire events (${fmtCounts(counts)})`);
     assert.equal(counts.secret, 3, `secret events (${fmtCounts(counts)})`);
     assert.equal(counts.exit, 1, `exit events (${fmtCounts(counts)})`);
     const exit = events.find((e) => e.type === 'exit');
@@ -115,10 +117,11 @@ describe('STRG MAP04: trace of strg04m-00189 and map prep', () => {
     const { map, totalKills, totalItems, totalSecrets } = validation.stats;
     assert.deepEqual({ map, totalKills, totalItems, totalSecrets }, { map: 'MAP04', totalKills: 224, totalItems: 114, totalSecrets: 3 });
     const names = validation.checks.map((c) => c.name);
-    assert.equal(validation.checks.length, 9, `checks: ${names.join(' | ')}`);
+    assert.equal(validation.checks.length, 10, `checks: ${names.join(' | ')}`);
     const failing = validation.checks.filter((c) => c.ok !== true);
     assert.equal(failing.length, 0, `failing checks: ${failing.map((c) => `${c.name} (${c.detail})`).join('; ')}`);
-    for (const n of ['trace kills == map UV kill total', 'every traced line exists with same special+tag']) {
+    for (const n of ['trace kills == map UV kill total', 'every traced line exists with same special+tag',
+      'kill ids are placed monsters of the same type']) {
       assert.ok(names.includes(n), `check '${n}' missing: ${names.join(' | ')}`);
     }
     assert.ok(existsSync(join(sb.paths.data, 'strg', 'wad.json')), 'sandbox data/strg/wad.json not written');
