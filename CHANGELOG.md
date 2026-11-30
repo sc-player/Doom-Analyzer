@@ -7,6 +7,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 
+### Added
+- regions.html: region names are editable fields; focusing one highlights its region on the map; Save stores changed names in
+  the published page's database (collection `names`), which Claude reads back into regions.json. Opened as a file, the
+  highlight works and Save is off.
+
 ### Changed
 - Regions are now passability sections (worked out with the user on STRG MAP01-04): stretches you can move around in
   both directions, cut at one-way passages (drops, teleports, jumps up more than 24), keyed doors and narrow openings

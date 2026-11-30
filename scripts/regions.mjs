@@ -90,6 +90,77 @@ export function regionMap(map, lines, things, sectors, config, { runTraces = [] 
   return { out, graph, created, config: resolved.config, changed: created || resolved.changed, warnings };
 }
 
+// Page script of regions.html: focusing a name highlights its region on the map; Save stores changed names in the
+// artifact's db (collection 'names', one doc per region: { region, name }), where Claude reads them back into regions.json.
+// Opened as a plain file (no db), the fields and the highlight work and Save stays off.
+const NAMES_SCRIPT = `
+(() => {
+  const data = JSON.parse(document.getElementById('regions-data').textContent);
+  const svg = document.querySelector('.map svg');
+  const inputs = [...document.querySelectorAll('input.nm')];
+  const save = document.getElementById('save');
+  const status = document.getElementById('status');
+  const saved = data.regions.map(r => r.name);
+  const docId = id => String(id).replace(/[^A-Za-z0-9_-]/g, '_');
+  let db = null, busy = false;
+  const say = s => { status.textContent = s; };
+  const changed = () => inputs.filter((el, i) => el.value.trim() !== saved[i]);
+  const refresh = () => {
+    for (const [i, el] of inputs.entries()) el.classList.toggle('changed', el.value.trim() !== saved[i]);
+    save.disabled = !db || busy || !changed().length;
+  };
+  const light = r => {
+    svg.classList.toggle('focus', r != null);
+    for (const p of svg.querySelectorAll('path.f')) p.classList.toggle('on', p.dataset.r === String(r));
+    for (const tr of document.querySelectorAll('tr[data-r]')) tr.classList.toggle('on', tr.dataset.r === String(r));
+  };
+  for (const el of inputs) {
+    el.addEventListener('focus', () => light(el.dataset.r));
+    el.addEventListener('blur', () => light(null));
+    el.addEventListener('input', refresh);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); });
+  }
+  save.addEventListener('click', async () => {
+    const todo = changed();
+    if (!db || !todo.length) return;
+    busy = true; refresh(); say('Saving...');
+    let done = 0;
+    try {
+      for (const el of todo) {
+        const i = Number(el.dataset.r), name = el.value.trim();
+        await db.collection('names').doc(docId(data.regions[i].id)).set({ region: data.regions[i].id, name });
+        saved[i] = name; el.value = name; done++;
+      }
+      say('Saved ' + done + ' name' + (done === 1 ? '' : 's') + '. Ask Claude to read them into regions.json.');
+    } catch (e) {
+      say('Saved ' + done + ', then the save failed (' + (e && e.code ? e.code : 'error') + '). Your edits are still here: try Save again.');
+    } finally { busy = false; refresh(); }
+  });
+  refresh();
+  (async () => {
+    const cap = window.claude && window.claude.use ? await window.claude.use('db') : null;
+    if (!cap) { say('Saving is off here (open the published page to save names). Highlighting works.'); return; }
+    db = cap;
+    const timer = setTimeout(() => say('Still loading saved names...'), 10000);
+    try {
+      const snap = await db.collection('names').get();
+      clearTimeout(timer);
+      const byId = new Map(snap.docs.map(d => [d.data() && d.data().region, d.data() && d.data().name]));
+      let n = 0;
+      for (const [i, r] of data.regions.entries()) {
+        const v = byId.get(r.id);
+        if (typeof v === 'string' && v.trim()) { saved[i] = v.trim(); inputs[i].value = v.trim(); n++; }
+      }
+      say(n ? n + ' saved name' + (n === 1 ? '' : 's') + ' loaded. Click a name to rename it.' : 'Click a name to rename it; its region lights up on the map.');
+    } catch (e) {
+      clearTimeout(timer);
+      say('Could not load saved names (' + (e && e.code ? e.code : 'error') + '). You can still rename and save.');
+    }
+    refresh();
+  })();
+})();
+`;
+
 // One area's walls as closed loops for an even-odd fill (X, Y: map -> SVG coordinates).
 function areaPath(map, byId, area, X, Y) {
   const V = map.vertices;
@@ -130,8 +201,9 @@ export function regionsHtml(map, graph, rm) {
   const X = x => (x - minX + pad).toFixed(0), Y = y => (maxY - y + pad).toFixed(0);
   const u = Math.max(W, H) / 160;
   const colour = new Map(rm.regions.map((r, i) => [r.id, `hsl(${(i * 137.5) % 360} 62% 62%)`]));
+  const index = new Map(rm.regions.map((r, i) => [r.id, i]));
   const fills = graph.areas.filter(a => !clipped.has(a.id) && rm.areaRegion[a.id] != null)
-    .map(a => `<path d="${areaPath(map, byId, a, X, Y)}" fill="${colour.get(rm.areaRegion[a.id])}" fill-rule="evenodd"/>`).join('');
+    .map(a => `<path class="f" data-r="${index.get(rm.areaRegion[a.id])}" d="${areaPath(map, byId, a, X, Y)}" fill="${colour.get(rm.areaRegion[a.id])}" fill-rule="evenodd"/>`).join('');
   const shown = new Set();
   for (const a of graph.areas) if (!clipped.has(a.id)) for (const id of a.lines) shown.add(id);
   const walls = map.lines.filter(l => shown.has(l.id)).map(l => {
@@ -141,16 +213,17 @@ export function regionsHtml(map, graph, rm) {
     return `<line x1="${X(a.x)}" y1="${Y(a.y)}" x2="${X(b.x)}" y2="${Y(b.y)}" stroke="var(--wall)" stroke-width="${w.toFixed(1)}"${dash}/>`;
   }).join('');
   const names = new Map(rm.regions.map(r => [r.id, r.name]));
-  const rows = rm.regions.map(r => `<tr><td><span class="sw" style="background:${colour.get(r.id)}"></span>${esc(r.name)}</td>` +
+  const rows = rm.regions.map((r, i) => `<tr data-r="${i}"><td><span class="sw" style="background:${colour.get(r.id)}"></span>` +
+    `<input class="nm" id="name-${i}" data-r="${i}" value="${esc(r.name)}" aria-label="Name of region ${esc(r.id)}" spellcheck="false"></td>` +
     `<td><code>${esc(r.id)}</code></td><td>${r.sectors.length}</td><td>${r.monsters}</td>` +
     `<td>${r.links.map(l => esc(names.get(l.to) ?? l.to)).join(', ')}</td></tr>`).join('\n');
   return `<title>${esc(rm.map)} regions</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
   /* layout: one column, the map full width, region table below */
-  :root { --fg: #1c1d22; --muted: #5d6070; --bg: #f6f6f4; --line: #d9dad6; --paper: #ffffff; --wall: #26272b; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: #e6e7ec; --muted: #a2a5b4; --bg: #141519; --line: #30323a; --paper: #1d1e22; --wall: #0e0f11; color-scheme: dark; } }
-  :root[data-theme="dark"] { --fg: #e6e7ec; --muted: #a2a5b4; --bg: #141519; --line: #30323a; --paper: #1d1e22; --wall: #0e0f11; color-scheme: dark; }
+  :root { --fg: #1c1d22; --muted: #5d6070; --bg: #f6f6f4; --line: #d9dad6; --paper: #ffffff; --wall: #26272b; --accent: #2f6fd1; --hl: #e6eefb; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fg: #e6e7ec; --muted: #a2a5b4; --bg: #141519; --line: #30323a; --paper: #1d1e22; --wall: #0e0f11; --accent: #5b8fe6; --hl: #23304a; color-scheme: dark; } }
+  :root[data-theme="dark"] { --fg: #e6e7ec; --muted: #a2a5b4; --bg: #141519; --line: #30323a; --paper: #1d1e22; --wall: #0e0f11; --accent: #5b8fe6; --hl: #23304a; color-scheme: dark; }
   body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
   main { max-width: 1200px; margin: 0 auto; padding-block: 24px;
     padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -162,20 +235,38 @@ export function regionsHtml(map, graph, rm) {
   th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--muted); font-weight: 600; }
   .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+  .nm { font: inherit; color: var(--fg); background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 2px 6px;
+    width: calc(100% - 28px); min-width: 12ch; }
+  .nm:hover { border-color: var(--line); }
+  .nm:focus { outline: none; border-color: var(--accent); background: var(--paper); }
+  .nm.changed { font-style: italic; }
+  tr.on td { background: var(--hl); }
+  svg path.f { transition: opacity .12s; }
+  svg.focus path.f { opacity: .14; }
+  svg.focus path.f.on { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { svg path.f { transition: none; } }
+  .bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 2; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+    background: var(--bg); padding-block: 10px; margin-top: 16px; }
+  .bar button { font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0; border-radius: 6px; padding: 7px 16px; cursor: pointer; }
+  .bar button:disabled { opacity: .45; cursor: default; }
+  .bar button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  #status { color: var(--muted); font-size: 14px; }
   code { font-size: 12px; }
 </style>
 <main>
 <h1>${esc(rm.map)}: ${rm.regions.length} regions</h1>
 <p>Each colour is a region you can move around in both directions; regions are cut at one-way passages, keyed doors and narrow
-openings. Thin lines are walls, dashed walls are hidden from the automap, unreachable areas are left out. Rename regions or name
-an unnamed one (a seed with a <code>sector</code>), exclude seeds or pin sectors in <code>regions.json</code>, then run
-<code>node scripts/regions.mjs</code> again.</p>
+openings. Thin lines are walls, dashed walls are hidden from the automap, unreachable areas are left out. Rename regions in the
+table below and press Save; Claude reads the saved names into <code>regions.json</code>.</p>
 <div class="map"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(rm.map)} filled by region">${fills}${walls}</svg></div>
+<div class="bar"><button type="button" id="save" disabled>Save names</button><span id="status" role="status">Click a name to rename it; its region lights up on the map.</span></div>
 <div class="tbl"><table><thead><tr><th>Region</th><th>Id</th><th>Sectors</th><th>Monsters</th><th>Leads to</th></tr></thead>
 <tbody>
 ${rows}
 </tbody></table></div>
 </main>
+<script type="application/json" id="regions-data">${JSON.stringify({ map: rm.map, regions: rm.regions.map(r => ({ id: r.id, name: r.name })) }).replace(/</g, '\\u003c')}</script>
+<script>${NAMES_SCRIPT}</script>
 `;
 }
 
