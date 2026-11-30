@@ -61,6 +61,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   `foldRegions()` (with `boundaries()`) and `roomsOf()` in `scripts/lib/regions.mjs`, and their 16 unit tests.
 
 ### Done
+- **BL15 Misc: readable query output, cleanup, flaky test** done: (a) query output names monsters and items,
+  (b) `compare --by regions` kills and damage per stretch, (c) superseded region code removed, (d) the flaky run-folder
+  rebuild test fixed (Windows rename retry). Removed BL15 from the backlog.
 - **BL7 + BL8 Routes by region; deaths and resets per region** (`.tdd/bl7-bl8-routes-deaths/`, 6 ACs): attempts.csv gains
   `endX`, `endY`, `deathX`, `deathY` (strg04 retraced). `regionRoute()` (entry order; brief visits move to a later
   real visit), `regionRouteGroups()` (routes by region with sum of best; named regions only by default), `deathsByRegion()`.
