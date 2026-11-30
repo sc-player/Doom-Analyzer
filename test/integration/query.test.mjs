@@ -110,3 +110,37 @@ describe('BL7+BL8: routes and deaths by region on the real strg04 data', () => {
     }
   });
 });
+
+// BL16 step 2: ammo across the route on the real 189 trace. Only checks that hold whichever ammo column holds what (the
+// misl/cell columns are fixed in the fork and retraced separately): visits chain, every type balances, the 737 fire
+// rows and 12,956 tic rows are all counted once.
+describe('BL16: ammo on the real strg04 runs', () => {
+  const missing = [T189, T239].filter(p => !existsSync(p));
+  const ready = t => { if (missing.length) { t.skip(`missing ${missing.join(', ')}`); return false; } return true; };
+  const sum = o => Object.values(o).reduce((s, n) => s + n, 0);
+
+  test('ammo 189: visits chain, ammo balances per type, every fire and tic row counted once', (t) => {
+    if (!ready(t)) return;
+    const a = q(['ammo', '189', '--cat', 'm']);
+    assert.equal(a.visits[0].enter, 0);
+    for (let i = 1; i < a.visits.length; i++) {
+      assert.deepEqual(a.visits[i - 1].exit, a.visits[i].entry, `visit ${i}`);
+      assert.equal(a.visits[i - 1].end, a.visits[i].enter);
+    }
+    for (const k of ['clip', 'shell', 'misl', 'cell']) {
+      assert.equal(a.total.entry[k] + a.total.pickedUp[k] - a.total.spent[k], a.total.exit[k], k);
+      assert.equal(a.visits.reduce((s, v) => s + v.spent[k], 0), a.total.spent[k], `${k} spent per visit adds up`);
+    }
+    assert.equal(a.total.entry.clip, 42);
+    assert.equal(sum(a.total.fires), 737);
+    assert.equal(sum(a.total.weaponTics), 12956);
+    assert.equal(a.visits.reduce((s, v) => s + sum(v.fires), 0), 737);
+  });
+
+  test('compare 189 239 --by regions: ammo spent on both sides of every stretch', (t) => {
+    if (!ready(t)) return;
+    const c = q(['compare', '189', '239', '--by', 'regions', '--cat', 'm']);
+    for (const s of c.segments) for (const side of [s.a, s.b]) assert.deepEqual(Object.keys(side.ammo), ['clip', 'shell', 'misl', 'cell']);
+    assert.ok(c.segments.some(s => s.a.ammo.clip > 100), 'no stretch where 189 spends 100+ bullets');
+  });
+});

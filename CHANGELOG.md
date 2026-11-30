@@ -8,6 +8,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- BL16 step 2 done (ammo across the route; backlog text updated, BL16 stays for steps 3-4). Integration checks on 189:
+  visits chain, every ammo type balances, all 737 fire rows and 12,956 tic rows counted once.
 - Query: `compare <a> <b> --by regions` also shows ammo spent per stretch for both runs (BL16 step 2 c): text columns
   `a ammo`, `b ammo` (short WAD labels, non-zero types, `-` for a trace without ammo columns), `segments[].a/b.ammo`
   (`{ clip, shell, misl, cell }` or null) in --json.

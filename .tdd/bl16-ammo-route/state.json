@@ -2,14 +2,37 @@
   "feature": "Ammo across the route",
   "slug": "bl16-ammo-route",
   "backlogId": "BL16 step 2",
-  "status": "in-progress",
+  "status": "done",
   "created": "2026-11-30T12:00:00.000Z",
-  "updated": "2026-11-30T12:00:00.000Z",
-  "settings": { "commitPerAC": true, "approveEachStep": false, "mode": "cowboy", "testCommand": "npm test", "integrationCommand": "npm run test:integration" },
+  "updated": "2026-11-30T17:50:13.453Z",
+  "settings": {
+    "commitPerAC": true,
+    "approveEachStep": false,
+    "mode": "cowboy",
+    "testCommand": "npm test",
+    "integrationCommand": "npm run test:integration"
+  },
   "acceptanceCriteria": [
-    { "id": "AC1", "title": "ammoStretch / ammoByVisit / labels (scripts/lib/ammo.mjs)", "status": "done" },
-    { "id": "AC2", "title": "query ammo <run>", "status": "done" },
-    { "id": "AC3", "title": "compare --by regions: ammo spent per stretch", "status": "done" },
-    { "id": "AC4", "title": "real data, docs, backlog", "status": "pending" }
+    {
+      "id": "AC1",
+      "title": "ammoStretch / ammoByVisit / labels (scripts/lib/ammo.mjs)",
+      "status": "done"
+    },
+    {
+      "id": "AC2",
+      "title": "query ammo <run>",
+      "status": "done"
+    },
+    {
+      "id": "AC3",
+      "title": "compare --by regions: ammo spent per stretch",
+      "status": "done"
+    },
+    {
+      "id": "AC4",
+      "title": "real data, docs, backlog",
+      "status": "done",
+      "note": "fork bug found: trace.c writes ammo[2] (am_cell) under ammo_misl and ammo[3] (am_misl) under ammo_cell; orchestrator fixes the fork and retraces. Analyzer reads by header name, no workaround. 189 vs 239 red key lower switch: both arrive with 5 grenades; 189 arrives with 8 shells vs 30."
+    }
   ]
 }
