@@ -224,3 +224,16 @@ test('imp: claw 3-24 if within melee range at tic 16, else a fireball (speed 10,
   const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
   assert.equal(b.monsters.imp.priority, 'low');
 });
+
+test('demon and spectre: bite 4-40 at tic 16 that whiffs out of range; notes on body blocking, speed and size', async () => {
+  for (const name of ['demon', 'spectre']) {
+    const m = monsterFacts(eng).monsters[name];
+    const a = m.melee.attack;
+    assert.deepEqual([a.kind, a.damage.min, a.damage.max, a.outOfRange, m.melee.firstAction.at, m.radius, m.chaseTics],
+      ['melee', 4, 40, 'miss', 16, 30, 2]);
+  }
+  const { readFileSync } = await import('node:fs');
+  const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
+  assert.ok(b.monsters.demon.notes.some(n => /body block/.test(n)));
+  assert.equal(b.monsters.spectre.sameAs, 'demon');
+});

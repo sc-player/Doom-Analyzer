@@ -35,6 +35,20 @@
         "its claw can be dodged: range is checked on the attack tic (16), and out of range it throws a fireball instead, which you strafe (same for the hell knight, baron and cacodemon; the revenant and demon whiff instead)"
       ],
       "source": "user, 2026-11-30; claw-or-fireball checked against p_enemy.c (A_TroopAttack, P_CheckMeleeRange)"
+    },
+    "demon": {
+      "notes": [
+        "body blocking is the main thing: radius 30 (60 units wide), solid, and the fastest walker so far (a step every 2 tics, 5 units per tic)",
+        "nothing else specific; its bite only lands within melee range on tic 16, otherwise it whiffs"
+      ],
+      "source": "user, 2026-11-30; size and speed from info.c, bite from p_enemy.c (A_SargAttack)"
+    },
+    "spectre": {
+      "sameAs": "demon",
+      "notes": [
+        "the same monster drawn partly invisible (MF_SHADOW); that only affects monsters aiming at a shadow, so nothing changes for the player"
+      ],
+      "source": "user, 2026-11-30; info.c"
     }
   }
 }

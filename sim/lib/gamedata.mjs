@@ -169,6 +169,8 @@ export const ATTACKS = {
   // melee-or-missile: range is checked on the attack tic (P_CheckMeleeRange); out of range it fires the projectile instead
   A_TroopAttack: { kind: 'melee-or-missile', damage: { formula: '(P_Random % 8 + 1) * 3', min: 3, max: 24 }, outOfRange: 'missile',
     projectile: 'MT_TROOPSHOT' },
+  // melee: range checked on the attack tic; out of range nothing happens (doom 1.2 complevel: a 64-unit line attack instead)
+  A_SargAttack: { kind: 'melee', damage: { formula: '((P_Random % 10) + 1) * 4', min: 4, max: 40 }, outOfRange: 'miss' },
   A_SPosAttack: { kind: 'hitscan', shots: 3, damage: { formula: '((P_Random % 5) + 1) * 3', min: 3, max: 15 }, spreadShift: 20 },
   // S_CPOS_ATK2 (4, fire) -> ATK3 (4, fire) -> ATK4 (1, A_CPosRefire) -> ATK2 while the target is alive and in sight
   A_CPosAttack: { kind: 'hitscan', shots: 1, damage: { formula: '((P_Random % 5) + 1) * 3', min: 3, max: 15 }, spreadShift: 20,

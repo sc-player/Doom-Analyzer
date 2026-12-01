@@ -342,6 +342,15 @@
      "at": 16,
      "action": "A_SargAttack",
      "state": "S_SARG_ATK3"
+    },
+    "attack": {
+     "kind": "melee",
+     "damage": {
+      "formula": "((P_Random % 10) + 1) * 4",
+      "min": 4,
+      "max": 40
+     },
+     "outOfRange": "miss"
     }
    },
    "missile": null,
@@ -393,6 +402,15 @@
      "at": 16,
      "action": "A_SargAttack",
      "state": "S_SARG_ATK3"
+    },
+    "attack": {
+     "kind": "melee",
+     "damage": {
+      "formula": "((P_Random % 10) + 1) * 4",
+      "min": 4,
+      "max": 40
+     },
+     "outOfRange": "miss"
     }
    },
    "missile": null,
