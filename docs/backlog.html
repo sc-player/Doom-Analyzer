@@ -115,6 +115,7 @@
         <tr><td class="n">26</td><td><span class="id">BR3</span> Coverage threshold</td><td>Reliability and tooling</td><td>S</td></tr>
         <tr><td class="n">27</td><td><span class="id">BR4</span> Keep a broken run.json</td><td>Reliability and tooling</td><td>S</td></tr>
         <tr><td class="n">28</td><td><span class="id">BR5</span> Warn when an output file is locked</td><td>Reliability and tooling</td><td>S</td></tr>
+        <tr><td class="n">29</td><td><span class="id">BX1</span> Vile jumps: find and measure</td><td>Misc tools</td><td>M</td></tr>
         <tr class="sub"><td class="n">–</td><td><span class="id">BB9 BR6 BR7 BR8 BB10 BR9</span> deferred</td><td></td><td></td></tr>
       </tbody>
     </table></div>
@@ -298,6 +299,19 @@
       <li><span class="id">BR9</span><div class="body"><span class="title">CI for the unit tier</span>
         <span class="why">Run <code>npm test</code> on push once the repo has a remote.</span></div>
         <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Misc tools <span class="id">BX</span></h2>
+    <p>Standalone tools and finders that don't belong to one of the sections above.</p>
+    <ol class="items">
+      <li><span class="id">BX1</span><div class="body"><span class="title">Vile jumps: find them in traces and work out how far they go</span>
+        <span class="why">Spot arch-vile blasts that launch you (user, 2026-12-01) and calculate how far a jump can take you. Engine facts are in
+        <code>data/game/doom2/monsters.json</code> (arch-vile attack): 10 units per tic up (1000 / player mass 100), plus a push away from the
+        vile of damage / 8 units per tic (about 2.5 from the 20 direct, up to about 8 from the 70-radius explosion), on top of your own
+        momentum. Still to check in the source before building: gravity per tic (including the first falling tic) and friction in the air.</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">M</span></div></li>
     </ol>
   </section>
 
