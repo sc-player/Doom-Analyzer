@@ -13,7 +13,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 // multi-kill / one-shot share where it means something, attacks
 function cell(r, rank, best, readyRank) {
   const range = `${(r.p10 / TICRATE).toFixed(2)}–${(r.p90 / TICRATE).toFixed(2)}`;
-  const clean = r.weapon === 'chaingun' ? '' : ` · ${Math.round(r.oneAttackShare * 100)}% clean`;
+  const clean = r.windows != null ? ` · ${r.windows} ${r.weapon === 'berserk' ? 'windows' : 'blasts hidden'}`
+    : r.weapon === 'chaingun' ? '' : ` · ${Math.round(r.oneAttackShare * 100)}% clean`;
   const behind = rank === 1 ? 'best' : `+${(r.seconds - best).toFixed(2)}`;
   return `<td class="r${rank === 1 ? ' best' : ''}"><b>${r.seconds.toFixed(2)}</b><span class="rank">${rank}</span>` +
     `<span class="ready${readyRank === 1 ? ' top' : ''}">ready ${r.readySeconds.toFixed(2)} <i>${readyRank}</i></span>` +

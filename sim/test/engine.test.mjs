@@ -86,12 +86,12 @@ describe('summarize many fights', () => {
       // the chaingun is a column in every punching table (user): held, no penalty (easy to keep at max efficiency); not in the
       // arch-vile table (punch windows) or the switch-cost table (switching to the fist)
       const fists = sc.weapons.filter(w => w.weapon === 'berserk'), others = sc.weapons.filter(w => w.weapon !== 'berserk');
-      assert.deepEqual(others.map(w => [w.label, w.weapon, w.penalty]), sc.id === 'arch-vile' ? [] : [['chaingun', 'chaingun', 0]], sc.id);
+      if (sc.id !== 'arch-vile') assert.deepEqual(others.map(w => [w.label, w.weapon, w.penalty]), [['chaingun', 'chaingun', 0]], sc.id);
       if (!['arch-vile', 'switch-cost'].includes(sc.id)) assert.deepEqual(fists.map(w => w.penalty), [0.2, 0.25, 0.3, 0.35, 0.4], sc.id);
     }
     const vile = byId['arch-vile'];
     assert.deepEqual(vile.monsters, [{ name: 'arch-vile', health: 700 }]);
-    assert.deepEqual(vile.weapons.map(w => [w.penalty, w.windows.punches, w.windows.period, w.windows.painchance]),
+    assert.deepEqual(vile.weapons.filter(w => w.weapon === 'berserk').map(w => [w.penalty, w.windows.punches, w.windows.period, w.windows.painchance]),
       [[0, 1, 86, 10], [0, 2, 86, 10], [0, 3, 86, 10], [0, 4, 86, 10]]);
     // one switch-cost table over every monster type (user): switching to the fist and back as a share of the fight
     const sw = byId['switch-cost'];
@@ -280,4 +280,28 @@ describe('chaingun burst fire', () => {
   });
 
 
+});
+
+// Arch-vile with the chaingun (user, 2026-11-30): keep firing and lose a few attacks around each blast. windows.gap: tics
+// out of sight before each blast (blastAt 66 into the vile's 86-tic attack); attacks due in [blast - gap, blast) wait for
+// the blast. A pain roll cancels the attack: the next starts painTics (10: S_VILE_PAIN 5 + 5) after that hit.
+describe('arch-vile gap mode (chaingun)', () => {
+  test('bullets due in the gap before the blast wait for it', () => {
+    // 15 a bullet, 240 health: 16 bullets; bullets at 0..56, then 60 and 64 fall in [58, 66): the 16th goes at 66
+    const r = simulate({ health: 240, count: 1, weapon: 'chaingun', rng: always(2),
+      windows: { gap: 8, period: 86, blastAt: 66, painchance: 0, painTics: 10 } });
+    assert.deepEqual([r.attacks, r.tics, r.windows], [16, 66, 1]);
+  });
+
+  test('pain cancels the attack, so there is nothing to hide from', () => {
+    const r = simulate({ health: 240, count: 1, weapon: 'chaingun', rng: always(2),
+      windows: { gap: 8, period: 86, blastAt: 66, painchance: 256, painTics: 10 } });
+    assert.deepEqual([r.tics, r.windows], [60, 0]);
+  });
+
+  test('the arch-vile table: punches per window, and the chaingun losing 2-8 bullets per blast', () => {
+    const vile = loadSet('weapons').scenarios.find(s => s.id === 'arch-vile');
+    assert.deepEqual(vile.weapons.filter(w => w.weapon === 'chaingun').map(w => [w.windows.gap, w.windows.blastAt, w.windows.painTics]),
+      [[8, 66, 10], [16, 66, 10], [24, 66, 10], [32, 66, 10]]);
+  });
 });

@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Weapon simulator, arch-vile with the chaingun (user): `windows` gap mode { gap, period 86, blastAt 66, painchance 10, painTics 10 }:
+  keep firing, attacks due in the gap before each blast wait for it, a pain roll cancels the vile's attack. The arch-vile table adds the
+  chaingun losing 2/4/6/8 bullets per blast; ranked cells show windows / blasts hidden.
 - Weapon simulator, chaingun (user): `burstFire` in `simulate` (a pair every 9 tics: release on the tic A_ReFire runs, press again
   on the ready frame; every bullet exact) and `sim/scenarios/chaingun.json`: zombiemen, shotgun guys, imps and chaingunners 1-10,
   berserk 20/30/40% against the chaingun held (0/10/20%) and burst-fired.

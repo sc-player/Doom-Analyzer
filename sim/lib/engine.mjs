@@ -58,6 +58,9 @@ export function blastDamage(weapon, start) {
 // windows (arch-vile): { punches, period, painchance }: at most `punches` attacks per window of the monster's attack, the
 // next window starts `period` tics after the last; an attack that leaves its target alive pains it when rng() <
 // painchance, which cancels the monster's attack, so the count starts over. -> also { windows } used.
+// windows gap mode (arch-vile, chaingun): { gap, period, blastAt, painchance, painTics }: keep attacking, but attacks due
+// in the `gap` tics before each blast (blastAt into each period) wait for the blast; a pain roll cancels the monster's
+// attack and its next starts painTics after that hit. -> { windows }: blasts hidden from.
 export function simulate({ health, count, monsters, weapon, perShot = 1, penalty = 0, rng, walk, switchIn = false, switchBack = false, windows: win, burstFire = false }) {
   const w = WEAPONS[weapon];
   const list = monsters ? monsters.flatMap(m => Array(m.count ?? 1).fill(m)) : Array(count).fill({ health });
@@ -66,9 +69,14 @@ export function simulate({ health, count, monsters, weapon, perShot = 1, penalty
   const penOf = i => (typeof penalty === 'number' ? penalty : (penalty?.[list[i].name] ?? 0));
   const starts = [];
   let first = 0, t = switchIn ? SWITCH_TICS : 0, hit = 0;
-  let winStart = t, inWin = 0, windowsUsed = 1;
+  const gapMode = !!win && win.gap !== undefined;
+  let winStart = t, inWin = 0, windowsUsed = gapMode ? 0 : 1;
   while (first < n) {
-    if (win && inWin >= win.punches) {
+    if (gapMode) {
+      while (t >= winStart + win.period) winStart += win.period;
+      const blast = winStart + win.blastAt;
+      if (t >= blast - win.gap && t < blast) { t = blast; windowsUsed++; }
+    } else if (win && inWin >= win.punches) {
       winStart += win.period;
       t = Math.max(t, winStart);
       inWin = 0;
@@ -87,7 +95,9 @@ export function simulate({ health, count, monsters, weapon, perShot = 1, penalty
     hit = t + w.firstHit * (1 + p);
     t += w.cycle * (1 + p);
     if (burstFire && w.burst && starts.length % w.burst === 0) t += 1; // release + re-press between pairs
-    if (win) {
+    if (gapMode) {
+      if (hp[targets[0]] > 0 && rng() < win.painchance) winStart = hit + win.painTics;
+    } else if (win) {
       inWin++;
       if (hp[targets[0]] > 0 && rng() < win.painchance) { inWin = 0; winStart = t; }
     }
