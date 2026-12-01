@@ -97,6 +97,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   pillars the user flagged (unnamed 20, 22, 24, 32) are now unreachable; 297 areas clipped, 43 regions.
 
 ### Changed
+- Berserk scenarios (user): one table per big monster (revenants, cacodemons, hell knights, barons, pain elementals), groups of 1-4,
+  replacing the combined single and group tables; chaingunner note warns how dangerous punching them is.
 - Weapon simulator, berserk only (user): `sim/scenarios/berserk.json` drops the other weapons and compares berserk efficiency 20-40%
   in 5% steps in every scenario (imps, zombiemen, shotgun guys, demons, big monsters, pain elemental, imps and demons mixed,
   switching to the fist for imps / demons, with and without switching back); `berserk-imps.json` folded in. Efficiency tables

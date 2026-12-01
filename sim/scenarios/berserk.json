@@ -57,7 +57,7 @@
         { "name": "chaingunner", "health": 70 }
       ],
       "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-      "note": "hitscan, the one to kill first; one punch 68%, two 97%",
+      "note": "hitscan, the one to kill first; one punch 68%, two 97%. Dangerous to punch: every second a chaingunner can see you costs health, and more than a few shred you in a second; here for completeness",
       "weapons": [
         { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
         { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1 },
@@ -83,16 +83,13 @@
       ]
     },
     {
-      "id": "big-monsters",
-      "title": "One big monster",
-      "counts": [1],
+      "id": "revenants",
+      "title": "Revenants",
       "monsters": [
-        { "name": "revenant", "health": 300 },
-        { "name": "cacodemon", "health": 400 },
-        { "name": "hell knight", "health": 500 },
-        { "name": "baron of hell", "health": 1000 }
+        { "name": "revenant", "health": 300 }
       ],
-      "note": "a safe punch pattern is needed: a monster in pain attacks at once (MF_JUSTHIT), a hell knight's claw turns into a fireball when you step back",
+      "counts": [1, 2, 3, 4],
+      "note": "needs a safe punch pattern: a monster in pain attacks at once (MF_JUSTHIT); fought one at a time",
       "weapons": [
         { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
         { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1 },
@@ -102,16 +99,45 @@
       ]
     },
     {
-      "id": "big-monster-groups",
-      "title": "Groups of big monsters",
+      "id": "cacodemons",
+      "title": "Cacodemons",
       "monsters": [
-        { "name": "revenant", "health": 300 },
-        { "name": "cacodemon", "health": 400 },
-        { "name": "hell knight", "health": 500 },
+        { "name": "cacodemon", "health": 400 }
+      ],
+      "counts": [1, 2, 3, 4],
+      "note": "needs a safe punch pattern: a monster in pain attacks at once (MF_JUSTHIT); fought one at a time",
+      "weapons": [
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1 },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1 },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1 },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1 }
+      ]
+    },
+    {
+      "id": "hell-knights",
+      "title": "Hell knights",
+      "monsters": [
+        { "name": "hell knight", "health": 500 }
+      ],
+      "counts": [1, 2, 3, 4],
+      "note": "needs a safe punch pattern: in pain it claws at once, and the claw turns into a fireball when you step back; fought one at a time",
+      "weapons": [
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1 },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1 },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1 },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1 }
+      ]
+    },
+    {
+      "id": "barons",
+      "title": "Barons of hell",
+      "monsters": [
         { "name": "baron of hell", "health": 1000 }
       ],
       "counts": [1, 2, 3, 4],
-      "note": "two hell knights or three cacos at once; fought one at a time",
+      "note": "needs a safe punch pattern: in pain it claws at once, and the claw turns into a fireball when you step back; fought one at a time",
       "weapons": [
         { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
         { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1 },
@@ -121,12 +147,12 @@
       ]
     },
     {
-      "id": "pain-elemental",
-      "title": "Pain elemental",
+      "id": "pain-elementals",
+      "title": "Pain elementals",
       "monsters": [
         { "name": "pain elemental", "health": 400 }
       ],
-      "counts": [1, 2],
+      "counts": [1, 2, 3, 4],
       "note": "punched point-blank its attack does nothing: A_PainShootSkull kills a lost soul that cannot move into its spawn spot",
       "weapons": [
         { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },

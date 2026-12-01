@@ -74,7 +74,7 @@ describe('summarize many fights', () => {
     assert.throws(() => loadSet('nope'), /unknown scenario set: nope/);
     const BERSERK_SCENARIOS = loadSet('berserk').scenarios;
     assert.deepEqual(BERSERK_SCENARIOS.map(s => s.id), ['imps', 'zombiemen', 'shotgun-guys', 'chaingunners', 'demons',
-      'big-monsters', 'big-monster-groups', 'pain-elemental', 'arch-vile', 'imps-demons', 'imps-switch', 'imps-switch-back',
+      'revenants', 'cacodemons', 'hell-knights', 'barons', 'pain-elementals', 'arch-vile', 'imps-demons', 'imps-switch', 'imps-switch-back',
       'demons-switch', 'demons-switch-back', 'big-monsters-switch', 'big-monsters-switch-back']);
     const byId = Object.fromEntries(BERSERK_SCENARIOS.map(s => [s.id, s]));
     for (const sc of BERSERK_SCENARIOS) {
@@ -88,10 +88,12 @@ describe('summarize many fights', () => {
     assert.ok(byId['imps-switch'].weapons.every(w => w.switchIn && !w.switchBack));
     assert.ok(byId['big-monsters-switch-back'].weapons.every(w => w.switchIn && w.switchBack));
     assert.deepEqual(byId['chaingunners'].monsters, [{ name: 'chaingunner', health: 70 }]);
-    assert.deepEqual(byId['big-monster-groups'].counts, [1, 2, 3, 4]);
-    assert.deepEqual(byId['big-monsters'].monsters.map(m => [m.name, m.health]),
-      [['revenant', 300], ['cacodemon', 400], ['hell knight', 500], ['baron of hell', 1000]]);
-    assert.deepEqual(byId['pain-elemental'].monsters, [{ name: 'pain elemental', health: 400 }]);
+    // one table per big monster (user), groups of 1-4
+    for (const [id, name, health] of [['revenants', 'revenant', 300], ['cacodemons', 'cacodemon', 400], ['hell-knights', 'hell knight', 500],
+      ['barons', 'baron of hell', 1000], ['pain-elementals', 'pain elemental', 400]]) {
+      assert.deepEqual([byId[id].monsters, byId[id].counts], [[{ name, health }], [1, 2, 3, 4]], id);
+    }
+    assert.deepEqual(byId['big-monsters-switch'].monsters.map(m => m.name), ['revenant', 'cacodemon', 'hell knight', 'baron of hell']);
   });
 
 });
