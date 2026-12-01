@@ -143,7 +143,7 @@
         { "name": "arch-vile", "health": 700 }
       ],
       "counts": [1],
-      "note": "punch at full speed until you must hide: its blast lands 66 tics after its attack starts and needs sight (A_VileAttack, P_CheckSight); a window is one attack (86 tics with recovery). Fewer punches per window = cover farther away. A punch that does not kill pains it 3% of the time (painchance 10), which cancels the attack: the punches go on. Time to come back out is not counted; 'windows' shows how many attacks you waited out.",
+      "note": "the vile attacks on a fixed 86-tic cycle (its blast lands 66 tics into each attack and needs sight: A_VileAttack, P_CheckSight); the only constraint is being behind cover when each blast lands, so k punches per cycle is what fits around the trip to cover and back (fewer = cover farther away). A punch that does not kill pains it 3% of the time (painchance 10), which cancels the attack: the punches go on. 'windows' is how many of its attacks the fight took.",
       "weapons": [
         {
           "label": "1 punch / window",
