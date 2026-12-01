@@ -344,4 +344,6 @@ test('cyberdemon and spider mastermind: rockets at 6/24/42, spider stream, both 
   assert.ok(['infight', 'bfg', 'one shot', 'threshold'].every(w => b.monsters.cyberdemon.notes.some(n => n.toLowerCase().includes(w))));
   assert.ok(['cover', 'infight', 'bfg'].every(w => b.monsters['spider mastermind'].notes.some(n => n.toLowerCase().includes(w))));
   assert.ok(b.rules.retarget.includes('threshold'));
+  assert.deepEqual([b.monsters.cyberdemon.priority, b.monsters['spider mastermind'].priority], ['situational', 'situational']);
+  assert.ok(b.monsters.cyberdemon.notes.some(n => n.includes('2nd rocket') && n.includes('tic 54')));
 });

@@ -1,5 +1,5 @@
 {
-  "about": "Speedrunning knowledge per monster, from the user, checked against the engine source where it can be (hand-written; sim/build-game-data.mjs never writes this file). priority: how much the monster matters for a route (low / medium / high); rank: the user's order among the most important (1 = top); family: monsters the user groups together (the same kind of thing, getting stronger); notes: how it plays. rules: engine rules that apply to every monster, checked against the source. Weapon choice per monster is left to the weapon data (user).",
+  "about": "Speedrunning knowledge per monster, from the user, checked against the engine source where it can be (hand-written; sim/build-game-data.mjs never writes this file). priority: how much the monster matters for a route (low / medium / high / situational); rank: the user's order among the most important (1 = top); family: monsters the user groups together (the same kind of thing, getting stronger); notes: how it plays. rules: engine rules that apply to every monster, checked against the source. Weapon choice per monster is left to the weapon data (user).",
   "rules": {
     "retarget": "a monster turns on whoever hurt it only when its threshold is 0 (P_DamageMobj); turning sets the threshold to 100, which counts down one per walking step (A_Chase) while its target lives, not during attacks; so a monster hurt by another monster stays locked on it for 100 steps, and hits from you do not turn it (MF2_NOTHRESHOLD monsters, e.g. the arch-vile, always turn)",
     "infighting": "monsters it hurts never retaliate against an MF2_DMGIGNORED source (arch-vile); projectiles never hurt their own kind or projectile group (P_ProjectileImmune: knights and barons share PG_BARON); hitscan has no such rule, so hitscanners (including two spider masterminds) can infight their own kind"
@@ -138,11 +138,12 @@
       "source": "user, 2026-12-01 (window behaviour 2026-11-30); blast, launch, knockback and DMGIGNORED checked against p_enemy.c (A_VileAttack), p_inter.c (P_DamageMobj) and dsda/global.c"
     },
     "cyberdemon": {
-      "priority": "medium",
+      "priority": "situational",
       "notes": [
         "very dangerous but not high priority: you often cannot kill it quickly, and it infights so much that you generally want it infighting",
+        "priority is situational: sometimes removing the large single threat makes things easier; other times you want it alive for infighting, or you just avoid it until you can deal with it",
         "you always have to watch it: a rocket will one shot you in most cases, or at least has a high chance to",
-        "hitting it at the right time in its 3-rocket volley lets you get up close and avoid retaliation; hit at the wrong time and, if you are close enough to do the damage, it retaliates on you",
+        "technique: weave back and forth between the rockets to dodge them, and move in close right after the 3rd rocket; start firing the BFG at about the same time as the 2nd rocket. Source check: the BFG ball leaves 30 tics after you press fire (S_BFG1 20 + S_BFG2 10, then A_FireBFG), so starting at the 2nd rocket (tic 24) releases it at tic 54, 12 tics after the 3rd (tic 42)",
         "two BFG hits is ideal, if the pattern lets you land them close enough",
         "source: each rocket (tics 6, 24, 42) aims at its target of that tic, so a cyber that turns on you mid-volley sends the remaining rockets at you; while its threshold is set from another monster hurting it (100 walking steps, about 300 tics), your hits do not turn it (see rules.retarget)",
         "immune to all splash (MF2_NORADIUSDMG), including its own, which is why its splash keeps fights going"
@@ -150,8 +151,9 @@
       "source": "user, 2026-12-01; rocket timing, threshold and splash immunity from info.c, p_enemy.c (A_CyberAttack, A_Chase), p_inter.c (P_DamageMobj), dsda/global.c"
     },
     "spider mastermind": {
-      "priority": "medium",
+      "priority": "situational",
       "notes": [
+        "priority is situational: sometimes removing the large single threat makes things easier; other times you want it alive for infighting, or you just avoid it until you can deal with it",
         "much less dangerous than the cyber as long as you can get cover and get it to infight",
         "unlike the cyber it starts infighting easily but kills its infighting targets much more slowly; the spread of its chaingun-like stream aggroes other monsters",
         "masterminds can infight each other (hitscan has no same-species rule)",
