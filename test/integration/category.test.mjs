@@ -97,14 +97,14 @@ describe('category.mjs on a real strg04 subset at the map level (BL11 AC18, BL12
     };
     for (const f of ALL) copy(src[f], join(demoDir, f));
     copy(src['strg04m-00079.lmp'], join(demoDir, ...SUCCESS_COPY));
-    mapDir = join(sb.paths.data, ...MAP_REL);
+    mapDir = join(sb.paths.runs, ...MAP_REL);
 
     add = cli(sb, ['add', join(demoDir, 'strg04m-00189.lmp')]);
     afterAdd = {
       runs: listDir(join(mapDir, 'runs')),
       pbM: readJson(join(mapDir, 'strg04m', 'analysis', 'pb.json')),
       pbSpeed: readJson(join(mapDir, 'strg04', 'analysis', 'pb.json')),
-      dataTop: listDir(join(sb.paths.data, ...MAP_REL)),
+      dataTop: listDir(join(sb.paths.runs, ...MAP_REL)),
     };
 
     up1 = cli(sb, ['update', 'strg/strg04', '--jobs', '2']);

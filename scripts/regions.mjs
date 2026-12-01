@@ -275,7 +275,7 @@ function main() {
   const noRuns = args.includes('--no-runs');
   const mapPath = args.find(a => !a.startsWith('--'));
   if (!mapPath) fail('usage: node scripts/regions.mjs <map path> [--no-runs]   (e.g. strg/strg04)');
-  const dir = join(getConfig().dataDir, ...mapPath.split(/[\\/]+/).filter(Boolean));
+  const dir = join(getConfig().runsDir, ...mapPath.split(/[\\/]+/).filter(Boolean));
   const md = join(dir, 'map');
   const files = ['map.json', 'lines.json', 'things.json', 'sectors.json'];
   const missing = files.filter(f => !existsSync(join(md, f)));

@@ -18,6 +18,7 @@ function writeAll(dir, files = {}) {
 export function makeSandbox(spec = {}) {
   const root = mkdtempSync(join(tmpdir(), 'dra-sandbox-'));
   const paths = { root, data: join(root, 'data'), wads: join(root, 'wads'), demos: join(root, 'demos') };
+  paths.runs = join(paths.data, 'runs'); // run data per WAD (data/runs/<wad>/); created by the code that writes it
   for (const d of [paths.data, paths.wads, paths.demos]) mkdirSync(d, { recursive: true });
   writeAll(paths.wads, spec.wads);
   writeAll(paths.demos, spec.demos);

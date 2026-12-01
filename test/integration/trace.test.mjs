@@ -15,8 +15,8 @@ import { realPaths, realSandboxSpec, skipUnless, need, snapshotUserDsda, insideU
 const DEMO_CLI = fileURLToPath(new URL('../../scripts/demo.mjs', import.meta.url));
 const PREPARE_MAP = fileURLToPath(new URL('../../scripts/prepare-map.mjs', import.meta.url));
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
-const REPO_WAD_JSON = join(REPO, 'data', 'strg', 'wad.json');
-const CACHED_MAP = join(REPO, 'data', 'strg', 'strg04', 'map');
+const REPO_WAD_JSON = join(REPO, 'data', 'runs', 'strg', 'wad.json');
+const CACHED_MAP = join(REPO, 'data', 'runs', 'strg', 'strg04', 'map');
 const MAP_FILES = ['map.json', 'things.json', 'lines.json', 'sectors.json'];
 const TRACE_HEADER = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,ammo_clip,ammo_shell,ammo_misl,ammo_cell,detail';
 
@@ -124,8 +124,8 @@ describe('STRG MAP04: trace of strg04m-00189 and map prep', () => {
       'kill ids are placed monsters of the same type']) {
       assert.ok(names.includes(n), `check '${n}' missing: ${names.join(' | ')}`);
     }
-    assert.ok(existsSync(join(sb.paths.data, 'strg', 'wad.json')), 'sandbox data/strg/wad.json not written');
-    assert.equal(mtimeOrNull(REPO_WAD_JSON), repoWadJsonMtime, "repo's data/strg/wad.json was touched");
+    assert.ok(existsSync(join(sb.paths.runs, 'strg', 'wad.json')), 'sandbox data/runs/strg/wad.json not written');
+    assert.equal(mtimeOrNull(REPO_WAD_JSON), repoWadJsonMtime, "repo's data/runs/strg/wad.json was touched");
   });
 
   test('regression: line tag field is id in dsda-doom, not tag', (t) => {
@@ -144,14 +144,14 @@ describe('STRG MAP04: trace of strg04m-00189 and map prep', () => {
       `line ${e.detail.line}: traced tag ${e.detail.tag}, map tag ${byId.get(+e.detail.line)?.tag}`).join('; ')}`);
   });
 
-  test('prepared STRG MAP04 data matches the cached data/strg/strg04/map', (t) => {
+  test('prepared STRG MAP04 data matches the cached data/runs/strg/strg04/map', (t) => {
     if (!ready(t)) return;
     if (!skipUnless(t, [{ what: 'cached map', path: join(CACHED_MAP, 'lines.json') }])) return;
     for (const f of MAP_FILES) {
       const got = join(sb.root, 'map', f);
       assert.ok(existsSync(got), `prepared ${f} missing`);
       assert.ok(readFileSync(got).equals(readFileSync(join(CACHED_MAP, f))),
-        `${f} differs from data/strg/strg04/map/${f}; re-run prepare-map into data/strg/strg04/map if the change is intended`);
+        `${f} differs from data/runs/strg/strg04/map/${f}; re-run prepare-map into data/runs/strg/strg04/map if the change is intended`);
     }
   });
 

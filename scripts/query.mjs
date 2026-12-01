@@ -67,9 +67,9 @@ function table(rows, cols) {
 }
 
 function load(mapPath, code) {
-  const { dataDir } = getConfig();
+  const { runsDir } = getConfig();
   const parts = mapPath.split(/[\\/]+/).filter(Boolean);
-  const dir = join(dataDir, ...parts);
+  const dir = join(runsDir, ...parts);
   if (!existsSync(join(dir, 'index.csv'))) fail(`no map data for ${mapPath} (no ${join(dir, 'index.csv')})`);
   const index = parseCsv(readFileSync(join(dir, 'index.csv'), 'utf8'));
   const lines = existsSync(join(dir, 'map', 'lines.json')) ? JSON.parse(readFileSync(join(dir, 'map', 'lines.json'), 'utf8')) : [];
@@ -381,7 +381,7 @@ function main() {
     }
     case 'weapons': {
       const chosen = args[0] === undefined ? runs : [pick(runs, pbRun, args[0])];
-      const bal = readBalance(getConfig().dataDir, chosen[0].wad);
+      const bal = readBalance(getConfig().runsDir, chosen[0].wad);
       const rowsList = chosen.map(r => parseTrace(readFileSync(r.tracePath, 'utf8')));
       const stats = weaponStats(rowsList);
       const health = monsterHealth(rowsList);

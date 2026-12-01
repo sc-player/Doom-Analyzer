@@ -5,12 +5,12 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// BL6 AC8: the query CLI on the real strg04 map data (data/strg/strg04, built by category.mjs; traces are not tracked,
+// BL6 AC8: the query CLI on the real strg04 map data (data/runs/strg/strg04, built by category.mjs; traces are not tracked,
 // so this skips when they are missing). Read only: data/ must be unchanged. Known answers (fixed runs; the folder grows,
 // so nothing here depends on the number of runs): 189 finishes at tic 12,955; between secret 2 (secret:103) and the
 // blue key 239 is 471 tics (13.46 s) faster than 189.
 const CLI = fileURLToPath(new URL('../../scripts/query.mjs', import.meta.url));
-const MAP = fileURLToPath(new URL('../../data/strg/strg04', import.meta.url));
+const MAP = fileURLToPath(new URL('../../data/runs/strg/strg04', import.meta.url));
 const T189 = join(MAP, 'runs', '0610.17_strg04m-00189', 'trace.csv');
 const T239 = join(MAP, 'runs', '0612.11_strg04m-00239', 'trace.csv');
 

@@ -1,7 +1,7 @@
 // Process demo files into their map folders: replay the new ones, then write the map's index.csv, attempts.csv and
 // runs/, and every view's category.json and analysis/{pb.json,progress.csv} (see docs/data-layout.html).
 // The rules live in category.mjs (pure); this module does the I/O around them. It writes only under
-// <dataDir>/<map dir>/ and its own temp dir (removed), and never modifies a source demo.
+// <runsDir>/<map dir>/ and its own temp dir (removed), and never modifies a source demo.
 // A demo inside the demo dir belongs to its folder (the map key, e.g. strg/strg04); one outside it (or directly in
 // the demo dir) is placed by the WAD/map recorded in it.
 import {
@@ -167,7 +167,7 @@ const rank = c => { const i = VIEW_CODES.indexOf(c); return i === -1 ? VIEW_CODE
 // Write one map: runs, attempts.csv, index.csv, run.json intents and every view of the merged index.
 // Unchanged files are not rewritten.
 function writeMap(g, cfg, { traceBuild, timeZone }) {
-  const dir = join(cfg.dataDir, ...g.dir.split('/'));
+  const dir = join(cfg.runsDir, ...g.dir.split('/'));
   mkdirSync(dir, { recursive: true });
   for (const job of g.finished) writeRun(dir, job, traceBuild);
   removeStaleRuns(dir, g);
@@ -201,7 +201,7 @@ function writeMap(g, cfg, { traceBuild, timeZone }) {
 
 // A map group: its dir, demos (items) and existing index.csv; views are loaded on first use.
 function mapGroup(g, cfg, warnings) {
-  const dir = join(cfg.dataDir, ...g.dir.split('/'));
+  const dir = join(cfg.runsDir, ...g.dir.split('/'));
   const views = new Map();
   g.viewOf = code => views.get(code) ?? views.set(code, loadView(dir, g, code, warnings)).get(code);
   g.index = readCsvFile(join(dir, 'index.csv'));
@@ -300,12 +300,12 @@ export async function processDemos(paths, opts = {}) {
   const toWrite = groups.filter(g => g.newRows.length);
   const done = new Set(toWrite.map(g => g.dir));
   for (const key of refresh.map(folderKey)) {
-    if (!key || done.has(key) || !existsSync(join(cfg.dataDir, ...key.split('/'), 'index.csv'))) continue;
+    if (!key || done.has(key) || !existsSync(join(cfg.runsDir, ...key.split('/'), 'index.csv'))) continue;
     done.add(key);
     toWrite.push(mapGroup({ dir: key, demos: [] }, cfg, warnings));
   }
   for (const g of toWrite) {
-    const intentRows = readCsvFile(join(cfg.dataDir, ...g.dir.split('/'), 'intent.csv'));
+    const intentRows = readCsvFile(join(cfg.runsDir, ...g.dir.split('/'), 'intent.csv'));
     // retraced demos: their new rows replace the old ones (a failed replay added no row, so its old row stays)
     const fresh = new Set(g.newRows.map(r => demoKey(r.file)));
     const applied = applyIntent(mergeIndex(g.index.filter(r => !fresh.has(demoKey(r.file))), g.newRows), intentRows);

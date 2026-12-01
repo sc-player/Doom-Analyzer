@@ -1,6 +1,6 @@
 // Map-level demo index with categories as views (pure functions: no fs, no clock, no env).
-// A map folder (data/strg/strg04/) holds every demo of the map; a view is one category of it, e.g.
-// data/strg/strg04/strg04m/ (see docs/data-layout.html).
+// A map folder (data/runs/strg/strg04/) holds every demo of the map; a view is one category of it, e.g.
+// data/runs/strg/strg04/strg04m/ (see docs/data-layout.html).
 import { createHash } from 'node:crypto';
 import { parseDemo, parseCmdline, parseHeader, findEndMarker, formatTics } from './demo.mjs';
 import { identifyWad } from './wads-registry.mjs';

@@ -1,5 +1,5 @@
 // BL5 AC6: the CLI scripts/regions.mjs <map path>, run as a child process against a sandbox data dir holding one prepared
-// map (data/strg/strg04/map/{map,lines,things,sectors}.json). Writes data/strg/strg04/regions.json (created when missing,
+// map (data/runs/strg/strg04/map/{map,lines,things,sectors}.json). Writes data/runs/strg/strg04/regions.json (created when missing,
 // otherwise only appended to), map/region-map.json and map/regions.html.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,7 +43,7 @@ function mapFiles({ closet = false } = {}) {
 
 function setup(t, opts) {
   const sb = withSandbox(t, {});
-  const md = join(sb.paths.data, 'strg', 'strg04');
+  const md = join(sb.paths.runs, 'strg', 'strg04');
   mkdirSync(join(md, 'map'), { recursive: true });
   for (const [f, o] of Object.entries(mapFiles(opts))) writeFileSync(join(md, 'map', f), JSON.stringify(o));
   return { sb, md, rj: join(md, 'regions.json') };

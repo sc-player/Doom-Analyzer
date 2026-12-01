@@ -33,7 +33,7 @@ test('makeSandbox creates data, wads and demos with the given files', async () =
   const sb = makeSandbox({
     wads: { 'DOOM2.WAD': '' },
     demos: { 'a.lmp': Buffer.from([1, 2]) },
-    data: { 'strg/wads/X.wad': 'x' },
+    data: { 'runs/strg/wads/X.wad': 'x' },
   });
   try {
     assert.ok(inside(tmpdir(), sb.root), `root should be inside os.tmpdir(): ${sb.root}`);
@@ -45,7 +45,7 @@ test('makeSandbox creates data, wads and demos with the given files', async () =
     assert.equal(normalize(sb.paths.root), normalize(sb.root));
     assert.deepEqual(readFileSync(join(sb.paths.wads, 'DOOM2.WAD')), Buffer.alloc(0));
     assert.deepEqual(readFileSync(join(sb.paths.demos, 'a.lmp')), Buffer.from([1, 2]));
-    assert.deepEqual(readFileSync(join(sb.paths.data, 'strg', 'wads', 'X.wad')), Buffer.from('x'));
+    assert.deepEqual(readFileSync(join(sb.paths.runs, 'strg', 'wads', 'X.wad')), Buffer.from('x'));
   } finally {
     sb.cleanup();
   }

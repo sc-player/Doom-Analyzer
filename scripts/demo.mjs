@@ -107,13 +107,13 @@ function writeCsv(rows, columns) {
   console.error(`wrote ${rows.length} rows to ${opt.csv}`);
 }
 
-// WAD search path: every data/<wad>/wads folder, then the configured wads folder.
+// WAD search path: every data/runs/<wad>/wads folder, then the configured wads folder.
 function wadDirs() {
-  const { dataDir, wadDir } = getConfig();
+  const { runsDir, wadDir } = getConfig();
   const dirs = [];
-  if (existsSync(dataDir)) {
-    for (const w of readdirSync(dataDir)) {
-      const d = join(dataDir, w, 'wads');
+  if (existsSync(runsDir)) {
+    for (const w of readdirSync(runsDir)) {
+      const d = join(runsDir, w, 'wads');
       if (existsSync(d)) dirs.push(d);
     }
   }

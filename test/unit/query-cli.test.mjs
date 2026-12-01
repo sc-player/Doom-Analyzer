@@ -51,7 +51,7 @@ const idx = (file, time, timeTics, satisfied) => ({
 // three UV Max runs (00189 = PB, 00239, 00300 swapped route) and one UV Speed-only run (00400)
 function setup(t) {
   const sb = withSandbox(t, {});
-  const md = join(sb.paths.data, 'strg', 'strg04');
+  const md = join(sb.paths.runs, 'strg', 'strg04');
   const put = (rel, text) => { const p = join(md, ...rel.split('/')); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, text); };
   put('map/lines.json', JSON.stringify(LINES));
   put('map/things.json', JSON.stringify(THINGS));
@@ -160,7 +160,7 @@ describe('scripts/query.mjs (BL6 AC7)', () => {
 // BL5 AC7: with map/map.json and map/region-map.json present, the query CLI names regions. Four 128-wide sectors in a
 // row (the runs above walk sectors 1 -> 2 -> 3); regions: yard (sectors 0, 1), hall (2), exit room (3).
 function withRegions(sb) {
-  const md = join(sb.paths.data, 'strg', 'strg04', 'map');
+  const md = join(sb.paths.runs, 'strg', 'strg04', 'map');
   const vertices = [], lines = [];
   const v = (x, y) => { const i = vertices.findIndex(p => p.x === x && p.y === y); if (i >= 0) return i; vertices.push({ x, y }); return vertices.length - 1; };
   let id = 0;
@@ -211,7 +211,7 @@ describe('scripts/query.mjs with regions (BL5 AC7)', () => {
 
 // BL7+BL8 AC5: route, routes --by regions, deaths
 function withAttempts(sb) {
-  const md = join(sb.paths.data, 'strg', 'strg04');
+  const md = join(sb.paths.runs, 'strg', 'strg04');
   const cols = 'file,intended,sha1,endTic,endTime,endSector,health,cause,kills,items,secrets,deathTic,killer,inflictor,damage,endX,endY,deathX,deathY';
   const row = (file, intended, endTic, sector, cause, killer = '') =>
     `${file},${intended},x,${endTic},0:01.00,${sector},0,${cause},0,0,0,${cause === 'death' ? endTic - 10 : ''},${killer},${killer},${cause === 'death' ? 20 : ''},300,64,${cause === 'death' ? '300,64' : ','}`;
@@ -271,7 +271,7 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
 describe('scripts/query.mjs names things (BL15 a)', () => {
   test('bursts name the kills: best.names in --json, names in the text things column', (t) => {
     const sb = setup(t);
-    writeFileSync(join(sb.paths.data, 'strg', 'strg04', 'map', 'things.json'),
+    writeFileSync(join(sb.paths.runs, 'strg', 'strg04', 'map', 'things.json'),
       JSON.stringify([...THINGS, { id: 1, x: 0, y: 0, type: 3001, name: 'Fire Imp', mtIndex: 11 }]));
     const b = json(cli(sb, ['strg/strg04', 'bursts', '--cat', 'm', '--n', '3', '--json']));
     assert.deepEqual(b[0].best.things, ['TROO', 'TROO', 'TROO']);
@@ -284,7 +284,7 @@ describe('scripts/query.mjs names things (BL15 a)', () => {
 
   test('pickups carry the item name from things.json by type index', (t) => {
     const sb = setup(t);
-    writeFileSync(join(sb.paths.data, 'strg', 'strg04', 'map', 'things.json'), JSON.stringify([{ ...THINGS[0], mtIndex: 60 }]));
+    writeFileSync(join(sb.paths.runs, 'strg', 'strg04', 'map', 'things.json'), JSON.stringify([{ ...THINGS[0], mtIndex: 60 }]));
     const d = json(cli(sb, ['strg/strg04', 'pickups', '239', '--cat', 'm', '--json']));
     assert.deepEqual(d.onlyPb.map(i => [i.thing, i.name]), [['MEDI', 'medikit']]);
     assert.match(cli(sb, ['strg/strg04', 'pickups', '239', '--cat', 'm']).stdout, /medikit/);
@@ -317,7 +317,7 @@ describe('scripts/query.mjs compare --by regions and route end time', () => {
     const sb = setup(t);
     withRegions(sb);
     // 239: kills 10, 11, 12 in the yard (0-30); damage 15 + 5 in the hall (30-70), 9 at tic 70 (the exit room entry)
-    writeFileSync(join(sb.paths.data, 'strg', 'strg04', 'runs', '0003.43_strg04m-00239', 'trace.csv'),
+    writeFileSync(join(sb.paths.runs, 'strg', 'strg04', 'runs', '0003.43_strg04m-00239', 'trace.csv'),
       runTrace({ t3: 30, t4: 70, end: 120, kills: [10, 11, 12], damage: [[40, 15], [45, 5], [70, 9]] }));
     const c = json(cli(sb, ['strg/strg04', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm', '--json']));
     assert.deepEqual(c.segments.map(s => [s.from, s.to, s.a.kills, s.a.damage, s.b.kills, s.b.damage]), [
@@ -367,7 +367,7 @@ function ammoTrace() {
   }
   return [AMMO_HEADER, ...rows].join('\n') + '\n';
 }
-const put239 = (sb, text) => writeFileSync(join(sb.paths.data, 'strg', 'strg04', 'runs', '0003.43_strg04m-00239', 'trace.csv'), text);
+const put239 = (sb, text) => writeFileSync(join(sb.paths.runs, 'strg', 'strg04', 'runs', '0003.43_strg04m-00239', 'trace.csv'), text);
 const A = (clip, shell = 0) => ({ clip, shell, misl: 0, cell: 0 });
 
 describe('scripts/query.mjs ammo (BL16 step 2)', () => {
@@ -441,7 +441,7 @@ describe('scripts/query.mjs compare --by regions with ammo (BL16 step 2)', () =>
 // they stand (no strays); 300 has no hits or kills with ids.
 const IMPS = [1, 2, 3, 4, 5, 6].map(id => ({ id, x: 32, y: 64, sector: 0, type: 3001, name: 'Imp', mtIndex: 11 }));
 function withHerding(sb) {
-  const md = join(sb.paths.data, 'strg', 'strg04');
+  const md = join(sb.paths.runs, 'strg', 'strg04');
   writeFileSync(join(md, 'map', 'things.json'), JSON.stringify([...THINGS, ...IMPS]));
   const run = (file, opts, rows) => {
     const base = runTrace(opts).trimEnd().split('\n');
@@ -519,9 +519,9 @@ describe('scripts/query.mjs herding (BL14)', () => {
 });
 
 // BL16 step 3: weapons. 239's ammo trace: one pistol attack (1 bullet) and two shotgun attacks (1 shell each); 189 kills
-// three imps (no hit rows, so no measured health). data/strg/balance.json renames the shotgun.
+// three imps (no hit rows, so no measured health). data/runs/strg/balance.json renames the shotgun.
 describe('scripts/query.mjs weapons (BL16 step 3)', () => {
-  const withBalance = sb => writeFileSync(join(sb.paths.data, 'strg', 'balance.json'),
+  const withBalance = sb => writeFileSync(join(sb.paths.runs, 'strg', 'balance.json'),
     JSON.stringify({ weapons: { 2: { name: 'boomstick' } }, ammo: { misl: { name: '40mm', worth: 10 } } }));
 
   test('weapons <run> --json: measured stats per weapon fired, named from the WAD\'s balance over the Doom II defaults', (t) => {

@@ -260,7 +260,7 @@ describe('scripts/demo.mjs playback', () => {
   test('playback finds WADs in data/<wad>/wads before the configured wads dir', (t) => {
     const sb = sbWith(t, {
       dsdaExe: FAKE,
-      data: { 'strg/wads/STRG.wad': '' },
+      data: { 'runs/strg/wads/STRG.wad': '' },
       wads: { 'DOOM2.WAD': '', 'STRG.wad': '' },
       demos: { 's-00001.lmp': demo('-iwad "DOOM2.WAD" -file "STRG.wad"', 10) },
     });
@@ -272,7 +272,7 @@ describe('scripts/demo.mjs playback', () => {
     const file = valueAfter(args, '-file');
     const iwad = valueAfter(args, '-iwad');
     assert.ok(inside(sb.paths.data, file), `-file ${file} not inside ${sb.paths.data}`);
-    assert.equal(normalize(file).toLowerCase(), normalize(join(sb.paths.data, 'strg', 'wads', 'STRG.wad')).toLowerCase());
+    assert.equal(normalize(file).toLowerCase(), normalize(join(sb.paths.runs, 'strg', 'wads', 'STRG.wad')).toLowerCase());
     assert.ok(inside(sb.paths.wads, iwad), `-iwad ${iwad} not inside ${sb.paths.wads}`);
   });
 

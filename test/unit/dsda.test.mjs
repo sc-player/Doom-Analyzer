@@ -88,8 +88,8 @@ describe('resolveWad', () => {
   test('resolveWad returns the first folder that has the WAD', async (t) => {
     const { withSandbox } = await loadSandbox();
     const { resolveWad } = await loadDsda();
-    const sb = withSandbox(t, { wads: { 'STRG.wad': '' }, data: { 'strg/wads/STRG.wad': '' } });
-    const dataWads = join(sb.paths.data, 'strg', 'wads');
+    const sb = withSandbox(t, { wads: { 'STRG.wad': '' }, data: { 'runs/strg/wads/STRG.wad': '' } });
+    const dataWads = join(sb.paths.runs, 'strg', 'wads');
     assert.equal(resolveWad('STRG.wad', [dataWads, sb.paths.wads]), join(dataWads, 'STRG.wad'));
     assert.equal(resolveWad('STRG.wad', [sb.paths.wads, dataWads]), join(sb.paths.wads, 'STRG.wad'));
   });

@@ -12,7 +12,7 @@ import { realPaths, realSandboxSpec, skipUnless, need, snapshotUserDsda, insideU
 // BL13 + BL16 step 1: the fork's trace carries the monster's thing id on kill rows, 'hit' rows for damage dealt to
 // things other than the player, per-row ammo counts and 'fire' rows. Traces strg04m-00189 once with the analyzer's
 // fork; the user's dsda-doom folder (cfg, data) must stay untouched.
-const THINGS = fileURLToPath(new URL('../../data/strg/strg04/map/things.json', import.meta.url));
+const THINGS = fileURLToPath(new URL('../../data/runs/strg/strg04/map/things.json', import.meta.url));
 const AMMO_COLS = ['ammo_clip', 'ammo_shell', 'ammo_misl', 'ammo_cell'];
 const HEADER = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,' +
   `${AMMO_COLS.join(',')},detail`;

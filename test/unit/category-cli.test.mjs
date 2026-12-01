@@ -48,7 +48,7 @@ function setup(t, demos = {}) {
     writeFileSync(p, buf);
     setMtime(p, T_OLD);
   }
-  return { sb, demo, mapDir: join(sb.paths.data, 'strg', 'strg04') };
+  return { sb, demo, mapDir: join(sb.paths.runs, 'strg', 'strg04') };
 }
 
 // Top level exits 98, so an unplanned replay fails loudly; every byDemo entry sets exitCode 0 (or its own code).
@@ -203,7 +203,7 @@ describe('scripts/category.mjs add (BL11 AC16)', () => {
     assert.deepEqual(outLines(r.stdout), [NEW_PB_189], r.stderr);
     assert.equal(r.code, 0, r.stderr);
     const rj = join(mapDir, 'runs', '0610.17_strg04m-00189', 'run.json');
-    assert.ok(existsSync(rj), 'run.json at data/strg/strg04/runs/0610.17_strg04m-00189/');
+    assert.ok(existsSync(rj), 'run.json at data/runs/strg/strg04/runs/0610.17_strg04m-00189/');
     assert.equal(readJson(rj).traceBuild, 'run-trace test999');
   });
 
@@ -313,7 +313,7 @@ describe('scripts/category.mjs update <path> (BL12 AC19)', () => {
     assert.deepEqual(f.launches(), ['STRG04O-00003.LMP', F189].sort(), arg);
     assert.deepEqual(sources(join(mapDir, 'index.csv')).sort(),
       [`${DIR}/${F189}`, `${DIR}/STRG04O-00003.LMP`].sort(), arg);
-    assert.deepEqual(readdirSync(join(sb.paths.data, 'strg')), ['strg04'], arg);
+    assert.deepEqual(readdirSync(join(sb.paths.runs, 'strg')), ['strg04'], arg);
     assert.deepEqual(readdirSync(mapDir).sort(), ['attempts.csv', 'index.csv', 'runs', 'strg04', 'strg04m', 'strg04o'], arg);
   }
 
@@ -430,7 +430,7 @@ describe('scripts/category.mjs update path errors (BL12 AC20)', () => {
     const { sb } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
     const text = JSON.stringify(defaultCategory({ wad: 'strg', mapFolder: 'strg05', map: 'MAP05', code: 'm' }), null, 2)
       + '\n';
-    const catJson = join(sb.paths.data, 'strg', 'strg05', 'strg05m', 'category.json');
+    const catJson = join(sb.paths.runs, 'strg', 'strg05', 'strg05m', 'category.json');
     mkdirSync(dirname(catJson), { recursive: true });
     writeFileSync(catJson, text);
     setMtime(catJson, T_OLD);
@@ -442,7 +442,7 @@ describe('scripts/category.mjs update path errors (BL12 AC20)', () => {
     assert.doesNotMatch(r.stderr, /category\.json/);
     assert.equal(r.stdout, '');
     assert.deepEqual(f.launches(), []);
-    assert.deepEqual(walk(sb.paths.data), ['strg/strg05/strg05m/category.json', 'wads.json']);
+    assert.deepEqual(walk(sb.paths.data), ['runs/strg/strg05/strg05m/category.json', 'wads.json']);
     assert.equal(readFileSync(catJson, 'utf8'), text);
     assert.equal(statSync(catJson).mtimeMs, mtimeBefore);
   });

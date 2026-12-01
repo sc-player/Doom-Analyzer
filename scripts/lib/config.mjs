@@ -20,7 +20,10 @@ const DEFAULTS = {
 const ENV = { dataDir: 'DRA_DATA_DIR', dsdaExe: 'DRA_DSDA_EXE', traceExe: 'DRA_TRACE_EXE',
   wadDir: 'DRA_WAD_DIR', demoDir: 'DRA_DEMO_DIR' };
 
-// Returns { dataDir, dsdaExe, traceExe, wadDir, demoDir }; an unset or empty DRA_* means default.
+// Returns { dataDir, dsdaExe, traceExe, wadDir, demoDir, runsDir, gameDir, profileDir }; an unset or empty DRA_* means
+// default. Under dataDir: runs/<wad>/ run data per WAD, game/ game data per source (doom2/ ...), profile/ player data;
+// wads.json (the WAD registry) and reports/ stay at the top.
 export function getConfig() {
-  return Object.fromEntries(Object.entries(DEFAULTS).map(([k, def]) => [k, process.env[ENV[k]] || def]));
+  const cfg = Object.fromEntries(Object.entries(DEFAULTS).map(([k, def]) => [k, process.env[ENV[k]] || def]));
+  return { ...cfg, runsDir: join(cfg.dataDir, 'runs'), gameDir: join(cfg.dataDir, 'game'), profileDir: join(cfg.dataDir, 'profile') };
 }

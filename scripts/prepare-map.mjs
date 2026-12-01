@@ -2,7 +2,7 @@
 // Pipeline step 0: one-time map preparation.
 //
 //   node scripts/prepare-map.mjs --iwad DOOM2.WAD --pwad STRG.wad --map MAP04 \
-//     [--wad-dir <dir>] [--skill 4] [--out data/strg/strg04/map] [--trace trace.csv]
+//     [--wad-dir <dir>] [--skill 4] [--out data/runs/strg/strg04/map] [--trace trace.csv]
 //
 // Writes map.json (geometry), things.json, lines.json, sectors.json and validation.json.
 // --trace: a dsda-doom -trace CSV of a run on this map, cross-checked against the map data.
@@ -41,7 +41,7 @@ if (!args.map) { console.error('--map is required'); process.exit(2); }
 
 // data/<wad>/<wad><map#>/map — wad = the registry id of the PWAD set, as triage names it (fallback: first PWAD, or the IWAD)
 const wadKey = identifyWad({ iwad: args.iwad, pwads: args.pwad }, readRegistryFile(config.dataDir)).id.toLowerCase();
-const wadDataDir = join(config.dataDir, wadKey);
+const wadDataDir = join(config.runsDir, wadKey);
 
 function resolveFile(name) {
   if (existsSync(name)) return resolve(name);

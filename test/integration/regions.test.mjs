@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { makeSandbox } from '../helpers/sandbox.mjs';
 
-// BL5 AC8 (passability rework): scripts/regions.mjs on the real prepared STRG MAP04 (data/strg/strg04/map, copied into a
+// BL5 AC8 (passability rework): scripts/regions.mjs on the real prepared STRG MAP04 (data/runs/strg/strg04/map, copied into a
 // sandbox data dir so the repo's data/ is never written). Known answers (2026-11-29), with no runs (as before any run):
 // 1,080 areas, 297 clipped (unreachable on foot or by a jump across a lower sector landing at most 24 above takeoff,
 // with moved floors at their end heights; sector 82, reached by a gap run, is playable), 30 auto seeds, 45 regions (26
@@ -16,7 +16,7 @@ import { makeSandbox } from '../helpers/sandbox.mjs';
 // sector 412) are one region; the backpack ledge (106) is apart from the secret rocket launcher floor (103); the drop from
 // sector 554 to 553 is a border. Line 5666 (W1, tag 22) releases 47 monsters through monster-only teleports.
 const CLI = fileURLToPath(new URL('../../scripts/regions.mjs', import.meta.url));
-const SRC = fileURLToPath(new URL('../../data/strg/strg04/map', import.meta.url));
+const SRC = fileURLToPath(new URL('../../data/runs/strg/strg04/map', import.meta.url));
 const FILES = ['map.json', 'lines.json', 'things.json', 'sectors.json'];
 
 describe('BL5: regions of the real STRG MAP04', () => {
@@ -26,14 +26,14 @@ describe('BL5: regions of the real STRG MAP04', () => {
   before(() => {
     if (missing.length) return;
     sb = makeSandbox({});
-    const md = join(sb.paths.data, 'strg', 'strg04', 'map');
+    const md = join(sb.paths.runs, 'strg', 'strg04', 'map');
     mkdirSync(md, { recursive: true });
     for (const f of FILES) copyFileSync(join(SRC, f), join(md, f));
     const p = spawnSync(process.execPath, [CLI, 'strg/strg04'], { env: { ...process.env, ...sb.env }, encoding: 'utf8', timeout: 60000 });
     r = { code: p.status, stdout: p.stdout, stderr: p.stderr };
     if (r.code === 0) {
       rm = JSON.parse(readFileSync(join(md, 'region-map.json'), 'utf8'));
-      cfg = JSON.parse(readFileSync(join(sb.paths.data, 'strg', 'strg04', 'regions.json'), 'utf8'));
+      cfg = JSON.parse(readFileSync(join(sb.paths.runs, 'strg', 'strg04', 'regions.json'), 'utf8'));
     }
   });
   after(() => sb?.cleanup());

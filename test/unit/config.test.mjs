@@ -192,7 +192,7 @@ describe('consumers take locations from config', () => {
 
       const a = runScript('prepare-map.mjs', base, tmp, env);
       assert.notEqual(a.status, 0);
-      assert.ok(a.stderr.includes(join(D, 'dra-config-missing', 'wads')),
+      assert.ok(a.stderr.includes(join(D, 'runs', 'dra-config-missing', 'wads')),
         `stderr should name the configured data dir.\nstderr: ${a.stderr}`);
       assert.ok(a.stderr.includes(W), `stderr should name the configured wad dir.\nstderr: ${a.stderr}`);
 
@@ -206,4 +206,19 @@ describe('consumers take locations from config', () => {
       rmSync(tmp, { recursive: true, force: true });
     }
   });
+});
+
+// data layout (user, 2026-11-30): run data per WAD under data/runs/<wad>/, next to data/game/ (game data) and
+// data/profile/ (player data); runsDir, gameDir and profileDir follow dataDir (DRA_DATA_DIR)
+test('runsDir, gameDir and profileDir sit under dataDir and follow DRA_DATA_DIR', async () => {
+  const { getConfig } = await loadConfig();
+  const a = getConfig();
+  assert.equal(normalize(a.runsDir), normalize(join(DEFAULTS.dataDir, 'runs')));
+  assert.equal(normalize(a.gameDir), normalize(join(DEFAULTS.dataDir, 'game')));
+  assert.equal(normalize(a.profileDir), normalize(join(DEFAULTS.dataDir, 'profile')));
+  const v = overrideValue('DRA_DATA_DIR');
+  process.env.DRA_DATA_DIR = v;
+  try {
+    assert.equal(normalize(getConfig().runsDir), normalize(join(v, 'runs')));
+  } finally { delete process.env.DRA_DATA_DIR; }
 });

@@ -109,13 +109,13 @@ describe('scripts/prepare-map.mjs', () => {
   before(() => {
     sb = makeSandbox({ wads: WADS });
     run = prepare(sb, []);
-    mapDir = join(sb.paths.data, 'synth', 'synth01', 'map');
+    mapDir = join(sb.paths.runs, 'synth', 'synth01', 'map');
   });
   after(() => sb?.cleanup());
 
   test('prepare-map writes wad.json under the configured data dir and the map JSON beside it', () => {
     assert.equal(run.code, 0, run.stderr);
-    const wadJson = join(sb.paths.data, 'synth', 'wad.json');
+    const wadJson = join(sb.paths.runs, 'synth', 'wad.json');
     assert.ok(existsSync(wadJson), `${wadJson} missing`);
     const w = readJson(wadJson);
     assert.equal(w.wad, 'synth');
@@ -136,10 +136,10 @@ describe('scripts/prepare-map.mjs', () => {
     const r = prepare(sb2, ['--out', out]);
     assert.equal(r.code, 0, r.stderr);
     assert.deepEqual(listDir(out), MAP_FILES);
-    const wadJson = join(sb2.paths.data, 'synth', 'wad.json');
+    const wadJson = join(sb2.paths.runs, 'synth', 'wad.json');
     assert.ok(existsSync(wadJson), `${wadJson} missing`);
     assert.equal(readJson(wadJson).wad, 'synth');
-    assert.equal(existsSync(join(sb2.paths.data, 'synth', 'synth01')), false);
+    assert.equal(existsSync(join(sb2.paths.runs, 'synth', 'synth01')), false);
   });
 
   test('prepare-map output describes the synthetic map', () => {
@@ -199,7 +199,7 @@ describe('scripts/prepare-map.mjs', () => {
     const r2 = prepare(sb3, ['--out', join(sb3.root, 'out')]);
     assert.equal(r2.code, 0, r2.stderr);
     assert.deepEqual(snapshotTree(REPO_DATA), beforeSnap);
-    assert.ok(existsSync(join(sb3.paths.data, 'synth', 'wad.json')), 'the runs wrote no wad.json into the sandbox');
+    assert.ok(existsSync(join(sb3.paths.runs, 'synth', 'wad.json')), 'the runs wrote no wad.json into the sandbox');
   });
 });
 
@@ -214,16 +214,16 @@ describe('regression: a multi-PWAD set got a different WAD id in prepare-map tha
     const sb4 = withSandbox(t, { wads, data: { 'wads.json': registry } });
     const r = prepare(sb4, ['--pwad', 'Extra.wad', '--out', join(sb4.root, 'out')]);
     assert.equal(r.code, 0, r.stderr);
-    assert.equal(readJson(join(sb4.paths.data, 'myset', 'wad.json')).wad, 'myset');
-    assert.equal(existsSync(join(sb4.paths.data, 'extra')), false, 'keyed on the last PWAD');
+    assert.equal(readJson(join(sb4.paths.runs, 'myset', 'wad.json')).wad, 'myset');
+    assert.equal(existsSync(join(sb4.paths.runs, 'extra')), false, 'keyed on the last PWAD');
   });
 
   test('prepare-map files an unregistered set under its first PWAD, like parseDemo and triage', (t) => {
     const sb5 = withSandbox(t, { wads });
     const r = prepare(sb5, ['--pwad', 'Extra.wad', '--out', join(sb5.root, 'out')]);
     assert.equal(r.code, 0, r.stderr);
-    assert.equal(readJson(join(sb5.paths.data, 'synth', 'wad.json')).wad, 'synth');
-    assert.equal(existsSync(join(sb5.paths.data, 'extra')), false, 'keyed on the last PWAD');
+    assert.equal(readJson(join(sb5.paths.runs, 'synth', 'wad.json')).wad, 'synth');
+    assert.equal(existsSync(join(sb5.paths.runs, 'extra')), false, 'keyed on the last PWAD');
   });
 });
 
@@ -235,9 +235,10 @@ test('regression: prepare-map filed data under a registry id with capitals as wr
   const r = prepare(sb6, []);
   assert.equal(r.code, 0, r.stderr);
   // readdirSync, not existsSync: the file system may not care about case (Windows)
-  assert.deepEqual(listDir(sb6.paths.data), ['myset', 'wads.json']);
-  assert.equal(readJson(join(sb6.paths.data, 'myset', 'wad.json')).wad, 'myset');
-  assert.deepEqual(listDir(join(sb6.paths.data, 'myset')), ['myset01', 'wad.json']);
+  assert.deepEqual(listDir(sb6.paths.data), ['runs', 'wads.json']);
+  assert.deepEqual(listDir(sb6.paths.runs), ['myset']);
+  assert.equal(readJson(join(sb6.paths.runs, 'myset', 'wad.json')).wad, 'myset');
+  assert.deepEqual(listDir(join(sb6.paths.runs, 'myset')), ['myset01', 'wad.json']);
 });
 
 // ---- BL2: empty traces and the exit code
