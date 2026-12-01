@@ -8,6 +8,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Monster data, monster by monster with the user: every Doom II monster's attack (hitscan, melee-or-missile, streams, volleys,
+  homing, vile blast), projectiles, melee range, drops, death spawns and flags2 in monsters.json; behaviour.json notes for each
+  (lost souls collated with the pain elemental) plus retarget and infighting rules. Corrected: the chaingunner's refire keeps
+  firing 40/256 without sight.
 - Game data, monster by monster (user): monsters.json gains each attack's details (`ATTACKS`, checked against p_enemy.c), the
   dropped item and flags2 (dsda/global.c); `data/game/doom2/behaviour.json` (hand-written) holds the user's speedrunning notes.
   Zombieman: one hitscan bullet, 3-15, spread 22.4 degrees, fires 10 tics in, drops a clip; low priority (user).

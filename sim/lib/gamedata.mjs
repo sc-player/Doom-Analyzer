@@ -198,6 +198,10 @@ export const ATTACKS = {
     blast: { action: 'A_VileAttack', at: 66, needsSight: true, direct: 20, radius: 70, firePlacedUnits: 24,
       launchMomz: '1000 / target mass (player: 10 units per tic up)' },
     knockback: 'damage * 100 / 8 / mass units per tic away from the inflictor (player mass 100: damage / 8)' },
+  // cyberdemon: S_CYBER_ATK1 (6) then A_CyberAttack every 18 tics, three rockets, each aimed at the target of that tic;
+  // rocket contact ((P_Random % 8) + 1) * 20, then P_RadiusAttack 128 (A_Explode)
+  A_CyberAttack: { kind: 'volleys', projectile: 'MT_ROCKET', splash: { damage: 128, radius: 128 },
+    volleys: [{ at: 6, degrees: [0] }, { at: 24, degrees: [0] }, { at: 42, degrees: [0] }] },
   // melee: range checked on the attack tic; out of range nothing happens (doom 1.2 complevel: a 64-unit line attack instead)
   A_SargAttack: { kind: 'melee', damage: { formula: '((P_Random % 10) + 1) * 4', min: 4, max: 40 }, outOfRange: 'miss' },
   A_SPosAttack: { kind: 'hitscan', shots: 3, damage: { formula: '((P_Random % 5) + 1) * 3', min: 3, max: 15 }, spreadShift: 20 },
@@ -208,6 +212,11 @@ export const ATTACKS = {
   // S_BSPI_ATK2 (4, fire) -> ATK3 (4) -> ATK4 (1, A_SpidRefire: P_Random < 10 keeps firing without the sight check) -> ATK2
   A_BspiAttack: { kind: 'missile', projectile: 'MT_ARACHPLAZ',
     stream: { refireAction: 'A_SpidRefire', shotsPerCycle: 1, cycleTics: 9, stopsWhen: 'out of sight or target dead', keepFiringChance: 10 / 256 } },
+};
+// per-monster additions where an action is shared: the spider fires A_SPosAttack (the shotgun guy's blast) in a stream,
+// S_SPID_ATK2 (4, blast) -> ATK3 (4, blast) -> ATK4 (1, A_SpidRefire) -> ATK2
+const MONSTER_ATTACK = {
+  MT_SPIDER: { stream: { refireAction: 'A_SpidRefire', blastsPerCycle: 2, cycleTics: 9, stopsWhen: 'out of sight or target dead', keepFiringChance: 10 / 256 } },
 };
 const spreadDegrees = shift => Math.round(255 * 2 ** shift / 2 ** 32 * 360 * 100) / 100;
 
@@ -232,11 +241,11 @@ export function monsterFacts(eng) {
     const s = w.actions.find(x => DEATH_SPAWNS[x.action]);
     return { total: w.total, ...(s ? { spawns: { action: s.action, at: s.at, count: DEATH_SPAWNS[s.action] } } : {}) };
   };
-  const withAttack = a => {
+  const withAttack = (a, mt) => {
     if (!a?.firstAction) return a;
     const spec = ATTACKS[a.firstAction.action];
     if (!spec) return a;
-    const attack = { ...spec, ...(spec.spreadShift ? { spreadDegrees: spreadDegrees(spec.spreadShift) } : {}) };
+    const attack = { ...(MONSTER_ATTACK[mt] ?? {}), ...spec, ...(spec.spreadShift ? { spreadDegrees: spreadDegrees(spec.spreadShift) } : {}) };
     if (spec.projectile) {
       // missile contact damage is ((P_Random % 8) + 1) * the missile's info damage (p_map.c)
       const p = mobjs.get(spec.projectile), d = num(p.damage);
@@ -261,7 +270,7 @@ export function monsterFacts(eng) {
       height: num(f.height), mass: num(f.mass), reactiontime: num(f.reactiontime), countKill: flags.includes('MF_COUNTKILL'),
       flags, painTics: NO_STATE.has(f.painstate) ? null : walkFrames(states, f.painstate, f.seestate).total,
       chaseTics: states.get(firstChase(states, f.seestate))?.tics ?? null,
-      melee: withAttack(attack(f.meleestate)), missile: withAttack(attack(f.missilestate)),
+      melee: withAttack(attack(f.meleestate), mt), missile: withAttack(attack(f.missilestate), mt),
       death: deathFacts(f.deathstate), flies: flags.includes('MF_FLOAT') && flags.includes('MF_NOGRAVITY'), meleeRange, drops: tweaks.drops.get(mt) ?? null, flags2: tweaks.flags2.get(mt) ?? [],
     };
   }

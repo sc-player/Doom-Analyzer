@@ -1364,6 +1364,13 @@
      "state": "S_SPID_ATK2"
     },
     "attack": {
+     "stream": {
+      "refireAction": "A_SpidRefire",
+      "blastsPerCycle": 2,
+      "cycleTics": 9,
+      "stopsWhen": "out of sight or target dead",
+      "keepFiringChance": 0.0390625
+     },
      "kind": "hitscan",
      "shots": 3,
      "damage": {
@@ -1448,6 +1455,43 @@
      "at": 6,
      "action": "A_CyberAttack",
      "state": "S_CYBER_ATK2"
+    },
+    "attack": {
+     "kind": "volleys",
+     "projectile": {
+      "mobj": "MT_ROCKET",
+      "speed": 20,
+      "radius": 11,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 20",
+       "min": 20,
+       "max": 160
+      }
+     },
+     "splash": {
+      "damage": 128,
+      "radius": 128
+     },
+     "volleys": [
+      {
+       "at": 6,
+       "degrees": [
+        0
+       ]
+      },
+      {
+       "at": 24,
+       "degrees": [
+        0
+       ]
+      },
+      {
+       "at": 42,
+       "degrees": [
+        0
+       ]
+      }
+     ]
     }
    },
    "death": {

@@ -329,3 +329,19 @@ test('arch-vile: fire at tic 10, blast at 66 needing sight (20 direct + 70 radiu
   assert.deepEqual([v.priority, v.rank], ['high', 1]);
   assert.ok(['resurrect', 'cyber', 'cover', 'area denial', 'vile jump'].every(w => v.notes.some(n => n.includes(w))));
 });
+
+test('cyberdemon and spider mastermind: rockets at 6/24/42, spider stream, both splash-immune; retarget threshold; notes', async () => {
+  const ms = monsterFacts(eng).monsters;
+  const c = ms.cyberdemon.missile.attack;
+  assert.deepEqual([c.kind, c.projectile.mobj, c.projectile.speed, c.projectile.damage.min, c.projectile.damage.max, c.splash],
+    ['volleys', 'MT_ROCKET', 20, 20, 160, { damage: 128, radius: 128 }]);
+  assert.deepEqual(c.volleys.map(v => v.at), [6, 24, 42]);
+  assert.deepEqual(ms['spider mastermind'].missile.attack.stream,
+    { refireAction: 'A_SpidRefire', blastsPerCycle: 2, cycleTics: 9, stopsWhen: 'out of sight or target dead', keepFiringChance: 10 / 256 });
+  for (const n of ['cyberdemon', 'spider mastermind']) assert.ok(ms[n].flags2.includes('MF2_NORADIUSDMG'));
+  const { readFileSync } = await import('node:fs');
+  const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
+  assert.ok(['infight', 'bfg', 'one shot', 'threshold'].every(w => b.monsters.cyberdemon.notes.some(n => n.toLowerCase().includes(w))));
+  assert.ok(['cover', 'infight', 'bfg'].every(w => b.monsters['spider mastermind'].notes.some(n => n.toLowerCase().includes(w))));
+  assert.ok(b.rules.retarget.includes('threshold'));
+});
