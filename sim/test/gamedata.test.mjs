@@ -278,3 +278,15 @@ test('revenant: punch 6-60 at tic 12 (whiffs), homing-capable missile 10-80 at t
   assert.ok(['ball', 'cover', 'punch', 'parity'].every(w => r.notes.some(n => n.includes(w))));
   assert.ok(b.monsters['pain elemental'].notes.some(n => /lost soul info/.test(n)));
 });
+
+test('hell knight and baron: claw 10-80 at tic 16, else a fireball (speed 15, 8-64); one family with the imp', async () => {
+  for (const name of ['hell knight', 'baron of hell']) {
+    const a = monsterFacts(eng).monsters[name].missile.attack;
+    assert.deepEqual([a.kind, a.damage.min, a.damage.max, a.outOfRange, a.projectile.mobj, a.projectile.speed, a.projectile.damage.max],
+      ['melee-or-missile', 10, 80, 'missile', 'MT_BRUISERSHOT', 15, 64]);
+  }
+  const { readFileSync } = await import('node:fs');
+  const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
+  assert.deepEqual(['imp', 'hell knight', 'baron of hell'].map(n => b.monsters[n].family), Array(3).fill('imp'));
+  assert.ok(b.monsters['hell knight'].notes.some(n => /meat shield/.test(n)));
+});

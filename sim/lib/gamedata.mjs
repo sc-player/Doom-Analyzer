@@ -169,6 +169,9 @@ export const ATTACKS = {
   // melee-or-missile: range is checked on the attack tic (P_CheckMeleeRange); out of range it fires the projectile instead
   A_TroopAttack: { kind: 'melee-or-missile', damage: { formula: '(P_Random % 8 + 1) * 3', min: 3, max: 24 }, outOfRange: 'missile',
     projectile: 'MT_TROOPSHOT' },
+  // hell knight and baron (both in projectile group PG_BARON, dsda/global.c: their fireballs never hurt each other)
+  A_BruisAttack: { kind: 'melee-or-missile', damage: { formula: '(P_Random % 8 + 1) * 10', min: 10, max: 80 }, outOfRange: 'missile',
+    projectile: 'MT_BRUISERSHOT' },
   A_HeadAttack: { kind: 'melee-or-missile', damage: { formula: '(P_Random % 6 + 1) * 10', min: 10, max: 60 }, outOfRange: 'missile',
     projectile: 'MT_HEADSHOT' },
   // spawn: A_PainShootSkull puts a lost soul ahead of it already charging (A_SkullAttack); it is killed at once if the spot

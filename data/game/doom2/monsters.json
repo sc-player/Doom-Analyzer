@@ -810,6 +810,25 @@
      "at": 16,
      "action": "A_BruisAttack",
      "state": "S_BOS2_ATK3"
+    },
+    "attack": {
+     "kind": "melee-or-missile",
+     "damage": {
+      "formula": "(P_Random % 8 + 1) * 10",
+      "min": 10,
+      "max": 80
+     },
+     "outOfRange": "missile",
+     "projectile": {
+      "mobj": "MT_BRUISERSHOT",
+      "speed": 15,
+      "radius": 6,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 8",
+       "min": 8,
+       "max": 64
+      }
+     }
     }
    },
    "missile": {
@@ -836,6 +855,25 @@
      "at": 16,
      "action": "A_BruisAttack",
      "state": "S_BOS2_ATK3"
+    },
+    "attack": {
+     "kind": "melee-or-missile",
+     "damage": {
+      "formula": "(P_Random % 8 + 1) * 10",
+      "min": 10,
+      "max": 80
+     },
+     "outOfRange": "missile",
+     "projectile": {
+      "mobj": "MT_BRUISERSHOT",
+      "speed": 15,
+      "radius": 6,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 8",
+       "min": 8,
+       "max": 64
+      }
+     }
     }
    },
    "death": {
@@ -889,6 +927,25 @@
      "at": 16,
      "action": "A_BruisAttack",
      "state": "S_BOSS_ATK3"
+    },
+    "attack": {
+     "kind": "melee-or-missile",
+     "damage": {
+      "formula": "(P_Random % 8 + 1) * 10",
+      "min": 10,
+      "max": 80
+     },
+     "outOfRange": "missile",
+     "projectile": {
+      "mobj": "MT_BRUISERSHOT",
+      "speed": 15,
+      "radius": 6,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 8",
+       "min": 8,
+       "max": 64
+      }
+     }
     }
    },
    "missile": {
@@ -915,6 +972,25 @@
      "at": 16,
      "action": "A_BruisAttack",
      "state": "S_BOSS_ATK3"
+    },
+    "attack": {
+     "kind": "melee-or-missile",
+     "damage": {
+      "formula": "(P_Random % 8 + 1) * 10",
+      "min": 10,
+      "max": 80
+     },
+     "outOfRange": "missile",
+     "projectile": {
+      "mobj": "MT_BRUISERSHOT",
+      "speed": 15,
+      "radius": 6,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 8",
+       "min": 8,
+       "max": 64
+      }
+     }
     }
    },
    "death": {
