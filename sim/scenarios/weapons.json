@@ -1,6 +1,6 @@
 {
-  "title": "Berserk scenarios",
-  "description": "Doom II berserk fist only (user, 2026-11-30): every scenario compares punching efficiency from 20% to 40% in 5% steps (the share added to each punch for lining up, moving and dodging). Other weapons are added one at a time: the chaingun (held, no penalty: easy to keep at max efficiency) is in the low-health tables.",
+  "title": "Weapon scenarios",
+  "description": "Doom II weapons, starting from the berserk fist (user, 2026-11-30): the berserk tables compare punching efficiency from 20% to 40% in 5% steps (the share added to each punch for lining up, moving and dodging). Other weapons are added one at a time: the chaingun (held, no penalty: easy to keep at max efficiency) is in the low-health tables.",
   "scenarios": [
     {
       "id": "imps",

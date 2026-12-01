@@ -101,6 +101,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   pillars the user flagged (unnamed 20, 22, 24, 32) are now unreachable; 297 areas clipped, 43 regions.
 
 ### Changed
+- Scenario set renamed (user): `sim/scenarios/berserk.json` -> `weapons.json` ("Weapon scenarios"), output `output/sim/weapons.*`;
+  `node sim/run.mjs` runs it by default.
 - Berserk scenarios (user): the chaingun (held, no penalty) is a column in the zombiemen, shotgun guys, imps and chaingunners tables;
   the separate chaingun set is gone (burst fire stays in the engine).
 - Berserk scenarios (user): one switch-cost table over every monster type (kind `switch-cost` in `runScenario`) replaces the

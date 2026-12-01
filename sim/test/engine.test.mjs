@@ -69,10 +69,10 @@ describe('summarize many fights', () => {
 
   // user, 2026-11-30: berserk only for now, no other weapons; every scenario compares berserk efficiency 20-40% in 5% steps,
   // except the arch-vile, which compares punches per window (1-4) at full efficiency
-  test('the berserk scenario set (sim/scenarios/berserk.json): berserk only, efficiency 20-40%, arch-vile by punches per window', () => {
-    assert.ok(scenarioSets().includes('berserk'));
+  test('the berserk scenario set (sim/scenarios/weapons.json): berserk only, efficiency 20-40%, arch-vile by punches per window', () => {
+    assert.ok(scenarioSets().includes('weapons'));
     assert.throws(() => loadSet('nope'), /unknown scenario set: nope/);
-    const BERSERK_SCENARIOS = loadSet('berserk').scenarios;
+    const BERSERK_SCENARIOS = loadSet('weapons').scenarios;
     assert.deepEqual(BERSERK_SCENARIOS.map(s => s.id), ['imps', 'zombiemen', 'shotgun-guys', 'chaingunners', 'demons',
       'revenants', 'cacodemons', 'hell-knights', 'barons', 'pain-elementals', 'arch-vile', 'imps-demons', 'hitscanners-demons', 'switch-cost']);
     // hitscanners mixed with demons (user, for context): zombiemen and shotgun guys with 0-8 demons, 8 monsters

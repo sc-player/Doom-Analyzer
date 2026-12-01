@@ -1,6 +1,6 @@
 // Weapon simulator (sim/, BL16): run a scenario set (sim/scenarios/<set>.json) under both RNG models (vanilla: complevel
 // 0-6; boom: 7 and up) and write output/sim/<set>.json ({ vanilla, boom }) and .html (a switch between the two).
-//   node sim/run.mjs [berserk] [--trials N] [--out <dir>]
+//   node sim/run.mjs [weapons] [--trials N] [--out <dir>]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -152,7 +152,7 @@ document.querySelectorAll('.switch button').forEach(b => b.addEventListener('cli
 
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('sim/run.mjs')) {
   const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { trials: { type: 'string', default: '10000' }, out: { type: 'string', default: 'output/sim' } } });
-  const name = positionals[0] ?? 'berserk';
+  const name = positionals[0] ?? 'weapons';
   let set;
   try { set = loadSet(name); } catch (e) { console.error(e.message); process.exit(1); }
   const trials = Number(o.trials);
