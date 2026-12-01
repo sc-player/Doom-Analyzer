@@ -54,10 +54,11 @@ export function blastDamage(weapon, start) {
 // Each attack takes cycle x (1 + its penalty); its hit lands firstHit x (1 + penalty) after it starts.
 // -> { attacks, tics (to the hit that kills the last monster), ready (until the weapon, or the one switched back to, is
 //    ready again), ammo }
+// burstFire (chaingun): one tic between pairs for the release and re-press, so every bullet is exact.
 // windows (arch-vile): { punches, period, painchance }: at most `punches` attacks per window of the monster's attack, the
 // next window starts `period` tics after the last; an attack that leaves its target alive pains it when rng() <
 // painchance, which cancels the monster's attack, so the count starts over. -> also { windows } used.
-export function simulate({ health, count, monsters, weapon, perShot = 1, penalty = 0, rng, walk, switchIn = false, switchBack = false, windows: win }) {
+export function simulate({ health, count, monsters, weapon, perShot = 1, penalty = 0, rng, walk, switchIn = false, switchBack = false, windows: win, burstFire = false }) {
   const w = WEAPONS[weapon];
   const list = monsters ? monsters.flatMap(m => Array(m.count ?? 1).fill(m)) : Array(count).fill({ health });
   const n = list.length;
@@ -85,6 +86,7 @@ export function simulate({ health, count, monsters, weapon, perShot = 1, penalty
     starts.push({ at: t, p });
     hit = t + w.firstHit * (1 + p);
     t += w.cycle * (1 + p);
+    if (burstFire && w.burst && starts.length % w.burst === 0) t += 1; // release + re-press between pairs
     if (win) {
       inWin++;
       if (hp[targets[0]] > 0 && rng() < win.painchance) { inWin = 0; winStart = t; }
@@ -199,7 +201,7 @@ export function runScenario(sc, { trials = 10000, seed = 1, model = 'vanilla' } 
     results: sc.weapons.map(w => ({ label: w.label, weapon: w.weapon, penalty: w.penalty, perShot: w.perShot ?? 1,
       switchIn: !!w.switchIn, switchBack: !!w.switchBack,
       ...summarize({ monsters: g.monsters, weapon: w.weapon, perShot: w.perShot ?? 1, penalty: w.penalty ?? 0,
-        switchIn: !!w.switchIn, switchBack: !!w.switchBack, windows: w.windows, trials, ...randomSources(model, seed) }) })),
+        switchIn: !!w.switchIn, switchBack: !!w.switchBack, windows: w.windows, burstFire: !!w.burstFire, trials, ...randomSources(model, seed) }) })),
   }));
   return { id: sc.id, title: sc.title, note: sc.note, model, rows };
 }

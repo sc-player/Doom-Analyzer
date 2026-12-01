@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Weapon simulator, chaingun (user): `burstFire` in `simulate` (a pair every 9 tics: release on the tic A_ReFire runs, press again
+  on the ready frame; every bullet exact) and `sim/scenarios/chaingun.json`: zombiemen, shotgun guys, imps and chaingunners 1-10,
+  berserk 20/30/40% against the chaingun held (0/10/20%) and burst-fired.
 - Berserk scenario (user, for context): hitscanners and demons mixed, 8 monsters (zombiemen and shotgun guys with 0-8 demons).
 - Weapon simulator, more berserk scenarios (user): chaingunners, groups of 1-4 big monsters, switching to the fist for a big
   monster (and back), and the arch-vile by punches per window (1-4) at full efficiency: `windows` { punches, period 86, painchance

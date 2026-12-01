@@ -264,3 +264,25 @@ describe('switch-cost scenarios', () => {
     assert.ok(out.rows[0].cells[2].byEfficiency[0].share < imp1.byEfficiency[0].share, 'a longer fight makes the switch a smaller share');
   });
 });
+
+// Chaingun burst fire (user, 2026-11-30): release on the tic A_ReFire runs (refire resets to 0) and press again on the
+// 1-tic ready frame (A_WeaponReady, no NOAUTOFIRE): a pair every 9 tics instead of 8, every bullet exact (P_GunShot
+// !refire). burstFire adds that tic between pairs.
+describe('chaingun burst fire', () => {
+  test('a pair every 9 tics: bullets at 0, 4, 9, 13; ready 8 after the last pair starts', () => {
+    const r = simulate({ health: 40, count: 1, weapon: 'chaingun', rng: always(2), burstFire: true });
+    assert.deepEqual([r.attacks, r.tics, r.ready, r.ammo], [3, 9, 17, 4]);
+    const held = simulate({ health: 40, count: 1, weapon: 'chaingun', rng: always(2) });
+    assert.deepEqual([held.tics, held.ready], [8, 16]);
+  });
+
+  test('the chaingun scenario set: low-health monsters against berserk', () => {
+    const set = loadSet('chaingun');
+    assert.deepEqual(set.scenarios.map(s => s.id), ['zombiemen', 'shotgun-guys', 'imps', 'chaingunners']);
+    for (const sc of set.scenarios) {
+      assert.deepEqual(sc.counts, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      assert.deepEqual(sc.weapons.map(w => w.label), ['berserk 20%', 'berserk 30%', 'berserk 40%', 'chaingun', 'chaingun 10%', 'chaingun 20%', 'chaingun burst']);
+      assert.ok(sc.weapons.find(w => w.label === 'chaingun burst').burstFire);
+    }
+  });
+});
