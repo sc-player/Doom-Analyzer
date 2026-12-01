@@ -8,6 +8,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Weapon scenarios (user): a switch-cost table for the chaingun (same 32 + 32 tics as any weapon; at full efficiency); the switch-cost
+  legend names the weapon.
 - Weapon simulator, arch-vile with the chaingun (user): `windows` gap mode { gap, period 86, blastAt 66, painchance 10, painTics 10 }:
   keep firing, attacks due in the gap before each blast wait for it, a pain roll cancels the vile's attack. The arch-vile table adds the
   chaingun losing 2/4/6/8 bullets per blast; ranked cells show windows / blasts hidden.

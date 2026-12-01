@@ -74,7 +74,7 @@ describe('summarize many fights', () => {
     assert.throws(() => loadSet('nope'), /unknown scenario set: nope/);
     const BERSERK_SCENARIOS = loadSet('weapons').scenarios;
     assert.deepEqual(BERSERK_SCENARIOS.map(s => s.id), ['imps', 'zombiemen', 'shotgun-guys', 'chaingunners', 'demons',
-      'revenants', 'cacodemons', 'hell-knights', 'barons', 'pain-elementals', 'arch-vile', 'imps-demons', 'hitscanners-demons', 'switch-cost']);
+      'revenants', 'cacodemons', 'hell-knights', 'barons', 'pain-elementals', 'arch-vile', 'imps-demons', 'hitscanners-demons', 'switch-cost', 'switch-cost-chaingun']);
     // hitscanners mixed with demons (user, for context): zombiemen and shotgun guys with 0-8 demons, 8 monsters
     const hd = BERSERK_SCENARIOS.find(s => s.id === 'hitscanners-demons');
     assert.equal(hd.groups.length, 9);
@@ -82,7 +82,7 @@ describe('summarize many fights', () => {
     assert.deepEqual(hd.groups[8].monsters, [{ name: 'demon', health: 150, count: 8 }]);
     const byId = Object.fromEntries(BERSERK_SCENARIOS.map(s => [s.id, s]));
     for (const sc of BERSERK_SCENARIOS) {
-      if (sc.kind === 'switch-cost') continue; // no weapon columns: one weapon (berserk), checked below
+      if (sc.kind === 'switch-cost') { assert.equal(sc.weapon ?? 'berserk', sc.id === 'switch-cost-chaingun' ? 'chaingun' : 'berserk', sc.id); continue; } // no weapon columns: one weapon (berserk), checked below
       // the chaingun is a column in every punching table (user): held, no penalty (easy to keep at max efficiency); not in the
       // arch-vile table (punch windows) or the switch-cost table (switching to the fist)
       const fists = sc.weapons.filter(w => w.weapon === 'berserk'), others = sc.weapons.filter(w => w.weapon !== 'berserk');

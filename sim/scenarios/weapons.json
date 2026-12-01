@@ -417,6 +417,27 @@
         { "name": "baron of hell", "health": 1000, "maxCount": 4 },
         { "name": "pain elemental", "health": 400, "maxCount": 4 }
       ]
+    },
+    {
+      "id": "switch-cost-chaingun",
+      "kind": "switch-cost",
+      "title": "Switching to the chaingun: what it costs",
+      "note": "the same 32 tics in and 32 back as for any weapon; the chaingun fight it is added to is shorter on hitscanners and longer on big monsters, and ends 8 tics after the last pair (a punch: 22). Arch-vile left out.",
+      "counts": [1, 2, 3, 4, 6, 8],
+      "efficiencies": [0],
+      "monsters": [
+        { "name": "imp", "health": 60 },
+        { "name": "zombieman", "health": 20 },
+        { "name": "shotgun guy", "health": 30 },
+        { "name": "chaingunner", "health": 70 },
+        { "name": "demon", "health": 150 },
+        { "name": "revenant", "health": 300, "maxCount": 4 },
+        { "name": "cacodemon", "health": 400, "maxCount": 4 },
+        { "name": "hell knight", "health": 500, "maxCount": 4 },
+        { "name": "baron of hell", "health": 1000, "maxCount": 4 },
+        { "name": "pain elemental", "health": 400, "maxCount": 4 }
+      ],
+      "weapon": "chaingun"
     }
   ]
 }

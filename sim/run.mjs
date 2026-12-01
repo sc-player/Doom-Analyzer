@@ -37,7 +37,7 @@ export const MODELS = { vanilla: 'Vanilla (complevel 0-6: Doom II 2, Ultimate Do
 const AVG = { vanilla: { berserk: 107.97, chaingun: 10.35, shotgun: 72.46, ssg: 207.03 }, boom: { berserk: 109.06, chaingun: 9.98, shotgun: 69.86, ssg: 199.61 } };
 
 // switch-cost table: monsters down, group sizes across; the switch's share of the fight at the first efficiency, the times
-// (fist already out -> switched in and back, to ready again) and the share at the other efficiencies
+// (weapon already out -> switched in and back, to ready again) and the share at the other efficiencies
 function switchCostSection(sc) {
   const pct = x => `${Math.round(x * 100)}%`;
   const effs = sc.efficiencies.map(pct);
@@ -49,7 +49,7 @@ function switchCostSection(sc) {
       `<small>${rest.map(e => `${pct(e.penalty)}: ${pct(e.share)}`).join(' · ')}</small></td>`;
   }).join('')}</tr>`).join('');
   return `<section><h2>${esc(sc.title)}</h2><p class="note">${esc(sc.note)}</p>
-<p class="note">Big number: the switch's share at ${effs[0]} efficiency (shaded under 20%). Below: ready again with the fist already out → switching in and back, then the share at ${effs.slice(1).join(', ')}.</p>
+<p class="note">Big number: the switch's share ${sc.efficiencies[0] ? `at ${effs[0]} efficiency` : 'at full efficiency'} (shaded under 20%). Below: ready again with the ${esc(WEAPONS[sc.weapon]?.name ?? sc.weapon)} already out → switching to it and back${effs.length > 1 ? `, then the share at ${effs.slice(1).join(', ')}` : ''}.</p>
 <div class="scroll"><table><thead><tr><th>monster</th>${sc.counts.map(n => `<th>${n}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div></section>`;
 }
 
