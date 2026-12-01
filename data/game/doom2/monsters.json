@@ -1286,6 +1286,19 @@
      "at": 10,
      "action": "A_VileTarget",
      "state": "S_VILE_ATK3"
+    },
+    "attack": {
+     "kind": "vile",
+     "blast": {
+      "action": "A_VileAttack",
+      "at": 66,
+      "needsSight": true,
+      "direct": 20,
+      "radius": 70,
+      "firePlacedUnits": 24,
+      "launchMomz": "1000 / target mass (player: 10 units per tic up)"
+     },
+     "knockback": "damage * 100 / 8 / mass units per tic away from the inflictor (player mass 100: damage / 8)"
     }
    },
    "death": {

@@ -314,3 +314,18 @@ test('arachnotron: plasma stream (speed 25, 5-40) from tic 20, one every 9 tics,
   assert.ok(b.monsters.arachnotron.notes.some(n => /chaingunner/.test(n) && /dodge/.test(n)));
   assert.ok(b.monsters.chaingunner.notes.some(n => /15\.6%/.test(n)));
 });
+
+test('arch-vile: fire at tic 10, blast at 66 needing sight (20 direct + 70 radius), launch 1000/mass; rank 1 with the user\'s notes', async () => {
+  const m = monsterFacts(eng).monsters['arch-vile'];
+  const a = m.missile.attack;
+  assert.equal(a.kind, 'vile');
+  assert.deepEqual(a.blast, { action: 'A_VileAttack', at: 66, needsSight: true, direct: 20, radius: 70, firePlacedUnits: 24,
+    launchMomz: '1000 / target mass (player: 10 units per tic up)' });
+  assert.deepEqual(a.knockback, 'damage * 100 / 8 / mass units per tic away from the inflictor (player mass 100: damage / 8)');
+  assert.deepEqual(m.flags2, ['MF2_SHORTMRANGE', 'MF2_DMGIGNORED', 'MF2_NOTHRESHOLD']);
+  const { readFileSync } = await import('node:fs');
+  const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
+  const v = b.monsters['arch-vile'];
+  assert.deepEqual([v.priority, v.rank], ['high', 1]);
+  assert.ok(['resurrect', 'cyber', 'cover', 'area denial', 'vile jump'].every(w => v.notes.some(n => n.includes(w))));
+});

@@ -116,6 +116,22 @@
         "cannot reliably be punched (left out of the berserk tables)"
       ],
       "source": "user, 2026-11-30; stream from p_enemy.c (A_BspiAttack, A_SpidRefire)"
+    },
+    "arch-vile": {
+      "priority": "high",
+      "rank": 1,
+      "notes": [
+        "top priority, for two reasons",
+        "1. a fight with a vile makes no real progress until every vile is dead, because it resurrects monsters",
+        "exception to 1: very, very big fights, especially with cyberdemons: cybers are infighting machines with a ton of health, and their splash keeps the fight going by hitting new monsters; with that many monsters fighting each other, resurrections matter less",
+        "2. its attack cannot be avoided without cover (the blast needs sight at tic 66), so stay out of its range unless you are killing it; the blast does heavy damage (about 80 point-blank), takes away your movement and can launch you into bad situations",
+        "when a vile is in a fight, the first step in planning the fight is how best to remove it",
+        "map designers use viles for area denial: a heavily protected turret-like structure or high on a cliff, keeping you away until you remove it",
+        "monsters it hurts never fight back against it (MF2_DMGIGNORED), so infighting does not kill viles unless they start it",
+        "vile jumps: the blast launches you 10 units per tic up plus a push away from the vile (damage / 8 units per tic: about 2.5 from the direct hit and up to about 8 from the explosion); worth finding in traces and working out how far a jump can take you",
+        "window behaviour from the scenarios: cover at the blast tic, punches or shots between (cycle 94 tics)"
+      ],
+      "source": "user, 2026-12-01 (window behaviour 2026-11-30); blast, launch, knockback and DMGIGNORED checked against p_enemy.c (A_VileAttack), p_inter.c (P_DamageMobj) and dsda/global.c"
     }
   }
 }
