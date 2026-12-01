@@ -290,3 +290,15 @@ test('hell knight and baron: claw 10-80 at tic 16, else a fireball (speed 15, 8-
   assert.deepEqual(['imp', 'hell knight', 'baron of hell'].map(n => b.monsters[n].family), Array(3).fill('imp'));
   assert.ok(b.monsters['hell knight'].notes.some(n => /meat shield/.test(n)));
 });
+
+test('mancubus: three volleys of two fireballs (speed 20, 8-64) at tics 20, 40, 60 with fixed spreads; notes', async () => {
+  const m = monsterFacts(eng).monsters.mancubus;
+  const a = m.missile.attack;
+  assert.deepEqual([a.kind, a.projectile.mobj, a.projectile.speed, a.projectile.damage.min, a.projectile.damage.max, m.missile.total],
+    ['volleys', 'MT_FATSHOT', 20, 8, 64, 80]);
+  assert.deepEqual(a.volleys, [{ at: 20, degrees: [0, 11.25] }, { at: 40, degrees: [0, -22.5] }, { at: 60, degrees: [-5.625, 5.625] }]);
+  assert.deepEqual(m.missile.actions.filter(x => x.action.startsWith('A_FatAttack')).map(x => x.at), [20, 40, 60]);
+  const { readFileSync } = await import('node:fs');
+  const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
+  assert.ok(['turret', 'meat shield', 'dense'].every(w => b.monsters.mancubus.notes.some(n => n.includes(w))));
+});

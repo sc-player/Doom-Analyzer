@@ -100,6 +100,15 @@
         "the hell knight with double the health (1000)"
       ],
       "source": "user, 2026-11-30; attack from p_enemy.c (A_BruisAttack), projectile group from dsda/global.c"
+    },
+    "mancubus": {
+      "notes": [
+        "good for tanking",
+        "commonly used as a turret, laying down covering fire from upper ledges",
+        "also works as a meat shield, but its size works against that, especially with the BFG: it is much less dense, so killing one opens up more space than killing a smaller baron, for much less health (96 units wide for 600 health against the baron's 48 for 1000, about 3.3 times the width cleared per point of damage)",
+        "cannot reliably be punched (left out of the berserk tables)"
+      ],
+      "source": "user, 2026-11-30; sizes and health from info.c"
     }
   }
 }

@@ -1082,6 +1082,42 @@
      "at": 20,
      "action": "A_FatAttack1",
      "state": "S_FATT_ATK2"
+    },
+    "attack": {
+     "kind": "volleys",
+     "projectile": {
+      "mobj": "MT_FATSHOT",
+      "speed": 20,
+      "radius": 6,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 8",
+       "min": 8,
+       "max": 64
+      }
+     },
+     "volleys": [
+      {
+       "at": 20,
+       "degrees": [
+        0,
+        11.25
+       ]
+      },
+      {
+       "at": 40,
+       "degrees": [
+        0,
+        -22.5
+       ]
+      },
+      {
+       "at": 60,
+       "degrees": [
+        -5.625,
+        5.625
+       ]
+      }
+     ]
     }
    },
    "death": {

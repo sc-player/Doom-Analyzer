@@ -186,6 +186,10 @@ export const ATTACKS = {
   A_SkelMissile: { kind: 'missile', projectile: 'MT_TRACER',
     homing: { action: 'A_Tracer', everyTics: 4, turnDegrees: 16.88, firstFrameTwoTics: { vanilla: 66 / 256, boom: 0.25 } } },
   A_SkelFist: { kind: 'melee', damage: { formula: '((P_Random % 10) + 1) * 6', min: 6, max: 60 }, outOfRange: 'miss' },
+  // volleys: A_FatAttack1/2/3 each spawn two MT_FATSHOT aimed at the target (P_SpawnMissile) and turned by FATSPREAD
+  // (ANG90/8 = 11.25 degrees): +0/+1, 0/-2, -1/2/+1/2 spreads; tics are where each action sits in the attack frames
+  A_FatAttack1: { kind: 'volleys', projectile: 'MT_FATSHOT',
+    volleys: [{ at: 20, degrees: [0, 11.25] }, { at: 40, degrees: [0, -22.5] }, { at: 60, degrees: [-5.625, 5.625] }] },
   // melee: range checked on the attack tic; out of range nothing happens (doom 1.2 complevel: a 64-unit line attack instead)
   A_SargAttack: { kind: 'melee', damage: { formula: '((P_Random % 10) + 1) * 4', min: 4, max: 40 }, outOfRange: 'miss' },
   A_SPosAttack: { kind: 'hitscan', shots: 3, damage: { formula: '((P_Random % 5) + 1) * 3', min: 3, max: 15 }, spreadShift: 20 },
