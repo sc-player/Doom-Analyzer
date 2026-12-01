@@ -263,3 +263,18 @@ test('pain elemental: spits a charging lost soul at tic 15, three on death, 20-s
   assert.deepEqual([pe.priority, pe.rank], ['high', 2]);
   assert.ok(pe.notes.some(n => /bfg/i.test(n)) && pe.notes.some(n => /infight/.test(n)) && pe.notes.some(n => /herd/.test(n)));
 });
+
+test('revenant: punch 6-60 at tic 12 (whiffs), homing-capable missile 10-80 at tic 10, no missile within 260 units; notes', async () => {
+  const m = monsterFacts(eng).monsters.revenant;
+  assert.deepEqual([m.melee.attack.kind, m.melee.attack.damage.min, m.melee.attack.damage.max, m.melee.attack.outOfRange, m.melee.firstAction.at],
+    ['melee', 6, 60, 'miss', 12]);
+  const a = m.missile.attack;
+  assert.deepEqual([a.kind, a.projectile.mobj, a.projectile.speed, a.projectile.damage.min, a.projectile.damage.max], ['missile', 'MT_TRACER', 10, 10, 80]);
+  assert.equal(a.homing.turnDegrees, 16.88);
+  assert.deepEqual(m.flags2, ['MF2_LONGMELEE', 'MF2_RANGEHALF']);
+  const { readFileSync } = await import('node:fs');
+  const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
+  const r = b.monsters.revenant;
+  assert.ok(['ball', 'cover', 'punch', 'parity'].every(w => r.notes.some(n => n.includes(w))));
+  assert.ok(b.monsters['pain elemental'].notes.some(n => /lost soul info/.test(n)));
+});

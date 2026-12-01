@@ -66,9 +66,20 @@
         "lost souls end up making you hit yourself with rockets; in very large fights with many pain elementals and other monsters it is often better to spend BFG ammo on them than rockets, because of the risk of killing yourself",
         "special case: in a complevel with the 20-soul cap (comp_pain: 0-7, or 11+ with the option set) and more than 20 souls alive, it does nothing more, so it is not very high priority; this rarely comes up",
         "the flying herding note for cacodemons does not apply: herding it makes it create tons of lost souls",
-        "monsters never infight it, only its lost souls (the soul is the damage source, the pain elemental never damages anything itself); left alone in a big fight, infighting turns it into a lost soul generator, which can be good or bad: a huge number of souls can distract monsters for you"
+        "monsters never infight it, only its lost souls (the soul is the damage source, the pain elemental never damages anything itself); left alone in a big fight, infighting turns it into a lost soul generator, which can be good or bad: a huge number of souls can distract monsters for you",
+        "all lost soul info is collated here with the pain elemental (the lost soul has no entry of its own)"
       ],
       "source": "user, 2026-11-30; cap and infighting checked against g_game.c (G_Compatibility), p_enemy.c (A_PainShootSkull) and p_map.c (skull contact damage)"
+    },
+    "revenant": {
+      "notes": [
+        "with a lot of room, run in a circle or horseshoe: the homing missiles all collapse into a 'revenant ball', and at that point the stray non-homing missiles become the issue",
+        "without room to dodge, use cover: lead the missiles into a wall",
+        "forced punching (no missile attack within about 260 units): dodge the punch and walk back into range repeatedly so it keeps punching and never hits you",
+        "missile type by parity: a revenant mostly shoots one type, because its walking and attack frames are all even; checked in the source: each missile's first frame is randomly 1 or 2 tics, so it leans about 75/25 one way rather than always, and pain or a resurrection (5-tic frames started on any tic) can swap it",
+        "revenants mark the more advanced Doom II maps; hell knights and barons are mostly meat shields that stop you moving"
+      ],
+      "source": "user, 2026-11-30; parity checked against info.c (S_SKEL frames), p_enemy.c (A_Tracer, A_SkelMissile) and p_mobj.c (P_CheckMissileSpawn)"
     }
   }
 }

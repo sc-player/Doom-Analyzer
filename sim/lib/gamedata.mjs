@@ -176,6 +176,13 @@ export const ATTACKS = {
   // from mbf = 11, option default 0)
   A_PainAttack: { kind: 'spawn', spawns: 'MT_SKULL', charging: true,
     limit: { souls: 20, when: 'comp_pain: complevels 0-7, or 11+ when the option is set (default off)' } },
+  // missile: homing when A_Tracer (on each 2-tic missile frame) runs on tics divisible by 4 (boom_logictic & 3): set by
+  // the launch tic's parity plus the first frame's length, 2 - (P_Random & 3) at least 1 (P_CheckMissileSpawn), so 2 tics a
+  // quarter of the time; the revenant's own frames are all even, so its missiles lean about 75/25 one way until pain or a
+  // resurrection (5-tic frames, started on any tic) shifts it
+  A_SkelMissile: { kind: 'missile', projectile: 'MT_TRACER',
+    homing: { action: 'A_Tracer', everyTics: 4, turnDegrees: 16.88, firstFrameTwoTics: { vanilla: 66 / 256, boom: 0.25 } } },
+  A_SkelFist: { kind: 'melee', damage: { formula: '((P_Random % 10) + 1) * 6', min: 6, max: 60 }, outOfRange: 'miss' },
   // melee: range checked on the attack tic; out of range nothing happens (doom 1.2 complevel: a 64-unit line attack instead)
   A_SargAttack: { kind: 'melee', damage: { formula: '((P_Random % 10) + 1) * 4', min: 4, max: 40 }, outOfRange: 'miss' },
   A_SPosAttack: { kind: 'hitscan', shots: 3, damage: { formula: '((P_Random % 5) + 1) * 3', min: 3, max: 15 }, spreadShift: 20 },

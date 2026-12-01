@@ -692,6 +692,15 @@
      "at": 12,
      "action": "A_SkelFist",
      "state": "S_SKEL_FIST4"
+    },
+    "attack": {
+     "kind": "melee",
+     "damage": {
+      "formula": "((P_Random % 10) + 1) * 6",
+      "min": 6,
+      "max": 60
+     },
+     "outOfRange": "miss"
     }
    },
    "missile": {
@@ -723,6 +732,28 @@
      "at": 10,
      "action": "A_SkelMissile",
      "state": "S_SKEL_MISS3"
+    },
+    "attack": {
+     "kind": "missile",
+     "projectile": {
+      "mobj": "MT_TRACER",
+      "speed": 10,
+      "radius": 11,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 10",
+       "min": 10,
+       "max": 80
+      }
+     },
+     "homing": {
+      "action": "A_Tracer",
+      "everyTics": 4,
+      "turnDegrees": 16.88,
+      "firstFrameTwoTics": {
+       "vanilla": 0.2578125,
+       "boom": 0.25
+      }
+     }
     }
    },
    "death": {
