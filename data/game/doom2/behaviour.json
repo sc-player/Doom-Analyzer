@@ -57,6 +57,18 @@
         "flying matters for monster herding: it can path over things that are impassable to ground monsters (drops, ledges, liquids), so cacos can be herded in ways walkers cannot"
       ],
       "source": "user, 2026-11-30; info.c"
+    },
+    "pain elemental": {
+      "priority": "high",
+      "rank": 2,
+      "notes": [
+        "the growing lost soul count is the main reason it ranks so high",
+        "lost souls end up making you hit yourself with rockets; in very large fights with many pain elementals and other monsters it is often better to spend BFG ammo on them than rockets, because of the risk of killing yourself",
+        "special case: in a complevel with the 20-soul cap (comp_pain: 0-7, or 11+ with the option set) and more than 20 souls alive, it does nothing more, so it is not very high priority; this rarely comes up",
+        "the flying herding note for cacodemons does not apply: herding it makes it create tons of lost souls",
+        "monsters never infight it, only its lost souls (the soul is the damage source, the pain elemental never damages anything itself); left alone in a big fight, infighting turns it into a lost soul generator, which can be good or bad: a huge number of souls can distract monsters for you"
+      ],
+      "source": "user, 2026-11-30; cap and infighting checked against g_game.c (G_Compatibility), p_enemy.c (A_PainShootSkull) and p_map.c (skull contact damage)"
     }
   }
 }

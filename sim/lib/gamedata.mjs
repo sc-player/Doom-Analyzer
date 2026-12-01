@@ -171,6 +171,11 @@ export const ATTACKS = {
     projectile: 'MT_TROOPSHOT' },
   A_HeadAttack: { kind: 'melee-or-missile', damage: { formula: '(P_Random % 6 + 1) * 10', min: 10, max: 60 }, outOfRange: 'missile',
     projectile: 'MT_HEADSHOT' },
+  // spawn: A_PainShootSkull puts a lost soul ahead of it already charging (A_SkullAttack); it is killed at once if the spot
+  // is blocked; with comp_pain no soul is spat while more than 20 exist (G_Compatibility: fix at boom_201 = 8, optional
+  // from mbf = 11, option default 0)
+  A_PainAttack: { kind: 'spawn', spawns: 'MT_SKULL', charging: true,
+    limit: { souls: 20, when: 'comp_pain: complevels 0-7, or 11+ when the option is set (default off)' } },
   // melee: range checked on the attack tic; out of range nothing happens (doom 1.2 complevel: a 64-unit line attack instead)
   A_SargAttack: { kind: 'melee', damage: { formula: '((P_Random % 10) + 1) * 4', min: 4, max: 40 }, outOfRange: 'miss' },
   A_SPosAttack: { kind: 'hitscan', shots: 3, damage: { formula: '((P_Random % 5) + 1) * 3', min: 3, max: 15 }, spreadShift: 20 },
@@ -193,6 +198,14 @@ export function monsterFacts(eng) {
   const tweaks = parseGlobalTweaks(eng.global ?? '');
   // reach against the player: meleerange (MELEERANGE by default) + player radius - 20 (P_CheckMeleeRange)
   const meleeRange = num(eng.maph?.match(/#define MELEERANGE\s+\((\d+)\*FRACUNIT\)/)?.[1]) + num(mobjs.get('MT_PLAYER').radius) - 20;
+  // death frames: total tics, and any spawn on death (A_PainDie spits 3 souls: angle + 90, 180, 270)
+  const DEATH_SPAWNS = { A_PainDie: 3 };
+  const deathFacts = st => {
+    if (NO_STATE.has(st)) return null;
+    const w = walkFrames(states, st, null);
+    const s = w.actions.find(x => DEATH_SPAWNS[x.action]);
+    return { total: w.total, ...(s ? { spawns: { action: s.action, at: s.at, count: DEATH_SPAWNS[s.action] } } : {}) };
+  };
   const withAttack = a => {
     if (!a?.firstAction) return a;
     const spec = ATTACKS[a.firstAction.action];
@@ -223,7 +236,7 @@ export function monsterFacts(eng) {
       flags, painTics: NO_STATE.has(f.painstate) ? null : walkFrames(states, f.painstate, f.seestate).total,
       chaseTics: states.get(firstChase(states, f.seestate))?.tics ?? null,
       melee: withAttack(attack(f.meleestate)), missile: withAttack(attack(f.missilestate)),
-      flies: flags.includes('MF_FLOAT') && flags.includes('MF_NOGRAVITY'), meleeRange, drops: tweaks.drops.get(mt) ?? null, flags2: tweaks.flags2.get(mt) ?? [],
+      death: deathFacts(f.deathstate), flies: flags.includes('MF_FLOAT') && flags.includes('MF_NOGRAVITY'), meleeRange, drops: tweaks.drops.get(mt) ?? null, flags2: tweaks.flags2.get(mt) ?? [],
     };
   }
   return { source: 'dsda-doom submodule: info.c (mobjinfo, frames)', monsters };

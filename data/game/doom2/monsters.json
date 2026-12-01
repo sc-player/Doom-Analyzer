@@ -54,6 +54,9 @@
      "spreadDegrees": 22.41
     }
    },
+   "death": {
+    "total": 20
+   },
    "flies": false,
    "meleeRange": 60,
    "drops": "MT_CLIP",
@@ -110,6 +113,9 @@
      "spreadShift": 20,
      "spreadDegrees": 22.41
     }
+   },
+   "death": {
+    "total": 20
    },
    "flies": false,
    "meleeRange": 60,
@@ -183,6 +189,9 @@
      },
      "spreadDegrees": 22.41
     }
+   },
+   "death": {
+    "total": 30
    },
    "flies": false,
    "meleeRange": 60,
@@ -298,6 +307,9 @@
      }
     }
    },
+   "death": {
+    "total": 28
+   },
    "flies": false,
    "meleeRange": 60,
    "drops": null,
@@ -358,6 +370,9 @@
     }
    },
    "missile": null,
+   "death": {
+    "total": 28
+   },
    "flies": false,
    "meleeRange": 60,
    "drops": null,
@@ -419,6 +434,9 @@
     }
    },
    "missile": null,
+   "death": {
+    "total": 28
+   },
    "flies": false,
    "meleeRange": 60,
    "drops": null,
@@ -465,6 +483,9 @@
      "action": "A_SkullAttack",
      "state": "S_SKULL_ATK2"
     }
+   },
+   "death": {
+    "total": 36
    },
    "flies": true,
    "meleeRange": 60,
@@ -540,6 +561,9 @@
      }
     }
    },
+   "death": {
+    "total": 40
+   },
    "flies": true,
    "meleeRange": 60,
    "drops": null,
@@ -596,6 +620,23 @@
      "at": 15,
      "action": "A_PainAttack",
      "state": "S_PAIN_ATK4"
+    },
+    "attack": {
+     "kind": "spawn",
+     "spawns": "MT_SKULL",
+     "charging": true,
+     "limit": {
+      "souls": 20,
+      "when": "comp_pain: complevels 0-7, or 11+ when the option is set (default off)"
+     }
+    }
+   },
+   "death": {
+    "total": 48,
+    "spawns": {
+     "action": "A_PainDie",
+     "at": 32,
+     "count": 3
     }
    },
    "flies": true,
@@ -684,6 +725,9 @@
      "state": "S_SKEL_MISS3"
     }
    },
+   "death": {
+    "total": 35
+   },
    "flies": false,
    "meleeRange": 60,
    "drops": null,
@@ -763,6 +807,9 @@
      "state": "S_BOS2_ATK3"
     }
    },
+   "death": {
+    "total": 48
+   },
    "flies": false,
    "meleeRange": 60,
    "drops": null,
@@ -838,6 +885,9 @@
      "action": "A_BruisAttack",
      "state": "S_BOSS_ATK3"
     }
+   },
+   "death": {
+    "total": 48
    },
    "flies": false,
    "meleeRange": 60,
@@ -927,6 +977,9 @@
      "state": "S_FATT_ATK2"
     }
    },
+   "death": {
+    "total": 54
+   },
    "flies": false,
    "meleeRange": 60,
    "drops": null,
@@ -979,6 +1032,9 @@
      "action": "A_BspiAttack",
      "state": "S_BSPI_ATK2"
     }
+   },
+   "death": {
+    "total": 55
    },
    "flies": false,
    "meleeRange": 60,
@@ -1068,6 +1124,9 @@
      "state": "S_VILE_ATK3"
     }
    },
+   "death": {
+    "total": 59
+   },
    "flies": false,
    "meleeRange": 60,
    "drops": null,
@@ -1138,6 +1197,9 @@
      "spreadShift": 20,
      "spreadDegrees": 22.41
     }
+   },
+   "death": {
+    "total": 130
    },
    "flies": false,
    "meleeRange": 60,
@@ -1210,6 +1272,9 @@
      "action": "A_CyberAttack",
      "state": "S_CYBER_ATK2"
     }
+   },
+   "death": {
+    "total": 110
    },
    "flies": false,
    "meleeRange": 60,
@@ -1301,6 +1366,9 @@
      "spreadDegrees": 22.41
     }
    },
+   "death": {
+    "total": 20
+   },
    "flies": false,
    "meleeRange": 60,
    "drops": "MT_CLIP",
@@ -1329,6 +1397,9 @@
    "chaseTics": null,
    "melee": null,
    "missile": null,
+   "death": {
+    "total": 66
+   },
    "flies": false,
    "meleeRange": 60,
    "drops": null,
@@ -1354,6 +1425,9 @@
    "chaseTics": null,
    "melee": null,
    "missile": null,
+   "death": {
+    "total": 120
+   },
    "flies": false,
    "meleeRange": 60,
    "drops": null,

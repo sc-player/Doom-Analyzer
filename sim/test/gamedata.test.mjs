@@ -183,6 +183,7 @@ test('every attack spec matches its action in p_enemy.c', async () => {
   const body = name => { const i = eng.enemy.indexOf(`void ${name}(`); return eng.enemy.slice(i, eng.enemy.indexOf('\n}', i)); };
   const norm = s => s.replace(/\s+/g, '').replace(/pr_\w+/g, '');
   for (const [name, a] of Object.entries(ATTACKS)) {
+    if (!a.damage) continue; // spawn attacks (pain elemental) do no damage themselves
     const b = norm(body(name));
     const f = norm(a.damage.formula).replace('P_Random', 'P_Random()');
     assert.ok(b.includes(f.replace('*3', ')*3').replace('(P_Random()', '(P_Random(')) || b.includes(f), `${name}: ${a.damage.formula} not in ${b.slice(0, 300)}`);
@@ -248,4 +249,17 @@ test('cacodemon: bite 10-60 within range at tic 10, else a fireball (speed 10, 5
   const { readFileSync } = await import('node:fs');
   const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
   assert.ok(b.monsters.cacodemon.notes.some(n => /fl(y|ies)/.test(n)));
+});
+
+test('pain elemental: spits a charging lost soul at tic 15, three on death, 20-soul cap only with comp_pain; rank 2', async () => {
+  const m = monsterFacts(eng).monsters['pain elemental'];
+  const a = m.missile.attack;
+  assert.deepEqual([a.kind, a.spawns, a.charging, m.missile.firstAction.at, m.missile.total], ['spawn', 'MT_SKULL', true, 15, 15]);
+  assert.deepEqual(a.limit, { souls: 20, when: 'comp_pain: complevels 0-7, or 11+ when the option is set (default off)' });
+  assert.deepEqual(m.death.spawns, { action: 'A_PainDie', at: 32, count: 3 });
+  const { readFileSync } = await import('node:fs');
+  const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
+  const pe = b.monsters['pain elemental'];
+  assert.deepEqual([pe.priority, pe.rank], ['high', 2]);
+  assert.ok(pe.notes.some(n => /bfg/i.test(n)) && pe.notes.some(n => /infight/.test(n)) && pe.notes.some(n => /herd/.test(n)));
 });
