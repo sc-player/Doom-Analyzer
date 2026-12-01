@@ -93,6 +93,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   pillars the user flagged (unnamed 20, 22, 24, 32) are now unreachable; 297 areas clipped, 43 regions.
 
 ### Changed
+- Weapon simulator, berserk only (user): `sim/scenarios/berserk.json` drops the other weapons and compares berserk efficiency 20-40%
+  in 5% steps in every scenario (imps, zombiemen, shotgun guys, demons, big monsters, pain elemental, imps and demons mixed,
+  switching to the fist for imps / demons, with and without switching back); `berserk-imps.json` folded in. Efficiency tables
+  show the time lost against the first column instead of ranks; the weapon facts table lists only the weapons used.
 - Weapon simulator moved to its own folder `sim/` (user): `sim/lib/engine.mjs`, scenario sets as data in
   `sim/scenarios/<set>.json`, `node sim/run.mjs <set>` writes `output/sim/`; `npm test`, `test:all` and `coverage` include
   `sim/test/`. Berserk set: new pain elemental scenario (1-2, berserk at full efficiency: a lost soul that cannot move into

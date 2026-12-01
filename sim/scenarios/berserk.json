@@ -1,6 +1,6 @@
 {
   "title": "Berserk scenarios",
-  "description": "Doom II berserk fist against chaingun, shotgun and super shotgun (user, 2026-11-30). penalty: share added to each attack for aiming, lining up and dodging; perShot: monsters lined up per blast.",
+  "description": "Doom II berserk fist only (user, 2026-11-30): every scenario compares punching efficiency from 20% to 40% in 5% steps (the share added to each punch for lining up, moving and dodging). Other weapons come back later as their own cases.",
   "scenarios": [
     {
       "id": "imps",
@@ -9,15 +9,13 @@
         { "name": "imp", "health": 60 }
       ],
       "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-      "note": "berserk: lining up punches, moving and dodging; shotgun: has to be accurate to one-shot; ssg xN: N imps lined up per blast",
+      "note": "a row of imps; the danger is the other imps' fireballs, a punched imp almost never claws (pain 4 + wind-up 16 tics > the 17-tic punch)",
       "weapons": [
-        { "label": "berserk", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
-        { "label": "chaingun", "weapon": "chaingun", "penalty": 0, "perShot": 1 },
-        { "label": "shotgun", "weapon": "shotgun", "penalty": 0.05, "perShot": 1 },
-        { "label": "ssg x1", "weapon": "ssg", "penalty": 0, "perShot": 1 },
-        { "label": "ssg x2", "weapon": "ssg", "penalty": 0.05, "perShot": 2 },
-        { "label": "ssg x3", "weapon": "ssg", "penalty": 0.1, "perShot": 3 },
-        { "label": "ssg x4", "weapon": "ssg", "penalty": 0.15, "perShot": 4 }
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1 },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1 },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1 },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1 }
       ]
     },
     {
@@ -27,13 +25,13 @@
         { "name": "zombieman", "health": 20 }
       ],
       "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-      "note": "hitscan: no dodging, burn them down; berserk small penalty; shotgun xN: N per blast; ssg left out (lined-up hordes)",
+      "note": "hitscan: no dodging, burn them down; always one punch",
       "weapons": [
-        { "label": "berserk", "weapon": "berserk", "penalty": 0.1, "perShot": 1 },
-        { "label": "chaingun", "weapon": "chaingun", "penalty": 0, "perShot": 1 },
-        { "label": "shotgun x1", "weapon": "shotgun", "penalty": 0, "perShot": 1 },
-        { "label": "shotgun x2", "weapon": "shotgun", "penalty": 0, "perShot": 2 },
-        { "label": "shotgun x3", "weapon": "shotgun", "penalty": 0, "perShot": 3 }
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1 },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1 },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1 },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1 }
       ]
     },
     {
@@ -43,13 +41,13 @@
         { "name": "shotgun guy", "health": 30 }
       ],
       "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-      "note": "as zombiemen",
+      "note": "one punch 89%",
       "weapons": [
-        { "label": "berserk", "weapon": "berserk", "penalty": 0.1, "perShot": 1 },
-        { "label": "chaingun", "weapon": "chaingun", "penalty": 0, "perShot": 1 },
-        { "label": "shotgun x1", "weapon": "shotgun", "penalty": 0, "perShot": 1 },
-        { "label": "shotgun x2", "weapon": "shotgun", "penalty": 0, "perShot": 2 },
-        { "label": "shotgun x3", "weapon": "shotgun", "penalty": 0, "perShot": 3 }
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1 },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1 },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1 },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1 }
       ]
     },
     {
@@ -59,12 +57,13 @@
         { "name": "demon", "health": 150 }
       ],
       "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-      "note": "big and easy to hit; the ssg reload leaves time to aim at the next one; no penalties",
+      "note": "no ranged attack, they walk into the fist; one punch 27%, two 78%",
       "weapons": [
-        { "label": "berserk", "weapon": "berserk", "penalty": 0, "perShot": 1 },
-        { "label": "chaingun", "weapon": "chaingun", "penalty": 0, "perShot": 1 },
-        { "label": "shotgun", "weapon": "shotgun", "penalty": 0, "perShot": 1 },
-        { "label": "ssg", "weapon": "ssg", "penalty": 0, "perShot": 1 }
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1 },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1 },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1 },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1 }
       ]
     },
     {
@@ -77,12 +76,13 @@
         { "name": "hell knight", "health": 500 },
         { "name": "baron of hell", "health": 1000 }
       ],
-      "note": "berserk small penalty: a movement pattern avoids retaliation but you cannot punch at full speed (invulnerability and tanking left out)",
+      "note": "a safe punch pattern is needed: a monster in pain attacks at once (MF_JUSTHIT), a hell knight's claw turns into a fireball when you step back",
       "weapons": [
-        { "label": "berserk", "weapon": "berserk", "penalty": 0.1, "perShot": 1 },
-        { "label": "chaingun", "weapon": "chaingun", "penalty": 0, "perShot": 1 },
-        { "label": "shotgun", "weapon": "shotgun", "penalty": 0, "perShot": 1 },
-        { "label": "ssg", "weapon": "ssg", "penalty": 0, "perShot": 1 }
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1 },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1 },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1 },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1 }
       ]
     },
     {
@@ -92,12 +92,152 @@
         { "name": "pain elemental", "health": 400 }
       ],
       "counts": [1, 2],
-      "note": "punched point-blank its attack does nothing: A_PainShootSkull kills a lost soul that cannot move into its spawn spot, so berserk keeps full efficiency (user; verified in p_enemy.c)",
+      "note": "punched point-blank its attack does nothing: A_PainShootSkull kills a lost soul that cannot move into its spawn spot",
       "weapons": [
-        { "label": "berserk", "weapon": "berserk", "penalty": 0, "perShot": 1 },
-        { "label": "chaingun", "weapon": "chaingun", "penalty": 0, "perShot": 1 },
-        { "label": "shotgun", "weapon": "shotgun", "penalty": 0, "perShot": 1 },
-        { "label": "ssg", "weapon": "ssg", "penalty": 0, "perShot": 1 }
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1 },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1 },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1 },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1 }
+      ]
+    },
+    {
+      "id": "imps-demons",
+      "title": "Imps and demons mixed (8 monsters)",
+      "groups": [
+        {
+          "label": "8 imps",
+          "monsters": [
+            { "name": "imp", "health": 60, "count": 8 }
+          ]
+        },
+        {
+          "label": "1 demon + 7 imps",
+          "monsters": [
+            { "name": "demon", "health": 150, "count": 1 },
+            { "name": "imp", "health": 60, "count": 7 }
+          ]
+        },
+        {
+          "label": "2 demons + 6 imps",
+          "monsters": [
+            { "name": "demon", "health": 150, "count": 2 },
+            { "name": "imp", "health": 60, "count": 6 }
+          ]
+        },
+        {
+          "label": "3 demons + 5 imps",
+          "monsters": [
+            { "name": "demon", "health": 150, "count": 3 },
+            { "name": "imp", "health": 60, "count": 5 }
+          ]
+        },
+        {
+          "label": "4 demons + 4 imps",
+          "monsters": [
+            { "name": "demon", "health": 150, "count": 4 },
+            { "name": "imp", "health": 60, "count": 4 }
+          ]
+        },
+        {
+          "label": "5 demons + 3 imps",
+          "monsters": [
+            { "name": "demon", "health": 150, "count": 5 },
+            { "name": "imp", "health": 60, "count": 3 }
+          ]
+        },
+        {
+          "label": "6 demons + 2 imps",
+          "monsters": [
+            { "name": "demon", "health": 150, "count": 6 },
+            { "name": "imp", "health": 60, "count": 2 }
+          ]
+        },
+        {
+          "label": "7 demons + 1 imp",
+          "monsters": [
+            { "name": "demon", "health": 150, "count": 7 },
+            { "name": "imp", "health": 60, "count": 1 }
+          ]
+        },
+        {
+          "label": "8 demons",
+          "monsters": [
+            { "name": "demon", "health": 150, "count": 8 }
+          ]
+        }
+      ],
+      "note": "demons reach you first and are fought first; the column's efficiency applies to every monster",
+      "weapons": [
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1 },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1 },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1 },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1 }
+      ]
+    },
+    {
+      "id": "imps-switch",
+      "title": "Switching to the fist for imps",
+      "monsters": [
+        { "name": "imp", "health": 60 }
+      ],
+      "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      "note": "32 tics to switch (16 lower + 16 raise, from the ready frame only) before the first punch; compare with 'Imps, one after another' (fist already out)",
+      "weapons": [
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1, "switchIn": true },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1, "switchIn": true },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1, "switchIn": true },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1, "switchIn": true },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1, "switchIn": true }
+      ]
+    },
+    {
+      "id": "imps-switch-back",
+      "title": "Switching to the fist for imps and back",
+      "monsters": [
+        { "name": "imp", "health": 60 }
+      ],
+      "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      "note": "as above, plus 32 tics to switch back to your gun after the last punch (counted in ready again)",
+      "weapons": [
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1, "switchIn": true, "switchBack": true },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1, "switchIn": true, "switchBack": true },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1, "switchIn": true, "switchBack": true },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1, "switchIn": true, "switchBack": true },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1, "switchIn": true, "switchBack": true }
+      ]
+    },
+    {
+      "id": "demons-switch",
+      "title": "Switching to the fist for demons",
+      "monsters": [
+        { "name": "demon", "health": 150 }
+      ],
+      "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      "note": "32 tics to switch before the first punch; compare with 'Demons and spectres'",
+      "weapons": [
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1, "switchIn": true },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1, "switchIn": true },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1, "switchIn": true },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1, "switchIn": true },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1, "switchIn": true }
+      ]
+    },
+    {
+      "id": "demons-switch-back",
+      "title": "Switching to the fist for demons and back",
+      "monsters": [
+        { "name": "demon", "health": 150 }
+      ],
+      "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      "note": "plus 32 tics to switch back after the last punch (counted in ready again)",
+      "weapons": [
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1, "switchIn": true, "switchBack": true },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1, "switchIn": true, "switchBack": true },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1, "switchIn": true, "switchBack": true },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1, "switchIn": true, "switchBack": true },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1, "switchIn": true, "switchBack": true }
       ]
     }
   ]

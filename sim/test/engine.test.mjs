@@ -67,22 +67,22 @@ describe('summarize many fights', () => {
     assert.equal(typeof a.seconds, 'number');
   });
 
-  test('the berserk scenario set (sim/scenarios/berserk.json): imps, zombiemen and shotgun guys, demons, big monsters, pain elemental', () => {
+  // user, 2026-11-30: berserk only for now, no other weapons; every scenario compares berserk efficiency 20-40% in 5% steps
+  test('the berserk scenario set (sim/scenarios/berserk.json): berserk only, efficiency 20-40%, every scenario', () => {
     assert.ok(scenarioSets().includes('berserk'));
     assert.throws(() => loadSet('nope'), /unknown scenario set: nope/);
     const BERSERK_SCENARIOS = loadSet('berserk').scenarios;
-    const ids = BERSERK_SCENARIOS.map(s => s.id);
-    assert.deepEqual(ids, ['imps', 'zombiemen', 'shotgun-guys', 'demons', 'big-monsters', 'pain-elemental']);
-    // a pain elemental punched point-blank cannot spawn its lost soul (A_PainShootSkull kills a soul that cannot move
-    // into its spawn spot): berserk at full efficiency
-    const pe = BERSERK_SCENARIOS[5];
-    assert.deepEqual(pe.monsters, [{ name: 'pain elemental', health: 400 }]);
-    assert.equal(pe.weapons.find(w => w.weapon === 'berserk').penalty, 0);
-    const imps = BERSERK_SCENARIOS[0];
-    const pen = Object.fromEntries(imps.weapons.map(w => [w.label, w.penalty]));
-    assert.deepEqual(pen, { berserk: 0.2, chaingun: 0, shotgun: 0.05, 'ssg x1': 0, 'ssg x2': 0.05, 'ssg x3': 0.1, 'ssg x4': 0.15 });
+    assert.deepEqual(BERSERK_SCENARIOS.map(s => s.id), ['imps', 'zombiemen', 'shotgun-guys', 'demons', 'big-monsters',
+      'pain-elemental', 'imps-demons', 'imps-switch', 'imps-switch-back', 'demons-switch', 'demons-switch-back']);
+    for (const sc of BERSERK_SCENARIOS) {
+      assert.ok(sc.weapons.every(w => w.weapon === 'berserk'), sc.id);
+      assert.deepEqual(sc.weapons.map(w => w.penalty), [0.2, 0.25, 0.3, 0.35, 0.4], sc.id);
+    }
+    assert.ok(BERSERK_SCENARIOS.find(s => s.id === 'imps-switch').weapons.every(w => w.switchIn && !w.switchBack));
+    assert.ok(BERSERK_SCENARIOS.find(s => s.id === 'demons-switch-back').weapons.every(w => w.switchIn && w.switchBack));
     assert.deepEqual(BERSERK_SCENARIOS[4].monsters.map(m => [m.name, m.health]),
       [['revenant', 300], ['cacodemon', 400], ['hell knight', 500], ['baron of hell', 1000]]);
+    assert.deepEqual(BERSERK_SCENARIOS[5].monsters, [{ name: 'pain elemental', health: 400 }]);
   });
 });
 

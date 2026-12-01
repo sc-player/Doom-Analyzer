@@ -19,6 +19,14 @@ function cell(r, rank, best, readyRank) {
     `<span class="ready${readyRank === 1 ? ' top' : ''}">ready ${r.readySeconds.toFixed(2)} <i>${readyRank}</i></span>` +
     `<small>${behind} · ${range}${clean} · ${r.attacks} att</small></td>`;
 }
+// one cell when every column is the same weapon (an efficiency comparison): times, and the change against the first column
+function effCell(r, base) {
+  const range = `${(r.p10 / TICRATE).toFixed(2)}–${(r.p90 / TICRATE).toFixed(2)}`;
+  const d = (x, y) => (x === y ? '' : ` <i>+${(x - y).toFixed(2)}</i>`);
+  return `<td class="r"><b>${r.seconds.toFixed(2)}</b>${r === base ? '' : d(r.seconds, base.seconds)}` +
+    `<span class="ready">ready ${r.readySeconds.toFixed(2)}${r === base ? '' : d(r.readySeconds, base.readySeconds)}</span>` +
+    `<small>${range} · ${Math.round(r.oneAttackShare * 100)}% clean · ${r.attacks} att</small></td>`;
+}
 const penText = p => (typeof p === 'number' || p == null ? (p ? `${Math.round(p * 100)}%` : '0')
   : Object.entries(p).map(([m, v]) => `${m} ${v ? `${Math.round(v * 100)}%` : '0'}`).join(', '));
 
@@ -33,11 +41,13 @@ function sectionsFor(results) {
     const first = sc.rows[0];
     const grouped = first.monster === null;
     const manyMonsters = !grouped && sc.rows.some(x => x.monster !== first.monster);
+    const oneWeapon = first.results.every(r => r.weapon === first.results[0].weapon);
     const body = sc.rows.map(row => {
+      const label = grouped ? esc(row.label) : manyMonsters ? esc(row.monster) : `${row.count}`;
+      if (oneWeapon) return `<tr><th scope="row">${label}</th>${row.results.map(r => effCell(r, row.results[0])).join('')}</tr>`;
       const order = [...row.results].sort((a, b) => a.seconds - b.seconds);
       const readyOrder = [...row.results].sort((a, b) => a.readySeconds - b.readySeconds);
       const best = order[0].seconds;
-      const label = grouped ? esc(row.label) : manyMonsters ? esc(row.monster) : `${row.count}`;
       return `<tr><th scope="row">${label}</th>${row.results.map(r => cell(r, order.indexOf(r) + 1, best, readyOrder.indexOf(r) + 1)).join('')}</tr>`;
     }).join('');
     const head = grouped ? 'group' : manyMonsters ? 'monster' : `${esc(first.monster)}s (${first.health})`;
@@ -49,7 +59,8 @@ function sectionsFor(results) {
 
 export function renderHtml(set, byModel, { trials }) {
   const models = Object.keys(MODELS).filter(m => byModel[m]);
-  const weaponRows = Object.entries(WEAPONS).map(([id, w]) => {
+  const used = new Set(Object.values(byModel)[0].flatMap(sc => sc.rows[0].results.map(r => r.weapon)));
+  const weaponRows = Object.entries(WEAPONS).filter(([id]) => used.has(id)).map(([id, w]) => {
     const avgs = models.map(m => AVG[m][id]);
     return `<tr><td>${esc(w.name)}</td><td>${w.cycle}</td><td>${w.firstHit}</td><td>${w.pellets}</td>` +
       `<td>${avgs.map(a => Math.round(a)).join(' / ')}</td><td>${avgs.map(a => Math.round(a * TICRATE / w.cycle)).join(' / ')}</td>` +
@@ -81,7 +92,7 @@ thead th { font:600 .78rem var(--body); text-transform:uppercase; letter-spacing
 tr.pen th { font:400 .75rem var(--mono); text-transform:none; letter-spacing:0; }
 tbody th { font-weight:600; text-align:left; white-space:nowrap; }
 td.r b { font:500 1rem var(--mono); } td.r small { display:block; color:var(--muted); font-size:.72rem; white-space:nowrap; }
-td.r .ready { display:block; font:400 .78rem var(--mono); color:var(--fg); white-space:nowrap; } td.r .ready i { font-style:normal; color:var(--muted); font-size:.7rem; } td.r .ready.top { font-weight:600; text-decoration:underline; text-decoration-color:var(--best-fg); }
+td.r .ready { display:block; font:400 .78rem var(--mono); color:var(--fg); white-space:nowrap; } td.r .ready i, td.r > i { font-style:normal; color:var(--muted); font-size:.72rem; margin-left:4px; } td.r .ready.top { font-weight:600; text-decoration:underline; text-decoration-color:var(--best-fg); }
 td.best { background:var(--best); } td.best b { color:var(--best-fg); }
 .rank { display:inline-block; margin-left:6px; min-width:1.4em; font:500 .7rem var(--mono); color:var(--muted); border:1px solid var(--line); border-radius:999px; text-align:center; }
 .facts td, .facts th { font-size:.85rem; }
@@ -93,11 +104,11 @@ td.best { background:var(--best); } td.best b { color:var(--best-fg); }
 <div class="wrap">
 <h1>${esc(set.title)}</h1>
 <p>Time to clear each group, in seconds, from the first trigger pull to the hit that kills the last monster. Each cell is the mean of
-${trials.toLocaleString('en')} simulated fights. The small number is its rank in that row. "Ready" is when you can attack again (or have
-switched back): the last attack's frames play out (punch 22 tics, SSG 62, shotgun 44, chaingun 8 for its pair), so a weapon that ends the
-fight fast can still be busy; its rank is underlined when it is first. Below: seconds behind the best, the 10th–90th percentile range, how
-often the ideal attack count was enough ("clean": one-shots, or every multi-kill landing), and attacks used. Read across a row for the
-weapons you have.</p>
+${trials.toLocaleString('en')} simulated fights. "Ready" is when you can attack again (or have switched back): the last attack's frames
+play out (punch 22 tics, SSG 62, shotgun 44, chaingun 8 for its pair). In tables comparing weapons the small number is the rank in that row
+(underlined on "ready" when first); in tables comparing one weapon's efficiency, "+" is the time lost against the first column. Below: the
+10th–90th percentile range, how often the ideal attack count was enough ("clean": one-shots, or every multi-kill landing), and attacks
+used.</p>
 <h2>How it is simulated</h2>
 <ul>
 <li>Two RNG models, switched below: vanilla (complevel 0-6) draws from Doom's random table; Boom (7 and up) rolls an independent uniform byte every time. <code>m_random.c</code> picks between them by <code>demo_compatibility</code> (complevel &lt; 7).</li>
