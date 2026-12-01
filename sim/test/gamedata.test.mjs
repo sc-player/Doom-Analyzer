@@ -1,0 +1,157 @@
+// Game data (data/game/doom2/): engine facts read from the dsda-doom submodule source (info.c, d_items.c, p_pspr.c),
+// exact damage and attacks-to-kill distributions for both RNG models. Rockets and the BFG are left out for now (splash and
+// tracer geometry need decisions). Expected values: hand-checked frames from earlier sessions and Billa's Kill Chances
+// Datadump (sim/reference/kill-chances.json).
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { readEngine, weaponTiming, monsterFacts, damageDistribution, attacksToKill, buildGameData, WEAPON_IDS }
+  from '../lib/gamedata.mjs';
+
+const eng = readEngine();
+const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b}`);
+
+describe('weapon timing from the engine frames', () => {
+  const w = weaponTiming(eng);
+
+  test('the weapons covered (rockets and the BFG left out)', () => {
+    assert.deepEqual(WEAPON_IDS, ['fist', 'berserk', 'chainsaw', 'pistol', 'shotgun', 'ssg', 'chaingun', 'plasma']);
+    assert.deepEqual(Object.keys(w.weapons), WEAPON_IDS);
+  });
+
+  test('hit tics, held cycle and released tail match the hand-checked frames', () => {
+    const t = id => [w.weapons[id].hits, w.weapons[id].heldCycle, w.weapons[id].releasedCycle];
+    assert.deepEqual(t('fist'), [[4], 17, 22]);
+    assert.deepEqual(t('berserk'), [[4], 17, 22]);
+    assert.deepEqual(t('pistol'), [[4], 14, 19]);
+    assert.deepEqual(t('shotgun'), [[3], 37, 44]);
+    assert.deepEqual(t('ssg'), [[3], 57, 62]);
+    assert.deepEqual(t('chaingun'), [[0, 4], 8, 8]);
+  });
+
+  test('chainsaw and plasma from the same frame walk', () => {
+    const t = id => [w.weapons[id].hits, w.weapons[id].heldCycle, w.weapons[id].releasedCycle];
+    assert.deepEqual(t('chainsaw'), [[0, 4], 8, 8]);
+    assert.deepEqual(t('plasma'), [[0], 3, 23]);
+  });
+
+  test('ammo per attack, ammo type, pellets and the switch (16 lower + 16 raise)', () => {
+    const a = id => [w.weapons[id].ammo, w.weapons[id].ammoPerAttack, w.weapons[id].pellets];
+    assert.deepEqual(a('fist'), [null, 0, 1]);
+    assert.deepEqual(a('pistol'), ['clip', 1, 1]);
+    assert.deepEqual(a('shotgun'), ['shell', 1, 7]);
+    assert.deepEqual(a('ssg'), ['shell', 2, 20]);
+    assert.deepEqual(a('chaingun'), ['clip', 1, 1]);
+    assert.deepEqual(a('plasma'), ['cell', 1, 1]);
+    assert.deepEqual(w.switch, { lower: 16, raise: 16, total: 32 });
+    assert.equal(w.weapons.plasma.projectile.speed, 25);
+  });
+});
+
+describe('monster facts from the mobj table and frames', () => {
+  const m = monsterFacts(eng);
+
+  test('health, pain chance and speed', () => {
+    const f = id => [m.monsters[id].health, m.monsters[id].painchance, m.monsters[id].speed];
+    assert.deepEqual(f('imp'), [60, 200, 8]);
+    assert.deepEqual(f('demon'), [150, 180, 10]);
+    assert.deepEqual(f('hell knight'), [500, 50, 8]);
+    assert.deepEqual(f('arch-vile'), [700, 10, 15]);
+    assert.deepEqual(f('pain elemental'), [400, 128, 8]);
+  });
+
+  test('attack timing: the imp attacks 16 tics in, the arch-vile blast lands 66 tics in and its attack lasts 94', () => {
+    assert.equal(m.monsters.imp.missile.firstAction.at, 16);
+    assert.equal(m.monsters.imp.missile.firstAction.action, 'A_TroopAttack');
+    const vile = m.monsters['arch-vile'].missile;
+    assert.equal(vile.actions.find(a => a.action === 'A_VileAttack').at, 66);
+    assert.equal(vile.total, 94); // 66 to A_VileAttack, its own 8, then 20 (an earlier session said 86, missing the 8)
+    assert.equal(m.monsters.imp.painTics, 4);
+    assert.equal(m.monsters['arch-vile'].painTics, 10);
+  });
+
+  // monsters whose walk frames chase through A_BabyMetal / A_Metal / A_Hoof / A_VileChase (not A_Chase), and whose seestate is a
+  // sighting frame (arachnotron): pain and chase step end at the first chase frame
+  test('pain and chase step for monsters that do not walk with A_Chase', () => {
+    assert.deepEqual([m.monsters.arachnotron.painTics, m.monsters.arachnotron.chaseTics], [6, 3]);
+    assert.equal(m.monsters.cyberdemon.chaseTics, 3);
+    assert.equal(m.monsters['arch-vile'].chaseTics, 2);
+  });
+});
+
+describe('damage per attack, exact', () => {
+  test('averages match the datadump for both RNG models', () => {
+    const avg = (id, model) => damageDistribution(id, model).mean;
+    near(avg('fist', 'vanilla'), 10.796875, 1e-9, 'fist vanilla');
+    near(avg('berserk', 'vanilla'), 107.96875, 1e-9, 'berserk vanilla');
+    near(avg('berserk', 'boom'), 109.0625, 1e-9, 'berserk boom');
+    near(avg('pistol', 'vanilla'), 10.3515625, 1e-9, 'bullet vanilla');
+    near(avg('pistol', 'boom'), 9.98046875, 1e-9, 'bullet boom');
+    near(avg('shotgun', 'vanilla'), 72.4609375, 1e-9, 'shotgun vanilla');
+    near(avg('shotgun', 'boom'), 69.86328125, 1e-9, 'shotgun boom');
+    near(avg('ssg', 'vanilla'), 207.03125, 1e-9, 'ssg vanilla');
+    near(avg('ssg', 'boom'), 199.609375, 1e-9, 'ssg boom');
+    near(avg('plasma', 'vanilla'), 22.3828125, 1e-9, 'plasma vanilla');
+    near(avg('plasma', 'boom'), 22.5, 1e-9, 'plasma boom');
+  });
+
+  // boom: 20 pellets can total 100-300, but the ends need every pellet rolling 5 (or 15), about 3 in 10 billion; the datadump's
+  // tables leave rolls that rare out, so its "110-295" is a display cut-off
+  test('ranges: vanilla SSG 170-245 (the pellet walk), boom SSG 100-300', () => {
+    const r = (id, model) => { const d = damageDistribution(id, model); return [d.min, d.max]; };
+    assert.deepEqual(r('ssg', 'vanilla'), [170, 245]);
+    assert.deepEqual(r('ssg', 'boom'), [100, 300]);
+    assert.deepEqual(r('shotgun', 'vanilla'), [45, 100]);
+  });
+});
+
+describe('attacks to kill, exact', () => {
+  test('average attacks match the datadump', () => {
+    const k = (id, hp, model = 'vanilla') => attacksToKill(id, hp, model).mean;
+    near(k('berserk', 150), 1.9957, 1e-4, 'berserk demon');
+    near(k('berserk', 700), 7.0315, 1e-4, 'berserk vile');
+    near(k('fist', 60), 6.106, 1e-3, 'fist imp');
+    near(k('pistol', 60), 6.1307, 1e-4, 'pistol imp');
+    near(k('shotgun', 150), 2.5858, 1e-4, 'shotgun demon');
+    near(k('ssg', 400), 2.2069, 1e-4, 'ssg caco vanilla');
+    near(k('ssg', 400, 'boom'), 2.4736, 1e-4, 'ssg caco boom');
+    near(k('plasma', 500), 22.856, 1e-3, 'plasma hell knight');
+  });
+
+  test('the distribution: berserk one-punches an imp 79.297% (vanilla)', () => {
+    const d = attacksToKill('berserk', 60, 'vanilla');
+    near(d.p[0], 0.79297, 1e-5, 'P(1)');
+    near(d.p.reduce((a, b) => a + b, 0), 1, 1e-9, 'sums to 1');
+  });
+});
+
+describe('the generated game data', () => {
+  test('buildGameData gives weapons, monsters, damage and kills for every weapon x counted monster x model', () => {
+    const g = buildGameData(eng);
+    assert.deepEqual(Object.keys(g), ['weapons', 'monsters', 'damage', 'kills']);
+    assert.deepEqual(Object.keys(g.damage), ['vanilla', 'boom']);
+    assert.ok(g.kills.vanilla.berserk.imp.mean > 1);
+    assert.ok(g.kills.boom.ssg.cacodemon.p.length >= 2);
+    assert.ok(!('lost soul' in g.kills.vanilla.berserk) || g.monsters.monsters['lost soul'].countKill === false);
+  });
+});
+
+describe('sim/build-game-data.mjs', () => {
+  test('writes weapons, monsters, damage and kills JSON for doom2 into the output folder', async () => {
+    const { mkdtempSync, readFileSync, readdirSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { spawnSync } = await import('node:child_process');
+    const { fileURLToPath } = await import('node:url');
+    const out = mkdtempSync(join(tmpdir(), 'dra-game-'));
+    try {
+      const cli = fileURLToPath(new URL('../build-game-data.mjs', import.meta.url));
+      const r = spawnSync(process.execPath, [cli, 'doom2', '--out', out], { encoding: 'utf8', timeout: 300000 });
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(readdirSync(join(out, 'doom2')).sort(), ['damage.json', 'kills.json', 'monsters.json', 'weapons.json']);
+      const kills = JSON.parse(readFileSync(join(out, 'doom2', 'kills.json'), 'utf8'));
+      assert.ok(Math.abs(kills.vanilla.berserk.demon.mean - 1.9957) < 1e-4);
+      assert.ok(kills.about.includes('every attack hits'));
+    } finally { rmSync(out, { recursive: true, force: true }); }
+  });
+});

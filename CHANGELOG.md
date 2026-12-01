@@ -8,6 +8,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Game data (user): `sim/lib/gamedata.mjs` reads the engine source (info.c frames and mobjinfo, d_items.c weaponinfo, p_pspr.c
+  actions and switch speed) and computes exact damage and attacks-to-kill distributions per RNG model; `node sim/build-game-data.mjs`
+  writes `data/game/doom2/{weapons,monsters,damage,kills}.json` (tracked). Weapons: fist, berserk, chainsaw, pistol, shotgun, SSG,
+  chaingun, plasma (rockets and the BFG left out). Checked against hand-verified frames and every average in Billa's datadump.
 - Weapon scenarios (user): a switch-cost table for the chaingun (same 32 + 32 tics as any weapon; at full efficiency); the switch-cost
   legend names the weapon.
 - Weapon simulator, arch-vile with the chaingun (user): `windows` gap mode { gap, period 86, blastAt 66, painchance 10, painTics 10 }:
@@ -149,6 +153,7 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   areas join the nearest region by wall. strg04 before any run: 229 areas clipped, sector 82 playable, 23 regions.
 
 ### Fixed
+- Arch-vile attack cycle is 94 tics, not 86 (66 to A_VileAttack, then its own 8 and 20 of recovery): the scenario windows use 94.
 - Unit test run hung (no timeout) when the BL15 file-lock test's PowerShell helper exited without holding the file:
   `holdOpen` now also settles on exit (the test skips with PowerShell's message) and the test has a 60 s timeout.
 - Trace build (fork 9ebd42942): `ammo_misl` and `ammo_cell` were swapped (written in header order from `player->ammo[0..3]`,

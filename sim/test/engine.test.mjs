@@ -92,7 +92,7 @@ describe('summarize many fights', () => {
     const vile = byId['arch-vile'];
     assert.deepEqual(vile.monsters, [{ name: 'arch-vile', health: 700 }]);
     assert.deepEqual(vile.weapons.filter(w => w.weapon === 'berserk').map(w => [w.penalty, w.windows.punches, w.windows.period, w.windows.painchance]),
-      [[0, 1, 86, 10], [0, 2, 86, 10], [0, 3, 86, 10], [0, 4, 86, 10]]);
+      [[0, 1, 94, 10], [0, 2, 94, 10], [0, 3, 94, 10], [0, 4, 94, 10]]);
     // one switch-cost table over every monster type (user): switching to the fist and back as a share of the fight
     const sw = byId['switch-cost'];
     assert.equal(sw.kind, 'switch-cost');
@@ -301,7 +301,7 @@ describe('arch-vile gap mode (chaingun)', () => {
 
   test('the arch-vile table: punches per window, and the chaingun losing 2-8 bullets per blast', () => {
     const vile = loadSet('weapons').scenarios.find(s => s.id === 'arch-vile');
-    assert.deepEqual(vile.weapons.filter(w => w.weapon === 'chaingun').map(w => [w.windows.gap, w.windows.blastAt, w.windows.painTics]),
-      [[8, 66, 10], [16, 66, 10], [24, 66, 10], [32, 66, 10]]);
+    assert.deepEqual(vile.weapons.filter(w => w.weapon === 'chaingun').map(w => [w.windows.gap, w.windows.blastAt, w.windows.painTics, w.windows.period]),
+      [[8, 66, 10, 94], [16, 66, 10, 94], [24, 66, 10, 94], [32, 66, 10, 94]]);
   });
 });

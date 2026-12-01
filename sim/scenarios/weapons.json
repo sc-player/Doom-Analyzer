@@ -179,63 +179,63 @@
         { "name": "arch-vile", "health": 700 }
       ],
       "counts": [1],
-      "note": "the vile attacks on a fixed 86-tic cycle (its blast lands 66 tics into each attack and needs sight: A_VileAttack, P_CheckSight); the only constraint is being behind cover when each blast lands, so k punches per cycle is what fits around the trip to cover and back (fewer = cover farther away). A punch that does not kill pains it 3% of the time (painchance 10), which cancels the attack: the punches go on. 'windows' is how many of its attacks the fight took. Chaingun: keep firing from near cover and lose the last N bullets before each blast while out of sight; every bullet is a pain roll (3%), and a pain cancels the attack (its next starts after the 10-tic pain), so many blasts never come; 'windows' is then the blasts you hid from.",
+      "note": "the vile attacks on a fixed 94-tic cycle (its blast lands 66 tics into each attack and needs sight: A_VileAttack, P_CheckSight; then 8 + 20 tics more); the only constraint is being behind cover when each blast lands, so k punches per cycle is what fits around the trip to cover and back (fewer = cover farther away). A punch that does not kill pains it 3% of the time (painchance 10), which cancels the attack: the punches go on. 'windows' is how many of its attacks the fight took. Chaingun: keep firing from near cover and lose the last N bullets before each blast while out of sight; every bullet is a pain roll (3%), and a pain cancels the attack (its next starts after the 10-tic pain), so many blasts never come; 'windows' is then the blasts you hid from.",
       "weapons": [
         {
           "label": "1 punch / window",
           "weapon": "berserk",
           "penalty": 0,
           "perShot": 1,
-          "windows": { "punches": 1, "period": 86, "painchance": 10 }
+          "windows": { "punches": 1, "period": 94, "painchance": 10 }
         },
         {
           "label": "2 punches / window",
           "weapon": "berserk",
           "penalty": 0,
           "perShot": 1,
-          "windows": { "punches": 2, "period": 86, "painchance": 10 }
+          "windows": { "punches": 2, "period": 94, "painchance": 10 }
         },
         {
           "label": "3 punches / window",
           "weapon": "berserk",
           "penalty": 0,
           "perShot": 1,
-          "windows": { "punches": 3, "period": 86, "painchance": 10 }
+          "windows": { "punches": 3, "period": 94, "painchance": 10 }
         },
         {
           "label": "4 punches / window",
           "weapon": "berserk",
           "penalty": 0,
           "perShot": 1,
-          "windows": { "punches": 4, "period": 86, "painchance": 10 }
+          "windows": { "punches": 4, "period": 94, "painchance": 10 }
         },
         {
           "label": "chaingun, 2 bullets lost / blast",
           "weapon": "chaingun",
           "penalty": 0,
           "perShot": 1,
-          "windows": { "gap": 8, "period": 86, "blastAt": 66, "painchance": 10, "painTics": 10 }
+          "windows": { "gap": 8, "period": 94, "blastAt": 66, "painchance": 10, "painTics": 10 }
         },
         {
           "label": "chaingun, 4 bullets lost / blast",
           "weapon": "chaingun",
           "penalty": 0,
           "perShot": 1,
-          "windows": { "gap": 16, "period": 86, "blastAt": 66, "painchance": 10, "painTics": 10 }
+          "windows": { "gap": 16, "period": 94, "blastAt": 66, "painchance": 10, "painTics": 10 }
         },
         {
           "label": "chaingun, 6 bullets lost / blast",
           "weapon": "chaingun",
           "penalty": 0,
           "perShot": 1,
-          "windows": { "gap": 24, "period": 86, "blastAt": 66, "painchance": 10, "painTics": 10 }
+          "windows": { "gap": 24, "period": 94, "blastAt": 66, "painchance": 10, "painTics": 10 }
         },
         {
           "label": "chaingun, 8 bullets lost / blast",
           "weapon": "chaingun",
           "penalty": 0,
           "perShot": 1,
-          "windows": { "gap": 32, "period": 86, "blastAt": 66, "painchance": 10, "painTics": 10 }
+          "windows": { "gap": 32, "period": 94, "blastAt": 66, "painchance": 10, "painTics": 10 }
         }
       ]
     },

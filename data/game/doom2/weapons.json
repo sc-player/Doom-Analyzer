@@ -1,0 +1,134 @@
+{
+ "about": "weapon timing from the engine frames (tics): hits = tics from the trigger to each damaging action; heldCycle = tics per attack while the trigger is held (A_ReFire starts the next attack at once); releasedCycle = tics until ready again when released (the A_ReFire frame plays out); ammoPerAttack from P_SubtractAmmo; switch = lower + raise tics. Rockets and the BFG are left out for now.",
+ "source": "dsda-doom submodule: info.c (frames, mobjinfo), d_items.c (weaponinfo), p_pspr.c (actions, switch)",
+ "switch": {
+  "lower": 16,
+  "raise": 16,
+  "total": 32
+ },
+ "weapons": {
+  "fist": {
+   "name": "fist",
+   "ammo": null,
+   "ammoPerAttack": 0,
+   "pellets": 1,
+   "action": "A_Punch",
+   "hits": [
+    4
+   ],
+   "heldCycle": 17,
+   "releasedCycle": 22,
+   "readyFrameTics": 1,
+   "noAutofire": false
+  },
+  "berserk": {
+   "name": "berserk fist",
+   "ammo": null,
+   "ammoPerAttack": 0,
+   "pellets": 1,
+   "action": "A_Punch",
+   "hits": [
+    4
+   ],
+   "heldCycle": 17,
+   "releasedCycle": 22,
+   "readyFrameTics": 1,
+   "noAutofire": false,
+   "damageMultiplier": 10
+  },
+  "chainsaw": {
+   "name": "chainsaw",
+   "ammo": null,
+   "ammoPerAttack": 0,
+   "pellets": 1,
+   "action": "A_Saw",
+   "hits": [
+    0,
+    4
+   ],
+   "heldCycle": 8,
+   "releasedCycle": 8,
+   "readyFrameTics": 4,
+   "noAutofire": false
+  },
+  "pistol": {
+   "name": "pistol",
+   "ammo": "clip",
+   "ammoPerAttack": 1,
+   "pellets": 1,
+   "action": "A_FirePistol",
+   "hits": [
+    4
+   ],
+   "heldCycle": 14,
+   "releasedCycle": 19,
+   "readyFrameTics": 1,
+   "noAutofire": false
+  },
+  "shotgun": {
+   "name": "shotgun",
+   "ammo": "shell",
+   "ammoPerAttack": 1,
+   "pellets": 7,
+   "action": "A_FireShotgun",
+   "hits": [
+    3
+   ],
+   "heldCycle": 37,
+   "releasedCycle": 44,
+   "readyFrameTics": 1,
+   "noAutofire": false,
+   "vanillaPelletStride": 8
+  },
+  "ssg": {
+   "name": "super shotgun",
+   "ammo": "shell",
+   "ammoPerAttack": 2,
+   "pellets": 20,
+   "action": "A_FireShotgun2",
+   "hits": [
+    3
+   ],
+   "heldCycle": 57,
+   "releasedCycle": 62,
+   "readyFrameTics": 1,
+   "noAutofire": false,
+   "vanillaPelletStride": 10
+  },
+  "chaingun": {
+   "name": "chaingun",
+   "ammo": "clip",
+   "ammoPerAttack": 1,
+   "pellets": 1,
+   "action": "A_FireCGun",
+   "hits": [
+    0,
+    4
+   ],
+   "heldCycle": 8,
+   "releasedCycle": 8,
+   "readyFrameTics": 1,
+   "noAutofire": false
+  },
+  "plasma": {
+   "name": "plasma rifle",
+   "ammo": "cell",
+   "ammoPerAttack": 1,
+   "pellets": 1,
+   "action": "A_FirePlasma",
+   "hits": [
+    0
+   ],
+   "heldCycle": 3,
+   "releasedCycle": 23,
+   "readyFrameTics": 1,
+   "noAutofire": false,
+   "projectile": {
+    "mobj": "MT_PLASMA",
+    "speed": 25,
+    "damage": 5,
+    "radius": 13
+   }
+  }
+ }
+}

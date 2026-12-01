@@ -1,0 +1,252 @@
+// Game data (data/game/<source>/): engine facts read from the dsda-doom submodule source and exact damage / attacks-to-kill
+// distributions for both RNG models. Pure apart from readEngine(), which reads the source files.
+//   weapons:  per weapon the frames' hit tics, held cycle (A_ReFire starts the next attack at once), released cycle (the
+//             A_ReFire frame plays out), ammo per attack (P_SubtractAmmo), pellets, projectile; the weapon switch
+//   monsters: per counted monster (and the lost soul) health, pain chance, speed, size, pain length, attack frames
+//   damage:   per RNG model and weapon, the distribution of damage per attack
+//   kills:    per RNG model, weapon and monster, the distribution of attacks to kill (every attack hits)
+// Rockets and the BFG are left out (splash and tracer geometry need decisions, user 2026-11-30).
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { RNDTABLE, blastDamage } from './engine.mjs';
+
+export const ENGINE_SRC = fileURLToPath(new URL('../../dsda-doom/prboom2/src/', import.meta.url));
+export const WEAPON_IDS = ['fist', 'berserk', 'chainsaw', 'pistol', 'shotgun', 'ssg', 'chaingun', 'plasma'];
+export const MODELS = ['vanilla', 'boom'];
+
+const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
+const num = v => { const m = String(v).match(/^-?\d+/); return m ? Number(m[0]) : null; };
+
+export function readEngine(src = ENGINE_SRC) {
+  const read = f => readFileSync(join(src, f), 'utf8').replace(/\r\n/g, '\n');
+  return { info: read('info.c'), items: read('d_items.c'), pspr: read('p_pspr.c') };
+}
+
+// state name -> { sprite, tics, action, next }
+export function parseStates(info) {
+  const start = info.indexOf('state_t doom_states');
+  const body = info.slice(start, info.indexOf('};', start));
+  const states = new Map();
+  for (const m of body.matchAll(/\{\s*SPR_(\w+)\s*,\s*[^,]+,\s*(-?\d+)\s*,\s*(\w+)\s*,\s*(\w+)[^}]*\}\s*,?\s*\/\/\s*(S_\w+)/g)) {
+    states.set(m[5], { sprite: m[1], tics: Number(m[2]), action: m[3], next: m[4] });
+  }
+  return states;
+}
+
+// MT name -> { field: raw value } (values as written in info.c, e.g. "20*FRACUNIT", "MF_SOLID|MF_SHOOTABLE"); fields are
+// positional (a line can carry extra comments, e.g. the imp's flags), in mobjinfo_t order
+const MOBJ_FIELDS = ['doomednum', 'spawnstate', 'spawnhealth', 'seestate', 'seesound', 'reactiontime', 'attacksound',
+  'painstate', 'painchance', 'painsound', 'meleestate', 'missilestate', 'deathstate', 'xdeathstate', 'deathsound',
+  'speed', 'radius', 'height', 'mass', 'damage', 'activesound', 'flags', 'raisestate'];
+const NO_STATE = new Set(['S_NULL', '0', undefined]);
+export function parseMobjs(info) {
+  const start = info.indexOf('doom_mobjinfo_t doom_mobjinfo');
+  const body = stripComments(info.slice(start, info.indexOf('\n};', start)));
+  const out = new Map();
+  for (const m of body.matchAll(/\{\s*\/\/\s*(MT_\w+)([\s\S]*?)\n\s*\}/g)) {
+    const values = m[2].split('\n').map(l => l.split('//')[0].trim().replace(/,$/, '').trim()).filter(Boolean);
+    out.set(m[1], Object.fromEntries(MOBJ_FIELDS.map((k, i) => [k, values[i]])));
+  }
+  return out;
+}
+
+// weaponinfo entries in order: { comment name, ammo, upstate, downstate, readystate, atkstate, flashstate, flags }
+export function parseWeaponInfo(items) {
+  const start = items.indexOf('weaponinfo_t doom_weaponinfo');
+  const body = items.slice(start, items.indexOf('\n};', start));
+  return [...body.matchAll(/\{\s*\/\/\s*([^\n]+)\n([\s\S]*?)\n\s*\}/g)].map(m => {
+    const v = m[2].split('\n').map(s => s.trim().replace(/,$/, '')).filter(Boolean);
+    const [ammo, upstate, downstate, readystate, atkstate, holdatkstate, flashstate, ammopershot, intflags, flags] = v;
+    return { name: m[1].trim(), ammo, upstate, downstate, readystate, atkstate, holdatkstate, flashstate, ammopershot, intflags, flags };
+  });
+}
+
+// function name -> body text (p_pspr.c)
+function functionBodies(pspr) {
+  const out = new Map();
+  for (const m of pspr.matchAll(/^void (A_\w+)\s*\([^)]*\)\s*\{([\s\S]*?)^\}/gm)) out.set(m[1], m[2]);
+  return out;
+}
+
+const DAMAGE_ACTIONS = new Set(['A_Punch', 'A_Saw', 'A_FirePistol', 'A_FireShotgun', 'A_FireShotgun2', 'A_FireCGun',
+  'A_FireMissile', 'A_FirePlasma', 'A_FireBFG']);
+const WEAPON_BY_NAME = { fist: 'fist', pistol: 'pistol', shotgun: 'shotgun', chaingun: 'chaingun', 'plasma rifle': 'plasma',
+  chainsaw: 'chainsaw', 'super shotgun': 'ssg' };
+const AMMO = { am_clip: 'clip', am_shell: 'shell', am_cell: 'cell', am_misl: 'misl', am_noammo: null };
+// vanilla P_Random calls between one pellet's damage roll and the next (damage, spread, P_SpawnBlood 4, pain roll)
+const STRIDE = { shotgun: 8, ssg: 10 };
+
+// Walk a weapon's attack frames: hits (tics from the trigger to each damaging action), held cycle, released cycle.
+function walkAttack(states, atk) {
+  const hits = [], seen = new Set();
+  let s = atk, t = 0;
+  while (s && s !== 'S_NULL' && !seen.has(s)) {
+    seen.add(s);
+    const x = states.get(s);
+    if (DAMAGE_ACTIONS.has(x.action)) hits.push(t);
+    if (x.action === 'A_ReFire') return { hits, heldCycle: t, releasedCycle: t + x.tics, actions: [...seen] };
+    t += x.tics;
+    s = x.next;
+  }
+  throw new Error(`no A_ReFire after ${atk}`);
+}
+
+export function weaponTiming(eng) {
+  const states = parseStates(eng.info), mobjs = parseMobjs(eng.info), bodies = functionBodies(eng.pspr);
+  const define = n => num(eng.pspr.match(new RegExp(`#define ${n}\\s+\\(FRACUNIT\\*(\\d+)\\)`))?.[1]);
+  const travel = define('WEAPONBOTTOM') - define('WEAPONTOP');
+  const sw = { lower: travel / define('LOWERSPEED'), raise: travel / define('RAISESPEED') };
+  const weapons = {};
+  for (const wi of parseWeaponInfo(eng.items)) {
+    const id = WEAPON_BY_NAME[wi.name];
+    if (!id) continue;
+    const walk = walkAttack(states, wi.atkstate);
+    const action = walk.actions.map(s => states.get(s).action).find(a => DAMAGE_ACTIONS.has(a));
+    const body = bodies.get(action) ?? '';
+    const ammoPerAttack = Number(body.match(/P_SubtractAmmo\(player,\s*(\d+)\)/)?.[1] ?? 0);
+    const pellets = Number(body.match(/for \(i=0; i<(\d+); i\+\+\)/)?.[1] ?? 1);
+    const projectile = body.match(/P_SpawnPlayerMissile\(player->mo,\s*(MT_\w+)/)?.[1];
+    const entry = { name: wi.name, ammo: AMMO[wi.ammo], ammoPerAttack, pellets, action, hits: walk.hits,
+      heldCycle: walk.heldCycle, releasedCycle: walk.releasedCycle, readyFrameTics: states.get(wi.readystate).tics,
+      noAutofire: /WPF_NOAUTOFIRE/.test(wi.flags ?? '') };
+    if (STRIDE[id]) entry.vanillaPelletStride = STRIDE[id];
+    if (projectile) {
+      const p = mobjs.get(projectile);
+      entry.projectile = { mobj: projectile, speed: num(p.speed), damage: num(p.damage), radius: num(p.radius) };
+    }
+    weapons[id] = entry;
+    if (id === 'fist') weapons.berserk = { ...entry, name: 'berserk fist', damageMultiplier: 10 };
+  }
+  return { source: 'dsda-doom submodule: info.c (frames, mobjinfo), d_items.c (weaponinfo), p_pspr.c (actions, switch)',
+    switch: { ...sw, total: sw.lower + sw.raise }, weapons: Object.fromEntries(WEAPON_IDS.map(id => [id, weapons[id]])) };
+}
+
+const MONSTER_NAMES = { MT_POSSESSED: 'zombieman', MT_SHOTGUY: 'shotgun guy', MT_CHAINGUY: 'chaingunner', MT_TROOP: 'imp',
+  MT_SERGEANT: 'demon', MT_SHADOWS: 'spectre', MT_SKULL: 'lost soul', MT_HEAD: 'cacodemon', MT_PAIN: 'pain elemental',
+  MT_UNDEAD: 'revenant', MT_KNIGHT: 'hell knight', MT_BRUISER: 'baron of hell', MT_FATSO: 'mancubus', MT_BABY: 'arachnotron',
+  MT_VILE: 'arch-vile', MT_SPIDER: 'spider mastermind', MT_CYBORG: 'cyberdemon', MT_WOLFSS: 'wolfenstein ss',
+  MT_KEEN: 'commander keen', MT_BOSSBRAIN: 'boss brain' };
+// actions that attack (damage, spawn a damaging missile or start the vile's fire)
+const ATTACK_ACTIONS = new Set(['A_PosAttack', 'A_SPosAttack', 'A_CPosAttack', 'A_TroopAttack', 'A_SargAttack',
+  'A_HeadAttack', 'A_BruisAttack', 'A_SkullAttack', 'A_SkelMissile', 'A_SkelFist', 'A_FatAttack1', 'A_FatAttack2',
+  'A_FatAttack3', 'A_BspiAttack', 'A_CyberAttack', 'A_PainAttack', 'A_VileTarget', 'A_VileAttack']);
+
+// walk frames: A_Chase, or a chase with a sound (A_BabyMetal, A_Metal, A_Hoof) or the vile's A_VileChase
+const CHASE_ACTIONS = new Set(['A_Chase', 'A_BabyMetal', 'A_Metal', 'A_Hoof', 'A_VileChase']);
+const firstChase = (states, see) => {
+  const seen = new Set();
+  for (let s = see; s && !NO_STATE.has(s) && !seen.has(s); s = states.get(s).next) {
+    seen.add(s);
+    if (CHASE_ACTIONS.has(states.get(s).action)) return s;
+  }
+  return null;
+};
+
+// frames from a state until the monster walks again (its seestate or any chase frame) or loops: actions with their tic,
+// total tics
+function walkFrames(states, start, until) {
+  const actions = [], seen = new Set();
+  let s = start, t = 0;
+  while (s && s !== 'S_NULL' && s !== until && !seen.has(s) && !(s !== start && CHASE_ACTIONS.has(states.get(s)?.action))) {
+    seen.add(s);
+    const x = states.get(s);
+    if (x.action !== 'NULL') actions.push({ at: t, action: x.action, state: s });
+    if (x.tics < 0) break;
+    t += x.tics;
+    s = x.next;
+  }
+  return { actions, total: t };
+}
+
+export function monsterFacts(eng) {
+  const states = parseStates(eng.info), mobjs = parseMobjs(eng.info);
+  const monsters = {};
+  for (const [mt, name] of Object.entries(MONSTER_NAMES)) {
+    const f = mobjs.get(mt);
+    if (!f) continue;
+    const flags = (f.flags ?? '').split('|').map(s => s.trim()).filter(Boolean);
+    const attack = st => {
+      if (NO_STATE.has(st)) return null;
+      const w = walkFrames(states, st, f.seestate);
+      return { state: st, ...w, firstAction: w.actions.find(a => ATTACK_ACTIONS.has(a.action)) ?? null };
+    };
+    monsters[name] = {
+      mobj: mt, doomednum: num(f.doomednum), sprite: states.get(f.spawnstate)?.sprite ?? null,
+      health: num(f.spawnhealth), painchance: num(f.painchance), speed: num(f.speed), radius: num(f.radius),
+      height: num(f.height), mass: num(f.mass), reactiontime: num(f.reactiontime), countKill: flags.includes('MF_COUNTKILL'),
+      flags, painTics: NO_STATE.has(f.painstate) ? null : walkFrames(states, f.painstate, f.seestate).total,
+      chaseTics: states.get(firstChase(states, f.seestate))?.tics ?? null, melee: attack(f.meleestate), missile: attack(f.missilestate),
+    };
+  }
+  return { source: 'dsda-doom submodule: info.c (mobjinfo, frames)', monsters };
+}
+
+// distribution helpers: Map damage -> probability
+const fromRolls = (rolls, fn) => { const d = new Map(); for (const r of rolls) { const v = fn(r); d.set(v, (d.get(v) ?? 0) + 1 / rolls.length); } return d; };
+const convolve = (a, b) => { const d = new Map(); for (const [x, p] of a) for (const [y, q] of b) d.set(x + y, (d.get(x + y) ?? 0) + p * q); return d; };
+const BYTES = Array.from({ length: 256 }, (_, i) => i);
+
+const ROLL = {
+  fist: r => ((r % 10) + 1) * 2, berserk: r => ((r % 10) + 1) * 2 * 10, chainsaw: r => ((r % 10) + 1) * 2,
+  pistol: r => 5 * ((r % 3) + 1), chaingun: r => 5 * ((r % 3) + 1), shotgun: r => 5 * ((r % 3) + 1),
+  ssg: r => 5 * ((r % 3) + 1), plasma: r => ((r % 8) + 1) * 5,
+};
+const PELLETS = { shotgun: 7, ssg: 20 };
+
+// damage per attack: { values: [[damage, probability]...], mean, min, max }
+export function damageDistribution(id, model) {
+  let d;
+  if (PELLETS[id] && model === 'vanilla') d = fromRolls(BYTES, s => blastDamage(id, s));
+  else {
+    const one = fromRolls(model === 'vanilla' ? RNDTABLE : BYTES, ROLL[id]);
+    d = one;
+    for (let i = 1; i < (PELLETS[id] ?? 1); i++) d = convolve(d, one);
+  }
+  const values = [...d].sort((a, b) => a[0] - b[0]);
+  return { values, mean: values.reduce((s, [v, p]) => s + v * p, 0), min: values[0][0], max: values.at(-1)[0] };
+}
+
+// attacks to kill from full health: { first: fewest attacks, p: [P(first), P(first+1), ...], mean }; attacks independent
+export function attacksToKill(id, health, model, { eps = 1e-12, maxAttacks = 10000 } = {}) {
+  const dmg = damageDistribution(id, model).values;
+  let alive = new Float64Array(health + 1);
+  alive[health] = 1;
+  const p = [];
+  let mass = 1, mean = 0;
+  for (let n = 1; n <= maxAttacks && mass > eps; n++) {
+    const next = new Float64Array(health + 1);
+    let killed = 0;
+    for (let h = 1; h <= health; h++) {
+      const a = alive[h];
+      if (!a) continue;
+      for (const [v, q] of dmg) { if (v >= h) killed += a * q; else next[h - v] += a * q; }
+    }
+    p.push(killed);
+    mean += n * killed;
+    mass -= killed;
+    alive = next;
+  }
+  const first = p.findIndex(x => x > 0);
+  let last = p.length - 1;
+  while (last > first && p[last] < eps) last--;
+  return { first: first + 1, p: p.slice(first, last + 1), mean };
+}
+
+// Everything for data/game/doom2/: weapons, monsters, damage (per model, weapon), kills (per model, weapon, monster)
+export function buildGameData(eng = readEngine()) {
+  const weapons = weaponTiming(eng), monsters = monsterFacts(eng);
+  const targets = Object.entries(monsters.monsters).filter(([, m]) => m.countKill || m.mobj === 'MT_SKULL');
+  const damage = Object.fromEntries(MODELS.map(model => [model, Object.fromEntries(WEAPON_IDS.map(id => {
+    const d = damageDistribution(id, model);
+    return [id, { ...d, values: d.values.map(([v, q]) => [v, round(q)]) }];
+  }))]));
+  const kills = Object.fromEntries(MODELS.map(model => [model, Object.fromEntries(WEAPON_IDS.map(id => [id,
+    Object.fromEntries(targets.map(([name, m]) => {
+      const k = attacksToKill(id, m.health, model);
+      return [name, { health: m.health, mean: round(k.mean), first: k.first, p: k.p.map(round) }];
+    }))]))]));
+  return { weapons, monsters, damage, kills };
+}
+const round = x => Math.round(x * 1e9) / 1e9;
