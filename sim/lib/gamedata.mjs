@@ -195,7 +195,11 @@ export const ATTACKS = {
   A_SPosAttack: { kind: 'hitscan', shots: 3, damage: { formula: '((P_Random % 5) + 1) * 3', min: 3, max: 15 }, spreadShift: 20 },
   // S_CPOS_ATK2 (4, fire) -> ATK3 (4, fire) -> ATK4 (1, A_CPosRefire) -> ATK2 while the target is alive and in sight
   A_CPosAttack: { kind: 'hitscan', shots: 1, damage: { formula: '((P_Random % 5) + 1) * 3', min: 3, max: 15 }, spreadShift: 20,
-    stream: { refireAction: 'A_CPosRefire', bulletsPerCycle: 2, cycleTics: 9, stopsWhen: 'out of sight or target dead' } },
+    // A_CPosRefire: P_Random < 40 keeps firing without the sight check
+    stream: { refireAction: 'A_CPosRefire', bulletsPerCycle: 2, cycleTics: 9, stopsWhen: 'out of sight or target dead', keepFiringChance: 40 / 256 } },
+  // S_BSPI_ATK2 (4, fire) -> ATK3 (4) -> ATK4 (1, A_SpidRefire: P_Random < 10 keeps firing without the sight check) -> ATK2
+  A_BspiAttack: { kind: 'missile', projectile: 'MT_ARACHPLAZ',
+    stream: { refireAction: 'A_SpidRefire', shotsPerCycle: 1, cycleTics: 9, stopsWhen: 'out of sight or target dead', keepFiringChance: 10 / 256 } },
 };
 const spreadDegrees = shift => Math.round(255 * 2 ** shift / 2 ** 32 * 360 * 100) / 100;
 

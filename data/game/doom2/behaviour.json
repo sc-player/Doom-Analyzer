@@ -24,9 +24,9 @@
         "third most important after the arch-vile and the pain elemental",
         "more health than a shotgun guy and steady damage once it starts: the stream keeps going while it can see you (A_CPosRefire)",
         "very good for causing infighting: hitscan, attacking very often (like the spider mastermind); bullets hit whatever is in the way and the species rule does not cover them",
-        "cover helps interrupt it: losing sight ends the stream, and restarting needs the attack roll on an allowed step plus the 10-tic wind-up"
+        "cover helps interrupt it: losing sight usually ends the stream, but 40/256 (15.6%) of refire checks keep firing without checking sight, so about 1 in 6 times it fires at least one more pair; restarting needs the attack roll on an allowed step plus the 10-tic wind-up"
       ],
-      "source": "user, 2026-11-30; cover and stream checked against p_enemy.c (A_CPosRefire, P_CheckMissileRange)"
+      "source": "user, 2026-11-30; cover and stream checked against p_enemy.c (A_CPosRefire, P_CheckMissileRange); keep-firing roll corrected 2026-11-30"
     },
     "imp": {
       "priority": "low",
@@ -109,6 +109,13 @@
         "cannot reliably be punched (left out of the berserk tables)"
       ],
       "source": "user, 2026-11-30; sizes and health from info.c"
+    },
+    "arachnotron": {
+      "notes": [
+        "similar to the chaingunner (a stream that keeps going while it sees you), but with plenty of space you can dodge it, unlike hitscanners",
+        "cannot reliably be punched (left out of the berserk tables)"
+      ],
+      "source": "user, 2026-11-30; stream from p_enemy.c (A_BspiAttack, A_SpidRefire)"
     }
   }
 }

@@ -206,7 +206,7 @@ test('chaingunner: hitscan stream after a 10-tic wind-up, 2 bullets every 9 tics
   const m = monsterFacts(eng).monsters.chaingunner;
   const a = m.missile.attack;
   assert.deepEqual([a.kind, a.shots, a.damage.min, a.damage.max, m.missile.firstAction.at, m.drops], ['hitscan', 1, 3, 15, 10, 'MT_CHAINGUN']);
-  assert.deepEqual(a.stream, { refireAction: 'A_CPosRefire', bulletsPerCycle: 2, cycleTics: 9, stopsWhen: 'out of sight or target dead' });
+  assert.deepEqual(a.stream, { refireAction: 'A_CPosRefire', bulletsPerCycle: 2, cycleTics: 9, stopsWhen: 'out of sight or target dead', keepFiringChance: 40 / 256 });
   const { readFileSync } = await import('node:fs');
   const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
   const c = b.monsters.chaingunner;
@@ -301,4 +301,16 @@ test('mancubus: three volleys of two fireballs (speed 20, 8-64) at tics 20, 40, 
   const { readFileSync } = await import('node:fs');
   const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
   assert.ok(['turret', 'meat shield', 'dense'].every(w => b.monsters.mancubus.notes.some(n => n.includes(w))));
+});
+
+test('arachnotron: plasma stream (speed 25, 5-40) from tic 20, one every 9 tics, 10/256 refires ignore sight; like the chaingunner but dodgeable', async () => {
+  const m = monsterFacts(eng).monsters.arachnotron;
+  const a = m.missile.attack;
+  assert.deepEqual([a.kind, a.projectile.mobj, a.projectile.speed, a.projectile.damage.min, a.projectile.damage.max, m.missile.firstAction.at],
+    ['missile', 'MT_ARACHPLAZ', 25, 5, 40, 20]);
+  assert.deepEqual(a.stream, { refireAction: 'A_SpidRefire', shotsPerCycle: 1, cycleTics: 9, stopsWhen: 'out of sight or target dead', keepFiringChance: 10 / 256 });
+  const { readFileSync } = await import('node:fs');
+  const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
+  assert.ok(b.monsters.arachnotron.notes.some(n => /chaingunner/.test(n) && /dodge/.test(n)));
+  assert.ok(b.monsters.chaingunner.notes.some(n => /15\.6%/.test(n)));
 });
