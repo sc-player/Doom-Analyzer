@@ -200,3 +200,15 @@ test('shotgun guy: 3 hitscan pellets of 3-15, each spread about 22 degrees, fire
   assert.equal(b.monsters['shotgun guy'].priority, 'medium');
   assert.ok(b.monsters['shotgun guy'].notes.some(n => /weapon/.test(n)));
 });
+
+test('chaingunner: hitscan stream after a 10-tic wind-up, 2 bullets every 9 tics while it sees you; drops a chaingun; rank 3', async () => {
+  const m = monsterFacts(eng).monsters.chaingunner;
+  const a = m.missile.attack;
+  assert.deepEqual([a.kind, a.shots, a.damage.min, a.damage.max, m.missile.firstAction.at, m.drops], ['hitscan', 1, 3, 15, 10, 'MT_CHAINGUN']);
+  assert.deepEqual(a.stream, { refireAction: 'A_CPosRefire', bulletsPerCycle: 2, cycleTics: 9, stopsWhen: 'out of sight or target dead' });
+  const { readFileSync } = await import('node:fs');
+  const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
+  const c = b.monsters.chaingunner;
+  assert.deepEqual([c.priority, c.rank], ['high', 3]);
+  assert.ok(c.notes.some(n => /infight/.test(n)) && c.notes.some(n => /cover/.test(n)));
+});

@@ -167,6 +167,9 @@ function walkFrames(states, start, until) {
 export const ATTACKS = {
   A_PosAttack: { kind: 'hitscan', shots: 1, damage: { formula: '(P_Random % 5 + 1) * 3', min: 3, max: 15 }, spreadShift: 20 },
   A_SPosAttack: { kind: 'hitscan', shots: 3, damage: { formula: '((P_Random % 5) + 1) * 3', min: 3, max: 15 }, spreadShift: 20 },
+  // S_CPOS_ATK2 (4, fire) -> ATK3 (4, fire) -> ATK4 (1, A_CPosRefire) -> ATK2 while the target is alive and in sight
+  A_CPosAttack: { kind: 'hitscan', shots: 1, damage: { formula: '((P_Random % 5) + 1) * 3', min: 3, max: 15 }, spreadShift: 20,
+    stream: { refireAction: 'A_CPosRefire', bulletsPerCycle: 2, cycleTics: 9, stopsWhen: 'out of sight or target dead' } },
 };
 const spreadDegrees = shift => Math.round(255 * 2 ** shift / 2 ** 32 * 360 * 100) / 100;
 
