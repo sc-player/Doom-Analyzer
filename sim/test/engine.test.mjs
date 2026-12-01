@@ -74,26 +74,30 @@ describe('summarize many fights', () => {
     assert.throws(() => loadSet('nope'), /unknown scenario set: nope/);
     const BERSERK_SCENARIOS = loadSet('berserk').scenarios;
     assert.deepEqual(BERSERK_SCENARIOS.map(s => s.id), ['imps', 'zombiemen', 'shotgun-guys', 'chaingunners', 'demons',
-      'revenants', 'cacodemons', 'hell-knights', 'barons', 'pain-elementals', 'arch-vile', 'imps-demons', 'imps-switch', 'imps-switch-back',
-      'demons-switch', 'demons-switch-back', 'big-monsters-switch', 'big-monsters-switch-back']);
+      'revenants', 'cacodemons', 'hell-knights', 'barons', 'pain-elementals', 'arch-vile', 'imps-demons', 'switch-cost']);
     const byId = Object.fromEntries(BERSERK_SCENARIOS.map(s => [s.id, s]));
     for (const sc of BERSERK_SCENARIOS) {
+      if (sc.kind === 'switch-cost') continue; // no weapon columns: one weapon (berserk), checked below
       assert.ok(sc.weapons.every(w => w.weapon === 'berserk'), sc.id);
-      if (sc.id !== 'arch-vile') assert.deepEqual(sc.weapons.map(w => w.penalty), [0.2, 0.25, 0.3, 0.35, 0.4], sc.id);
+      if (!['arch-vile', 'switch-cost'].includes(sc.id)) assert.deepEqual(sc.weapons.map(w => w.penalty), [0.2, 0.25, 0.3, 0.35, 0.4], sc.id);
     }
     const vile = byId['arch-vile'];
     assert.deepEqual(vile.monsters, [{ name: 'arch-vile', health: 700 }]);
     assert.deepEqual(vile.weapons.map(w => [w.penalty, w.windows.punches, w.windows.period, w.windows.painchance]),
       [[0, 1, 86, 10], [0, 2, 86, 10], [0, 3, 86, 10], [0, 4, 86, 10]]);
-    assert.ok(byId['imps-switch'].weapons.every(w => w.switchIn && !w.switchBack));
-    assert.ok(byId['big-monsters-switch-back'].weapons.every(w => w.switchIn && w.switchBack));
+    // one switch-cost table over every monster type (user): switching to the fist and back as a share of the fight
+    const sw = byId['switch-cost'];
+    assert.equal(sw.kind, 'switch-cost');
+    assert.deepEqual(sw.counts, [1, 2, 3, 4, 6, 8]);
+    assert.deepEqual(sw.efficiencies, [0.2, 0.4]);
+    assert.deepEqual(sw.monsters.map(m => m.name), ['imp', 'zombieman', 'shotgun guy', 'chaingunner', 'demon', 'revenant',
+      'cacodemon', 'hell knight', 'baron of hell', 'pain elemental']);
     assert.deepEqual(byId['chaingunners'].monsters, [{ name: 'chaingunner', health: 70 }]);
     // one table per big monster (user), groups of 1-4
     for (const [id, name, health] of [['revenants', 'revenant', 300], ['cacodemons', 'cacodemon', 400], ['hell-knights', 'hell knight', 500],
       ['barons', 'baron of hell', 1000], ['pain-elementals', 'pain elemental', 400]]) {
       assert.deepEqual([byId[id].monsters, byId[id].counts], [[{ name, health }], [1, 2, 3, 4]], id);
     }
-    assert.deepEqual(byId['big-monsters-switch'].monsters.map(m => m.name), ['revenant', 'cacodemon', 'hell knight', 'baron of hell']);
   });
 
 });
@@ -233,5 +237,25 @@ describe('arch-vile windows', () => {
   test('summarize reports the mean windows used', () => {
     const s = summarize({ health: 700, count: 1, weapon: 'berserk', trials: 2000, windows: { punches: 4, period: 86, painchance: 10 } });
     assert.ok(s.windows >= 1.5 && s.windows <= 2.5, String(s.windows));
+  });
+});
+
+// Switch cost (user, 2026-11-30): one table over all monster types; the switch (in and back) is a flat 2 x SWITCH_TICS,
+// so what changes per monster is the fight it is added to.
+describe('switch-cost scenarios', () => {
+  test('per monster and group size: ready with the fist out, with switching in and back, and the switch\x27s share', async () => {
+    const { runScenario } = await import('../lib/engine.mjs');
+    const sc = { id: 'sw', kind: 'switch-cost', title: 'sw', counts: [1, 2, 8], efficiencies: [0.2, 0.4],
+      monsters: [{ name: 'imp', health: 60 }, { name: 'baron of hell', health: 1000, maxCount: 2 }] };
+    const out = runScenario(sc, { trials: 300 });
+    assert.equal(out.kind, 'switch-cost');
+    assert.deepEqual(out.rows.map(r => r.monster), ['imp', 'baron of hell']);
+    const imp1 = out.rows[0].cells[0];
+    assert.deepEqual([imp1.count, imp1.byEfficiency.map(e => e.penalty)], [1, [0.2, 0.4]]);
+    const e = imp1.byEfficiency[0];
+    assert.ok(Math.abs(e.switchedReady - e.ready - 64) < 1e-6, 'the same fights, 64 tics more');
+    assert.ok(Math.abs(e.share - 64 / e.switchedReady) < 1e-3);
+    assert.equal(out.rows[1].cells[2], null, 'beyond maxCount');
+    assert.ok(out.rows[0].cells[2].byEfficiency[0].share < imp1.byEfficiency[0].share, 'a longer fight makes the switch a smaller share');
   });
 });

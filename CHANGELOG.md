@@ -97,6 +97,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   pillars the user flagged (unnamed 20, 22, 24, 32) are now unreachable; 297 areas clipped, 43 regions.
 
 ### Changed
+- Berserk scenarios (user): one switch-cost table over every monster type (kind `switch-cost` in `runScenario`) replaces the
+  six switching tables: per monster and group size (1-8, big monsters 1-4), ready again with the fist out against switching in
+  and back, and the 64-tic switch's share of the fight at 20% and 40% (shaded under 20%). Per weapon later (user).
 - Berserk scenarios (user): one table per big monster (revenants, cacodemons, hell knights, barons, pain elementals), groups of 1-4,
   replacing the combined single and group tables; chaingunner note warns how dangerous punching them is.
 - Weapon simulator, berserk only (user): `sim/scenarios/berserk.json` drops the other weapons and compares berserk efficiency 20-40%

@@ -277,105 +277,23 @@
       ]
     },
     {
-      "id": "imps-switch",
-      "title": "Switching to the fist for imps",
+      "id": "switch-cost",
+      "kind": "switch-cost",
+      "title": "Switching to the fist: what it costs",
+      "note": "switching costs a flat 32 tics in (16 lower + 16 raise, from the ready frame only) and 32 back to your gun; the share is that 64 tics against the whole fight, measured to ready again. Under 20% means the switch is a small price for that fight. Arch-vile left out (its fight runs on attack windows).",
+      "counts": [1, 2, 3, 4, 6, 8],
+      "efficiencies": [0.2, 0.4],
       "monsters": [
-        { "name": "imp", "health": 60 }
-      ],
-      "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-      "note": "32 tics to switch (16 lower + 16 raise, from the ready frame only) before the first punch; compare with 'Imps, one after another' (fist already out)",
-      "weapons": [
-        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1, "switchIn": true },
-        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1, "switchIn": true },
-        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1, "switchIn": true },
-        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1, "switchIn": true },
-        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1, "switchIn": true }
-      ]
-    },
-    {
-      "id": "imps-switch-back",
-      "title": "Switching to the fist for imps and back",
-      "monsters": [
-        { "name": "imp", "health": 60 }
-      ],
-      "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-      "note": "as above, plus 32 tics to switch back to your gun after the last punch (counted in ready again)",
-      "weapons": [
-        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1, "switchIn": true, "switchBack": true },
-        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1, "switchIn": true, "switchBack": true },
-        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1, "switchIn": true, "switchBack": true },
-        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1, "switchIn": true, "switchBack": true },
-        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1, "switchIn": true, "switchBack": true }
-      ]
-    },
-    {
-      "id": "demons-switch",
-      "title": "Switching to the fist for demons",
-      "monsters": [
-        { "name": "demon", "health": 150 }
-      ],
-      "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-      "note": "32 tics to switch before the first punch; compare with 'Demons and spectres'",
-      "weapons": [
-        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1, "switchIn": true },
-        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1, "switchIn": true },
-        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1, "switchIn": true },
-        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1, "switchIn": true },
-        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1, "switchIn": true }
-      ]
-    },
-    {
-      "id": "demons-switch-back",
-      "title": "Switching to the fist for demons and back",
-      "monsters": [
-        { "name": "demon", "health": 150 }
-      ],
-      "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-      "note": "plus 32 tics to switch back after the last punch (counted in ready again)",
-      "weapons": [
-        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1, "switchIn": true, "switchBack": true },
-        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1, "switchIn": true, "switchBack": true },
-        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1, "switchIn": true, "switchBack": true },
-        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1, "switchIn": true, "switchBack": true },
-        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1, "switchIn": true, "switchBack": true }
-      ]
-    },
-    {
-      "id": "big-monsters-switch",
-      "title": "Switching to the fist for a big monster",
-      "counts": [1],
-      "monsters": [
-        { "name": "revenant", "health": 300 },
-        { "name": "cacodemon", "health": 400 },
-        { "name": "hell knight", "health": 500 },
-        { "name": "baron of hell", "health": 1000 }
-      ],
-      "note": "32 tics to switch before the first punch; compare with 'One big monster'",
-      "weapons": [
-        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1, "switchIn": true },
-        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1, "switchIn": true },
-        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1, "switchIn": true },
-        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1, "switchIn": true },
-        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1, "switchIn": true }
-      ]
-    },
-    {
-      "id": "big-monsters-switch-back",
-      "title": "Switching to the fist for a big monster and back",
-      "counts": [1],
-      "monsters": [
-        { "name": "revenant", "health": 300 },
-        { "name": "cacodemon", "health": 400 },
-        { "name": "hell knight", "health": 500 },
-        { "name": "baron of hell", "health": 1000 }
-      ],
-      "note": "plus 32 tics to switch back after the last punch (counted in ready again)",
-      "weapons": [
-        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1, "switchIn": true, "switchBack": true },
-        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1, "switchIn": true, "switchBack": true },
-        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1, "switchIn": true, "switchBack": true },
-        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1, "switchIn": true, "switchBack": true },
-        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1, "switchIn": true, "switchBack": true }
+        { "name": "imp", "health": 60 },
+        { "name": "zombieman", "health": 20 },
+        { "name": "shotgun guy", "health": 30 },
+        { "name": "chaingunner", "health": 70 },
+        { "name": "demon", "health": 150 },
+        { "name": "revenant", "health": 300, "maxCount": 4 },
+        { "name": "cacodemon", "health": 400, "maxCount": 4 },
+        { "name": "hell knight", "health": 500, "maxCount": 4 },
+        { "name": "baron of hell", "health": 1000, "maxCount": 4 },
+        { "name": "pain elemental", "health": 400, "maxCount": 4 }
       ]
     }
   ]

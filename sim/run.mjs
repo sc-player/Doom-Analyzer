@@ -35,8 +35,26 @@ export const MODELS = { vanilla: 'Vanilla (complevel 0-6: Doom II 2, Ultimate Do
 // average damage per attack (Kill Chances Datadump, reproduced by the engine model)
 const AVG = { vanilla: { berserk: 107.97, chaingun: 10.35, shotgun: 72.46, ssg: 207.03 }, boom: { berserk: 109.06, chaingun: 9.98, shotgun: 69.86, ssg: 199.61 } };
 
+// switch-cost table: monsters down, group sizes across; the switch's share of the fight at the first efficiency, the times
+// (fist already out -> switched in and back, to ready again) and the share at the other efficiencies
+function switchCostSection(sc) {
+  const pct = x => `${Math.round(x * 100)}%`;
+  const effs = sc.efficiencies.map(pct);
+  const body = sc.rows.map(row => `<tr><th scope="row">${esc(row.monster)}</th>${row.cells.map(c => {
+    if (!c) return '<td class="r na">–</td>';
+    const [e0, ...rest] = c.byEfficiency;
+    return `<td class="r${e0.share < 0.2 ? ' best' : ''}"><b>${pct(e0.share)}</b>` +
+      `<span class="ready">${e0.readySeconds.toFixed(2)} → ${e0.switchedReadySeconds.toFixed(2)} s</span>` +
+      `<small>${rest.map(e => `${pct(e.penalty)}: ${pct(e.share)}`).join(' · ')}</small></td>`;
+  }).join('')}</tr>`).join('');
+  return `<section><h2>${esc(sc.title)}</h2><p class="note">${esc(sc.note)}</p>
+<p class="note">Big number: the switch's share at ${effs[0]} efficiency (shaded under 20%). Below: ready again with the fist already out → switching in and back, then the share at ${effs.slice(1).join(', ')}.</p>
+<div class="scroll"><table><thead><tr><th>monster</th>${sc.counts.map(n => `<th>${n}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div></section>`;
+}
+
 function sectionsFor(results) {
   return results.map(sc => {
+    if (sc.kind === 'switch-cost') return switchCostSection(sc);
     const labels = sc.rows[0].results.map(r => r.label);
     const pens = sc.rows[0].results.map(r => penText(r.penalty));
     const first = sc.rows[0];
@@ -61,7 +79,7 @@ function sectionsFor(results) {
 
 export function renderHtml(set, byModel, { trials }) {
   const models = Object.keys(MODELS).filter(m => byModel[m]);
-  const used = new Set(Object.values(byModel)[0].flatMap(sc => sc.rows[0].results.map(r => r.weapon)));
+  const used = new Set(Object.values(byModel)[0].flatMap(sc => (sc.kind === 'switch-cost' ? [sc.weapon] : sc.rows[0].results.map(r => r.weapon))));
   const weaponRows = Object.entries(WEAPONS).filter(([id]) => used.has(id)).map(([id, w]) => {
     const avgs = models.map(m => AVG[m][id]);
     return `<tr><td>${esc(w.name)}</td><td>${w.cycle}</td><td>${w.firstHit}</td><td>${w.pellets}</td>` +
@@ -95,7 +113,7 @@ tr.pen th { font:400 .75rem var(--mono); text-transform:none; letter-spacing:0; 
 tbody th { font-weight:600; text-align:left; white-space:nowrap; }
 td.r b { font:500 1rem var(--mono); } td.r small { display:block; color:var(--muted); font-size:.72rem; white-space:nowrap; }
 td.r .ready { display:block; font:400 .78rem var(--mono); color:var(--fg); white-space:nowrap; } td.r .ready i, td.r > i { font-style:normal; color:var(--muted); font-size:.72rem; margin-left:4px; } td.r .ready.top { font-weight:600; text-decoration:underline; text-decoration-color:var(--best-fg); }
-td.best { background:var(--best); } td.best b { color:var(--best-fg); }
+td.best { background:var(--best); } td.na { color:var(--muted); text-align:center; } td.best b { color:var(--best-fg); }
 .rank { display:inline-block; margin-left:6px; min-width:1.4em; font:500 .7rem var(--mono); color:var(--muted); border:1px solid var(--line); border-radius:999px; text-align:center; }
 .facts td, .facts th { font-size:.85rem; }
 .switch { display:flex; flex-wrap:wrap; gap:8px; margin-top:24px; position:sticky; top:env(safe-area-inset-top, 0px); background:var(--bg); padding-block:8px; z-index:1; }

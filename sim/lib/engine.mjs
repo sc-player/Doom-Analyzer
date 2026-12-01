@@ -191,6 +191,7 @@ export function loadSet(name) {
 
 // Run a scenario: one row per (monster, count), or per group, with every weapon's summary.
 export function runScenario(sc, { trials = 10000, seed = 1, model = 'vanilla' } = {}) {
+  if (sc.kind === 'switch-cost') return runSwitchCost(sc, { trials, seed, model });
   const groups = sc.groups ?? sc.monsters.flatMap(m => sc.counts.map(count => ({
     label: String(count), monster: m.name, health: m.health, count, monsters: [{ name: m.name, health: m.health, count }] })));
   const rows = groups.map(g => ({
@@ -201,4 +202,26 @@ export function runScenario(sc, { trials = 10000, seed = 1, model = 'vanilla' } 
         switchIn: !!w.switchIn, switchBack: !!w.switchBack, windows: w.windows, trials, ...randomSources(model, seed) }) })),
   }));
   return { id: sc.id, title: sc.title, note: sc.note, model, rows };
+}
+
+// Switch cost over every monster type (kind 'switch-cost': { monsters: [{ name, health, maxCount }], counts, efficiencies,
+// weapon (default berserk) }): per monster and group size, the fight with the weapon already out and the switch's share
+// once you switch to it and back. The switch uses no randomness, so the switched fight is the same fight shifted by
+// SWITCH_TICS (kill) and 2 x SWITCH_TICS (ready again). share = switch / switched ready.
+function runSwitchCost(sc, { trials, seed, model }) {
+  const weapon = sc.weapon ?? 'berserk';
+  const rows = sc.monsters.map(m => ({
+    monster: m.name, health: m.health,
+    cells: sc.counts.map(count => (count > (m.maxCount ?? Infinity) ? null : {
+      count,
+      byEfficiency: sc.efficiencies.map(penalty => {
+        const base = summarize({ monsters: [{ name: m.name, health: m.health, count }], weapon, penalty, trials, ...randomSources(model, seed) });
+        const switchedReady = r2(base.readyMean + 2 * SWITCH_TICS);
+        return { penalty, seconds: base.seconds, tics: base.mean, ready: base.readyMean, readySeconds: base.readySeconds,
+          switchedTics: r2(base.mean + SWITCH_TICS), switchedReady, switchedReadySeconds: r2(switchedReady / TICRATE),
+          share: Math.round((2 * SWITCH_TICS / switchedReady) * 1000) / 1000 };
+      }),
+    })),
+  }));
+  return { id: sc.id, kind: 'switch-cost', title: sc.title, note: sc.note, model, weapon, counts: sc.counts, efficiencies: sc.efficiencies, rows };
 }
