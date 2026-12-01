@@ -124,3 +124,29 @@ describe('vanilla pellet walk (complevel 2)', () => {
     assert.ok(Math.abs(imp.oneAttackShare - 0.9414) < 0.01, String(imp.oneAttackShare));
   });
 });
+
+// RNG model per complevel (doomstat.h: demo_compatibility = complevel < boom_compatibility_compatibility (7); m_random.c
+// returns rndtable[] then, else the LCG): vanilla below 7 (2 Doom II, 3 Ultimate Doom, 4 Final Doom), Boom from 7 up.
+describe('RNG model per complevel: vanilla and Boom results', () => {
+  test('complevelRng: below 7 vanilla, 7 and up boom', async () => {
+    const { complevelRng } = await import('../lib/engine.mjs');
+    assert.deepEqual([0, 2, 3, 4, 5, 6].map(complevelRng), Array(6).fill('vanilla'));
+    assert.deepEqual([7, 9, 11, 17, 21].map(complevelRng), Array(5).fill('boom'));
+  });
+
+  test('the boom model matches the datadump\'s Boom numbers: SSG caco 2.4736 blasts, shotgun one-shots an imp 87.2%, 1.2134 punches per imp', () => {
+    const caco = summarize({ health: 400, count: 1, weapon: 'ssg', trials: 20000, model: 'boom' });
+    assert.ok(Math.abs(caco.attacks - 2.4736) < 0.02, String(caco.attacks));
+    const imp = summarize({ health: 60, count: 1, weapon: 'shotgun', trials: 20000, model: 'boom' });
+    assert.ok(Math.abs(imp.oneAttackShare - 0.8718) < 0.01, String(imp.oneAttackShare));
+    const punch = summarize({ health: 60, count: 1, weapon: 'berserk', trials: 20000, model: 'boom' });
+    assert.ok(Math.abs(punch.attacks - 1.2134) < 0.02, String(punch.attacks));
+  });
+
+  test('runScenario records its model; vanilla is the default', async () => {
+    const { runScenario } = await import('../lib/engine.mjs');
+    const sc = { id: 't', title: 't', monsters: [{ name: 'imp', health: 60 }], counts: [1], weapons: [{ label: 'ssg', weapon: 'ssg', penalty: 0, perShot: 1 }] };
+    assert.equal(runScenario(sc, { trials: 100 }).model, 'vanilla');
+    assert.equal(runScenario(sc, { trials: 100, model: 'boom' }).model, 'boom');
+  });
+});

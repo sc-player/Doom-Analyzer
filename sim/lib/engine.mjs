@@ -97,9 +97,24 @@ export function doomRng(seed) {
 const pct = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
 const r2 = n => Math.round(n * 100) / 100;
 
+// RNG model of a complevel: m_random.c returns rndtable[] while demo_compatibility (doomstat.h: complevel <
+// boom_compatibility_compatibility = 7), else the Boom LCG. Vanilla: 0-6 (2 Doom II, 3 Ultimate Doom, 4 Final Doom);
+// boom: 7 and up (9 Boom, 11 MBF, 21 MBF21).
+export const complevelRng = complevel => (Number(complevel) < 7 ? 'vanilla' : 'boom');
+
+// Random sources for a model. vanilla: independent rndtable draws between attacks, the pellet walk within a blast.
+// boom: every roll an independent uniform byte (the LCG's (seed >> 20) & 255), pellets included.
+export function randomSources(model = 'vanilla', seed = 1) {
+  if (model === 'boom') return { rng: seededRng(seed) };
+  if (model === 'vanilla') return { rng: doomRng(seed), walk: seededRng(seed + 1000) };
+  throw new Error(`unknown RNG model: ${model} (vanilla or boom)`);
+}
+
 // Many fights: mean, p10 and p90 of the clear time in tics, mean seconds, attacks and ammo, and the share of fights
-// where one attack per perShot monsters was enough (a clean one-shot / multi-kill).
-export function summarize({ trials = 10000, rng = doomRng(1), walk = seededRng(2), ...fight }) {
+// where one attack per perShot monsters was enough (a clean one-shot / multi-kill). model picks the random sources
+// (vanilla by default); an explicit rng (and walk) overrides it.
+export function summarize({ trials = 10000, model = 'vanilla', rng, walk, ...fight }) {
+  if (!rng) ({ rng, walk } = randomSources(model, 1));
   const tics = [], attacks = [], ammo = [];
   let clean = 0;
   const ideal = Math.ceil(fight.count / Math.max(1, fight.perShot ?? 1));
@@ -130,14 +145,14 @@ export function loadSet(name) {
 }
 
 // Run a scenario: one row per (monster, count) with every weapon's summary.
-export function runScenario(sc, { trials = 10000, seed = 1 } = {}) {
+export function runScenario(sc, { trials = 10000, seed = 1, model = 'vanilla' } = {}) {
   const rows = [];
   for (const m of sc.monsters) {
     for (const count of sc.counts) {
       const results = sc.weapons.map(w => ({ label: w.label, weapon: w.weapon, penalty: w.penalty, perShot: w.perShot,
-        ...summarize({ health: m.health, count, weapon: w.weapon, perShot: w.perShot, penalty: w.penalty, trials, rng: doomRng(seed), walk: seededRng(seed + 1000) }) }));
+        ...summarize({ health: m.health, count, weapon: w.weapon, perShot: w.perShot, penalty: w.penalty, trials, ...randomSources(model, seed) }) }));
       rows.push({ monster: m.name, health: m.health, count, results });
     }
   }
-  return { id: sc.id, title: sc.title, note: sc.note, rows };
+  return { id: sc.id, title: sc.title, note: sc.note, model, rows };
 }

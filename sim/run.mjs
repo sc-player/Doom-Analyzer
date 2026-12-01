@@ -1,4 +1,5 @@
-// Weapon simulator (sim/, BL16): run a scenario set (sim/scenarios/<set>.json) and write output/sim/<set>.json and .html.
+// Weapon simulator (sim/, BL16): run a scenario set (sim/scenarios/<set>.json) under both RNG models (vanilla: complevel
+// 0-6; boom: 7 and up) and write output/sim/<set>.json ({ vanilla, boom }) and .html (a switch between the two).
 //   node sim/run.mjs [berserk] [--trials N] [--out <dir>]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,14 +18,12 @@ function cell(r, rank, best) {
     `<small>${behind} · ${range}${clean} · ${r.attacks} att</small></td>`;
 }
 
-export function renderHtml(set, results, { trials }) {
-  const weaponRows = Object.entries(WEAPONS).map(([, w]) => {
-    const avg = w.name === 'berserk fist' ? 108 : 10.35 * w.pellets;
-    const dps = avg * TICRATE / w.cycle;
-    return `<tr><td>${esc(w.name)}</td><td>${w.cycle}</td><td>${w.firstHit}</td><td>${w.pellets}</td>` +
-      `<td>${Math.round(avg)}</td><td>${Math.round(dps)}</td><td>${w.ammo || '–'}</td></tr>`;
-  }).join('');
-  const sections = results.map(sc => {
+export const MODELS = { vanilla: 'Vanilla (complevel 0-6: Doom II 2, Ultimate Doom 3, Final Doom 4)', boom: 'Boom (complevel 7 and up: 9, 11, 21)' };
+// average damage per attack (Kill Chances Datadump, reproduced by the engine model)
+const AVG = { vanilla: { berserk: 107.97, chaingun: 10.35, shotgun: 72.46, ssg: 207.03 }, boom: { berserk: 109.06, chaingun: 9.98, shotgun: 69.86, ssg: 199.61 } };
+
+function sectionsFor(results) {
+  return results.map(sc => {
     const labels = sc.rows[0].results.map(r => r.label);
     const pens = sc.rows[0].results.map(r => (r.penalty ? `${Math.round(r.penalty * 100)}%` : '0'));
     const body = sc.rows.map(row => {
@@ -39,6 +38,19 @@ export function renderHtml(set, results, { trials }) {
 <div class="scroll"><table><thead><tr><th>${head}</th>${labels.map(l => `<th>${esc(l)}</th>`).join('')}</tr>
 <tr class="pen"><th>penalty</th>${pens.map(p => `<th>${p}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div></section>`;
   }).join('\n');
+}
+
+export function renderHtml(set, byModel, { trials }) {
+  const models = Object.keys(MODELS).filter(m => byModel[m]);
+  const weaponRows = Object.entries(WEAPONS).map(([id, w]) => {
+    const avgs = models.map(m => AVG[m][id]);
+    return `<tr><td>${esc(w.name)}</td><td>${w.cycle}</td><td>${w.firstHit}</td><td>${w.pellets}</td>` +
+      `<td>${avgs.map(a => Math.round(a)).join(' / ')}</td><td>${avgs.map(a => Math.round(a * TICRATE / w.cycle)).join(' / ')}</td>` +
+      `<td>${w.ammo || '–'}</td></tr>`;
+  }).join('');
+  const switcher = `<div class="switch" role="group" aria-label="RNG model">${models.map((m, i) =>
+    `<button type="button" id="model-${m}" data-model="${m}" aria-pressed="${i === 0}">${esc(MODELS[m])}</button>`).join('')}</div>`;
+  const sections = models.map((m, i) => `<div class="model" data-model="${m}"${i ? ' hidden' : ''}>${sectionsFor(byModel[m])}</div>`).join('\n');
   return `<title>${esc(set.title)}</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -65,6 +77,10 @@ td.r b { font:500 1rem var(--mono); } td.r small { display:block; color:var(--mu
 td.best { background:var(--best); } td.best b { color:var(--best-fg); }
 .rank { display:inline-block; margin-left:6px; min-width:1.4em; font:500 .7rem var(--mono); color:var(--muted); border:1px solid var(--line); border-radius:999px; text-align:center; }
 .facts td, .facts th { font-size:.85rem; }
+.switch { display:flex; flex-wrap:wrap; gap:8px; margin-top:24px; position:sticky; top:env(safe-area-inset-top, 0px); background:var(--bg); padding-block:8px; z-index:1; }
+.switch button { font:500 .85rem var(--body); color:var(--fg); background:var(--surface); border:1px solid var(--line); border-radius:999px; padding:6px 14px; cursor:pointer; }
+.switch button[aria-pressed="true"] { border-color:var(--best-fg); color:var(--best-fg); background:var(--best); }
+.switch button:focus-visible { outline:2px solid var(--best-fg); outline-offset:2px; }
 </style>
 <div class="wrap">
 <h1>${esc(set.title)}</h1>
@@ -74,14 +90,22 @@ percentile range, how often the ideal attack count was enough ("clean": one-shot
 Read across a row for the weapons you have.</p>
 <h2>How it is simulated</h2>
 <ul>
+<li>Two RNG models, switched below: vanilla (complevel 0-6) draws from Doom's random table; Boom (7 and up) rolls an independent uniform byte every time. <code>m_random.c</code> picks between them by <code>demo_compatibility</code> (complevel &lt; 7).</li>
 <li>Damage and timing come from the engine source: <code>A_Punch</code>, <code>P_GunShot</code>, <code>A_FireShotgun</code>, <code>A_FireShotgun2</code> in p_pspr.c and the weapon frames in info.c. Random rolls are drawn from Doom's own random table (m_random.c), which makes a bullet or pellet average 10.35 and a berserk punch 108. As in vanilla (complevel 2, your runs), one blast's pellets read the table in order, every 8th entry for the shotgun and every 10th for the SSG; this reproduces Billa's Kill Chances Datadump exactly (see the kill chances reference).</li>
 <li>Every attack hits. Overkill is wasted. A multi-kill blast (ssg xN, shotgun xN) spreads its pellets at random over the next N monsters; anything left alive takes later attacks, so a failed multi-kill costs time.</li>
 <li>A penalty stretches the attack time (20% = each attack takes 1.2× as long) for aiming, lining up and dodging. Moving between monsters, switching weapons and the monsters' own movement are not counted.</li>
 </ul>
-<div class="scroll"><table class="facts"><thead><tr><th>weapon</th><th>tics / attack</th><th>first hit</th><th>pellets</th><th>avg dmg / attack</th><th>dps (all hit)</th><th>ammo</th></tr></thead>
+<div class="scroll"><table class="facts"><thead><tr><th>weapon</th><th>tics / attack</th><th>first hit</th><th>pellets</th><th>avg dmg / attack (vanilla / boom)</th><th>dps, all hit (vanilla / boom)</th><th>ammo</th></tr></thead>
 <tbody>${weaponRows}</tbody></table></div>
+${switcher}
 ${sections}
 </div>
+<script>
+document.querySelectorAll('.switch button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.switch button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  document.querySelectorAll('.model').forEach(d => { d.hidden = d.dataset.model !== b.dataset.model; });
+}));
+</script>
 `;
 }
 
@@ -91,9 +115,9 @@ if (process.argv[1]?.replace(/\\/g, '/').endsWith('sim/run.mjs')) {
   let set;
   try { set = loadSet(name); } catch (e) { console.error(e.message); process.exit(1); }
   const trials = Number(o.trials);
-  const results = set.scenarios.map(s => runScenario(s, { trials }));
+  const byModel = Object.fromEntries(Object.keys(MODELS).map(m => [m, set.scenarios.map(s => runScenario(s, { trials, model: m }))]));
   mkdirSync(o.out, { recursive: true });
-  writeFileSync(join(o.out, `${name}.json`), JSON.stringify(results, null, 1));
-  writeFileSync(join(o.out, `${name}.html`), renderHtml(set, results, { trials }));
+  writeFileSync(join(o.out, `${name}.json`), JSON.stringify(byModel, null, 1));
+  writeFileSync(join(o.out, `${name}.html`), renderHtml(set, byModel, { trials }));
   console.log(`wrote ${join(o.out, `${name}.json`)} and ${name}.html`);
 }

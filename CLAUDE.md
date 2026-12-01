@@ -7,7 +7,7 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 - `sim/` — weapon simulator (BL16), engine knowledge independent of demos: `sim/lib/engine.mjs` (Doom II weapon damage and
   timing from p_pspr.c / info.c, Doom's rndtable, `simulate` / `summarize` / `runScenario`), scenario sets as data in
   `sim/scenarios/<set>.json` (monsters, group sizes, weapons with penalties), `node sim/run.mjs <set>` writes
-  `output/sim/<set>.json` and `.html`; tests in `sim/test/` (run by `npm test`). Weapon facts are verified against the
+  `output/sim/<set>.json` ({ vanilla, boom }) and `.html` (switch between them); RNG model per complevel: `complevelRng` (vanilla below 7: Doom II 2, Ultimate 3, Final 4; boom from 7: 9, 11, 21; m_random.c demo_compatibility); tests in `sim/test/` (run by `npm test`). Weapon facts are verified against the
   engine source with the user, one weapon at a time.
 - `.claude/agents/` — subagent definitions for this workflow
 - `.claude/skills/` — skills for this workflow

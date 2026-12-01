@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Weapon simulator, RNG models (user): `model: 'vanilla' | 'boom'` in `summarize` / `runScenario` (`randomSources`), `complevelRng(complevel)`
+  (below 7 vanilla, m_random.c demo_compatibility; 7 and up boom). The boom model reproduces the datadump's Boom numbers (SSG
+  caco 2.47 blasts, shotgun imp one-shot 87%). `node sim/run.mjs <set>` writes both models; the page switches between them.
 - Weapon simulator, vanilla pellet walk (user's runs are complevel 2): one shotgun / SSG blast reads rndtable in order with
   stride 8 / 10 (per pellet: damage, spread, P_SpawnBlood 4 calls, pain roll), `blastDamage()`; berserk unchanged. Reproduces
   Billa's Kill Chances Datadump (Doomworld 2024) vanilla tables exactly. `sim/reference/kill-chances.json` and `.html`: the
