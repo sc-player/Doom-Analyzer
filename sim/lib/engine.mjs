@@ -54,7 +54,10 @@ export function blastDamage(weapon, start) {
 // Each attack takes cycle x (1 + its penalty); its hit lands firstHit x (1 + penalty) after it starts.
 // -> { attacks, tics (to the hit that kills the last monster), ready (until the weapon, or the one switched back to, is
 //    ready again), ammo }
-export function simulate({ health, count, monsters, weapon, perShot = 1, penalty = 0, rng, walk, switchIn = false, switchBack = false }) {
+// windows (arch-vile): { punches, period, painchance }: at most `punches` attacks per window of the monster's attack, the
+// next window starts `period` tics after the last; an attack that leaves its target alive pains it when rng() <
+// painchance, which cancels the monster's attack, so the count starts over. -> also { windows } used.
+export function simulate({ health, count, monsters, weapon, perShot = 1, penalty = 0, rng, walk, switchIn = false, switchBack = false, windows: win }) {
   const w = WEAPONS[weapon];
   const list = monsters ? monsters.flatMap(m => Array(m.count ?? 1).fill(m)) : Array(count).fill({ health });
   const n = list.length;
@@ -62,7 +65,14 @@ export function simulate({ health, count, monsters, weapon, perShot = 1, penalty
   const penOf = i => (typeof penalty === 'number' ? penalty : (penalty?.[list[i].name] ?? 0));
   const starts = [];
   let first = 0, t = switchIn ? SWITCH_TICS : 0, hit = 0;
+  let winStart = t, inWin = 0, windowsUsed = 1;
   while (first < n) {
+    if (win && inWin >= win.punches) {
+      winStart += win.period;
+      t = Math.max(t, winStart);
+      inWin = 0;
+      windowsUsed++;
+    }
     const targets = [];
     for (let i = first; i < n && targets.length < Math.max(1, perShot); i++) if (hp[i] > 0) targets.push(i);
     const p = penOf(targets[0]);
@@ -75,13 +85,19 @@ export function simulate({ health, count, monsters, weapon, perShot = 1, penalty
     starts.push({ at: t, p });
     hit = t + w.firstHit * (1 + p);
     t += w.cycle * (1 + p);
+    if (win) {
+      inWin++;
+      if (hp[targets[0]] > 0 && rng() < win.painchance) { inWin = 0; winStart = t; }
+    }
     while (first < n && hp[first] <= 0) first++;
   }
   const attacks = starts.length, burst = w.burst ?? 1;
   const lastBurst = starts[Math.floor((attacks - 1) / burst) * burst];
   const ready = lastBurst.at + w.last * (1 + lastBurst.p) + (switchBack ? SWITCH_TICS : 0);
   const exact = x => Math.round(x * 1e6) / 1e6; // summing penalised attacks one by one leaves float noise
-  return { attacks, tics: exact(hit), ready: exact(ready), ammo: Math.ceil(attacks / burst) * burst * w.ammo };
+  const out = { attacks, tics: exact(hit), ready: exact(ready), ammo: Math.ceil(attacks / burst) * burst * w.ammo };
+  if (win) out.windows = windowsUsed;
+  return out;
 }
 
 // Small seeded generator (mulberry32) giving 0..255, so runs repeat exactly.
@@ -138,7 +154,7 @@ export function randomSources(model = 'vanilla', seed = 1) {
 // (vanilla by default); an explicit rng (and walk) overrides it.
 export function summarize({ trials = 10000, model = 'vanilla', rng, walk, ...fight }) {
   if (!rng) ({ rng, walk } = randomSources(model, 1));
-  const tics = [], ready = [], attacks = [], ammo = [];
+  const tics = [], ready = [], attacks = [], ammo = [], wins = [];
   let clean = 0;
   const count = fight.monsters ? fight.monsters.reduce((s, m) => s + (m.count ?? 1), 0) : fight.count;
   const ideal = Math.ceil(count / Math.max(1, fight.perShot ?? 1));
@@ -148,6 +164,7 @@ export function summarize({ trials = 10000, model = 'vanilla', rng, walk, ...fig
     ready.push(r.ready);
     attacks.push(r.attacks);
     ammo.push(r.ammo);
+    if (r.windows) wins.push(r.windows);
     if (r.attacks <= ideal) clean++;
   }
   tics.sort((a, b) => a - b);
@@ -156,7 +173,7 @@ export function summarize({ trials = 10000, model = 'vanilla', rng, walk, ...fig
   const m = mean(tics), rm = mean(ready);
   return { mean: r2(m), p10: r2(pct(tics, 0.1)), p90: r2(pct(tics, 0.9)), seconds: r2(m / TICRATE),
     readyMean: r2(rm), readyP10: r2(pct(ready, 0.1)), readyP90: r2(pct(ready, 0.9)), readySeconds: r2(rm / TICRATE),
-    attacks: r2(mean(attacks)), ammo: r2(mean(ammo)), oneAttackShare: r2(clean / trials) };
+    attacks: r2(mean(attacks)), ammo: r2(mean(ammo)), oneAttackShare: r2(clean / trials), ...(wins.length ? { windows: r2(mean(wins)) } : {}) };
 }
 
 // A scenario set: sim/scenarios/<name>.json = { title, description, scenarios: [{ id, title, note, monsters: [{ name,
@@ -181,7 +198,7 @@ export function runScenario(sc, { trials = 10000, seed = 1, model = 'vanilla' } 
     results: sc.weapons.map(w => ({ label: w.label, weapon: w.weapon, penalty: w.penalty, perShot: w.perShot ?? 1,
       switchIn: !!w.switchIn, switchBack: !!w.switchBack,
       ...summarize({ monsters: g.monsters, weapon: w.weapon, perShot: w.perShot ?? 1, penalty: w.penalty ?? 0,
-        switchIn: !!w.switchIn, switchBack: !!w.switchBack, trials, ...randomSources(model, seed) }) })),
+        switchIn: !!w.switchIn, switchBack: !!w.switchBack, windows: w.windows, trials, ...randomSources(model, seed) }) })),
   }));
   return { id: sc.id, title: sc.title, note: sc.note, model, rows };
 }

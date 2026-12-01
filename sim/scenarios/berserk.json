@@ -51,6 +51,22 @@
       ]
     },
     {
+      "id": "chaingunners",
+      "title": "Chaingunners",
+      "monsters": [
+        { "name": "chaingunner", "health": 70 }
+      ],
+      "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      "note": "hitscan, the one to kill first; one punch 68%, two 97%",
+      "weapons": [
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1 },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1 },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1 },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1 }
+      ]
+    },
+    {
       "id": "demons",
       "title": "Demons and spectres",
       "monsters": [
@@ -86,6 +102,25 @@
       ]
     },
     {
+      "id": "big-monster-groups",
+      "title": "Groups of big monsters",
+      "monsters": [
+        { "name": "revenant", "health": 300 },
+        { "name": "cacodemon", "health": 400 },
+        { "name": "hell knight", "health": 500 },
+        { "name": "baron of hell", "health": 1000 }
+      ],
+      "counts": [1, 2, 3, 4],
+      "note": "two hell knights or three cacos at once; fought one at a time",
+      "weapons": [
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1 },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1 },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1 },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1 }
+      ]
+    },
+    {
       "id": "pain-elemental",
       "title": "Pain elemental",
       "monsters": [
@@ -99,6 +134,45 @@
         { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1 },
         { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1 },
         { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1 }
+      ]
+    },
+    {
+      "id": "arch-vile",
+      "title": "Arch-vile",
+      "monsters": [
+        { "name": "arch-vile", "health": 700 }
+      ],
+      "counts": [1],
+      "note": "punch at full speed until you must hide: its blast lands 66 tics after its attack starts and needs sight (A_VileAttack, P_CheckSight); a window is one attack (86 tics with recovery). Fewer punches per window = cover farther away. A punch that does not kill pains it 3% of the time (painchance 10), which cancels the attack: the punches go on. Time to come back out is not counted; 'windows' shows how many attacks you waited out.",
+      "weapons": [
+        {
+          "label": "1 punch / window",
+          "weapon": "berserk",
+          "penalty": 0,
+          "perShot": 1,
+          "windows": { "punches": 1, "period": 86, "painchance": 10 }
+        },
+        {
+          "label": "2 punches / window",
+          "weapon": "berserk",
+          "penalty": 0,
+          "perShot": 1,
+          "windows": { "punches": 2, "period": 86, "painchance": 10 }
+        },
+        {
+          "label": "3 punches / window",
+          "weapon": "berserk",
+          "penalty": 0,
+          "perShot": 1,
+          "windows": { "punches": 3, "period": 86, "painchance": 10 }
+        },
+        {
+          "label": "4 punches / window",
+          "weapon": "berserk",
+          "penalty": 0,
+          "perShot": 1,
+          "windows": { "punches": 4, "period": 86, "painchance": 10 }
+        }
       ]
     },
     {
@@ -231,6 +305,44 @@
         { "name": "demon", "health": 150 }
       ],
       "counts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      "note": "plus 32 tics to switch back after the last punch (counted in ready again)",
+      "weapons": [
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1, "switchIn": true, "switchBack": true },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1, "switchIn": true, "switchBack": true },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1, "switchIn": true, "switchBack": true },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1, "switchIn": true, "switchBack": true },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1, "switchIn": true, "switchBack": true }
+      ]
+    },
+    {
+      "id": "big-monsters-switch",
+      "title": "Switching to the fist for a big monster",
+      "counts": [1],
+      "monsters": [
+        { "name": "revenant", "health": 300 },
+        { "name": "cacodemon", "health": 400 },
+        { "name": "hell knight", "health": 500 },
+        { "name": "baron of hell", "health": 1000 }
+      ],
+      "note": "32 tics to switch before the first punch; compare with 'One big monster'",
+      "weapons": [
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1, "switchIn": true },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1, "switchIn": true },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1, "switchIn": true },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1, "switchIn": true },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1, "switchIn": true }
+      ]
+    },
+    {
+      "id": "big-monsters-switch-back",
+      "title": "Switching to the fist for a big monster and back",
+      "counts": [1],
+      "monsters": [
+        { "name": "revenant", "health": 300 },
+        { "name": "cacodemon", "health": 400 },
+        { "name": "hell knight", "health": 500 },
+        { "name": "baron of hell", "health": 1000 }
+      ],
       "note": "plus 32 tics to switch back after the last punch (counted in ready again)",
       "weapons": [
         { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1, "switchIn": true, "switchBack": true },

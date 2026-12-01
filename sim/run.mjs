@@ -22,10 +22,11 @@ function cell(r, rank, best, readyRank) {
 // one cell when every column is the same weapon (an efficiency comparison): times, and the change against the first column
 function effCell(r, base) {
   const range = `${(r.p10 / TICRATE).toFixed(2)}–${(r.p90 / TICRATE).toFixed(2)}`;
-  const d = (x, y) => (x === y ? '' : ` <i>+${(x - y).toFixed(2)}</i>`);
+  const d = (x, y) => (x === y ? '' : ` <i>${x > y ? '+' : '−'}${Math.abs(x - y).toFixed(2)}</i>`);
+  const extra = r.windows ? ` · ${r.windows} windows` : ` · ${Math.round(r.oneAttackShare * 100)}% clean`;
   return `<td class="r"><b>${r.seconds.toFixed(2)}</b>${r === base ? '' : d(r.seconds, base.seconds)}` +
     `<span class="ready">ready ${r.readySeconds.toFixed(2)}${r === base ? '' : d(r.readySeconds, base.readySeconds)}</span>` +
-    `<small>${range} · ${Math.round(r.oneAttackShare * 100)}% clean · ${r.attacks} att</small></td>`;
+    `<small>${range}${extra} · ${r.attacks} att</small></td>`;
 }
 const penText = p => (typeof p === 'number' || p == null ? (p ? `${Math.round(p * 100)}%` : '0')
   : Object.entries(p).map(([m, v]) => `${m} ${v ? `${Math.round(v * 100)}%` : '0'}`).join(', '));
@@ -43,7 +44,8 @@ function sectionsFor(results) {
     const manyMonsters = !grouped && sc.rows.some(x => x.monster !== first.monster);
     const oneWeapon = first.results.every(r => r.weapon === first.results[0].weapon);
     const body = sc.rows.map(row => {
-      const label = grouped ? esc(row.label) : manyMonsters ? esc(row.monster) : `${row.count}`;
+      const manyCounts = manyMonsters && sc.rows.some(x => x.count !== first.count);
+      const label = grouped ? esc(row.label) : manyCounts ? `${row.count} × ${esc(row.monster)}` : manyMonsters ? esc(row.monster) : `${row.count}`;
       if (oneWeapon) return `<tr><th scope="row">${label}</th>${row.results.map(r => effCell(r, row.results[0])).join('')}</tr>`;
       const order = [...row.results].sort((a, b) => a.seconds - b.seconds);
       const readyOrder = [...row.results].sort((a, b) => a.readySeconds - b.readySeconds);
@@ -106,7 +108,7 @@ td.best { background:var(--best); } td.best b { color:var(--best-fg); }
 <p>Time to clear each group, in seconds, from the first trigger pull to the hit that kills the last monster. Each cell is the mean of
 ${trials.toLocaleString('en')} simulated fights. "Ready" is when you can attack again (or have switched back): the last attack's frames
 play out (punch 22 tics, SSG 62, shotgun 44, chaingun 8 for its pair). In tables comparing weapons the small number is the rank in that row
-(underlined on "ready" when first); in tables comparing one weapon's efficiency, "+" is the time lost against the first column. Below: the
+(underlined on "ready" when first); in tables comparing one weapon's efficiency (or the arch-vile's punches per window), "+" / "−" is the change against the first column. Below: the
 10th–90th percentile range, how often the ideal attack count was enough ("clean": one-shots, or every multi-kill landing), and attacks
 used.</p>
 <h2>How it is simulated</h2>

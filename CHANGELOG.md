@@ -8,6 +8,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Weapon simulator, more berserk scenarios (user): chaingunners, groups of 1-4 big monsters, switching to the fist for a big
+  monster (and back), and the arch-vile by punches per window (1-4) at full efficiency: `windows` { punches, period 86, painchance
+  10 } in `simulate` (A_VileAttack lands 66 tics into its attack and needs sight; a pain roll cancels the attack, so the punches
+  go on; summaries report the windows waited out).
 - Weapon simulator, imp scenarios (user): ready again (`ready`: the last attack plays out: punch 22, SSG 62, shotgun 44, chaingun
   8 per pair; chaingun bullets in pairs), weapon switching (`switchIn` / `switchBack`, `SWITCH_TICS` 32: A_Lower + A_Raise 16 each),
   mixed groups (`monsters`, scenario `groups`) with a penalty per monster. `sim/scenarios/berserk-imps.json`: B a row of imps,

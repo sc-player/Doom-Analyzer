@@ -67,23 +67,33 @@ describe('summarize many fights', () => {
     assert.equal(typeof a.seconds, 'number');
   });
 
-  // user, 2026-11-30: berserk only for now, no other weapons; every scenario compares berserk efficiency 20-40% in 5% steps
-  test('the berserk scenario set (sim/scenarios/berserk.json): berserk only, efficiency 20-40%, every scenario', () => {
+  // user, 2026-11-30: berserk only for now, no other weapons; every scenario compares berserk efficiency 20-40% in 5% steps,
+  // except the arch-vile, which compares punches per window (1-4) at full efficiency
+  test('the berserk scenario set (sim/scenarios/berserk.json): berserk only, efficiency 20-40%, arch-vile by punches per window', () => {
     assert.ok(scenarioSets().includes('berserk'));
     assert.throws(() => loadSet('nope'), /unknown scenario set: nope/);
     const BERSERK_SCENARIOS = loadSet('berserk').scenarios;
-    assert.deepEqual(BERSERK_SCENARIOS.map(s => s.id), ['imps', 'zombiemen', 'shotgun-guys', 'demons', 'big-monsters',
-      'pain-elemental', 'imps-demons', 'imps-switch', 'imps-switch-back', 'demons-switch', 'demons-switch-back']);
+    assert.deepEqual(BERSERK_SCENARIOS.map(s => s.id), ['imps', 'zombiemen', 'shotgun-guys', 'chaingunners', 'demons',
+      'big-monsters', 'big-monster-groups', 'pain-elemental', 'arch-vile', 'imps-demons', 'imps-switch', 'imps-switch-back',
+      'demons-switch', 'demons-switch-back', 'big-monsters-switch', 'big-monsters-switch-back']);
+    const byId = Object.fromEntries(BERSERK_SCENARIOS.map(s => [s.id, s]));
     for (const sc of BERSERK_SCENARIOS) {
       assert.ok(sc.weapons.every(w => w.weapon === 'berserk'), sc.id);
-      assert.deepEqual(sc.weapons.map(w => w.penalty), [0.2, 0.25, 0.3, 0.35, 0.4], sc.id);
+      if (sc.id !== 'arch-vile') assert.deepEqual(sc.weapons.map(w => w.penalty), [0.2, 0.25, 0.3, 0.35, 0.4], sc.id);
     }
-    assert.ok(BERSERK_SCENARIOS.find(s => s.id === 'imps-switch').weapons.every(w => w.switchIn && !w.switchBack));
-    assert.ok(BERSERK_SCENARIOS.find(s => s.id === 'demons-switch-back').weapons.every(w => w.switchIn && w.switchBack));
-    assert.deepEqual(BERSERK_SCENARIOS[4].monsters.map(m => [m.name, m.health]),
+    const vile = byId['arch-vile'];
+    assert.deepEqual(vile.monsters, [{ name: 'arch-vile', health: 700 }]);
+    assert.deepEqual(vile.weapons.map(w => [w.penalty, w.windows.punches, w.windows.period, w.windows.painchance]),
+      [[0, 1, 86, 10], [0, 2, 86, 10], [0, 3, 86, 10], [0, 4, 86, 10]]);
+    assert.ok(byId['imps-switch'].weapons.every(w => w.switchIn && !w.switchBack));
+    assert.ok(byId['big-monsters-switch-back'].weapons.every(w => w.switchIn && w.switchBack));
+    assert.deepEqual(byId['chaingunners'].monsters, [{ name: 'chaingunner', health: 70 }]);
+    assert.deepEqual(byId['big-monster-groups'].counts, [1, 2, 3, 4]);
+    assert.deepEqual(byId['big-monsters'].monsters.map(m => [m.name, m.health]),
       [['revenant', 300], ['cacodemon', 400], ['hell knight', 500], ['baron of hell', 1000]]);
-    assert.deepEqual(BERSERK_SCENARIOS[5].monsters, [{ name: 'pain elemental', health: 400 }]);
+    assert.deepEqual(byId['pain-elemental'].monsters, [{ name: 'pain elemental', health: 400 }]);
   });
+
 });
 
 describe('Doom\'s random table (m_random.c)', () => {
@@ -198,5 +208,28 @@ describe('ready again, switching and mixed groups', () => {
     const out = runScenario(sc, { trials: 200 });
     assert.equal(out.rows[0].label, '1 demon + 1 imp');
     assert.ok(out.rows[0].results[1].readySeconds > out.rows[0].results[0].readySeconds + 1.5);
+  });
+});
+
+// Arch-vile windows (user, 2026-11-30): punch at full efficiency until you have to hide. A_VileAttack lands 66 tics after
+// the attack starts (frames 0+10+8+6x8) and only with sight (P_CheckSight); its whole attack is 86 tics (+20 recovery).
+// windows: { punches: k per attack, period: tics between attack starts, painchance }: a punch that does not kill pains
+// the vile when P_Random < painchance (10), which cancels its attack, so the punch count starts over without hiding.
+describe('arch-vile windows', () => {
+  test('k punches per window; the next window starts a period later', () => {
+    // 100 a punch (rng 4), 300 health: 3 punches; 2 per window -> punches at 0, 17, then 86; the kill lands at 86 + 4
+    const r = simulate({ health: 300, count: 1, weapon: 'berserk', rng: always(4), windows: { punches: 2, period: 86, painchance: 0 } });
+    assert.deepEqual([r.attacks, r.tics, r.windows], [3, 90, 2]);
+  });
+
+  test('a pain roll cancels the attack: the punches go on without hiding', () => {
+    // rng 4 < painchance 10: every punch that does not kill pains the vile
+    const r = simulate({ health: 300, count: 1, weapon: 'berserk', rng: always(4), windows: { punches: 2, period: 86, painchance: 10 } });
+    assert.deepEqual([r.attacks, r.tics, r.windows], [3, 38, 1]);
+  });
+
+  test('summarize reports the mean windows used', () => {
+    const s = summarize({ health: 700, count: 1, weapon: 'berserk', trials: 2000, windows: { punches: 4, period: 86, painchance: 10 } });
+    assert.ok(s.windows >= 1.5 && s.windows <= 2.5, String(s.windows));
   });
 });
