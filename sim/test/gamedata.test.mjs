@@ -347,3 +347,13 @@ test('cyberdemon and spider mastermind: rockets at 6/24/42, spider stream, both 
   assert.deepEqual([b.monsters.cyberdemon.priority, b.monsters['spider mastermind'].priority], ['situational', 'situational']);
   assert.ok(b.monsters.cyberdemon.notes.some(n => n.includes('2nd rocket') && n.includes('tic 54')));
 });
+
+test('wolfenstein ss: the chaingunner bullet in a slow stream, 2 bullets every 25 tics; zombieman group', async () => {
+  const m = monsterFacts(eng).monsters['wolfenstein ss'];
+  assert.deepEqual([m.missile.attack.kind, m.missile.firstAction.at, m.drops], ['hitscan', 20, 'MT_CLIP']);
+  assert.deepEqual(m.missile.attack.stream, { refireAction: 'A_CPosRefire', bulletsPerCycle: 2, cycleTics: 25, stopsWhen: 'out of sight or target dead', keepFiringChance: 40 / 256 });
+  assert.equal(monsterFacts(eng).monsters.chaingunner.missile.attack.stream.cycleTics, 9);
+  const { readFileSync } = await import('node:fs');
+  const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
+  assert.deepEqual([b.monsters['wolfenstein ss'].family, b.monsters['wolfenstein ss'].priority, b.monsters.zombieman.family], ['zombieman', 'low', 'zombieman']);
+});

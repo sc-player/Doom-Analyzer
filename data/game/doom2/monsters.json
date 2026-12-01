@@ -1364,13 +1364,6 @@
      "state": "S_SPID_ATK2"
     },
     "attack": {
-     "stream": {
-      "refireAction": "A_SpidRefire",
-      "blastsPerCycle": 2,
-      "cycleTics": 9,
-      "stopsWhen": "out of sight or target dead",
-      "keepFiringChance": 0.0390625
-     },
      "kind": "hitscan",
      "shots": 3,
      "damage": {
@@ -1379,7 +1372,14 @@
       "max": 15
      },
      "spreadShift": 20,
-     "spreadDegrees": 22.41
+     "spreadDegrees": 22.41,
+     "stream": {
+      "refireAction": "A_SpidRefire",
+      "blastsPerCycle": 2,
+      "cycleTics": 9,
+      "stopsWhen": "out of sight or target dead",
+      "keepFiringChance": 0.0390625
+     }
     }
    },
    "death": {
@@ -1581,7 +1581,7 @@
      "stream": {
       "refireAction": "A_CPosRefire",
       "bulletsPerCycle": 2,
-      "cycleTics": 9,
+      "cycleTics": 25,
       "stopsWhen": "out of sight or target dead",
       "keepFiringChance": 0.15625
      },

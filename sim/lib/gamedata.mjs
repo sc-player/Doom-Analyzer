@@ -213,9 +213,11 @@ export const ATTACKS = {
   A_BspiAttack: { kind: 'missile', projectile: 'MT_ARACHPLAZ',
     stream: { refireAction: 'A_SpidRefire', shotsPerCycle: 1, cycleTics: 9, stopsWhen: 'out of sight or target dead', keepFiringChance: 10 / 256 } },
 };
-// per-monster additions where an action is shared: the spider fires A_SPosAttack (the shotgun guy's blast) in a stream,
+// per-monster additions where an action is shared (they win over the action's spec): the spider fires A_SPosAttack (the shotgun guy's blast) in a stream,
 // S_SPID_ATK2 (4, blast) -> ATK3 (4, blast) -> ATK4 (1, A_SpidRefire) -> ATK2
 const MONSTER_ATTACK = {
+  // the SS fires the chaingunner's A_CPosAttack: ATK3 (4, fire) ATK4 (6) ATK5 (4, fire) ATK6 (1, A_CPosRefire) -> ATK2 (10)
+  MT_WOLFSS: { stream: { refireAction: 'A_CPosRefire', bulletsPerCycle: 2, cycleTics: 25, stopsWhen: 'out of sight or target dead', keepFiringChance: 40 / 256 } },
   MT_SPIDER: { stream: { refireAction: 'A_SpidRefire', blastsPerCycle: 2, cycleTics: 9, stopsWhen: 'out of sight or target dead', keepFiringChance: 10 / 256 } },
 };
 const spreadDegrees = shift => Math.round(255 * 2 ** shift / 2 ** 32 * 360 * 100) / 100;
@@ -245,7 +247,7 @@ export function monsterFacts(eng) {
     if (!a?.firstAction) return a;
     const spec = ATTACKS[a.firstAction.action];
     if (!spec) return a;
-    const attack = { ...(MONSTER_ATTACK[mt] ?? {}), ...spec, ...(spec.spreadShift ? { spreadDegrees: spreadDegrees(spec.spreadShift) } : {}) };
+    const attack = { ...spec, ...(spec.spreadShift ? { spreadDegrees: spreadDegrees(spec.spreadShift) } : {}), ...(MONSTER_ATTACK[mt] ?? {}) };
     if (spec.projectile) {
       // missile contact damage is ((P_Random % 8) + 1) * the missile's info damage (p_map.c)
       const p = mobjs.get(spec.projectile), d = num(p.damage);

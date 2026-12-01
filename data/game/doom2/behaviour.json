@@ -10,7 +10,8 @@
       "notes": [
         "can be ignored completely as long as you get to use the chaingun on something else; its death is incidental when the chaingun is in use"
       ],
-      "source": "user, 2026-11-30"
+      "source": "user, 2026-11-30",
+      "family": "zombieman"
     },
     "shotgun guy": {
       "priority": "medium",
@@ -161,6 +162,15 @@
         "immune to splash (MF2_NORADIUSDMG)"
       ],
       "source": "user, 2026-12-01; stream and immunity from info.c, p_enemy.c (A_SPosAttack, A_SpidRefire), dsda/global.c"
+    },
+    "wolfenstein ss": {
+      "family": "zombieman",
+      "priority": "low",
+      "notes": [
+        "more or less the same as zombiemen",
+        "source: it fires the chaingunner's bullet in a stream, but slowly (2 bullets every 25 tics against the chaingunner's 2 every 9); health 50; drops a clip"
+      ],
+      "source": "user, 2026-12-01; frames from info.c (S_SSWV_ATK)"
     }
   }
 }
