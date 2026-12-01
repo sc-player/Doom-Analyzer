@@ -83,8 +83,11 @@ describe('summarize many fights', () => {
     const byId = Object.fromEntries(BERSERK_SCENARIOS.map(s => [s.id, s]));
     for (const sc of BERSERK_SCENARIOS) {
       if (sc.kind === 'switch-cost') continue; // no weapon columns: one weapon (berserk), checked below
-      assert.ok(sc.weapons.every(w => w.weapon === 'berserk'), sc.id);
-      if (!['arch-vile', 'switch-cost'].includes(sc.id)) assert.deepEqual(sc.weapons.map(w => w.penalty), [0.2, 0.25, 0.3, 0.35, 0.4], sc.id);
+      // the chaingun joins the low-health tables (user): one column, held, no penalty (easy to keep at max efficiency)
+      const fists = sc.weapons.filter(w => w.weapon === 'berserk'), others = sc.weapons.filter(w => w.weapon !== 'berserk');
+      const lowHealth = ['zombiemen', 'shotgun-guys', 'imps', 'chaingunners'].includes(sc.id);
+      assert.deepEqual(others.map(w => [w.label, w.weapon, w.penalty]), lowHealth ? [['chaingun', 'chaingun', 0]] : [], sc.id);
+      if (!['arch-vile', 'switch-cost'].includes(sc.id)) assert.deepEqual(fists.map(w => w.penalty), [0.2, 0.25, 0.3, 0.35, 0.4], sc.id);
     }
     const vile = byId['arch-vile'];
     assert.deepEqual(vile.monsters, [{ name: 'arch-vile', health: 700 }]);
@@ -276,13 +279,5 @@ describe('chaingun burst fire', () => {
     assert.deepEqual([held.tics, held.ready], [8, 16]);
   });
 
-  test('the chaingun scenario set: low-health monsters against berserk', () => {
-    const set = loadSet('chaingun');
-    assert.deepEqual(set.scenarios.map(s => s.id), ['zombiemen', 'shotgun-guys', 'imps', 'chaingunners']);
-    for (const sc of set.scenarios) {
-      assert.deepEqual(sc.counts, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-      assert.deepEqual(sc.weapons.map(w => w.label), ['berserk 20%', 'berserk 30%', 'berserk 40%', 'chaingun', 'chaingun 10%', 'chaingun 20%', 'chaingun burst']);
-      assert.ok(sc.weapons.find(w => w.label === 'chaingun burst').burstFire);
-    }
-  });
+
 });
