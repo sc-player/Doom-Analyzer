@@ -49,6 +49,12 @@
         "the same monster drawn partly invisible (MF_SHADOW); that only affects monsters aiming at a shadow, so nothing changes for the player"
       ],
       "source": "user, 2026-11-30; info.c"
+    },
+    "cacodemon": {
+      "notes": [
+        "nothing special; it flies (MF_FLOAT, MF_NOGRAVITY)"
+      ],
+      "source": "user, 2026-11-30; info.c"
     }
   }
 }

@@ -54,6 +54,7 @@
      "spreadDegrees": 22.41
     }
    },
+   "flies": false,
    "meleeRange": 60,
    "drops": "MT_CLIP",
    "flags2": []
@@ -110,6 +111,7 @@
      "spreadDegrees": 22.41
     }
    },
+   "flies": false,
    "meleeRange": 60,
    "drops": "MT_SHOTGUN",
    "flags2": []
@@ -182,6 +184,7 @@
      "spreadDegrees": 22.41
     }
    },
+   "flies": false,
    "meleeRange": 60,
    "drops": "MT_CHAINGUN",
    "flags2": []
@@ -295,6 +298,7 @@
      }
     }
    },
+   "flies": false,
    "meleeRange": 60,
    "drops": null,
    "flags2": []
@@ -354,6 +358,7 @@
     }
    },
    "missile": null,
+   "flies": false,
    "meleeRange": 60,
    "drops": null,
    "flags2": []
@@ -414,6 +419,7 @@
     }
    },
    "missile": null,
+   "flies": false,
    "meleeRange": 60,
    "drops": null,
    "flags2": []
@@ -460,6 +466,7 @@
      "state": "S_SKULL_ATK2"
     }
    },
+   "flies": true,
    "meleeRange": 60,
    "drops": null,
    "flags2": [
@@ -512,8 +519,28 @@
      "at": 10,
      "action": "A_HeadAttack",
      "state": "S_HEAD_ATK3"
+    },
+    "attack": {
+     "kind": "melee-or-missile",
+     "damage": {
+      "formula": "(P_Random % 6 + 1) * 10",
+      "min": 10,
+      "max": 60
+     },
+     "outOfRange": "missile",
+     "projectile": {
+      "mobj": "MT_HEADSHOT",
+      "speed": 10,
+      "radius": 6,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 5",
+       "min": 5,
+       "max": 40
+      }
+     }
     }
    },
+   "flies": true,
    "meleeRange": 60,
    "drops": null,
    "flags2": []
@@ -571,6 +598,7 @@
      "state": "S_PAIN_ATK4"
     }
    },
+   "flies": true,
    "meleeRange": 60,
    "drops": null,
    "flags2": []
@@ -656,6 +684,7 @@
      "state": "S_SKEL_MISS3"
     }
    },
+   "flies": false,
    "meleeRange": 60,
    "drops": null,
    "flags2": [
@@ -734,6 +763,7 @@
      "state": "S_BOS2_ATK3"
     }
    },
+   "flies": false,
    "meleeRange": 60,
    "drops": null,
    "flags2": []
@@ -809,6 +839,7 @@
      "state": "S_BOSS_ATK3"
     }
    },
+   "flies": false,
    "meleeRange": 60,
    "drops": null,
    "flags2": [
@@ -896,6 +927,7 @@
      "state": "S_FATT_ATK2"
     }
    },
+   "flies": false,
    "meleeRange": 60,
    "drops": null,
    "flags2": [
@@ -948,6 +980,7 @@
      "state": "S_BSPI_ATK2"
     }
    },
+   "flies": false,
    "meleeRange": 60,
    "drops": null,
    "flags2": [
@@ -1035,6 +1068,7 @@
      "state": "S_VILE_ATK3"
     }
    },
+   "flies": false,
    "meleeRange": 60,
    "drops": null,
    "flags2": [
@@ -1105,6 +1139,7 @@
      "spreadDegrees": 22.41
     }
    },
+   "flies": false,
    "meleeRange": 60,
    "drops": null,
    "flags2": [
@@ -1176,6 +1211,7 @@
      "state": "S_CYBER_ATK2"
     }
    },
+   "flies": false,
    "meleeRange": 60,
    "drops": null,
    "flags2": [
@@ -1265,6 +1301,7 @@
      "spreadDegrees": 22.41
     }
    },
+   "flies": false,
    "meleeRange": 60,
    "drops": "MT_CLIP",
    "flags2": []
@@ -1292,6 +1329,7 @@
    "chaseTics": null,
    "melee": null,
    "missile": null,
+   "flies": false,
    "meleeRange": 60,
    "drops": null,
    "flags2": []
@@ -1316,6 +1354,7 @@
    "chaseTics": null,
    "melee": null,
    "missile": null,
+   "flies": false,
    "meleeRange": 60,
    "drops": null,
    "flags2": []

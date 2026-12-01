@@ -237,3 +237,15 @@ test('demon and spectre: bite 4-40 at tic 16 that whiffs out of range; notes on 
   assert.ok(b.monsters.demon.notes.some(n => /body block/.test(n)));
   assert.equal(b.monsters.spectre.sameAs, 'demon');
 });
+
+test('cacodemon: bite 10-60 within range at tic 10, else a fireball (speed 10, 5-40); flies; behaviour notes it flies', async () => {
+  const m = monsterFacts(eng).monsters.cacodemon;
+  const a = m.missile.attack;
+  assert.deepEqual([a.kind, a.damage.min, a.damage.max, a.outOfRange, m.missile.firstAction.at, m.painTics],
+    ['melee-or-missile', 10, 60, 'missile', 10, 12]);
+  assert.deepEqual([a.projectile.mobj, a.projectile.speed, a.projectile.damage.min, a.projectile.damage.max], ['MT_HEADSHOT', 10, 5, 40]);
+  assert.equal(m.flies, true);
+  const { readFileSync } = await import('node:fs');
+  const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
+  assert.ok(b.monsters.cacodemon.notes.some(n => /fl(y|ies)/.test(n)));
+});

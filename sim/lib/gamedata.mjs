@@ -169,6 +169,8 @@ export const ATTACKS = {
   // melee-or-missile: range is checked on the attack tic (P_CheckMeleeRange); out of range it fires the projectile instead
   A_TroopAttack: { kind: 'melee-or-missile', damage: { formula: '(P_Random % 8 + 1) * 3', min: 3, max: 24 }, outOfRange: 'missile',
     projectile: 'MT_TROOPSHOT' },
+  A_HeadAttack: { kind: 'melee-or-missile', damage: { formula: '(P_Random % 6 + 1) * 10', min: 10, max: 60 }, outOfRange: 'missile',
+    projectile: 'MT_HEADSHOT' },
   // melee: range checked on the attack tic; out of range nothing happens (doom 1.2 complevel: a 64-unit line attack instead)
   A_SargAttack: { kind: 'melee', damage: { formula: '((P_Random % 10) + 1) * 4', min: 4, max: 40 }, outOfRange: 'miss' },
   A_SPosAttack: { kind: 'hitscan', shots: 3, damage: { formula: '((P_Random % 5) + 1) * 3', min: 3, max: 15 }, spreadShift: 20 },
@@ -221,7 +223,7 @@ export function monsterFacts(eng) {
       flags, painTics: NO_STATE.has(f.painstate) ? null : walkFrames(states, f.painstate, f.seestate).total,
       chaseTics: states.get(firstChase(states, f.seestate))?.tics ?? null,
       melee: withAttack(attack(f.meleestate)), missile: withAttack(attack(f.missilestate)),
-      meleeRange, drops: tweaks.drops.get(mt) ?? null, flags2: tweaks.flags2.get(mt) ?? [],
+      flies: flags.includes('MF_FLOAT') && flags.includes('MF_NOGRAVITY'), meleeRange, drops: tweaks.drops.get(mt) ?? null, flags2: tweaks.flags2.get(mt) ?? [],
     };
   }
   return { source: 'dsda-doom submodule: info.c (mobjinfo, frames)', monsters };
