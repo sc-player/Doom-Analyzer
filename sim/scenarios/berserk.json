@@ -277,6 +277,88 @@
       ]
     },
     {
+      "id": "hitscanners-demons",
+      "title": "Hitscanners and demons mixed (8 monsters)",
+      "groups": [
+        {
+          "label": "4 zombiemen + 4 shotgun guys",
+          "monsters": [
+            { "name": "zombieman", "health": 20, "count": 4 },
+            { "name": "shotgun guy", "health": 30, "count": 4 }
+          ]
+        },
+        {
+          "label": "1 demon + 4 zombiemen + 3 shotgun guys",
+          "monsters": [
+            { "name": "demon", "health": 150, "count": 1 },
+            { "name": "zombieman", "health": 20, "count": 4 },
+            { "name": "shotgun guy", "health": 30, "count": 3 }
+          ]
+        },
+        {
+          "label": "2 demons + 3 zombiemen + 3 shotgun guys",
+          "monsters": [
+            { "name": "demon", "health": 150, "count": 2 },
+            { "name": "zombieman", "health": 20, "count": 3 },
+            { "name": "shotgun guy", "health": 30, "count": 3 }
+          ]
+        },
+        {
+          "label": "3 demons + 3 zombiemen + 2 shotgun guys",
+          "monsters": [
+            { "name": "demon", "health": 150, "count": 3 },
+            { "name": "zombieman", "health": 20, "count": 3 },
+            { "name": "shotgun guy", "health": 30, "count": 2 }
+          ]
+        },
+        {
+          "label": "4 demons + 2 zombiemen + 2 shotgun guys",
+          "monsters": [
+            { "name": "demon", "health": 150, "count": 4 },
+            { "name": "zombieman", "health": 20, "count": 2 },
+            { "name": "shotgun guy", "health": 30, "count": 2 }
+          ]
+        },
+        {
+          "label": "5 demons + 2 zombiemen + 1 shotgun guy",
+          "monsters": [
+            { "name": "demon", "health": 150, "count": 5 },
+            { "name": "zombieman", "health": 20, "count": 2 },
+            { "name": "shotgun guy", "health": 30, "count": 1 }
+          ]
+        },
+        {
+          "label": "6 demons + 1 zombieman + 1 shotgun guy",
+          "monsters": [
+            { "name": "demon", "health": 150, "count": 6 },
+            { "name": "zombieman", "health": 20, "count": 1 },
+            { "name": "shotgun guy", "health": 30, "count": 1 }
+          ]
+        },
+        {
+          "label": "7 demons + 1 zombieman",
+          "monsters": [
+            { "name": "demon", "health": 150, "count": 7 },
+            { "name": "zombieman", "health": 20, "count": 1 }
+          ]
+        },
+        {
+          "label": "8 demons",
+          "monsters": [
+            { "name": "demon", "health": 150, "count": 8 }
+          ]
+        }
+      ],
+      "note": "zombiemen and shotgun guys (half each, zombiemen first) with 0-8 demons; demons reach you first and are fought first; the column's efficiency applies to every monster",
+      "weapons": [
+        { "label": "20%", "weapon": "berserk", "penalty": 0.2, "perShot": 1 },
+        { "label": "25%", "weapon": "berserk", "penalty": 0.25, "perShot": 1 },
+        { "label": "30%", "weapon": "berserk", "penalty": 0.3, "perShot": 1 },
+        { "label": "35%", "weapon": "berserk", "penalty": 0.35, "perShot": 1 },
+        { "label": "40%", "weapon": "berserk", "penalty": 0.4, "perShot": 1 }
+      ]
+    },
+    {
       "id": "switch-cost",
       "kind": "switch-cost",
       "title": "Switching to the fist: what it costs",

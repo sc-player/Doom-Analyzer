@@ -74,7 +74,12 @@ describe('summarize many fights', () => {
     assert.throws(() => loadSet('nope'), /unknown scenario set: nope/);
     const BERSERK_SCENARIOS = loadSet('berserk').scenarios;
     assert.deepEqual(BERSERK_SCENARIOS.map(s => s.id), ['imps', 'zombiemen', 'shotgun-guys', 'chaingunners', 'demons',
-      'revenants', 'cacodemons', 'hell-knights', 'barons', 'pain-elementals', 'arch-vile', 'imps-demons', 'switch-cost']);
+      'revenants', 'cacodemons', 'hell-knights', 'barons', 'pain-elementals', 'arch-vile', 'imps-demons', 'hitscanners-demons', 'switch-cost']);
+    // hitscanners mixed with demons (user, for context): zombiemen and shotgun guys with 0-8 demons, 8 monsters
+    const hd = BERSERK_SCENARIOS.find(s => s.id === 'hitscanners-demons');
+    assert.equal(hd.groups.length, 9);
+    assert.deepEqual(hd.groups[0].monsters.map(m => m.name).sort(), ['shotgun guy', 'zombieman']);
+    assert.deepEqual(hd.groups[8].monsters, [{ name: 'demon', health: 150, count: 8 }]);
     const byId = Object.fromEntries(BERSERK_SCENARIOS.map(s => [s.id, s]));
     for (const sc of BERSERK_SCENARIOS) {
       if (sc.kind === 'switch-cost') continue; // no weapon columns: one weapon (berserk), checked below

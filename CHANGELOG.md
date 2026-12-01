@@ -8,6 +8,7 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Berserk scenario (user, for context): hitscanners and demons mixed, 8 monsters (zombiemen and shotgun guys with 0-8 demons).
 - Weapon simulator, more berserk scenarios (user): chaingunners, groups of 1-4 big monsters, switching to the fist for a big
   monster (and back), and the arch-vile by punches per window (1-4) at full efficiency: `windows` { punches, period 86, painchance
   10 } in `simulate` (A_VileAttack lands 66 tics into its attack and needs sight; a pain roll cancels the attack, so the punches
