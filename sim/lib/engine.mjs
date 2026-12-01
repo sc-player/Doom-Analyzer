@@ -22,12 +22,19 @@ import { fileURLToPath } from 'node:url';
 export const TICRATE = 35;
 const roll3 = rng => 5 * ((rng() % 3) + 1);
 
+// last: tics from an attack's start to the weapon being ready again when the trigger is released (A_ReFire's frame plays
+// out): punch 4+4+5+4+5, SSG 57+5, shotgun 37+7, chaingun 4+4+0. burst: the chaingun fires bullets in pairs (A_FireCGun
+// on both frames), so a kill on the first of a pair still spends the second.
 export const WEAPONS = {
-  berserk: { name: 'berserk fist', cycle: 17, firstHit: 4, pellets: 1, ammo: 0, damage: rng => ((rng() % 10) + 1) * 2 * 10 },
-  chaingun: { name: 'chaingun', cycle: 4, firstHit: 0, pellets: 1, ammo: 1, damage: roll3 },
-  shotgun: { name: 'shotgun', cycle: 37, firstHit: 3, pellets: 7, stride: 8, ammo: 1, damage: roll3 },
-  ssg: { name: 'super shotgun', cycle: 57, firstHit: 3, pellets: 20, stride: 10, ammo: 2, damage: roll3 },
+  berserk: { name: 'berserk fist', cycle: 17, last: 22, firstHit: 4, pellets: 1, ammo: 0, damage: rng => ((rng() % 10) + 1) * 2 * 10 },
+  chaingun: { name: 'chaingun', cycle: 4, last: 8, burst: 2, firstHit: 0, pellets: 1, ammo: 1, damage: roll3 },
+  shotgun: { name: 'shotgun', cycle: 37, last: 44, firstHit: 3, pellets: 7, stride: 8, ammo: 1, damage: roll3 },
+  ssg: { name: 'super shotgun', cycle: 57, last: 62, firstHit: 3, pellets: 20, stride: 10, ammo: 2, damage: roll3 },
 };
+
+// Weapon switch: A_Lower moves the weapon 96 units at 6 a tic (16 tics), A_Raise the same (16): 32 tics, from the ready
+// frame only (a reload finishes first).
+export const SWITCH_TICS = 32;
 
 // One blast's damage in vanilla when every pellet hits a live bleeding monster: pellets read rndtable at start, start +
 // stride, ... (pellet weapons only).
@@ -41,24 +48,40 @@ export function blastDamage(weapon, start) {
 // One fight: count monsters of health, weapon id, perShot monsters lined up per blast (pellet weapons), penalty.
 // rng: independent table draws (doomRng); walk: optional uniform 0..255 source that turns on the vanilla pellet walk
 // (each blast starts at walk() and steps by the weapon's stride; targets are picked with walk() too).
-// -> { attacks, tics (of the hit that kills the last monster, penalty included), ammo }
-export function simulate({ health, count, weapon, perShot = 1, penalty = 0, rng, walk }) {
+// monsters: a mixed group instead of health/count, [{ name, health, count }] in the order they are fought; penalty: a
+// number, or { monster name: penalty } so each attack takes its (first) target's penalty. switchIn: switch to the weapon
+// before the first attack (SWITCH_TICS, no penalty); switchBack: switch away after the last (added to ready).
+// Each attack takes cycle x (1 + its penalty); its hit lands firstHit x (1 + penalty) after it starts.
+// -> { attacks, tics (to the hit that kills the last monster), ready (until the weapon, or the one switched back to, is
+//    ready again), ammo }
+export function simulate({ health, count, monsters, weapon, perShot = 1, penalty = 0, rng, walk, switchIn = false, switchBack = false }) {
   const w = WEAPONS[weapon];
-  const hp = Array(count).fill(health);
-  let first = 0, attacks = 0;
-  while (first < count) {
+  const list = monsters ? monsters.flatMap(m => Array(m.count ?? 1).fill(m)) : Array(count).fill({ health });
+  const n = list.length;
+  const hp = list.map(m => m.health);
+  const penOf = i => (typeof penalty === 'number' ? penalty : (penalty?.[list[i].name] ?? 0));
+  const starts = [];
+  let first = 0, t = switchIn ? SWITCH_TICS : 0, hit = 0;
+  while (first < n) {
     const targets = [];
-    for (let i = first; i < count && targets.length < Math.max(1, perShot); i++) if (hp[i] > 0) targets.push(i);
+    for (let i = first; i < n && targets.length < Math.max(1, perShot); i++) if (hp[i] > 0) targets.push(i);
+    const p = penOf(targets[0]);
     const start = walk && w.stride ? walk() : null;
-    for (let p = 0; p < w.pellets; p++) {
+    for (let k = 0; k < w.pellets; k++) {
       const pick = walk && w.stride ? walk : rng;
-      const t = targets.length > 1 ? targets[pick() % targets.length] : targets[0];
-      hp[t] -= start === null ? w.damage(rng) : 5 * ((RNDTABLE[(start + w.stride * p) % 256] % 3) + 1);
+      const tg = targets.length > 1 ? targets[pick() % targets.length] : targets[0];
+      hp[tg] -= start === null ? w.damage(rng) : 5 * ((RNDTABLE[(start + w.stride * k) % 256] % 3) + 1);
     }
-    attacks++;
-    while (first < count && hp[first] <= 0) first++;
+    starts.push({ at: t, p });
+    hit = t + w.firstHit * (1 + p);
+    t += w.cycle * (1 + p);
+    while (first < n && hp[first] <= 0) first++;
   }
-  return { attacks, tics: (w.firstHit + (attacks - 1) * w.cycle) * (1 + penalty), ammo: attacks * w.ammo };
+  const attacks = starts.length, burst = w.burst ?? 1;
+  const lastBurst = starts[Math.floor((attacks - 1) / burst) * burst];
+  const ready = lastBurst.at + w.last * (1 + lastBurst.p) + (switchBack ? SWITCH_TICS : 0);
+  const exact = x => Math.round(x * 1e6) / 1e6; // summing penalised attacks one by one leaves float noise
+  return { attacks, tics: exact(hit), ready: exact(ready), ammo: Math.ceil(attacks / burst) * burst * w.ammo };
 }
 
 // Small seeded generator (mulberry32) giving 0..255, so runs repeat exactly.
@@ -115,25 +138,30 @@ export function randomSources(model = 'vanilla', seed = 1) {
 // (vanilla by default); an explicit rng (and walk) overrides it.
 export function summarize({ trials = 10000, model = 'vanilla', rng, walk, ...fight }) {
   if (!rng) ({ rng, walk } = randomSources(model, 1));
-  const tics = [], attacks = [], ammo = [];
+  const tics = [], ready = [], attacks = [], ammo = [];
   let clean = 0;
-  const ideal = Math.ceil(fight.count / Math.max(1, fight.perShot ?? 1));
+  const count = fight.monsters ? fight.monsters.reduce((s, m) => s + (m.count ?? 1), 0) : fight.count;
+  const ideal = Math.ceil(count / Math.max(1, fight.perShot ?? 1));
   for (let i = 0; i < trials; i++) {
     const r = simulate({ ...fight, rng, walk });
     tics.push(r.tics);
+    ready.push(r.ready);
     attacks.push(r.attacks);
     ammo.push(r.ammo);
     if (r.attacks <= ideal) clean++;
   }
   tics.sort((a, b) => a - b);
+  ready.sort((a, b) => a - b);
   const mean = xs => xs.reduce((s, x) => s + x, 0) / xs.length;
-  const m = mean(tics);
+  const m = mean(tics), rm = mean(ready);
   return { mean: r2(m), p10: r2(pct(tics, 0.1)), p90: r2(pct(tics, 0.9)), seconds: r2(m / TICRATE),
+    readyMean: r2(rm), readyP10: r2(pct(ready, 0.1)), readyP90: r2(pct(ready, 0.9)), readySeconds: r2(rm / TICRATE),
     attacks: r2(mean(attacks)), ammo: r2(mean(ammo)), oneAttackShare: r2(clean / trials) };
 }
 
 // A scenario set: sim/scenarios/<name>.json = { title, description, scenarios: [{ id, title, note, monsters: [{ name,
-// health }], counts, weapons: [{ label, weapon (a WEAPONS key), penalty, perShot }] }] }.
+// health }], counts | groups: [{ label, monsters: [{ name, health, count }] }], weapons: [{ label, weapon (a WEAPONS key),
+// penalty (number or { monster name: penalty }), perShot, switchIn, switchBack }] }] }.
 export const SCENARIO_DIR = fileURLToPath(new URL('../scenarios/', import.meta.url));
 export function scenarioSets() {
   return readdirSync(SCENARIO_DIR).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
@@ -144,15 +172,16 @@ export function loadSet(name) {
   return JSON.parse(readFileSync(p, 'utf8'));
 }
 
-// Run a scenario: one row per (monster, count) with every weapon's summary.
+// Run a scenario: one row per (monster, count), or per group, with every weapon's summary.
 export function runScenario(sc, { trials = 10000, seed = 1, model = 'vanilla' } = {}) {
-  const rows = [];
-  for (const m of sc.monsters) {
-    for (const count of sc.counts) {
-      const results = sc.weapons.map(w => ({ label: w.label, weapon: w.weapon, penalty: w.penalty, perShot: w.perShot,
-        ...summarize({ health: m.health, count, weapon: w.weapon, perShot: w.perShot, penalty: w.penalty, trials, ...randomSources(model, seed) }) }));
-      rows.push({ monster: m.name, health: m.health, count, results });
-    }
-  }
+  const groups = sc.groups ?? sc.monsters.flatMap(m => sc.counts.map(count => ({
+    label: String(count), monster: m.name, health: m.health, count, monsters: [{ name: m.name, health: m.health, count }] })));
+  const rows = groups.map(g => ({
+    label: g.label, monster: g.monster ?? null, health: g.health ?? null, count: g.count ?? g.monsters.reduce((s, m) => s + (m.count ?? 1), 0),
+    results: sc.weapons.map(w => ({ label: w.label, weapon: w.weapon, penalty: w.penalty, perShot: w.perShot ?? 1,
+      switchIn: !!w.switchIn, switchBack: !!w.switchBack,
+      ...summarize({ monsters: g.monsters, weapon: w.weapon, perShot: w.perShot ?? 1, penalty: w.penalty ?? 0,
+        switchIn: !!w.switchIn, switchBack: !!w.switchBack, trials, ...randomSources(model, seed) }) })),
+  }));
   return { id: sc.id, title: sc.title, note: sc.note, model, rows };
 }

@@ -150,3 +150,53 @@ describe('RNG model per complevel: vanilla and Boom results', () => {
     assert.equal(runScenario(sc, { trials: 100, model: 'boom' }).model, 'boom');
   });
 });
+
+// Imp scenarios C-F (user, 2026-11-30): ready again, weapon switching, mixed groups with a penalty per monster.
+// Released trigger: A_ReFire's last frame plays out, so ready again after the last attack: punch 4+4+5+4+5 = 22,
+// SSG 57+5 = 62, shotgun 37+7 = 44, chaingun 4+4+0 = 8 (A_FireCGun on both frames: bullets come in pairs).
+// Switching: A_Lower 96 units at 6/tic = 16 tics, A_Raise the same = 16 (p_pspr.c LOWERSPEED, RAISESPEED, WEAPONTOP/BOTTOM).
+describe('ready again, switching and mixed groups', () => {
+  test('full cycle when the trigger is released, and chaingun bursts of 2', async () => {
+    assert.deepEqual([WEAPONS.berserk.last, WEAPONS.chaingun.last, WEAPONS.shotgun.last, WEAPONS.ssg.last], [22, 8, 44, 62]);
+    assert.equal(WEAPONS.chaingun.burst, 2);
+    const { SWITCH_TICS } = await import('../lib/engine.mjs');
+    assert.equal(SWITCH_TICS, 32);
+  });
+
+  test('ready: from the trigger to the weapon ready again after the last attack, penalty included', () => {
+    assert.equal(simulate({ health: 60, count: 1, weapon: 'berserk', rng: always(9) }).ready, 22);
+    assert.equal(simulate({ health: 60, count: 3, weapon: 'berserk', penalty: 0.2, rng: always(9) }).ready, (2 * 17 + 22) * 1.2);
+    assert.equal(simulate({ health: 60, count: 1, weapon: 'ssg', rng: always(2) }).ready, 62);
+  });
+
+  test('the chaingun always finishes its pair: a third bullet costs the fourth (ammo and ready), not the kill time', () => {
+    const r = simulate({ health: 40, count: 1, weapon: 'chaingun', rng: always(2) });
+    assert.deepEqual([r.attacks, r.tics, r.ready, r.ammo], [3, 8, 16, 4]);
+  });
+
+  test('switchIn adds the 32-tic switch before the first attack; switchBack adds another 32 to ready', () => {
+    const r = simulate({ health: 60, count: 1, weapon: 'berserk', rng: always(9), switchIn: true });
+    assert.deepEqual([r.tics, r.ready], [32 + 4, 32 + 22]);
+    const b = simulate({ health: 60, count: 1, weapon: 'berserk', rng: always(9), switchIn: true, switchBack: true });
+    assert.deepEqual([b.tics, b.ready], [36, 32 + 22 + 32]);
+  });
+
+  test('mixed monsters with a penalty per monster: each attack takes its target\'s penalty', () => {
+    const r = simulate({ monsters: [{ name: 'demon', health: 150 }, { name: 'imp', health: 60 }], weapon: 'berserk',
+      penalty: { imp: 0.2, demon: 0 }, rng: always(9) });
+    assert.equal(r.attacks, 2);
+    assert.ok(Math.abs(r.tics - (17 + 4 * 1.2)) < 1e-9, String(r.tics));
+    assert.ok(Math.abs(r.ready - (17 + 22 * 1.2)) < 1e-9, String(r.ready));
+  });
+
+  test('summarize reports ready again next to the last kill; runScenario takes groups of mixed monsters', async () => {
+    const s = summarize({ health: 60, count: 2, weapon: 'berserk', trials: 500 });
+    assert.ok(s.readySeconds > s.seconds);
+    const { runScenario } = await import('../lib/engine.mjs');
+    const sc = { id: 'mix', title: 'mix', groups: [{ label: '1 demon + 1 imp', monsters: [{ name: 'demon', health: 150, count: 1 }, { name: 'imp', health: 60, count: 1 }] }],
+      weapons: [{ label: 'berserk', weapon: 'berserk', penalty: { imp: 0.2, demon: 0 } }, { label: 'berserk from ssg', weapon: 'berserk', penalty: 0, switchIn: true, switchBack: true }] };
+    const out = runScenario(sc, { trials: 200 });
+    assert.equal(out.rows[0].label, '1 demon + 1 imp');
+    assert.ok(out.rows[0].results[1].readySeconds > out.rows[0].results[0].readySeconds + 1.5);
+  });
+});

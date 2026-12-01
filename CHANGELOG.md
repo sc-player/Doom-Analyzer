@@ -8,6 +8,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Weapon simulator, imp scenarios (user): ready again (`ready`: the last attack plays out: punch 22, SSG 62, shotgun 44, chaingun
+  8 per pair; chaingun bullets in pairs), weapon switching (`switchIn` / `switchBack`, `SWITCH_TICS` 32: A_Lower + A_Raise 16 each),
+  mixed groups (`monsters`, scenario `groups`) with a penalty per monster. `sim/scenarios/berserk-imps.json`: B a row of imps,
+  C punching efficiency 0-30%, D switching to the fist mid-fight, F mixing in demons; every cell shows last kill and ready again.
 - Weapon simulator, RNG models (user): `model: 'vanilla' | 'boom'` in `summarize` / `runScenario` (`randomSources`), `complevelRng(complevel)`
   (below 7 vanilla, m_random.c demo_compatibility; 7 and up boom). The boom model reproduces the datadump's Boom numbers (SSG
   caco 2.47 blasts, shotgun imp one-shot 87%). `node sim/run.mjs <set>` writes both models; the page switches between them.

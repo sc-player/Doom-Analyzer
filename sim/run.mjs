@@ -9,14 +9,18 @@ import { WEAPONS, TICRATE, runScenario, loadSet } from './lib/engine.mjs';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// one cell: mean seconds, rank in its row, p10-p90, and the clean multi-kill / one-shot share where it means something
-function cell(r, rank, best) {
+// one cell: last-kill seconds and rank in its row, then ready again (and its rank), behind the best, p10-p90, the clean
+// multi-kill / one-shot share where it means something, attacks
+function cell(r, rank, best, readyRank) {
   const range = `${(r.p10 / TICRATE).toFixed(2)}–${(r.p90 / TICRATE).toFixed(2)}`;
   const clean = r.weapon === 'chaingun' ? '' : ` · ${Math.round(r.oneAttackShare * 100)}% clean`;
   const behind = rank === 1 ? 'best' : `+${(r.seconds - best).toFixed(2)}`;
   return `<td class="r${rank === 1 ? ' best' : ''}"><b>${r.seconds.toFixed(2)}</b><span class="rank">${rank}</span>` +
+    `<span class="ready${readyRank === 1 ? ' top' : ''}">ready ${r.readySeconds.toFixed(2)} <i>${readyRank}</i></span>` +
     `<small>${behind} · ${range}${clean} · ${r.attacks} att</small></td>`;
 }
+const penText = p => (typeof p === 'number' || p == null ? (p ? `${Math.round(p * 100)}%` : '0')
+  : Object.entries(p).map(([m, v]) => `${m} ${v ? `${Math.round(v * 100)}%` : '0'}`).join(', '));
 
 export const MODELS = { vanilla: 'Vanilla (complevel 0-6: Doom II 2, Ultimate Doom 3, Final Doom 4)', boom: 'Boom (complevel 7 and up: 9, 11, 21)' };
 // average damage per attack (Kill Chances Datadump, reproduced by the engine model)
@@ -25,15 +29,18 @@ const AVG = { vanilla: { berserk: 107.97, chaingun: 10.35, shotgun: 72.46, ssg: 
 function sectionsFor(results) {
   return results.map(sc => {
     const labels = sc.rows[0].results.map(r => r.label);
-    const pens = sc.rows[0].results.map(r => (r.penalty ? `${Math.round(r.penalty * 100)}%` : '0'));
+    const pens = sc.rows[0].results.map(r => penText(r.penalty));
+    const first = sc.rows[0];
+    const grouped = first.monster === null;
+    const manyMonsters = !grouped && sc.rows.some(x => x.monster !== first.monster);
     const body = sc.rows.map(row => {
       const order = [...row.results].sort((a, b) => a.seconds - b.seconds);
+      const readyOrder = [...row.results].sort((a, b) => a.readySeconds - b.readySeconds);
       const best = order[0].seconds;
-      const label = sc.rows.some(x => x.monster !== row.monster) ? `${esc(row.monster)}` : `${row.count}`;
-      return `<tr><th scope="row">${label}</th>${row.results.map(r => cell(r, order.indexOf(r) + 1, best)).join('')}</tr>`;
+      const label = grouped ? esc(row.label) : manyMonsters ? esc(row.monster) : `${row.count}`;
+      return `<tr><th scope="row">${label}</th>${row.results.map(r => cell(r, order.indexOf(r) + 1, best, readyOrder.indexOf(r) + 1)).join('')}</tr>`;
     }).join('');
-    const first = sc.rows[0];
-    const head = sc.rows.some(x => x.monster !== first.monster) ? 'monster' : `${esc(first.monster)}s (${first.health})`;
+    const head = grouped ? 'group' : manyMonsters ? 'monster' : `${esc(first.monster)}s (${first.health})`;
     return `<section><h2>${esc(sc.title)}</h2><p class="note">${esc(sc.note)}</p>
 <div class="scroll"><table><thead><tr><th>${head}</th>${labels.map(l => `<th>${esc(l)}</th>`).join('')}</tr>
 <tr class="pen"><th>penalty</th>${pens.map(p => `<th>${p}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div></section>`;
@@ -74,6 +81,7 @@ thead th { font:600 .78rem var(--body); text-transform:uppercase; letter-spacing
 tr.pen th { font:400 .75rem var(--mono); text-transform:none; letter-spacing:0; }
 tbody th { font-weight:600; text-align:left; white-space:nowrap; }
 td.r b { font:500 1rem var(--mono); } td.r small { display:block; color:var(--muted); font-size:.72rem; white-space:nowrap; }
+td.r .ready { display:block; font:400 .78rem var(--mono); color:var(--fg); white-space:nowrap; } td.r .ready i { font-style:normal; color:var(--muted); font-size:.7rem; } td.r .ready.top { font-weight:600; text-decoration:underline; text-decoration-color:var(--best-fg); }
 td.best { background:var(--best); } td.best b { color:var(--best-fg); }
 .rank { display:inline-block; margin-left:6px; min-width:1.4em; font:500 .7rem var(--mono); color:var(--muted); border:1px solid var(--line); border-radius:999px; text-align:center; }
 .facts td, .facts th { font-size:.85rem; }
@@ -85,9 +93,11 @@ td.best { background:var(--best); } td.best b { color:var(--best-fg); }
 <div class="wrap">
 <h1>${esc(set.title)}</h1>
 <p>Time to clear each group, in seconds, from the first trigger pull to the hit that kills the last monster. Each cell is the mean of
-${trials.toLocaleString('en')} simulated fights. The small number is its rank in that row; below it: seconds behind the best, the 10th–90th
-percentile range, how often the ideal attack count was enough ("clean": one-shots, or every multi-kill landing), and attacks used.
-Read across a row for the weapons you have.</p>
+${trials.toLocaleString('en')} simulated fights. The small number is its rank in that row. "Ready" is when you can attack again (or have
+switched back): the last attack's frames play out (punch 22 tics, SSG 62, shotgun 44, chaingun 8 for its pair), so a weapon that ends the
+fight fast can still be busy; its rank is underlined when it is first. Below: seconds behind the best, the 10th–90th percentile range, how
+often the ideal attack count was enough ("clean": one-shots, or every multi-kill landing), and attacks used. Read across a row for the
+weapons you have.</p>
 <h2>How it is simulated</h2>
 <ul>
 <li>Two RNG models, switched below: vanilla (complevel 0-6) draws from Doom's random table; Boom (7 and up) rolls an independent uniform byte every time. <code>m_random.c</code> picks between them by <code>demo_compatibility</code> (complevel &lt; 7).</li>
