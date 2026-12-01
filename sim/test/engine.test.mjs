@@ -83,10 +83,10 @@ describe('summarize many fights', () => {
     const byId = Object.fromEntries(BERSERK_SCENARIOS.map(s => [s.id, s]));
     for (const sc of BERSERK_SCENARIOS) {
       if (sc.kind === 'switch-cost') continue; // no weapon columns: one weapon (berserk), checked below
-      // the chaingun joins the low-health tables (user): one column, held, no penalty (easy to keep at max efficiency)
+      // the chaingun is a column in every punching table (user): held, no penalty (easy to keep at max efficiency); not in the
+      // arch-vile table (punch windows) or the switch-cost table (switching to the fist)
       const fists = sc.weapons.filter(w => w.weapon === 'berserk'), others = sc.weapons.filter(w => w.weapon !== 'berserk');
-      const lowHealth = ['zombiemen', 'shotgun-guys', 'imps', 'chaingunners'].includes(sc.id);
-      assert.deepEqual(others.map(w => [w.label, w.weapon, w.penalty]), lowHealth ? [['chaingun', 'chaingun', 0]] : [], sc.id);
+      assert.deepEqual(others.map(w => [w.label, w.weapon, w.penalty]), sc.id === 'arch-vile' ? [] : [['chaingun', 'chaingun', 0]], sc.id);
       if (!['arch-vile', 'switch-cost'].includes(sc.id)) assert.deepEqual(fists.map(w => w.penalty), [0.2, 0.25, 0.3, 0.35, 0.4], sc.id);
     }
     const vile = byId['arch-vile'];
