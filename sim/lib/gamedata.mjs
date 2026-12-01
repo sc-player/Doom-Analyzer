@@ -21,7 +21,8 @@ const num = v => { const m = String(v).match(/^-?\d+/); return m ? Number(m[0]) 
 
 export function readEngine(src = ENGINE_SRC) {
   const read = f => readFileSync(join(src, f), 'utf8').replace(/\r\n/g, '\n');
-  return { info: read('info.c'), items: read('d_items.c'), pspr: read('p_pspr.c') };
+  return { info: read('info.c'), items: read('d_items.c'), pspr: read('p_pspr.c'), enemy: read('p_enemy.c'),
+    global: read(join('dsda', 'global.c')) };
 }
 
 // state name -> { sprite, tics, action, next }
@@ -160,8 +161,31 @@ function walkFrames(states, start, until) {
   return { actions, total: t };
 }
 
+// Monster attack actions (p_enemy.c), filled in monster by monster with the user (2026-11-30). spreadShift: the angle
+// spread is (P_Random - P_Random) << shift, so at most 255 << shift of a full turn (2^32). The tests check each formula
+// against the source text.
+export const ATTACKS = {
+  A_PosAttack: { kind: 'hitscan', shots: 1, damage: { formula: '(P_Random % 5 + 1) * 3', min: 3, max: 15 }, spreadShift: 20 },
+};
+const spreadDegrees = shift => Math.round(255 * 2 ** shift / 2 ** 32 * 360 * 100) / 100;
+
+// per-monster tweaks dsda sets in dsda/global.c: dropped item, flags2 (range rules for the missile check and more)
+function parseGlobalTweaks(global) {
+  const drops = new Map(), flags2 = new Map();
+  for (const m of global.matchAll(/mobjinfo\[(MT_\w+)\]\.droppeditem\s*=\s*(MT_\w+);/g)) drops.set(m[1], m[2]);
+  for (const m of global.matchAll(/mobjinfo\[(MT_\w+)\]\.flags2\s*=\s*([^;]+);/g)) flags2.set(m[1], m[2].split('|').map(s => s.trim()));
+  return { drops, flags2 };
+}
+
 export function monsterFacts(eng) {
   const states = parseStates(eng.info), mobjs = parseMobjs(eng.info);
+  const tweaks = parseGlobalTweaks(eng.global ?? '');
+  const withAttack = a => {
+    if (!a?.firstAction) return a;
+    const spec = ATTACKS[a.firstAction.action];
+    if (!spec) return a;
+    return { ...a, attack: { ...spec, ...(spec.spreadShift ? { spreadDegrees: spreadDegrees(spec.spreadShift) } : {}) } };
+  };
   const monsters = {};
   for (const [mt, name] of Object.entries(MONSTER_NAMES)) {
     const f = mobjs.get(mt);
@@ -177,7 +201,9 @@ export function monsterFacts(eng) {
       health: num(f.spawnhealth), painchance: num(f.painchance), speed: num(f.speed), radius: num(f.radius),
       height: num(f.height), mass: num(f.mass), reactiontime: num(f.reactiontime), countKill: flags.includes('MF_COUNTKILL'),
       flags, painTics: NO_STATE.has(f.painstate) ? null : walkFrames(states, f.painstate, f.seestate).total,
-      chaseTics: states.get(firstChase(states, f.seestate))?.tics ?? null, melee: attack(f.meleestate), missile: attack(f.missilestate),
+      chaseTics: states.get(firstChase(states, f.seestate))?.tics ?? null,
+      melee: withAttack(attack(f.meleestate)), missile: withAttack(attack(f.missilestate)),
+      drops: tweaks.drops.get(mt) ?? null, flags2: tweaks.flags2.get(mt) ?? [],
     };
   }
   return { source: 'dsda-doom submodule: info.c (mobjinfo, frames)', monsters };

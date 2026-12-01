@@ -155,3 +155,37 @@ describe('sim/build-game-data.mjs', () => {
     } finally { rmSync(out, { recursive: true, force: true }); }
   });
 });
+
+// Monster by monster (user, 2026-11-30): attack details and drops from the source in monsters.json; the user's speedrunning
+// knowledge in the hand-written data/game/doom2/behaviour.json (never written by the generator).
+describe('monster attacks, drops and behaviour', () => {
+  const m = monsterFacts(eng);
+
+  test('zombieman: one hitscan bullet, 3-15 damage, spread about 22 degrees, fires 10 tics in; drops a clip', () => {
+    const a = m.monsters.zombieman.missile.attack;
+    assert.deepEqual([a.kind, a.shots, a.damage.min, a.damage.max, a.damage.formula], ['hitscan', 1, 3, 15, '(P_Random % 5 + 1) * 3']);
+    assert.ok(Math.abs(a.spreadDegrees - 22.41) < 0.01, String(a.spreadDegrees));
+    assert.equal(m.monsters.zombieman.missile.firstAction.at, 10);
+    assert.equal(m.monsters.zombieman.drops, 'MT_CLIP');
+  });
+
+  test('behaviour.json holds the user\'s notes per monster, starting with the zombieman', async () => {
+    const { readFileSync } = await import('node:fs');
+    const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
+    assert.equal(b.monsters.zombieman.priority, 'low');
+    assert.ok(b.monsters.zombieman.notes.some(n => /chaingun/.test(n)));
+  });
+});
+
+// each ATTACKS entry's damage formula and spread shift appear in its action's body in p_enemy.c
+test('every attack spec matches its action in p_enemy.c', async () => {
+  const { ATTACKS } = await import('../lib/gamedata.mjs');
+  const body = name => { const i = eng.enemy.indexOf(`void ${name}(`); return eng.enemy.slice(i, eng.enemy.indexOf('\n}', i)); };
+  const norm = s => s.replace(/\s+/g, '').replace(/pr_\w+/g, '');
+  for (const [name, a] of Object.entries(ATTACKS)) {
+    const b = norm(body(name));
+    const f = norm(a.damage.formula).replace('P_Random', 'P_Random()');
+    assert.ok(b.includes(f.replace('*3', ')*3').replace('(P_Random()', '(P_Random(')) || b.includes(f), `${name}: ${a.damage.formula} not in ${b.slice(0, 300)}`);
+    if (a.spreadShift) assert.ok(b.includes(`<<${a.spreadShift}`), `${name}: spread << ${a.spreadShift}`);
+  }
+});

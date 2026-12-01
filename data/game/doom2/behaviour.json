@@ -1,0 +1,12 @@
+{
+  "about": "Speedrunning knowledge per monster, from the user, checked against the engine source where it can be (hand-written; sim/build-game-data.mjs never writes this file). priority: how much the monster matters for a route (low / medium / high); notes: how it plays.",
+  "monsters": {
+    "zombieman": {
+      "priority": "low",
+      "notes": [
+        "can be ignored completely as long as you get to use the chaingun on something else; its death is incidental when the chaingun is in use"
+      ],
+      "source": "user, 2026-11-30"
+    }
+  }
+}

@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Game data, monster by monster (user): monsters.json gains each attack's details (`ATTACKS`, checked against p_enemy.c), the
+  dropped item and flags2 (dsda/global.c); `data/game/doom2/behaviour.json` (hand-written) holds the user's speedrunning notes.
+  Zombieman: one hitscan bullet, 3-15, spread 22.4 degrees, fires 10 tics in, drops a clip; low priority (user).
 - Game data (user): `sim/lib/gamedata.mjs` reads the engine source (info.c frames and mobjinfo, d_items.c weaponinfo, p_pspr.c
   actions and switch speed) and computes exact damage and attacks-to-kill distributions per RNG model; `node sim/build-game-data.mjs`
   writes `data/game/doom2/{weapons,monsters,damage,kills}.json` (tracked). Weapons: fist, berserk, chainsaw, pistol, shotgun, SSG,
