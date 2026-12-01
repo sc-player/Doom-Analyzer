@@ -22,7 +22,7 @@ const num = v => { const m = String(v).match(/^-?\d+/); return m ? Number(m[0]) 
 export function readEngine(src = ENGINE_SRC) {
   const read = f => readFileSync(join(src, f), 'utf8').replace(/\r\n/g, '\n');
   return { info: read('info.c'), items: read('d_items.c'), pspr: read('p_pspr.c'), enemy: read('p_enemy.c'),
-    global: read(join('dsda', 'global.c')) };
+    global: read(join('dsda', 'global.c')), maph: read('p_map.h') };
 }
 
 // state name -> { sprite, tics, action, next }
@@ -166,6 +166,9 @@ function walkFrames(states, start, until) {
 // against the source text.
 export const ATTACKS = {
   A_PosAttack: { kind: 'hitscan', shots: 1, damage: { formula: '(P_Random % 5 + 1) * 3', min: 3, max: 15 }, spreadShift: 20 },
+  // melee-or-missile: range is checked on the attack tic (P_CheckMeleeRange); out of range it fires the projectile instead
+  A_TroopAttack: { kind: 'melee-or-missile', damage: { formula: '(P_Random % 8 + 1) * 3', min: 3, max: 24 }, outOfRange: 'missile',
+    projectile: 'MT_TROOPSHOT' },
   A_SPosAttack: { kind: 'hitscan', shots: 3, damage: { formula: '((P_Random % 5) + 1) * 3', min: 3, max: 15 }, spreadShift: 20 },
   // S_CPOS_ATK2 (4, fire) -> ATK3 (4, fire) -> ATK4 (1, A_CPosRefire) -> ATK2 while the target is alive and in sight
   A_CPosAttack: { kind: 'hitscan', shots: 1, damage: { formula: '((P_Random % 5) + 1) * 3', min: 3, max: 15 }, spreadShift: 20,
@@ -184,11 +187,20 @@ function parseGlobalTweaks(global) {
 export function monsterFacts(eng) {
   const states = parseStates(eng.info), mobjs = parseMobjs(eng.info);
   const tweaks = parseGlobalTweaks(eng.global ?? '');
+  // reach against the player: meleerange (MELEERANGE by default) + player radius - 20 (P_CheckMeleeRange)
+  const meleeRange = num(eng.maph?.match(/#define MELEERANGE\s+\((\d+)\*FRACUNIT\)/)?.[1]) + num(mobjs.get('MT_PLAYER').radius) - 20;
   const withAttack = a => {
     if (!a?.firstAction) return a;
     const spec = ATTACKS[a.firstAction.action];
     if (!spec) return a;
-    return { ...a, attack: { ...spec, ...(spec.spreadShift ? { spreadDegrees: spreadDegrees(spec.spreadShift) } : {}) } };
+    const attack = { ...spec, ...(spec.spreadShift ? { spreadDegrees: spreadDegrees(spec.spreadShift) } : {}) };
+    if (spec.projectile) {
+      // missile contact damage is ((P_Random % 8) + 1) * the missile's info damage (p_map.c)
+      const p = mobjs.get(spec.projectile), d = num(p.damage);
+      attack.projectile = { mobj: spec.projectile, speed: num(p.speed), radius: num(p.radius),
+        damage: { formula: `(P_Random % 8 + 1) * ${d}`, min: d, max: 8 * d } };
+    }
+    return { ...a, attack };
   };
   const monsters = {};
   for (const [mt, name] of Object.entries(MONSTER_NAMES)) {
@@ -207,7 +219,7 @@ export function monsterFacts(eng) {
       flags, painTics: NO_STATE.has(f.painstate) ? null : walkFrames(states, f.painstate, f.seestate).total,
       chaseTics: states.get(firstChase(states, f.seestate))?.tics ?? null,
       melee: withAttack(attack(f.meleestate)), missile: withAttack(attack(f.missilestate)),
-      drops: tweaks.drops.get(mt) ?? null, flags2: tweaks.flags2.get(mt) ?? [],
+      meleeRange, drops: tweaks.drops.get(mt) ?? null, flags2: tweaks.flags2.get(mt) ?? [],
     };
   }
   return { source: 'dsda-doom submodule: info.c (mobjinfo, frames)', monsters };

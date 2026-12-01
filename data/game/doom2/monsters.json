@@ -54,6 +54,7 @@
      "spreadDegrees": 22.41
     }
    },
+   "meleeRange": 60,
    "drops": "MT_CLIP",
    "flags2": []
   },
@@ -109,6 +110,7 @@
      "spreadDegrees": 22.41
     }
    },
+   "meleeRange": 60,
    "drops": "MT_SHOTGUN",
    "flags2": []
   },
@@ -180,6 +182,7 @@
      "spreadDegrees": 22.41
     }
    },
+   "meleeRange": 60,
    "drops": "MT_CHAINGUN",
    "flags2": []
   },
@@ -226,6 +229,25 @@
      "at": 16,
      "action": "A_TroopAttack",
      "state": "S_TROO_ATK3"
+    },
+    "attack": {
+     "kind": "melee-or-missile",
+     "damage": {
+      "formula": "(P_Random % 8 + 1) * 3",
+      "min": 3,
+      "max": 24
+     },
+     "outOfRange": "missile",
+     "projectile": {
+      "mobj": "MT_TROOPSHOT",
+      "speed": 10,
+      "radius": 6,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 3",
+       "min": 3,
+       "max": 24
+      }
+     }
     }
    },
    "missile": {
@@ -252,8 +274,28 @@
      "at": 16,
      "action": "A_TroopAttack",
      "state": "S_TROO_ATK3"
+    },
+    "attack": {
+     "kind": "melee-or-missile",
+     "damage": {
+      "formula": "(P_Random % 8 + 1) * 3",
+      "min": 3,
+      "max": 24
+     },
+     "outOfRange": "missile",
+     "projectile": {
+      "mobj": "MT_TROOPSHOT",
+      "speed": 10,
+      "radius": 6,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 3",
+       "min": 3,
+       "max": 24
+      }
+     }
     }
    },
+   "meleeRange": 60,
    "drops": null,
    "flags2": []
   },
@@ -303,6 +345,7 @@
     }
    },
    "missile": null,
+   "meleeRange": 60,
    "drops": null,
    "flags2": []
   },
@@ -353,6 +396,7 @@
     }
    },
    "missile": null,
+   "meleeRange": 60,
    "drops": null,
    "flags2": []
   },
@@ -398,6 +442,7 @@
      "state": "S_SKULL_ATK2"
     }
    },
+   "meleeRange": 60,
    "drops": null,
    "flags2": [
     "MF2_RANGEHALF"
@@ -451,6 +496,7 @@
      "state": "S_HEAD_ATK3"
     }
    },
+   "meleeRange": 60,
    "drops": null,
    "flags2": []
   },
@@ -507,6 +553,7 @@
      "state": "S_PAIN_ATK4"
     }
    },
+   "meleeRange": 60,
    "drops": null,
    "flags2": []
   },
@@ -591,6 +638,7 @@
      "state": "S_SKEL_MISS3"
     }
    },
+   "meleeRange": 60,
    "drops": null,
    "flags2": [
     "MF2_LONGMELEE",
@@ -668,6 +716,7 @@
      "state": "S_BOS2_ATK3"
     }
    },
+   "meleeRange": 60,
    "drops": null,
    "flags2": []
   },
@@ -742,6 +791,7 @@
      "state": "S_BOSS_ATK3"
     }
    },
+   "meleeRange": 60,
    "drops": null,
    "flags2": [
     "MF2_E1M8BOSS"
@@ -828,6 +878,7 @@
      "state": "S_FATT_ATK2"
     }
    },
+   "meleeRange": 60,
    "drops": null,
    "flags2": [
     "MF2_MAP07BOSS1"
@@ -879,6 +930,7 @@
      "state": "S_BSPI_ATK2"
     }
    },
+   "meleeRange": 60,
    "drops": null,
    "flags2": [
     "MF2_MAP07BOSS2"
@@ -965,6 +1017,7 @@
      "state": "S_VILE_ATK3"
     }
    },
+   "meleeRange": 60,
    "drops": null,
    "flags2": [
     "MF2_SHORTMRANGE",
@@ -1034,6 +1087,7 @@
      "spreadDegrees": 22.41
     }
    },
+   "meleeRange": 60,
    "drops": null,
    "flags2": [
     "MF2_NORADIUSDMG",
@@ -1104,6 +1158,7 @@
      "state": "S_CYBER_ATK2"
     }
    },
+   "meleeRange": 60,
    "drops": null,
    "flags2": [
     "MF2_NORADIUSDMG",
@@ -1192,6 +1247,7 @@
      "spreadDegrees": 22.41
     }
    },
+   "meleeRange": 60,
    "drops": "MT_CLIP",
    "flags2": []
   },
@@ -1218,6 +1274,7 @@
    "chaseTics": null,
    "melee": null,
    "missile": null,
+   "meleeRange": 60,
    "drops": null,
    "flags2": []
   },
@@ -1241,6 +1298,7 @@
    "chaseTics": null,
    "melee": null,
    "missile": null,
+   "meleeRange": 60,
    "drops": null,
    "flags2": []
   }

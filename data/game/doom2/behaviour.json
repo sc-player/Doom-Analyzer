@@ -1,5 +1,5 @@
 {
-  "about": "Speedrunning knowledge per monster, from the user, checked against the engine source where it can be (hand-written; sim/build-game-data.mjs never writes this file). priority: how much the monster matters for a route (low / medium / high); rank: the user's order among the most important (1 = top); notes: how it plays.",
+  "about": "Speedrunning knowledge per monster, from the user, checked against the engine source where it can be (hand-written; sim/build-game-data.mjs never writes this file). priority: how much the monster matters for a route (low / medium / high); rank: the user's order among the most important (1 = top); notes: how it plays. Weapon choice per monster is left to the weapon data (user).",
   "monsters": {
     "zombieman": {
       "priority": "low",
@@ -27,6 +27,14 @@
         "cover helps interrupt it: losing sight ends the stream, and restarting needs the attack roll on an allowed step plus the 10-tic wind-up"
       ],
       "source": "user, 2026-11-30; cover and stream checked against p_enemy.c (A_CPosRefire, P_CheckMissileRange)"
+    },
+    "imp": {
+      "priority": "low",
+      "notes": [
+        "unprioritized, with the zombieman group; which weapon to use is left to the weapon comparisons",
+        "its claw can be dodged: range is checked on the attack tic (16), and out of range it throws a fireball instead, which you strafe (same for the hell knight, baron and cacodemon; the revenant and demon whiff instead)"
+      ],
+      "source": "user, 2026-11-30; claw-or-fireball checked against p_enemy.c (A_TroopAttack, P_CheckMeleeRange)"
     }
   }
 }

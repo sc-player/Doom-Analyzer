@@ -212,3 +212,15 @@ test('chaingunner: hitscan stream after a 10-tic wind-up, 2 bullets every 9 tics
   assert.deepEqual([c.priority, c.rank], ['high', 3]);
   assert.ok(c.notes.some(n => /infight/.test(n)) && c.notes.some(n => /cover/.test(n)));
 });
+
+test('imp: claw 3-24 if within melee range at tic 16, else a fireball (speed 10, 3-24); low priority', async () => {
+  const m = monsterFacts(eng).monsters.imp;
+  const a = m.missile.attack;
+  assert.deepEqual([a.kind, a.damage.min, a.damage.max, m.missile.firstAction.at], ['melee-or-missile', 3, 24, 16]);
+  assert.deepEqual(a.outOfRange, 'missile');
+  assert.deepEqual(a.projectile, { mobj: 'MT_TROOPSHOT', speed: 10, radius: 6, damage: { formula: '(P_Random % 8 + 1) * 3', min: 3, max: 24 } });
+  assert.equal(m.meleeRange, 60); // meleerange 64 + player radius 16 - 20 (P_CheckMeleeRange)
+  const { readFileSync } = await import('node:fs');
+  const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
+  assert.equal(b.monsters.imp.priority, 'low');
+});
