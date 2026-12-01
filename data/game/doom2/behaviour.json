@@ -7,6 +7,15 @@
         "can be ignored completely as long as you get to use the chaingun on something else; its death is incidental when the chaingun is in use"
       ],
       "source": "user, 2026-11-30"
+    },
+    "shotgun guy": {
+      "priority": "medium",
+      "notes": [
+        "handled like zombiemen, but a blast can do significant damage",
+        "unlike the chaingunner it dies quickly, so killing it first prevents the damage; the chaingunner has more health and does steady damage",
+        "its dropped shotgun can sometimes get you a weapon sooner on a route"
+      ],
+      "source": "user, 2026-11-30"
     }
   }
 }

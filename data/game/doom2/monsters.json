@@ -96,6 +96,17 @@
      "at": 10,
      "action": "A_SPosAttack",
      "state": "S_SPOS_ATK2"
+    },
+    "attack": {
+     "kind": "hitscan",
+     "shots": 3,
+     "damage": {
+      "formula": "((P_Random % 5) + 1) * 3",
+      "min": 3,
+      "max": 15
+     },
+     "spreadShift": 20,
+     "spreadDegrees": 22.41
     }
    },
    "drops": "MT_SHOTGUN",
@@ -993,6 +1004,17 @@
      "at": 20,
      "action": "A_SPosAttack",
      "state": "S_SPID_ATK2"
+    },
+    "attack": {
+     "kind": "hitscan",
+     "shots": 3,
+     "damage": {
+      "formula": "((P_Random % 5) + 1) * 3",
+      "min": 3,
+      "max": 15
+     },
+     "spreadShift": 20,
+     "spreadDegrees": 22.41
     }
    },
    "drops": null,

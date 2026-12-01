@@ -189,3 +189,14 @@ test('every attack spec matches its action in p_enemy.c', async () => {
     if (a.spreadShift) assert.ok(b.includes(`<<${a.spreadShift}`), `${name}: spread << ${a.spreadShift}`);
   }
 });
+
+test('shotgun guy: 3 hitscan pellets of 3-15, each spread about 22 degrees, fires 10 tics in, attack 30; drops a shotgun; medium priority', async () => {
+  const m = monsterFacts(eng).monsters['shotgun guy'];
+  const a = m.missile.attack;
+  assert.deepEqual([a.kind, a.shots, a.damage.min, a.damage.max, m.missile.firstAction.at, m.missile.total, m.drops],
+    ['hitscan', 3, 3, 15, 10, 30, 'MT_SHOTGUN']);
+  const { readFileSync } = await import('node:fs');
+  const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
+  assert.equal(b.monsters['shotgun guy'].priority, 'medium');
+  assert.ok(b.monsters['shotgun guy'].notes.some(n => /weapon/.test(n)));
+});

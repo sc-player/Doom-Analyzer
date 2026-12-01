@@ -166,6 +166,7 @@ function walkFrames(states, start, until) {
 // against the source text.
 export const ATTACKS = {
   A_PosAttack: { kind: 'hitscan', shots: 1, damage: { formula: '(P_Random % 5 + 1) * 3', min: 3, max: 15 }, spreadShift: 20 },
+  A_SPosAttack: { kind: 'hitscan', shots: 3, damage: { formula: '((P_Random % 5) + 1) * 3', min: 3, max: 15 }, spreadShift: 20 },
 };
 const spreadDegrees = shift => Math.round(255 * 2 ** shift / 2 ** 32 * 360 * 100) / 100;
 
