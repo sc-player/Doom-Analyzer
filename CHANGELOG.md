@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Explosion reader (rocket layer 3, user): `node sim/explosions.mjs <trace.csv...> [--json]` (sim/lib/explosions.mjs, pure) reads
+  what each of the player's Doom II rockets did from trace hit rows only: direct hit, things caught by splash, the gap
+  from the blast each was at (128 - splash), kills, overkill and self damage; summarised per rocket and per thing type.
 - Rocket splash on neighbours (rocket layer 2, user): `neighbourSplash` / `neighbourTable` in sim/lib/gamedata.mjs and
   damage.json `rocket.neighbours`: per monster and the player, reach along an axis and the diagonal, splash by distance,
   average splash within 64-192 units (packing), and the splash-only kill distance.
