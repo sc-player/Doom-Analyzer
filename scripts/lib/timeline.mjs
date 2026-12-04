@@ -412,7 +412,7 @@ export function regionRoute(regionByTic) {
   return out;
 }
 
-const WEAPON_SPRITES = { SHOT: 'shotgun', SGN2: 'super shotgun', MGUN: 'chaingun', LAUN: 'rocket launcher', PLAS: 'plasma rifle',
+export const WEAPON_SPRITES = { SHOT: 'shotgun', SGN2: 'super shotgun', MGUN: 'chaingun', LAUN: 'rocket launcher', PLAS: 'plasma rifle',
   BFUG: 'BFG9000', CSAW: 'chainsaw' };
 
 // A run's route with its items: the visits of regionRoute plus a step for the first time each weapon is obtained
