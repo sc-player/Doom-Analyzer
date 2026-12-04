@@ -91,3 +91,20 @@ describe('outline', () => {
       ['start@0', 'got:shotgun@100', '[center fight] 100-900', 'got:chaingun@900', '[ssg switch fight] 900-1500', 'tag:3@1500', 'exit@2000']);
   });
 });
+
+describe('fightStats: the weapon of each kill', () => {
+  test('the weapon in hand that did most of the monster\'s damage in the span (your hits only)', () => {
+    const r = (tic, type, weapon, detail) => ({ tic, type, weapon, ammo: null, detail });
+    const rows = [
+      r(110, 'hit', 3, { target: 'SARG', id: '4', amount: '20', source: 'player', inflictor: 'player' }),
+      r(120, 'hit', 8, { target: 'SARG', id: '4', amount: '130', source: 'player', inflictor: 'player' }),
+      r(121, 'hit', 8, { target: 'SARG', id: '4', amount: '5', source: 'TROO', inflictor: 'BAL1' }),
+      r(121, 'kill', 8, { thing: 'SARG', id: '4' }),
+      r(130, 'hit', 3, { target: 'TROO', id: '1', amount: '60', source: 'player', inflictor: 'player' }),
+      r(130, 'kill', 3, { thing: 'TROO', id: '1' }),
+      r(140, 'kill', 3, { thing: 'TROO', id: '9' }),                 // died to infighting: no weapon
+    ];
+    const s = fightStats(rows, { start: 100, end: 200 });
+    assert.deepEqual(s.kills.map(k => [k.id, k.weapon]), [['4', 8], ['1', 3], ['9', null]]);
+  });
+});

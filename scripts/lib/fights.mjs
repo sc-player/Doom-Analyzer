@@ -54,13 +54,21 @@ export function fightSpans(ms, fights) {
 
 // What happened in a span (rows: parseTrace rows in file order; start <= tic < end): kills (id, thing) and by type,
 // damage taken, attacks and tics per weapon, ammo (entry, exit, spent, pickedUp).
+// A kill's weapon: the one in your hand (weapon column) that did most of its damage in the span, from your hit rows;
+// null if you did none (infighting, crushers).
 export function fightStats(rows, { start, end }) {
   const kills = [], killsByType = {};
+  const dealt = new Map();      // id -> { slot: damage }
   let damage = 0;
   for (const r of rows ?? []) {
     if (r.tic < start || r.tic >= end) continue;
-    if (r.type === 'kill') {
-      kills.push({ id: r.detail?.id ?? null, thing: r.detail?.thing ?? null, tic: r.tic });
+    if (r.type === 'hit' && r.detail?.source === 'player') {
+      const d = dealt.get(r.detail.id) ?? {};
+      d[r.weapon] = (d[r.weapon] ?? 0) + (Number(r.detail.amount) || 0);
+      dealt.set(r.detail.id, d);
+    } else if (r.type === 'kill') {
+      const d = Object.entries(dealt.get(r.detail?.id) ?? {}).sort((a, b) => b[1] - a[1]);
+      kills.push({ id: r.detail?.id ?? null, thing: r.detail?.thing ?? null, tic: r.tic, weapon: d.length ? Number(d[0][0]) : null });
       killsByType[r.detail?.thing] = (killsByType[r.detail?.thing] ?? 0) + 1;
     } else if (r.type === 'damage') damage += Number(r.detail?.amount) || 0;
   }
