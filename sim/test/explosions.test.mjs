@@ -131,3 +131,28 @@ describe('readExplosions with explode rows', () => {
     assert.deepEqual([e.contact, e.caught.length, e.self], [null, 1, 40]);
   });
 });
+
+// BFG sprays (fork: explode kind=spray, hits part=tracer; the ball's contact part=direct 12-15 tics earlier)
+describe('readSprays', () => {
+  test('per spray: the ball hit, tracers per target, kills, damage past dead; distance from you for things killed', async () => {
+    const { readSprays, summarizeSprays } = await import('../lib/explosions.mjs');
+    const t = (tic, target, id, amount, health) => ({ tic, type: 'hit', target, id: String(id), amount, targetHealth: health,
+      source: 'player', inflictor: 'player', blast: '5', part: 'tracer' });
+    const rows = [
+      { tic: 986, type: 'hit', target: 'BOSS', id: '10', amount: 400, targetHealth: 1000, source: 'player', inflictor: 'BFS1', blast: '5', part: 'direct' },
+      { tic: 1000, type: 'explode', blast: '5', kind: 'spray', spot: 'BFE1', source: 'player', px: '0', py: '0' },
+      t(1000, 'BOSS', 10, 70, 600), t(1000, 'BOSS', 10, 60, 530), t(1000, 'TROO', 11, 65, 60), t(1000, 'BOSS', 10, 80, 470),
+      { tic: 1000, type: 'kill', id: '11', tx: '300', ty: '400' },
+      { tic: 1001, type: 'hit', target: 'TROO', id: '12', amount: 15, targetHealth: 60, source: 'player', inflictor: 'player' },  // a bullet, not part of it
+    ];
+    const [s] = readSprays(rows);
+    assert.deepEqual(s.ball, { id: '10', target: 'BOSS', amount: 400, ticsBefore: 14 });
+    assert.equal(s.tracers, 4);
+    assert.deepEqual(s.targets.map(x => [x.id, x.tracers, x.damage, x.killed]), [['10', 3, 210, false], ['11', 1, 65, true]]);
+    assert.equal(s.targets[1].distance, 500);       // killed at (300, 400), you at (0, 0)
+    assert.equal(s.overkill, 5);
+    const sum = summarizeSprays([s]);
+    assert.deepEqual([sum.sprays, sum.ballHits, sum.tracersPerSpray, sum.killsPerSpray], [1, 1, 4, 1]);
+    assert.deepEqual(sum.byTarget.BOSS, { tracers: { n: 1, mean: 3, min: 3, max: 3 }, kills: 0 });
+  });
+});

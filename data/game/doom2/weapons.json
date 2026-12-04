@@ -1,5 +1,5 @@
 {
- "about": "weapon timing from the engine frames (tics): hits = tics from the trigger to each damaging action; heldCycle = tics per attack while the trigger is held (A_ReFire starts the next attack at once); releasedCycle = tics until ready again when released (the A_ReFire frame plays out); ammoPerAttack from P_SubtractAmmo; switch = lower + raise tics. The BFG is left out for now.",
+ "about": "weapon timing from the engine frames (tics): hits = tics from the trigger to each damaging action; heldCycle = tics per attack while the trigger is held (A_ReFire starts the next attack at once); releasedCycle = tics until ready again when released (the A_ReFire frame plays out); ammoPerAttack from P_SubtractAmmo; switch = lower + raise tics; bfg.spray: tics from the ball touching to the tracers, tracer count, fan and range.",
  "source": "dsda-doom submodule: info.c (frames, mobjinfo), d_items.c (weaponinfo), p_pspr.c (actions, switch)",
  "switch": {
   "lower": 16,
@@ -170,7 +170,10 @@
     "radius": 13
    },
    "spray": {
-    "delayTics": 16,
+    "delayTics": {
+     "min": 12,
+     "max": 15
+    },
     "tracers": 40,
     "fanDegrees": 90,
     "range": 1024

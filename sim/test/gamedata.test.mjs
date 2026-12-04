@@ -453,7 +453,7 @@ describe('rocket splash on neighbours', () => {
   });
 });
 
-// BFG (user, 2026-12-04). The ball: (P_Random % 8 + 1) * 100 on contact. 16 tics later (A_BFGSpray on the ball's third
+// BFG (user, 2026-12-04). The ball: (P_Random % 8 + 1) * 100 on contact. 12-15 tics later (A_BFGSpray on the ball's third
 // death frame) 40 tracers fan out over 90 degrees (2.25 apart) along the ball's direction from where the player stands
 // then, each hitting the first thing on its line within 1024 for 15 x ((P_Random & 7) + 1). In vanilla each tracer that
 // hits uses 17 table entries in a row (1 for the flash spawn, 15 damage, 1 pain or death roll), so one spray is a walk
@@ -464,7 +464,9 @@ describe('BFG', () => {
     const w = weaponTiming(eng).weapons.bfg;
     assert.deepEqual([w.hits, w.heldCycle, w.releasedCycle, w.ammo, w.ammoPerAttack, w.noAutofire], [[30], 40, 60, 'cell', 40, true]);
     assert.deepEqual([w.projectile.mobj, w.projectile.speed, w.projectile.radius, w.projectile.damage], ['MT_BFG', 25, 13, 100]);
-    assert.deepEqual(w.spray, { delayTics: 16, tracers: 40, fanDegrees: 90, range: 1024 });
+    // the ball's first death frame (8 tics) is shortened by P_Random & 3 when it explodes and counts down once on that
+    // same tic (P_MobjThinker after the move): tracers 12-15 tics after the touch (seen in a Holyhell trace: 12 and 14)
+    assert.deepEqual(w.spray, { delayTics: { min: 12, max: 15 }, tracers: 40, fanDegrees: 90, range: 1024 });
   });
 
   test('tracer damage: vanilla 49-87 (avg 67.1484375), boom 15-120 (avg 67.5); 40 vanilla tracers in one spray 2628-2759', async () => {

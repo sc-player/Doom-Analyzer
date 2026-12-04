@@ -410,14 +410,19 @@ export function killDistribution(dmg, health, { eps = 1e-12, maxAttacks = 10000 
   return { first: first + 1, p: p.slice(first, last + 1), mean };
 }
 
-// BFG spray facts from the source: tics from the ball touching to A_BFGSpray (its death frames), tracer count, fan,
-// range (A_BFGSpray: for i < 40, angle - ANG90/2 + ANG90/40 * i, P_AimLineAttack 16*64)
+// BFG spray facts from the source: tics from the ball touching to A_BFGSpray (its death frames; P_ExplodeMissile
+// shortens the first by P_Random & 3, at least 1 tic, and P_MobjThinker already counts that frame down on the
+// explosion tic, after the move: 1 less; so a range), tracer count, fan, range (A_BFGSpray: for i < 40, angle - ANG90/2 + ANG90/40 * i, P_AimLineAttack 16*64)
 function bfgSpray(states, ball, body) {
-  let s = ball.deathstate, t = 0;
-  for (let i = 0; i < 16 && s && !NO_STATE.has(s) && states.get(s).action !== 'A_BFGSpray'; i++) { t += states.get(s).tics; s = states.get(s).next; }
+  let s = ball.deathstate, t = 0, first = null;
+  for (let i = 0; i < 16 && s && !NO_STATE.has(s) && states.get(s).action !== 'A_BFGSpray'; i++) {
+    if (first === null) first = states.get(s).tics;
+    t += states.get(s).tics; s = states.get(s).next;
+  }
+  const cut = first === null ? 0 : first - Math.max(1, first - 3);
   const tracers = Number(body.match(/for \(i=0 ; i<(\d+) ; i\+\+\)/)?.[1] ?? 40);
   const range = (body.match(/(\d+)\*(\d+)\*FRACUNIT/) ?? []).slice(1).reduce((a, b) => a * Number(b), 1);
-  return { delayTics: t, tracers, fanDegrees: 90, range };
+  return { delayTics: { min: t - cut - 1, max: t - 1 }, tracers, fanDegrees: 90, range };
 }
 
 // One tracer's damage, 15 x ((P_Random & 7) + 1). Vanilla: 15 consecutive table entries from any of 256 starts;

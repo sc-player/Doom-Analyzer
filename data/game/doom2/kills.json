@@ -1,5 +1,5 @@
 {
- "about": "attacks to kill from full health, exact, every attack hits: first = fewest attacks, p = probabilities of first, first+1, ...; mean. Per RNG model, weapon, monster (counted monsters and the lost soul). rocket: contact + splash on the target, averaged over approach angles; meanHeadOn is the datadump's head-on model.",
+ "about": "attacks to kill from full health, exact, every attack hits: first = fewest attacks, p = probabilities of first, first+1, ...; mean. Per RNG model, weapon, monster (counted monsters and the lost soul). rocket: contact + splash on the target, averaged over approach angles; meanHeadOn is the datadump's head-on model. bfg: full shots (ball + 40 tracers on the one target), balls only, tracers drawn independently (the datadump's columns), and byDistance: tracers on the target from the player's distance (how wide it looks, averaged over view angles) and the chance one shot kills with and without the ball.",
  "vanilla": {
   "fist": {
    "zombieman": {

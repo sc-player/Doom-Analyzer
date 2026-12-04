@@ -8,6 +8,12 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Fork trace (user): BFG sprays as `explode` rows (`kind=spray`), tracer hits `part=tracer`, linked to the ball's direct hit;
+  every explode row has `kind` (fork local). `node sim/explosions.mjs` adds a BFG section per spray (ball hit, tracers that
+  hit, split across targets, kills). Integration test on a Holyhell MAP01 attempt (skips without the demo).
+### Fixed
+- BFG spray delay is 12-15 tics after the ball touches (P_ExplodeMissile shortens the first death frame by P_Random & 3 and the
+  frame counts down on the explosion tic), not 16.
 - BFG in the game data (user): timing (ball 30 tics in, 40 cells, tracers 16 tics after the ball touches), ball and tracer
   damage, the vanilla tracer walk (17 table entries per tracer; reproduces the datadump's 40-tracer range), full shots,
   balls and tracers to kill (all match the datadump), and tracers on a target by distance with kill chances.

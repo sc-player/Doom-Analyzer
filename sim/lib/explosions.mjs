@@ -83,6 +83,55 @@ function readLinkedExplosions(rows, radiusOf) {
   return out.sort((a, b) => a.blast - b.blast);
 }
 
+// BFG sprays (fork: explode kind=spray; tracer hits part=tracer on the spray tic; the ball's contact part=direct with
+// inflictor BFS1, 12-15 tics earlier). Per spray: the ball hit, how many of the 40 tracers hit, how they split across
+// targets, kills, damage past dead; for things killed by the spray, their distance from you (kill position against
+// your position on the spray row; the tracers come from where you stand then).
+export function readSprays(rows) {
+  const sprays = new Map();
+  for (const r of rows) if (r.type === 'explode' && r.kind === 'spray' && r.source === 'player')
+    sprays.set(String(r.blast), { tic: r.tic, blast: +r.blast, px: +r.px, py: +r.py, ball: null, hits: [] });
+  const kills = new Map();
+  for (const r of rows) if (r.type === 'kill') kills.set(String(r.id), r);
+  for (const r of rows) {
+    const s = r.type === 'hit' && r.blast != null && sprays.get(String(r.blast));
+    if (!s) continue;
+    if (r.part === 'direct') s.ball = { id: String(r.id), target: r.target, amount: +r.amount, ticsBefore: s.tic - r.tic };
+    else if (r.part === 'tracer') s.hits.push(r);
+  }
+  return [...sprays.values()].sort((a, b) => a.blast - b.blast).map(s => {
+    const per = new Map();
+    for (const h of s.hits) {
+      const p = per.get(h.id) ?? { id: String(h.id), target: h.target, tracers: 0, damage: 0, health: +h.targetHealth };
+      p.tracers++; p.damage += +h.amount;
+      per.set(h.id, p);
+    }
+    const targets = [...per.values()].map(p => {
+      const k = kills.get(p.id);
+      const killed = !!k && k.tic === s.tic && p.damage >= p.health;
+      return { id: p.id, target: p.target, tracers: p.tracers, damage: p.damage, killed,
+        distance: killed && k.tx != null ? Math.round(Math.hypot(+k.tx - s.px, +k.ty - s.py)) : null,
+        overkill: killed ? p.damage - p.health : 0 };
+    });
+    return { tic: s.tic, blast: s.blast, ball: s.ball, tracers: s.hits.length, targets,
+      kills: targets.filter(t => t.killed).length, damage: targets.reduce((a, t) => a + t.damage, 0),
+      overkill: targets.reduce((a, t) => a + t.overkill, 0) };
+  });
+}
+
+export function summarizeSprays(sprays) {
+  const n = sprays.length, avg = f => n ? sprays.reduce((a, s) => a + f(s), 0) / n : 0;
+  const byTarget = {};
+  for (const s of sprays) for (const t of s.targets) {
+    const b = byTarget[t.target] ??= { tracers: [], kills: 0 };
+    b.tracers.push(t.tracers); if (t.killed) b.kills++;
+  }
+  return { sprays: n, ballHits: sprays.filter(s => s.ball).length, tracersPerSpray: avg(s => s.tracers),
+    targetsPerSpray: avg(s => s.targets.length), killsPerSpray: avg(s => s.kills), damagePerSpray: avg(s => s.damage),
+    overkillPerSpray: avg(s => s.overkill),
+    byTarget: Object.fromEntries(Object.entries(byTarget).map(([k, b]) => [k, { tracers: describe(b.tracers), kills: b.kills }])) };
+}
+
 const describe = xs => xs.length ? { n: xs.length, mean: Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 100) / 100,
   min: Math.min(...xs), max: Math.max(...xs) } : { n: 0 };
 
