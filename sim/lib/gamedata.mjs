@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { RNDTABLE, blastDamage } from './engine.mjs';
 
 export const ENGINE_SRC = fileURLToPath(new URL('../../dsda-doom/prboom2/src/', import.meta.url));
-export const WEAPON_IDS = ['fist', 'berserk', 'chainsaw', 'pistol', 'shotgun', 'ssg', 'chaingun', 'rocket', 'plasma'];
+export const WEAPON_IDS = ['fist', 'berserk', 'chainsaw', 'pistol', 'shotgun', 'ssg', 'chaingun', 'rocket', 'plasma', 'bfg'];
 export const MODELS = ['vanilla', 'boom'];
 
 const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -22,7 +22,7 @@ const num = v => { const m = String(v).match(/^-?\d+/); return m ? Number(m[0]) 
 export function readEngine(src = ENGINE_SRC) {
   const read = f => readFileSync(join(src, f), 'utf8').replace(/\r\n/g, '\n');
   return { info: read('info.c'), items: read('d_items.c'), pspr: read('p_pspr.c'), enemy: read('p_enemy.c'),
-    global: read(join('dsda', 'global.c')), maph: read('p_map.h') };
+    global: read(join('dsda', 'global.c')), maph: read('p_map.h'), inter: read('p_inter.c') };
 }
 
 // state name -> { sprite, tics, action, next }
@@ -73,7 +73,7 @@ function functionBodies(pspr) {
 
 const DAMAGE_ACTIONS = new Set(['A_Punch', 'A_Saw', 'A_FirePistol', 'A_FireShotgun', 'A_FireShotgun2', 'A_FireCGun',
   'A_FireMissile', 'A_FirePlasma', 'A_FireBFG']);
-const WEAPON_BY_NAME = { 'missile launcher': 'rocket', fist: 'fist', pistol: 'pistol', shotgun: 'shotgun', chaingun: 'chaingun', 'plasma rifle': 'plasma',
+const WEAPON_BY_NAME = { 'missile launcher': 'rocket', 'bfg 9000': 'bfg', fist: 'fist', pistol: 'pistol', shotgun: 'shotgun', chaingun: 'chaingun', 'plasma rifle': 'plasma',
   chainsaw: 'chainsaw', 'super shotgun': 'ssg' };
 const AMMO = { am_clip: 'clip', am_shell: 'shell', am_cell: 'cell', am_misl: 'misl', am_noammo: null };
 // vanilla P_Random calls between one pellet's damage roll and the next (damage, spread, P_SpawnBlood 4, pain roll)
@@ -106,7 +106,10 @@ export function weaponTiming(eng) {
     const walk = walkAttack(states, wi.atkstate);
     const action = walk.actions.map(s => states.get(s).action).find(a => DAMAGE_ACTIONS.has(a));
     const body = bodies.get(action) ?? '';
-    const ammoPerAttack = Number(body.match(/P_SubtractAmmo\(player,\s*(\d+)\)/)?.[1] ?? 0);
+    // the BFG takes BFGCELLS = bfgcells (p_inter.c; DEHACKED can change it)
+    const ammoPerAttack = /P_SubtractAmmo\(player,\s*BFGCELLS\)/.test(body)
+      ? Number(eng.inter?.match(/int bfgcells = (\d+);/)?.[1] ?? 0)
+      : Number(body.match(/P_SubtractAmmo\(player,\s*(\d+)\)/)?.[1] ?? 0);
     const pellets = Number(body.match(/for \(i=0; i<(\d+); i\+\+\)/)?.[1] ?? 1);
     const projectile = body.match(/P_SpawnPlayerMissile\(player->mo,\s*(MT_\w+)/)?.[1];
     const entry = { name: wi.name, ammo: AMMO[wi.ammo], ammoPerAttack, pellets, action, hits: walk.hits,
@@ -116,6 +119,7 @@ export function weaponTiming(eng) {
     if (projectile) {
       const p = mobjs.get(projectile);
       entry.projectile = { mobj: projectile, speed: num(p.speed), damage: num(p.damage), radius: num(p.radius) };
+      if (id === 'bfg') entry.spray = bfgSpray(states, p, bodies.get('A_BFGSpray') ?? '');
     }
     weapons[id] = entry;
     if (id === 'fist') weapons.berserk = { ...entry, name: 'berserk fist', damageMultiplier: 10 };
@@ -288,6 +292,7 @@ const ROLL = {
   fist: r => ((r % 10) + 1) * 2, berserk: r => ((r % 10) + 1) * 2 * 10, chainsaw: r => ((r % 10) + 1) * 2,
   pistol: r => 5 * ((r % 3) + 1), chaingun: r => 5 * ((r % 3) + 1), shotgun: r => 5 * ((r % 3) + 1),
   ssg: r => 5 * ((r % 3) + 1), plasma: r => ((r % 8) + 1) * 5, rocket: r => ((r % 8) + 1) * 20,   // rocket: contact only
+  bfg: r => ((r % 8) + 1) * 100,   // the ball on contact; the tracers are bfgTracer
 };
 const PELLETS = { shotgun: 7, ssg: 20 };
 
@@ -405,6 +410,78 @@ export function killDistribution(dmg, health, { eps = 1e-12, maxAttacks = 10000 
   return { first: first + 1, p: p.slice(first, last + 1), mean };
 }
 
+// BFG spray facts from the source: tics from the ball touching to A_BFGSpray (its death frames), tracer count, fan,
+// range (A_BFGSpray: for i < 40, angle - ANG90/2 + ANG90/40 * i, P_AimLineAttack 16*64)
+function bfgSpray(states, ball, body) {
+  let s = ball.deathstate, t = 0;
+  for (let i = 0; i < 16 && s && !NO_STATE.has(s) && states.get(s).action !== 'A_BFGSpray'; i++) { t += states.get(s).tics; s = states.get(s).next; }
+  const tracers = Number(body.match(/for \(i=0 ; i<(\d+) ; i\+\+\)/)?.[1] ?? 40);
+  const range = (body.match(/(\d+)\*(\d+)\*FRACUNIT/) ?? []).slice(1).reduce((a, b) => a * Number(b), 1);
+  return { delayTics: t, tracers, fanDegrees: 90, range };
+}
+
+// One tracer's damage, 15 x ((P_Random & 7) + 1). Vanilla: 15 consecutive table entries from any of 256 starts;
+// boom: 15 independent rolls. [[damage, probability], ...]
+const sortD = d => [...d].sort((a, b) => a[0] - b[0]);
+const tracerFrom = s => { let d = 0; for (let j = 0; j < 15; j++) d += (RNDTABLE[(s + j) & 255] & 7) + 1; return d; };
+export function bfgTracer(model) {
+  if (model === 'vanilla') return sortD(fromRolls(BYTES, tracerFrom));
+  const one = fromRolls(BYTES, r => (r & 7) + 1);
+  let d = one;
+  for (let i = 1; i < 15; i++) d = convolve(d, one);
+  return sortD(d);
+}
+// N tracers on one target in one spray. Vanilla: a walk through the table, 17 entries per tracer that hits (flash
+// spawn, 15 damage, pain or death roll; reproduces the datadump's 40-tracer range 2628-2759); boom: independent.
+export const BFG_TRACER_STRIDE = 17;
+const tracersCache = new Map();
+export function bfgTracers(n, model) {
+  const key = `${model}:${n}`;
+  if (tracersCache.has(key)) return tracersCache.get(key);
+  let d;
+  if (n === 0) d = [[0, 1]];
+  else if (model === 'vanilla') d = sortD(fromRolls(BYTES, s => { let t = 0; for (let k = 0; k < n; k++) t += tracerFrom(s + k * BFG_TRACER_STRIDE); return t; }));
+  else d = sortD(convolve(new Map(bfgTracers(n - 1, model)), new Map(bfgTracer(model))));
+  tracersCache.set(key, d);
+  return d;
+}
+// the datadump's tracers-to-kill: every tracer an independent draw
+export const bfgTracersToKill = (monster, model) => killDistribution(bfgTracer(model), monster.health);
+// full shots (ball + 40 tracers on the one target) to kill, shots independent: the datadump's "full bfg shot"
+export const bfgFullShots = (monster, model) =>
+  killDistribution(sortD(convolve(fromRolls(model === 'vanilla' ? RNDTABLE : BYTES, ROLL.bfg), new Map(bfgTracers(40, model)))), monster.health);
+// chance one shot kills: n tracers on it, with or without the ball hitting it
+export function bfgKillChance(monster, model, n, ball = true) {
+  const t = new Map(bfgTracers(n, model));
+  const d = ball ? convolve(fromRolls(model === 'vanilla' ? RNDTABLE : BYTES, ROLL.bfg), t) : t;
+  let p = 0;
+  for (const [v, q] of d) if (v >= monster.health) p += q;
+  return Math.min(1, p);
+}
+// expected tracers on a target `distance` from the player (where the player stands when the spray fires), centred in
+// the fan: the tracer must cross the target's bounding-box diagonal, so its half-width seen from the player is the
+// radius along an axis ('axis') and 4/pi of it averaged over view angles ('average'); 2.25 degrees per tracer, at most
+// 40; none past the 1024 range. Height (autoaim) and things in front are not modelled.
+export function bfgTracersOn(monster, distance, view = 'average', range = 1024) {
+  if (distance - monster.radius > range) return 0;
+  const w = monster.radius * (view === 'axis' ? 1 : 4 / Math.PI);
+  const deg = 2 * Math.atan2(w, distance) * 180 / Math.PI;
+  return Math.min(40, Math.round(deg / 2.25 * 100) / 100);
+}
+export const BFG_DISTANCES = [64, 128, 192, 256, 384, 512, 768, 1024];
+export function bfgByDistance(monster, model) {
+  const ballMean = fromRollsMean(model === 'vanilla' ? RNDTABLE : BYTES, ROLL.bfg);
+  const tracerMean = bfgTracer(model).reduce((a, [v, p]) => a + v * p, 0);
+  const mix = (n, ball) => { const lo = Math.floor(n), f = n - lo;
+    return (1 - f) * bfgKillChance(monster, model, lo, ball) + (f ? f * bfgKillChance(monster, model, lo + 1, ball) : 0); };
+  return BFG_DISTANCES.map(distance => {
+    const tracers = bfgTracersOn(monster, distance);
+    return { distance, tracers, meanDamageWithBall: round(ballMean + tracers * tracerMean), meanDamageTracersOnly: round(tracers * tracerMean),
+      killWithBall: round(mix(tracers, true)), killTracersOnly: round(mix(tracers, false)) };
+  });
+}
+const fromRollsMean = (rolls, fn) => rolls.reduce((a, r) => a + fn(r), 0) / rolls.length;
+
 // Everything for data/game/doom2/: weapons, monsters, damage (per model, weapon), kills (per model, weapon, monster)
 export function buildGameData(eng = readEngine()) {
   const weapons = weaponTiming(eng), monsters = monsterFacts(eng);
@@ -418,13 +495,20 @@ export function buildGameData(eng = readEngine()) {
       [name, { headOn: stats(rocketSplash(m, 'head-on')), average: stats(rocketSplash(m, 'average')) }])),
       neighbours: { ...Object.fromEntries(targets.map(([name, m]) => [name, neighbourTable(m)])),
         player: neighbourTable({ radius: num(parseMobjs(eng.info).get('MT_PLAYER').radius) }, 100) } }];
+    if (id === 'bfg') {
+      const forty = bfgTracers(40, model);
+      return [id, { ball: out, tracer: { ...stats(bfgTracer(model)), values: bfgTracer(model).map(([v, q]) => [v, round(q)]) },
+        fortyTracers: stats(forty) }];
+    }
     return [id, out];
   }))]));
   const kills = Object.fromEntries(MODELS.map(model => [model, Object.fromEntries(WEAPON_IDS.map(id => [id,
     Object.fromEntries(targets.map(([name, m]) => {
-      const k = id === 'rocket' ? rocketsToKill(m, model, 'average') : attacksToKill(id, m.health, model);
+      const k = id === 'rocket' ? rocketsToKill(m, model, 'average') : id === 'bfg' ? bfgFullShots(m, model) : attacksToKill(id, m.health, model);
       const entry = { health: m.health, mean: round(k.mean), first: k.first, p: k.p.map(round) };
       if (id === 'rocket') entry.meanHeadOn = round(rocketsToKill(m, model, 'head-on').mean);
+      if (id === 'bfg') Object.assign(entry, { balls: round(attacksToKill('bfg', m.health, model).mean),
+        tracersIndependent: round(bfgTracersToKill(m, model).mean), byDistance: bfgByDistance(m, model) });
       return [name, entry];
     }))]))]));
   return { weapons, monsters, damage, kills };

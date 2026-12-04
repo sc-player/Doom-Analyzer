@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- BFG in the game data (user): timing (ball 30 tics in, 40 cells, tracers 16 tics after the ball touches), ball and tracer
+  damage, the vanilla tracer walk (17 table entries per tracer; reproduces the datadump's 40-tracer range), full shots,
+  balls and tracers to kill (all match the datadump), and tracers on a target by distance with kill chances.
 - Explosion reader uses explode rows when a trace has them (exact grouping and direct hits by blast/part; only the
   player's rockets); older traces keep the per-tic grouping.
 - Fork trace (user): `explode` rows for every radius attack, and `blast`/`part` on the direct and splash hits that belong to

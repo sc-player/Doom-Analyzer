@@ -6049,6 +6049,1453 @@
      0
     ]
    }
+  },
+  "bfg": {
+   "zombieman": {
+    "health": 20,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1,
+    "tracersIndependent": 1,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 19.29,
+      "meanDamageWithBall": 1742.949609375,
+      "meanDamageTracersOnly": 1295.293359375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 10,
+      "meanDamageWithBall": 1119.140625,
+      "meanDamageTracersOnly": 671.484375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 6.72,
+      "meanDamageWithBall": 898.89375,
+      "meanDamageTracersOnly": 451.2375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 5.05,
+      "meanDamageWithBall": 786.755859375,
+      "meanDamageTracersOnly": 339.099609375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 3.37,
+      "meanDamageWithBall": 673.946484375,
+      "meanDamageTracersOnly": 226.290234375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 2.53,
+      "meanDamageWithBall": 617.541796875,
+      "meanDamageTracersOnly": 169.885546875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 768,
+      "tracers": 1.69,
+      "meanDamageWithBall": 561.137109375,
+      "meanDamageTracersOnly": 113.480859375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.27,
+      "meanDamageWithBall": 532.934765625,
+      "meanDamageTracersOnly": 85.278515625,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     }
+    ]
+   },
+   "shotgun guy": {
+    "health": 30,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1,
+    "tracersIndependent": 1,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 19.29,
+      "meanDamageWithBall": 1742.949609375,
+      "meanDamageTracersOnly": 1295.293359375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 10,
+      "meanDamageWithBall": 1119.140625,
+      "meanDamageTracersOnly": 671.484375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 6.72,
+      "meanDamageWithBall": 898.89375,
+      "meanDamageTracersOnly": 451.2375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 5.05,
+      "meanDamageWithBall": 786.755859375,
+      "meanDamageTracersOnly": 339.099609375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 3.37,
+      "meanDamageWithBall": 673.946484375,
+      "meanDamageTracersOnly": 226.290234375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 2.53,
+      "meanDamageWithBall": 617.541796875,
+      "meanDamageTracersOnly": 169.885546875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 768,
+      "tracers": 1.69,
+      "meanDamageWithBall": 561.137109375,
+      "meanDamageTracersOnly": 113.480859375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.27,
+      "meanDamageWithBall": 532.934765625,
+      "meanDamageTracersOnly": 85.278515625,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     }
+    ]
+   },
+   "chaingunner": {
+    "health": 70,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1,
+    "tracersIndependent": 1.59765625,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 19.29,
+      "meanDamageWithBall": 1742.949609375,
+      "meanDamageTracersOnly": 1295.293359375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 10,
+      "meanDamageWithBall": 1119.140625,
+      "meanDamageTracersOnly": 671.484375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 6.72,
+      "meanDamageWithBall": 898.89375,
+      "meanDamageTracersOnly": 451.2375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 5.05,
+      "meanDamageWithBall": 786.755859375,
+      "meanDamageTracersOnly": 339.099609375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 3.37,
+      "meanDamageWithBall": 673.946484375,
+      "meanDamageTracersOnly": 226.290234375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 2.53,
+      "meanDamageWithBall": 617.541796875,
+      "meanDamageTracersOnly": 169.885546875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 768,
+      "tracers": 1.69,
+      "meanDamageWithBall": 561.137109375,
+      "meanDamageTracersOnly": 113.480859375,
+      "killWithBall": 1,
+      "killTracersOnly": 0.814726563
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.27,
+      "meanDamageWithBall": 532.934765625,
+      "meanDamageTracersOnly": 85.278515625,
+      "killWithBall": 1,
+      "killTracersOnly": 0.563710938
+     }
+    ]
+   },
+   "imp": {
+    "health": 60,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1,
+    "tracersIndependent": 1.16796875,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 19.29,
+      "meanDamageWithBall": 1742.949609375,
+      "meanDamageTracersOnly": 1295.293359375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 10,
+      "meanDamageWithBall": 1119.140625,
+      "meanDamageTracersOnly": 671.484375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 6.72,
+      "meanDamageWithBall": 898.89375,
+      "meanDamageTracersOnly": 451.2375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 5.05,
+      "meanDamageWithBall": 786.755859375,
+      "meanDamageTracersOnly": 339.099609375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 3.37,
+      "meanDamageWithBall": 673.946484375,
+      "meanDamageTracersOnly": 226.290234375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 2.53,
+      "meanDamageWithBall": 617.541796875,
+      "meanDamageTracersOnly": 169.885546875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 768,
+      "tracers": 1.69,
+      "meanDamageWithBall": 561.137109375,
+      "meanDamageTracersOnly": 113.480859375,
+      "killWithBall": 1,
+      "killTracersOnly": 0.947929688
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.27,
+      "meanDamageWithBall": 532.934765625,
+      "meanDamageTracersOnly": 85.278515625,
+      "killWithBall": 1,
+      "killTracersOnly": 0.877382813
+     }
+    ]
+   },
+   "demon": {
+    "health": 150,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1.125,
+    "tracersIndependent": 2.914155364,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 27.4,
+      "meanDamageWithBall": 2287.5234375,
+      "meanDamageTracersOnly": 1839.8671875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 14.77,
+      "meanDamageWithBall": 1439.438671875,
+      "meanDamageTracersOnly": 991.782421875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 10,
+      "meanDamageWithBall": 1119.140625,
+      "meanDamageTracersOnly": 671.484375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 7.54,
+      "meanDamageWithBall": 953.95546875,
+      "meanDamageTracersOnly": 506.29921875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 5.05,
+      "meanDamageWithBall": 786.755859375,
+      "meanDamageTracersOnly": 339.099609375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 3.79,
+      "meanDamageWithBall": 702.148828125,
+      "meanDamageTracersOnly": 254.492578125,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 768,
+      "tracers": 2.53,
+      "meanDamageWithBall": 617.541796875,
+      "meanDamageTracersOnly": 169.885546875,
+      "killWithBall": 1,
+      "killTracersOnly": 0.568554687
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.9,
+      "meanDamageWithBall": 575.23828125,
+      "meanDamageTracersOnly": 127.58203125,
+      "killWithBall": 0.999951172,
+      "killTracersOnly": 0.073828125
+     }
+    ]
+   },
+   "spectre": {
+    "health": 150,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1.125,
+    "tracersIndependent": 2.914155364,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 27.4,
+      "meanDamageWithBall": 2287.5234375,
+      "meanDamageTracersOnly": 1839.8671875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 14.77,
+      "meanDamageWithBall": 1439.438671875,
+      "meanDamageTracersOnly": 991.782421875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 10,
+      "meanDamageWithBall": 1119.140625,
+      "meanDamageTracersOnly": 671.484375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 7.54,
+      "meanDamageWithBall": 953.95546875,
+      "meanDamageTracersOnly": 506.29921875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 5.05,
+      "meanDamageWithBall": 786.755859375,
+      "meanDamageTracersOnly": 339.099609375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 3.79,
+      "meanDamageWithBall": 702.148828125,
+      "meanDamageTracersOnly": 254.492578125,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 768,
+      "tracers": 2.53,
+      "meanDamageWithBall": 617.541796875,
+      "meanDamageTracersOnly": 169.885546875,
+      "killWithBall": 1,
+      "killTracersOnly": 0.568554687
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.9,
+      "meanDamageWithBall": 575.23828125,
+      "meanDamageTracersOnly": 127.58203125,
+      "killWithBall": 0.999951172,
+      "killTracersOnly": 0.073828125
+     }
+    ]
+   },
+   "lost soul": {
+    "health": 100,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1,
+    "tracersIndependent": 2.000076294,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 15.69,
+      "meanDamageWithBall": 1501.215234375,
+      "meanDamageTracersOnly": 1053.558984375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 8.04,
+      "meanDamageWithBall": 987.5296875,
+      "meanDamageTracersOnly": 539.8734375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 5.38,
+      "meanDamageWithBall": 808.91484375,
+      "meanDamageTracersOnly": 361.25859375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 4.04,
+      "meanDamageWithBall": 718.9359375,
+      "meanDamageTracersOnly": 271.2796875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 2.7,
+      "meanDamageWithBall": 628.95703125,
+      "meanDamageTracersOnly": 181.30078125,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 2.03,
+      "meanDamageWithBall": 583.967578125,
+      "meanDamageTracersOnly": 136.311328125,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 768,
+      "tracers": 1.35,
+      "meanDamageWithBall": 538.306640625,
+      "meanDamageTracersOnly": 90.650390625,
+      "killWithBall": 1,
+      "killTracersOnly": 0.35
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.01,
+      "meanDamageWithBall": 515.476171875,
+      "meanDamageTracersOnly": 67.819921875,
+      "killWithBall": 1,
+      "killTracersOnly": 0.01
+     }
+    ]
+   },
+   "cacodemon": {
+    "health": 400,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1.4375,
+    "tracersIndependent": 6.42979549,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 28.15,
+      "meanDamageWithBall": 2337.884765625,
+      "meanDamageTracersOnly": 1890.228515625,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 15.23,
+      "meanDamageWithBall": 1470.326953125,
+      "meanDamageTracersOnly": 1022.670703125,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 10.33,
+      "meanDamageWithBall": 1141.299609375,
+      "meanDamageTracersOnly": 693.643359375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 7.79,
+      "meanDamageWithBall": 970.742578125,
+      "meanDamageTracersOnly": 523.086328125,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 5.22,
+      "meanDamageWithBall": 798.17109375,
+      "meanDamageTracersOnly": 350.51484375,
+      "killWithBall": 0.999619141,
+      "killTracersOnly": 0.131484375
+     },
+     {
+      "distance": 512,
+      "tracers": 3.92,
+      "meanDamageWithBall": 710.878125,
+      "meanDamageTracersOnly": 263.221875,
+      "killWithBall": 0.871687012,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 2.62,
+      "meanDamageWithBall": 623.58515625,
+      "meanDamageTracersOnly": 175.92890625,
+      "killWithBall": 0.7978302,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.96,
+      "meanDamageWithBall": 579.2671875,
+      "meanDamageTracersOnly": 131.6109375,
+      "killWithBall": 0.751875,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "pain elemental": {
+    "health": 400,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1.4375,
+    "tracersIndependent": 6.42979549,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 28.15,
+      "meanDamageWithBall": 2337.884765625,
+      "meanDamageTracersOnly": 1890.228515625,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 15.23,
+      "meanDamageWithBall": 1470.326953125,
+      "meanDamageTracersOnly": 1022.670703125,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 10.33,
+      "meanDamageWithBall": 1141.299609375,
+      "meanDamageTracersOnly": 693.643359375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 7.79,
+      "meanDamageWithBall": 970.742578125,
+      "meanDamageTracersOnly": 523.086328125,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 5.22,
+      "meanDamageWithBall": 798.17109375,
+      "meanDamageTracersOnly": 350.51484375,
+      "killWithBall": 0.999619141,
+      "killTracersOnly": 0.131484375
+     },
+     {
+      "distance": 512,
+      "tracers": 3.92,
+      "meanDamageWithBall": 710.878125,
+      "meanDamageTracersOnly": 263.221875,
+      "killWithBall": 0.871687012,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 2.62,
+      "meanDamageWithBall": 623.58515625,
+      "meanDamageTracersOnly": 175.92890625,
+      "killWithBall": 0.7978302,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.96,
+      "meanDamageWithBall": 579.2671875,
+      "meanDamageTracersOnly": 131.6109375,
+      "killWithBall": 0.751875,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "revenant": {
+    "health": 300,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1.2578125,
+    "tracersIndependent": 4.995552952,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 19.29,
+      "meanDamageWithBall": 1742.949609375,
+      "meanDamageTracersOnly": 1295.293359375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 10,
+      "meanDamageWithBall": 1119.140625,
+      "meanDamageTracersOnly": 671.484375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 6.72,
+      "meanDamageWithBall": 898.89375,
+      "meanDamageTracersOnly": 451.2375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 5.05,
+      "meanDamageWithBall": 786.755859375,
+      "meanDamageTracersOnly": 339.099609375,
+      "killWithBall": 1,
+      "killTracersOnly": 0.996289063
+     },
+     {
+      "distance": 384,
+      "tracers": 3.37,
+      "meanDamageWithBall": 673.946484375,
+      "meanDamageTracersOnly": 226.290234375,
+      "killWithBall": 0.964624023,
+      "killTracersOnly": 0.002890625
+     },
+     {
+      "distance": 512,
+      "tracers": 2.53,
+      "meanDamageWithBall": 617.541796875,
+      "meanDamageTracersOnly": 169.885546875,
+      "killWithBall": 0.911489258,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 1.69,
+      "meanDamageWithBall": 561.137109375,
+      "meanDamageTracersOnly": 113.480859375,
+      "killWithBall": 0.838671875,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.27,
+      "meanDamageWithBall": 532.934765625,
+      "meanDamageTracersOnly": 85.278515625,
+      "killWithBall": 0.789453125,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "hell knight": {
+    "health": 500,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1.59954834,
+    "tracersIndependent": 7.967040777,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 22.69,
+      "meanDamageWithBall": 1971.254296875,
+      "meanDamageTracersOnly": 1523.598046875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 11.94,
+      "meanDamageWithBall": 1249.40859375,
+      "meanDamageTracersOnly": 801.75234375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 8.04,
+      "meanDamageWithBall": 987.5296875,
+      "meanDamageTracersOnly": 539.8734375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 6.05,
+      "meanDamageWithBall": 853.904296875,
+      "meanDamageTracersOnly": 406.248046875,
+      "killWithBall": 0.95222168,
+      "killTracersOnly": 0.000390625
+     },
+     {
+      "distance": 384,
+      "tracers": 4.04,
+      "meanDamageWithBall": 718.9359375,
+      "meanDamageTracersOnly": 271.2796875,
+      "killWithBall": 0.763360596,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 512,
+      "tracers": 3.04,
+      "meanDamageWithBall": 651.7875,
+      "meanDamageTracersOnly": 204.13125,
+      "killWithBall": 0.693835449,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 2.03,
+      "meanDamageWithBall": 583.967578125,
+      "meanDamageTracersOnly": 136.311328125,
+      "killWithBall": 0.611827698,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.52,
+      "meanDamageWithBall": 549.721875,
+      "meanDamageTracersOnly": 102.065625,
+      "killWithBall": 0.55875,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "baron of hell": {
+    "health": 1000,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 2.770528798,
+    "tracersIndependent": 15.386659769,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 22.69,
+      "meanDamageWithBall": 1971.254296875,
+      "meanDamageTracersOnly": 1523.598046875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 11.94,
+      "meanDamageWithBall": 1249.40859375,
+      "meanDamageTracersOnly": 801.75234375,
+      "killWithBall": 0.832254028,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 192,
+      "tracers": 8.04,
+      "meanDamageWithBall": 987.5296875,
+      "meanDamageTracersOnly": 539.8734375,
+      "killWithBall": 0.506477051,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 256,
+      "tracers": 6.05,
+      "meanDamageWithBall": 853.904296875,
+      "meanDamageTracersOnly": 406.248046875,
+      "killWithBall": 0.320381165,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 384,
+      "tracers": 4.04,
+      "meanDamageWithBall": 718.9359375,
+      "meanDamageTracersOnly": 271.2796875,
+      "killWithBall": 0.126641846,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 512,
+      "tracers": 3.04,
+      "meanDamageWithBall": 651.7875,
+      "meanDamageTracersOnly": 204.13125,
+      "killWithBall": 0.068908691,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 2.03,
+      "meanDamageWithBall": 583.967578125,
+      "meanDamageTracersOnly": 136.311328125,
+      "killWithBall": 0.002000885,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.52,
+      "meanDamageWithBall": 549.721875,
+      "meanDamageTracersOnly": 102.065625,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "mancubus": {
+    "health": 600,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1.80657196,
+    "tracersIndependent": 9.417757342,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 38.83,
+      "meanDamageWithBall": 3055.030078125,
+      "meanDamageTracersOnly": 2607.373828125,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 22.69,
+      "meanDamageWithBall": 1971.254296875,
+      "meanDamageTracersOnly": 1523.598046875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 15.69,
+      "meanDamageWithBall": 1501.215234375,
+      "meanDamageTracersOnly": 1053.558984375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 11.94,
+      "meanDamageWithBall": 1249.40859375,
+      "meanDamageTracersOnly": 801.75234375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 8.04,
+      "meanDamageWithBall": 987.5296875,
+      "meanDamageTracersOnly": 539.8734375,
+      "killWithBall": 1,
+      "killTracersOnly": 0.024375
+     },
+     {
+      "distance": 512,
+      "tracers": 6.05,
+      "meanDamageWithBall": 853.904296875,
+      "meanDamageTracersOnly": 406.248046875,
+      "killWithBall": 0.830256653,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 4.04,
+      "meanDamageWithBall": 718.9359375,
+      "meanDamageTracersOnly": 271.2796875,
+      "killWithBall": 0.616402588,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 3.04,
+      "meanDamageWithBall": 651.7875,
+      "meanDamageTracersOnly": 204.13125,
+      "killWithBall": 0.563937988,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "arachnotron": {
+    "health": 500,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1.59954834,
+    "tracersIndependent": 7.967040777,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 40,
+      "meanDamageWithBall": 3133.59375,
+      "meanDamageTracersOnly": 2685.9375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 28.87,
+      "meanDamageWithBall": 2386.231640625,
+      "meanDamageTracersOnly": 1938.575390625,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 20.44,
+      "meanDamageWithBall": 1820.1703125,
+      "meanDamageTracersOnly": 1372.5140625,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 15.69,
+      "meanDamageWithBall": 1501.215234375,
+      "meanDamageTracersOnly": 1053.558984375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 10.65,
+      "meanDamageWithBall": 1162.787109375,
+      "meanDamageTracersOnly": 715.130859375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 8.04,
+      "meanDamageWithBall": 987.5296875,
+      "meanDamageTracersOnly": 539.8734375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 768,
+      "tracers": 5.38,
+      "meanDamageWithBall": 808.91484375,
+      "meanDamageTracersOnly": 361.25859375,
+      "killWithBall": 0.903104858,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 4.04,
+      "meanDamageWithBall": 718.9359375,
+      "meanDamageTracersOnly": 271.2796875,
+      "killWithBall": 0.763360596,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "arch-vile": {
+    "health": 700,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 2.041533947,
+    "tracersIndependent": 10.93691453,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 19.29,
+      "meanDamageWithBall": 1742.949609375,
+      "meanDamageTracersOnly": 1295.293359375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 10,
+      "meanDamageWithBall": 1119.140625,
+      "meanDamageTracersOnly": 671.484375,
+      "killWithBall": 1,
+      "killTracersOnly": 0.03515625
+     },
+     {
+      "distance": 192,
+      "tracers": 6.72,
+      "meanDamageWithBall": 898.89375,
+      "meanDamageTracersOnly": 451.2375,
+      "killWithBall": 0.741749268,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 256,
+      "tracers": 5.05,
+      "meanDamageWithBall": 786.755859375,
+      "meanDamageTracersOnly": 339.099609375,
+      "killWithBall": 0.613419342,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 384,
+      "tracers": 3.37,
+      "meanDamageWithBall": 673.946484375,
+      "meanDamageTracersOnly": 226.290234375,
+      "killWithBall": 0.466624146,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 512,
+      "tracers": 2.53,
+      "meanDamageWithBall": 617.541796875,
+      "meanDamageTracersOnly": 169.885546875,
+      "killWithBall": 0.409863586,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 1.69,
+      "meanDamageWithBall": 561.137109375,
+      "meanDamageTracersOnly": 113.480859375,
+      "killWithBall": 0.329921875,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.27,
+      "meanDamageWithBall": 532.934765625,
+      "meanDamageTracersOnly": 85.278515625,
+      "killWithBall": 0.274140625,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "spider mastermind": {
+    "health": 3000,
+    "mean": 1.349456787,
+    "first": 1,
+    "p": [
+     0.650543213,
+     0.349456787
+    ],
+    "balls": 7.219015581,
+    "tracersIndependent": 45.17644671,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 40,
+      "meanDamageWithBall": 3133.59375,
+      "meanDamageTracersOnly": 2685.9375,
+      "killWithBall": 0.650543213,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 128,
+      "tracers": 40,
+      "meanDamageWithBall": 3133.59375,
+      "meanDamageTracersOnly": 2685.9375,
+      "killWithBall": 0.650543213,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 192,
+      "tracers": 35.84,
+      "meanDamageWithBall": 2854.25625,
+      "meanDamageTracersOnly": 2406.6,
+      "killWithBall": 0.325198975,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 256,
+      "tracers": 28.87,
+      "meanDamageWithBall": 2386.231640625,
+      "meanDamageTracersOnly": 1938.575390625,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 384,
+      "tracers": 20.44,
+      "meanDamageWithBall": 1820.1703125,
+      "meanDamageTracersOnly": 1372.5140625,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 512,
+      "tracers": 15.69,
+      "meanDamageWithBall": 1501.215234375,
+      "meanDamageTracersOnly": 1053.558984375,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 10.65,
+      "meanDamageWithBall": 1162.787109375,
+      "meanDamageTracersOnly": 715.130859375,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 8.04,
+      "meanDamageWithBall": 987.5296875,
+      "meanDamageTracersOnly": 539.8734375,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "cyberdemon": {
+    "health": 4000,
+    "mean": 2,
+    "first": 2,
+    "p": [
+     1
+    ],
+    "balls": 9.452759869,
+    "tracersIndependent": 60.068826008,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 34.23,
+      "meanDamageWithBall": 2746.147265625,
+      "meanDamageTracersOnly": 2298.491015625,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 128,
+      "tracers": 19.29,
+      "meanDamageWithBall": 1742.949609375,
+      "meanDamageTracersOnly": 1295.293359375,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 192,
+      "tracers": 13.21,
+      "meanDamageWithBall": 1334.687109375,
+      "meanDamageTracersOnly": 887.030859375,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 256,
+      "tracers": 10,
+      "meanDamageWithBall": 1119.140625,
+      "meanDamageTracersOnly": 671.484375,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 384,
+      "tracers": 6.72,
+      "meanDamageWithBall": 898.89375,
+      "meanDamageTracersOnly": 451.2375,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 512,
+      "tracers": 5.05,
+      "meanDamageWithBall": 786.755859375,
+      "meanDamageTracersOnly": 339.099609375,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 3.37,
+      "meanDamageWithBall": 673.946484375,
+      "meanDamageTracersOnly": 226.290234375,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 2.53,
+      "meanDamageWithBall": 617.541796875,
+      "meanDamageTracersOnly": 169.885546875,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "wolfenstein ss": {
+    "health": 50,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1,
+    "tracersIndependent": 1.00390625,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 19.29,
+      "meanDamageWithBall": 1742.949609375,
+      "meanDamageTracersOnly": 1295.293359375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 10,
+      "meanDamageWithBall": 1119.140625,
+      "meanDamageTracersOnly": 671.484375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 6.72,
+      "meanDamageWithBall": 898.89375,
+      "meanDamageTracersOnly": 451.2375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 5.05,
+      "meanDamageWithBall": 786.755859375,
+      "meanDamageTracersOnly": 339.099609375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 3.37,
+      "meanDamageWithBall": 673.946484375,
+      "meanDamageTracersOnly": 226.290234375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 2.53,
+      "meanDamageWithBall": 617.541796875,
+      "meanDamageTracersOnly": 169.885546875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 768,
+      "tracers": 1.69,
+      "meanDamageWithBall": 561.137109375,
+      "meanDamageTracersOnly": 113.480859375,
+      "killWithBall": 1,
+      "killTracersOnly": 0.998789063
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.27,
+      "meanDamageWithBall": 532.934765625,
+      "meanDamageTracersOnly": 85.278515625,
+      "killWithBall": 1,
+      "killTracersOnly": 0.997148438
+     }
+    ]
+   },
+   "commander keen": {
+    "health": 100,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1,
+    "tracersIndependent": 2.000076294,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 15.69,
+      "meanDamageWithBall": 1501.215234375,
+      "meanDamageTracersOnly": 1053.558984375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 8.04,
+      "meanDamageWithBall": 987.5296875,
+      "meanDamageTracersOnly": 539.8734375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 5.38,
+      "meanDamageWithBall": 808.91484375,
+      "meanDamageTracersOnly": 361.25859375,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 4.04,
+      "meanDamageWithBall": 718.9359375,
+      "meanDamageTracersOnly": 271.2796875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 2.7,
+      "meanDamageWithBall": 628.95703125,
+      "meanDamageTracersOnly": 181.30078125,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 2.03,
+      "meanDamageWithBall": 583.967578125,
+      "meanDamageTracersOnly": 136.311328125,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 768,
+      "tracers": 1.35,
+      "meanDamageWithBall": 538.306640625,
+      "meanDamageTracersOnly": 90.650390625,
+      "killWithBall": 1,
+      "killTracersOnly": 0.35
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.01,
+      "meanDamageWithBall": 515.476171875,
+      "meanDamageTracersOnly": 67.819921875,
+      "killWithBall": 1,
+      "killTracersOnly": 0.01
+     }
+    ]
+   }
   }
  },
  "boom": {
@@ -12217,6 +13664,1454 @@
      3e-9,
      0,
      0
+    ]
+   }
+  },
+  "bfg": {
+   "zombieman": {
+    "health": 20,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1,
+    "tracersIndependent": 1,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 19.29,
+      "meanDamageWithBall": 1752.075,
+      "meanDamageTracersOnly": 1302.075,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 10,
+      "meanDamageWithBall": 1125,
+      "meanDamageTracersOnly": 675,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 6.72,
+      "meanDamageWithBall": 903.6,
+      "meanDamageTracersOnly": 453.6,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 5.05,
+      "meanDamageWithBall": 790.875,
+      "meanDamageTracersOnly": 340.875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 3.37,
+      "meanDamageWithBall": 677.475,
+      "meanDamageTracersOnly": 227.475,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 2.53,
+      "meanDamageWithBall": 620.775,
+      "meanDamageTracersOnly": 170.775,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 768,
+      "tracers": 1.69,
+      "meanDamageWithBall": 564.075,
+      "meanDamageTracersOnly": 114.075,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.27,
+      "meanDamageWithBall": 535.725,
+      "meanDamageTracersOnly": 85.725,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     }
+    ]
+   },
+   "shotgun guy": {
+    "health": 30,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1,
+    "tracersIndependent": 1.000002181,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 19.29,
+      "meanDamageWithBall": 1752.075,
+      "meanDamageTracersOnly": 1302.075,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 10,
+      "meanDamageWithBall": 1125,
+      "meanDamageTracersOnly": 675,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 6.72,
+      "meanDamageWithBall": 903.6,
+      "meanDamageTracersOnly": 453.6,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 5.05,
+      "meanDamageWithBall": 790.875,
+      "meanDamageTracersOnly": 340.875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 3.37,
+      "meanDamageWithBall": 677.475,
+      "meanDamageTracersOnly": 227.475,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 2.53,
+      "meanDamageWithBall": 620.775,
+      "meanDamageTracersOnly": 170.775,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 768,
+      "tracers": 1.69,
+      "meanDamageWithBall": 564.075,
+      "meanDamageTracersOnly": 114.075,
+      "killWithBall": 1,
+      "killTracersOnly": 0.999999324
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.27,
+      "meanDamageWithBall": 535.725,
+      "meanDamageTracersOnly": 85.725,
+      "killWithBall": 1,
+      "killTracersOnly": 0.999998408
+     }
+    ]
+   },
+   "chaingunner": {
+    "health": 70,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1,
+    "tracersIndependent": 1.588306663,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 19.29,
+      "meanDamageWithBall": 1752.075,
+      "meanDamageTracersOnly": 1302.075,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 10,
+      "meanDamageWithBall": 1125,
+      "meanDamageTracersOnly": 675,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 6.72,
+      "meanDamageWithBall": 903.6,
+      "meanDamageTracersOnly": 453.6,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 5.05,
+      "meanDamageWithBall": 790.875,
+      "meanDamageTracersOnly": 340.875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 3.37,
+      "meanDamageWithBall": 677.475,
+      "meanDamageTracersOnly": 227.475,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 2.53,
+      "meanDamageWithBall": 620.775,
+      "meanDamageTracersOnly": 170.775,
+      "killWithBall": 1,
+      "killTracersOnly": 0.999999991
+     },
+     {
+      "distance": 768,
+      "tracers": 1.69,
+      "meanDamageWithBall": 564.075,
+      "meanDamageTracersOnly": 114.075,
+      "killWithBall": 1,
+      "killTracersOnly": 0.817624927
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.27,
+      "meanDamageWithBall": 535.725,
+      "meanDamageTracersOnly": 85.725,
+      "killWithBall": 1,
+      "killTracersOnly": 0.570536146
+     }
+    ]
+   },
+   "imp": {
+    "health": 60,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1,
+    "tracersIndependent": 1.185374079,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 19.29,
+      "meanDamageWithBall": 1752.075,
+      "meanDamageTracersOnly": 1302.075,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 10,
+      "meanDamageWithBall": 1125,
+      "meanDamageTracersOnly": 675,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 6.72,
+      "meanDamageWithBall": 903.6,
+      "meanDamageTracersOnly": 453.6,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 5.05,
+      "meanDamageWithBall": 790.875,
+      "meanDamageTracersOnly": 340.875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 3.37,
+      "meanDamageWithBall": 677.475,
+      "meanDamageTracersOnly": 227.475,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 2.53,
+      "meanDamageWithBall": 620.775,
+      "meanDamageTracersOnly": 170.775,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 768,
+      "tracers": 1.69,
+      "meanDamageWithBall": 564.075,
+      "meanDamageTracersOnly": 114.075,
+      "killWithBall": 1,
+      "killTracersOnly": 0.942534036
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.27,
+      "meanDamageWithBall": 535.725,
+      "meanDamageTracersOnly": 85.725,
+      "killWithBall": 1,
+      "killTracersOnly": 0.864676922
+     }
+    ]
+   },
+   "demon": {
+    "health": 150,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1.125,
+    "tracersIndependent": 2.875655306,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 27.4,
+      "meanDamageWithBall": 2299.5,
+      "meanDamageTracersOnly": 1849.5,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 14.77,
+      "meanDamageWithBall": 1446.975,
+      "meanDamageTracersOnly": 996.975,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 10,
+      "meanDamageWithBall": 1125,
+      "meanDamageTracersOnly": 675,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 7.54,
+      "meanDamageWithBall": 958.95,
+      "meanDamageTracersOnly": 508.95,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 5.05,
+      "meanDamageWithBall": 790.875,
+      "meanDamageTracersOnly": 340.875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 3.79,
+      "meanDamageWithBall": 705.825,
+      "meanDamageTracersOnly": 255.825,
+      "killWithBall": 1,
+      "killTracersOnly": 0.999948506
+     },
+     {
+      "distance": 768,
+      "tracers": 2.53,
+      "meanDamageWithBall": 620.775,
+      "meanDamageTracersOnly": 170.775,
+      "killWithBall": 1,
+      "killTracersOnly": 0.588427294
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.9,
+      "meanDamageWithBall": 578.25,
+      "meanDamageTracersOnly": 128.25,
+      "killWithBall": 0.999740115,
+      "killTracersOnly": 0.112130913
+     }
+    ]
+   },
+   "spectre": {
+    "health": 150,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1.125,
+    "tracersIndependent": 2.875655306,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 27.4,
+      "meanDamageWithBall": 2299.5,
+      "meanDamageTracersOnly": 1849.5,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 14.77,
+      "meanDamageWithBall": 1446.975,
+      "meanDamageTracersOnly": 996.975,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 10,
+      "meanDamageWithBall": 1125,
+      "meanDamageTracersOnly": 675,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 7.54,
+      "meanDamageWithBall": 958.95,
+      "meanDamageTracersOnly": 508.95,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 5.05,
+      "meanDamageWithBall": 790.875,
+      "meanDamageTracersOnly": 340.875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 3.79,
+      "meanDamageWithBall": 705.825,
+      "meanDamageTracersOnly": 255.825,
+      "killWithBall": 1,
+      "killTracersOnly": 0.999948506
+     },
+     {
+      "distance": 768,
+      "tracers": 2.53,
+      "meanDamageWithBall": 620.775,
+      "meanDamageTracersOnly": 170.775,
+      "killWithBall": 1,
+      "killTracersOnly": 0.588427294
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.9,
+      "meanDamageWithBall": 578.25,
+      "meanDamageTracersOnly": 128.25,
+      "killWithBall": 0.999740115,
+      "killTracersOnly": 0.112130913
+     }
+    ]
+   },
+   "lost soul": {
+    "health": 100,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1,
+    "tracersIndependent": 2.002065518,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 15.69,
+      "meanDamageWithBall": 1509.075,
+      "meanDamageTracersOnly": 1059.075,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 8.04,
+      "meanDamageWithBall": 992.7,
+      "meanDamageTracersOnly": 542.7,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 5.38,
+      "meanDamageWithBall": 813.15,
+      "meanDamageTracersOnly": 363.15,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 4.04,
+      "meanDamageWithBall": 722.7,
+      "meanDamageTracersOnly": 272.7,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 2.7,
+      "meanDamageWithBall": 632.25,
+      "meanDamageTracersOnly": 182.25,
+      "killWithBall": 1,
+      "killTracersOnly": 0.999354871
+     },
+     {
+      "distance": 512,
+      "tracers": 2.03,
+      "meanDamageWithBall": 587.025,
+      "meanDamageTracersOnly": 137.025,
+      "killWithBall": 1,
+      "killTracersOnly": 0.997914082
+     },
+     {
+      "distance": 768,
+      "tracers": 1.35,
+      "meanDamageWithBall": 541.125,
+      "meanDamageTracersOnly": 91.125,
+      "killWithBall": 1,
+      "killTracersOnly": 0.349302542
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.01,
+      "meanDamageWithBall": 518.175,
+      "meanDamageTracersOnly": 68.175,
+      "killWithBall": 1,
+      "killTracersOnly": 0.010062559
+     }
+    ]
+   },
+   "cacodemon": {
+    "health": 400,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1.423828125,
+    "tracersIndependent": 6.400340363,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 28.15,
+      "meanDamageWithBall": 2350.125,
+      "meanDamageTracersOnly": 1900.125,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 15.23,
+      "meanDamageWithBall": 1478.025,
+      "meanDamageTracersOnly": 1028.025,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 10.33,
+      "meanDamageWithBall": 1147.275,
+      "meanDamageTracersOnly": 697.275,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 7.79,
+      "meanDamageWithBall": 975.825,
+      "meanDamageTracersOnly": 525.825,
+      "killWithBall": 1,
+      "killTracersOnly": 0.999809981
+     },
+     {
+      "distance": 384,
+      "tracers": 5.22,
+      "meanDamageWithBall": 802.35,
+      "meanDamageTracersOnly": 352.35,
+      "killWithBall": 0.997301625,
+      "killTracersOnly": 0.132597614
+     },
+     {
+      "distance": 512,
+      "tracers": 3.92,
+      "meanDamageWithBall": 714.6,
+      "meanDamageTracersOnly": 264.6,
+      "killWithBall": 0.876317245,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 2.62,
+      "meanDamageWithBall": 626.85,
+      "meanDamageTracersOnly": 176.85,
+      "killWithBall": 0.794625231,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.96,
+      "meanDamageWithBall": 582.3,
+      "meanDamageTracersOnly": 132.3,
+      "killWithBall": 0.744742377,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "pain elemental": {
+    "health": 400,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1.423828125,
+    "tracersIndependent": 6.400340363,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 28.15,
+      "meanDamageWithBall": 2350.125,
+      "meanDamageTracersOnly": 1900.125,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 15.23,
+      "meanDamageWithBall": 1478.025,
+      "meanDamageTracersOnly": 1028.025,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 10.33,
+      "meanDamageWithBall": 1147.275,
+      "meanDamageTracersOnly": 697.275,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 7.79,
+      "meanDamageWithBall": 975.825,
+      "meanDamageTracersOnly": 525.825,
+      "killWithBall": 1,
+      "killTracersOnly": 0.999809981
+     },
+     {
+      "distance": 384,
+      "tracers": 5.22,
+      "meanDamageWithBall": 802.35,
+      "meanDamageTracersOnly": 352.35,
+      "killWithBall": 0.997301625,
+      "killTracersOnly": 0.132597614
+     },
+     {
+      "distance": 512,
+      "tracers": 3.92,
+      "meanDamageWithBall": 714.6,
+      "meanDamageTracersOnly": 264.6,
+      "killWithBall": 0.876317245,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 2.62,
+      "meanDamageWithBall": 626.85,
+      "meanDamageTracersOnly": 176.85,
+      "killWithBall": 0.794625231,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.96,
+      "meanDamageWithBall": 582.3,
+      "meanDamageTracersOnly": 132.3,
+      "killWithBall": 0.744742377,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "revenant": {
+    "health": 300,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1.265625,
+    "tracersIndependent": 4.979420879,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 19.29,
+      "meanDamageWithBall": 1752.075,
+      "meanDamageTracersOnly": 1302.075,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 10,
+      "meanDamageWithBall": 1125,
+      "meanDamageTracersOnly": 675,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 6.72,
+      "meanDamageWithBall": 903.6,
+      "meanDamageTracersOnly": 453.6,
+      "killWithBall": 1,
+      "killTracersOnly": 0.999999875
+     },
+     {
+      "distance": 256,
+      "tracers": 5.05,
+      "meanDamageWithBall": 790.875,
+      "meanDamageTracersOnly": 340.875,
+      "killWithBall": 1,
+      "killTracersOnly": 0.973708242
+     },
+     {
+      "distance": 384,
+      "tracers": 3.37,
+      "meanDamageWithBall": 677.475,
+      "meanDamageTracersOnly": 227.475,
+      "killWithBall": 0.966697431,
+      "killTracersOnly": 0.017854379
+     },
+     {
+      "distance": 512,
+      "tracers": 2.53,
+      "meanDamageWithBall": 620.775,
+      "meanDamageTracersOnly": 170.775,
+      "killWithBall": 0.913108355,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 1.69,
+      "meanDamageWithBall": 564.075,
+      "meanDamageTracersOnly": 114.075,
+      "killWithBall": 0.836067819,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.27,
+      "meanDamageWithBall": 535.725,
+      "meanDamageTracersOnly": 85.725,
+      "killWithBall": 0.783685172,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "hell knight": {
+    "health": 500,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1.601806641,
+    "tracersIndependent": 7.928092451,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 22.69,
+      "meanDamageWithBall": 1981.575,
+      "meanDamageTracersOnly": 1531.575,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 11.94,
+      "meanDamageWithBall": 1255.95,
+      "meanDamageTracersOnly": 805.95,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 8.04,
+      "meanDamageWithBall": 992.7,
+      "meanDamageTracersOnly": 542.7,
+      "killWithBall": 0.999999999,
+      "killTracersOnly": 0.948802262
+     },
+     {
+      "distance": 256,
+      "tracers": 6.05,
+      "meanDamageWithBall": 858.375,
+      "meanDamageTracersOnly": 408.375,
+      "killWithBall": 0.95246093,
+      "killTracersOnly": 0.006268133
+     },
+     {
+      "distance": 384,
+      "tracers": 4.04,
+      "meanDamageWithBall": 722.7,
+      "meanDamageTracersOnly": 272.7,
+      "killWithBall": 0.76065295,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 512,
+      "tracers": 3.04,
+      "meanDamageWithBall": 655.2,
+      "meanDamageTracersOnly": 205.2,
+      "killWithBall": 0.699496419,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 2.03,
+      "meanDamageWithBall": 587.025,
+      "meanDamageTracersOnly": 137.025,
+      "killWithBall": 0.626903492,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.52,
+      "meanDamageWithBall": 552.6,
+      "meanDamageTracersOnly": 102.6,
+      "killWithBall": 0.564865319,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "baron of hell": {
+    "health": 1000,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 2.761507578,
+    "tracersIndependent": 15.313940303,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 22.69,
+      "meanDamageWithBall": 1981.575,
+      "meanDamageTracersOnly": 1531.575,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 11.94,
+      "meanDamageWithBall": 1255.95,
+      "meanDamageTracersOnly": 805.95,
+      "killWithBall": 0.824290465,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 192,
+      "tracers": 8.04,
+      "meanDamageWithBall": 992.7,
+      "meanDamageTracersOnly": 542.7,
+      "killWithBall": 0.497749039,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 256,
+      "tracers": 6.05,
+      "meanDamageWithBall": 858.375,
+      "meanDamageTracersOnly": 408.375,
+      "killWithBall": 0.328244447,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 384,
+      "tracers": 4.04,
+      "meanDamageWithBall": 722.7,
+      "meanDamageTracersOnly": 272.7,
+      "killWithBall": 0.13565295,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 512,
+      "tracers": 3.04,
+      "meanDamageWithBall": 655.2,
+      "meanDamageTracersOnly": 205.2,
+      "killWithBall": 0.074496419,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 2.03,
+      "meanDamageWithBall": 587.025,
+      "meanDamageTracersOnly": 137.025,
+      "killWithBall": 0.002164232,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.52,
+      "meanDamageWithBall": 552.6,
+      "meanDamageTracersOnly": 102.6,
+      "killWithBall": 2e-9,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "mancubus": {
+    "health": 600,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1.802032471,
+    "tracersIndependent": 9.376730968,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 38.83,
+      "meanDamageWithBall": 3071.025,
+      "meanDamageTracersOnly": 2621.025,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 22.69,
+      "meanDamageWithBall": 1981.575,
+      "meanDamageTracersOnly": 1531.575,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 15.69,
+      "meanDamageWithBall": 1509.075,
+      "meanDamageTracersOnly": 1059.075,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 11.94,
+      "meanDamageWithBall": 1255.95,
+      "meanDamageTracersOnly": 805.95,
+      "killWithBall": 1,
+      "killTracersOnly": 0.99999997
+     },
+     {
+      "distance": 384,
+      "tracers": 8.04,
+      "meanDamageWithBall": 992.7,
+      "meanDamageTracersOnly": 542.7,
+      "killWithBall": 0.993600282,
+      "killTracersOnly": 0.033179566
+     },
+     {
+      "distance": 512,
+      "tracers": 6.05,
+      "meanDamageWithBall": 858.375,
+      "meanDamageTracersOnly": 408.375,
+      "killWithBall": 0.828244447,
+      "killTracersOnly": 1e-9
+     },
+     {
+      "distance": 768,
+      "tracers": 4.04,
+      "meanDamageWithBall": 722.7,
+      "meanDamageTracersOnly": 272.7,
+      "killWithBall": 0.63565295,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 3.04,
+      "meanDamageWithBall": 655.2,
+      "meanDamageTracersOnly": 205.2,
+      "killWithBall": 0.574496419,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "arachnotron": {
+    "health": 500,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1.601806641,
+    "tracersIndependent": 7.928092451,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 40,
+      "meanDamageWithBall": 3150,
+      "meanDamageTracersOnly": 2700,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 28.87,
+      "meanDamageWithBall": 2398.725,
+      "meanDamageTracersOnly": 1948.725,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 20.44,
+      "meanDamageWithBall": 1829.7,
+      "meanDamageTracersOnly": 1379.7,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 15.69,
+      "meanDamageWithBall": 1509.075,
+      "meanDamageTracersOnly": 1059.075,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 10.65,
+      "meanDamageWithBall": 1168.875,
+      "meanDamageTracersOnly": 718.875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 8.04,
+      "meanDamageWithBall": 992.7,
+      "meanDamageTracersOnly": 542.7,
+      "killWithBall": 0.999999999,
+      "killTracersOnly": 0.948802262
+     },
+     {
+      "distance": 768,
+      "tracers": 5.38,
+      "meanDamageWithBall": 813.15,
+      "meanDamageTracersOnly": 363.15,
+      "killWithBall": 0.901407301,
+      "killTracersOnly": 0.000002162
+     },
+     {
+      "distance": 1024,
+      "tracers": 4.04,
+      "meanDamageWithBall": 722.7,
+      "meanDamageTracersOnly": 272.7,
+      "killWithBall": 0.76065295,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "arch-vile": {
+    "health": 700,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 2.02728653,
+    "tracersIndependent": 10.880460039,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 19.29,
+      "meanDamageWithBall": 1752.075,
+      "meanDamageTracersOnly": 1302.075,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 10,
+      "meanDamageWithBall": 1125,
+      "meanDamageTracersOnly": 675,
+      "killWithBall": 0.999559454,
+      "killTracersOnly": 0.191487865
+     },
+     {
+      "distance": 192,
+      "tracers": 6.72,
+      "meanDamageWithBall": 903.6,
+      "meanDamageTracersOnly": 453.6,
+      "killWithBall": 0.747181829,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 256,
+      "tracers": 5.05,
+      "meanDamageWithBall": 790.875,
+      "meanDamageTracersOnly": 340.875,
+      "killWithBall": 0.625562203,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 384,
+      "tracers": 3.37,
+      "meanDamageWithBall": 677.475,
+      "meanDamageTracersOnly": 227.475,
+      "killWithBall": 0.468929229,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 512,
+      "tracers": 2.53,
+      "meanDamageWithBall": 620.775,
+      "meanDamageTracersOnly": 170.775,
+      "killWithBall": 0.413108355,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 1.69,
+      "meanDamageWithBall": 564.075,
+      "meanDamageTracersOnly": 114.075,
+      "killWithBall": 0.336067819,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.27,
+      "meanDamageWithBall": 535.725,
+      "meanDamageTracersOnly": 85.725,
+      "killWithBall": 0.283685172,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "spider mastermind": {
+    "health": 3000,
+    "mean": 1.311872547,
+    "first": 1,
+    "p": [
+     0.688127453,
+     0.311872547
+    ],
+    "balls": 7.185284277,
+    "tracersIndependent": 44.9456791,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 40,
+      "meanDamageWithBall": 3150,
+      "meanDamageTracersOnly": 2700,
+      "killWithBall": 0.688127453,
+      "killTracersOnly": 4.4e-8
+     },
+     {
+      "distance": 128,
+      "tracers": 40,
+      "meanDamageWithBall": 3150,
+      "meanDamageTracersOnly": 2700,
+      "killWithBall": 0.688127453,
+      "killTracersOnly": 4.4e-8
+     },
+     {
+      "distance": 192,
+      "tracers": 35.84,
+      "meanDamageWithBall": 2869.2,
+      "meanDamageTracersOnly": 2419.2,
+      "killWithBall": 0.337220478,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 256,
+      "tracers": 28.87,
+      "meanDamageWithBall": 2398.725,
+      "meanDamageTracersOnly": 1948.725,
+      "killWithBall": 2.1e-8,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 384,
+      "tracers": 20.44,
+      "meanDamageWithBall": 1829.7,
+      "meanDamageTracersOnly": 1379.7,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 512,
+      "tracers": 15.69,
+      "meanDamageWithBall": 1509.075,
+      "meanDamageTracersOnly": 1059.075,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 10.65,
+      "meanDamageWithBall": 1168.875,
+      "meanDamageTracersOnly": 718.875,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 8.04,
+      "meanDamageWithBall": 992.7,
+      "meanDamageTracersOnly": 542.7,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "cyberdemon": {
+    "health": 4000,
+    "mean": 2,
+    "first": 1,
+    "p": [
+     0,
+     1
+    ],
+    "balls": 9.407408167,
+    "tracersIndependent": 59.760493827,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 34.23,
+      "meanDamageWithBall": 2760.525,
+      "meanDamageTracersOnly": 2310.525,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 128,
+      "tracers": 19.29,
+      "meanDamageWithBall": 1752.075,
+      "meanDamageTracersOnly": 1302.075,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 192,
+      "tracers": 13.21,
+      "meanDamageWithBall": 1341.675,
+      "meanDamageTracersOnly": 891.675,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 256,
+      "tracers": 10,
+      "meanDamageWithBall": 1125,
+      "meanDamageTracersOnly": 675,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 384,
+      "tracers": 6.72,
+      "meanDamageWithBall": 903.6,
+      "meanDamageTracersOnly": 453.6,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 512,
+      "tracers": 5.05,
+      "meanDamageWithBall": 790.875,
+      "meanDamageTracersOnly": 340.875,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 768,
+      "tracers": 3.37,
+      "meanDamageWithBall": 677.475,
+      "meanDamageTracersOnly": 227.475,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     },
+     {
+      "distance": 1024,
+      "tracers": 2.53,
+      "meanDamageWithBall": 620.775,
+      "meanDamageTracersOnly": 170.775,
+      "killWithBall": 0,
+      "killTracersOnly": 0
+     }
+    ]
+   },
+   "wolfenstein ss": {
+    "health": 50,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1,
+    "tracersIndependent": 1.020790796,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 19.29,
+      "meanDamageWithBall": 1752.075,
+      "meanDamageTracersOnly": 1302.075,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 10,
+      "meanDamageWithBall": 1125,
+      "meanDamageTracersOnly": 675,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 6.72,
+      "meanDamageWithBall": 903.6,
+      "meanDamageTracersOnly": 453.6,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 5.05,
+      "meanDamageWithBall": 790.875,
+      "meanDamageTracersOnly": 340.875,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 3.37,
+      "meanDamageWithBall": 677.475,
+      "meanDamageTracersOnly": 227.475,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 512,
+      "tracers": 2.53,
+      "meanDamageWithBall": 620.775,
+      "meanDamageTracersOnly": 170.775,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 768,
+      "tracers": 1.69,
+      "meanDamageWithBall": 564.075,
+      "meanDamageTracersOnly": 114.075,
+      "killWithBall": 1,
+      "killTracersOnly": 0.993554853
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.27,
+      "meanDamageWithBall": 535.725,
+      "meanDamageTracersOnly": 85.725,
+      "killWithBall": 1,
+      "killTracersOnly": 0.984822719
+     }
+    ]
+   },
+   "commander keen": {
+    "health": 100,
+    "mean": 1,
+    "first": 1,
+    "p": [
+     1
+    ],
+    "balls": 1,
+    "tracersIndependent": 2.002065518,
+    "byDistance": [
+     {
+      "distance": 64,
+      "tracers": 15.69,
+      "meanDamageWithBall": 1509.075,
+      "meanDamageTracersOnly": 1059.075,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 128,
+      "tracers": 8.04,
+      "meanDamageWithBall": 992.7,
+      "meanDamageTracersOnly": 542.7,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 192,
+      "tracers": 5.38,
+      "meanDamageWithBall": 813.15,
+      "meanDamageTracersOnly": 363.15,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 256,
+      "tracers": 4.04,
+      "meanDamageWithBall": 722.7,
+      "meanDamageTracersOnly": 272.7,
+      "killWithBall": 1,
+      "killTracersOnly": 1
+     },
+     {
+      "distance": 384,
+      "tracers": 2.7,
+      "meanDamageWithBall": 632.25,
+      "meanDamageTracersOnly": 182.25,
+      "killWithBall": 1,
+      "killTracersOnly": 0.999354871
+     },
+     {
+      "distance": 512,
+      "tracers": 2.03,
+      "meanDamageWithBall": 587.025,
+      "meanDamageTracersOnly": 137.025,
+      "killWithBall": 1,
+      "killTracersOnly": 0.997914082
+     },
+     {
+      "distance": 768,
+      "tracers": 1.35,
+      "meanDamageWithBall": 541.125,
+      "meanDamageTracersOnly": 91.125,
+      "killWithBall": 1,
+      "killTracersOnly": 0.349302542
+     },
+     {
+      "distance": 1024,
+      "tracers": 1.01,
+      "meanDamageWithBall": 518.175,
+      "meanDamageTracersOnly": 68.175,
+      "killWithBall": 1,
+      "killTracersOnly": 0.010062559
+     }
     ]
    }
   }

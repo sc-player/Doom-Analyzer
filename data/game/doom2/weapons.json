@@ -149,6 +149,32 @@
     "damage": 5,
     "radius": 13
    }
+  },
+  "bfg": {
+   "name": "bfg 9000",
+   "ammo": "cell",
+   "ammoPerAttack": 40,
+   "pellets": 1,
+   "action": "A_FireBFG",
+   "hits": [
+    30
+   ],
+   "heldCycle": 40,
+   "releasedCycle": 60,
+   "readyFrameTics": 1,
+   "noAutofire": true,
+   "projectile": {
+    "mobj": "MT_BFG",
+    "speed": 25,
+    "damage": 100,
+    "radius": 13
+   },
+   "spray": {
+    "delayTics": 16,
+    "tracers": 40,
+    "fanDegrees": 90,
+    "range": 1024
+   }
   }
  }
 }

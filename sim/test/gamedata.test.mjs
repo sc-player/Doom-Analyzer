@@ -15,7 +15,7 @@ describe('weapon timing from the engine frames', () => {
   const w = weaponTiming(eng);
 
   test('the weapons covered (rockets and the BFG left out)', () => {
-    assert.deepEqual(WEAPON_IDS, ['fist', 'berserk', 'chainsaw', 'pistol', 'shotgun', 'ssg', 'chaingun', 'rocket', 'plasma']);
+    assert.deepEqual(WEAPON_IDS, ['fist', 'berserk', 'chainsaw', 'pistol', 'shotgun', 'ssg', 'chaingun', 'rocket', 'plasma', 'bfg']);
     assert.deepEqual(Object.keys(w.weapons), WEAPON_IDS);
   });
 
@@ -450,5 +450,75 @@ describe('rocket splash on neighbours', () => {
     assert.equal(n.demon.killedBySplashWithinAxis, null);                // 150 health: never from splash alone
     assert.equal(n.player.radius, 16);
     assert.ok(Array.isArray(imp.byDistance) && imp.byDistance[0][0] === 0);
+  });
+});
+
+// BFG (user, 2026-12-04). The ball: (P_Random % 8 + 1) * 100 on contact. 16 tics later (A_BFGSpray on the ball's third
+// death frame) 40 tracers fan out over 90 degrees (2.25 apart) along the ball's direction from where the player stands
+// then, each hitting the first thing on its line within 1024 for 15 x ((P_Random & 7) + 1). In vanilla each tracer that
+// hits uses 17 table entries in a row (1 for the flash spawn, 15 damage, 1 pain or death roll), so one spray is a walk
+// through the table (reproduces the datadump's 40-tracer range); the datadump's tracers-to-kill column draws each tracer
+// independently. The share of the 40 tracers a monster takes depends on how wide it looks from the player.
+describe('BFG', () => {
+  test('timing: ball leaves 30 tics in; 40 per shot held, 60 released; 40 cells; MT_BFG speed 25, radius 13', () => {
+    const w = weaponTiming(eng).weapons.bfg;
+    assert.deepEqual([w.hits, w.heldCycle, w.releasedCycle, w.ammo, w.ammoPerAttack, w.noAutofire], [[30], 40, 60, 'cell', 40, true]);
+    assert.deepEqual([w.projectile.mobj, w.projectile.speed, w.projectile.radius, w.projectile.damage], ['MT_BFG', 25, 13, 100]);
+    assert.deepEqual(w.spray, { delayTics: 16, tracers: 40, fanDegrees: 90, range: 1024 });
+  });
+
+  test('tracer damage: vanilla 49-87 (avg 67.1484375), boom 15-120 (avg 67.5); 40 vanilla tracers in one spray 2628-2759', async () => {
+    const { bfgTracer, bfgTracers } = await import('../lib/gamedata.mjs');
+    const s = d => [Math.min(...d.map(([v]) => v)), Math.max(...d.map(([v]) => v)), d.reduce((a, [v, p]) => a + v * p, 0)];
+    assert.deepEqual(s(bfgTracer('vanilla')), [49, 87, 67.1484375]);
+    const b = s(bfgTracer('boom'));
+    assert.deepEqual([b[0], b[1]], [15, 120]);
+    assert.ok(Math.abs(b[2] - 67.5) < 1e-9);
+    const forty = s(bfgTracers(40, 'vanilla'));
+    assert.deepEqual([forty[0], forty[1]], [2628, 2759]);
+    assert.ok(Math.abs(forty[2] - 2685.9375) < 1e-9);
+  });
+
+  test('kills match the datadump: balls only, tracers (independent), full shot (ball + 40 tracers, the walk)', async () => {
+    const { bfgTracersToKill, bfgFullShots } = await import('../lib/gamedata.mjs');
+    const m = monsterFacts(eng).monsters;
+    const near = (a, b, tol = 1e-3) => assert.ok(Math.abs(a - b) < tol, `${a} vs ${b}`);
+    near(attacksToKill('bfg', 4000, 'vanilla').mean, 9.4528);
+    near(attacksToKill('bfg', 1000, 'vanilla').mean, 2.7705);
+    near(bfgTracersToKill(m.cacodemon, 'vanilla').mean, 6.4298);
+    near(bfgTracersToKill(m['baron of hell'], 'vanilla').mean, 15.387);
+    near(bfgTracersToKill(m.cyberdemon, 'vanilla').mean, 60.069);
+    near(bfgFullShots(m['spider mastermind'], 'vanilla').mean, 1.3495);
+    near(bfgFullShots(m.cyberdemon, 'vanilla').mean, 2, 1e-9);
+    near(bfgFullShots(m['baron of hell'], 'vanilla').mean, 1, 1e-9);
+  });
+
+  test('tracers on one target by how wide it looks: cyberdemon at 256 about 8, spider at 256 about 29, none past range', async () => {
+    const { bfgTracersOn } = await import('../lib/gamedata.mjs');
+    const m = monsterFacts(eng).monsters;
+    assert.ok(Math.abs(bfgTracersOn(m.cyberdemon, 256, 'axis') - 7.89) < 0.01, String(bfgTracersOn(m.cyberdemon, 256, 'axis')));
+    assert.ok(Math.abs(bfgTracersOn(m['spider mastermind'], 256) - 28.85) < 0.05, String(bfgTracersOn(m['spider mastermind'], 256)));
+    assert.equal(bfgTracersOn(m.imp, 1100), 0);
+    assert.equal(bfgTracersOn(m['spider mastermind'], 40), 40);
+  });
+
+  test('kill chance by tracer count: a cacodemon with the ball and 5 tracers, the walk; more tracers never lower it', async () => {
+    const { bfgKillChance } = await import('../lib/gamedata.mjs');
+    const m = monsterFacts(eng).monsters;
+    let last = -1;
+    for (let n = 0; n <= 40; n += 5) { const p = bfgKillChance(m.cacodemon, 'vanilla', n, true); assert.ok(p >= last - 1e-12); last = p; }
+    assert.equal(bfgKillChance(m.cyberdemon, 'vanilla', 40, true), 0);
+    assert.equal(bfgKillChance(m.zombieman, 'vanilla', 1, false), 1);   // one tracer is at least 49
+    assert.equal(bfgKillChance(m.imp, 'vanilla', 1, false), 213 / 256); // 60 health: 83.2%, the datadump's 1.168 tracers per imp
+  });
+
+  test('game data: bfg damage (ball, tracer, 40 tracers), full-shot kills, and a by-distance table per monster', () => {
+    const g = buildGameData(eng);
+    const d = g.damage.vanilla.bfg;
+    assert.deepEqual([d.ball.min, d.ball.max, d.tracer.min, d.tracer.max, d.fortyTracers.min, d.fortyTracers.max], [100, 800, 49, 87, 2628, 2759]);
+    assert.ok(Math.abs(g.kills.vanilla.bfg['spider mastermind'].mean - 1.3495) < 1e-3);
+    const row = g.kills.vanilla.bfg.cyberdemon.byDistance.find(r => r.distance === 256);
+    assert.ok(row.tracers > 9 && row.tracers < 11, String(row.tracers));     // averaged over view angles: about 10
+    assert.ok(row.killWithBall === 0 && row.meanDamageWithBall > 1000);
   });
 });
