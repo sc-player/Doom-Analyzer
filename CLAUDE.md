@@ -116,7 +116,10 @@ fwd,side,turn,buttons,ammo_clip,ammo_shell,ammo_misl,ammo_cell,detail` (parse by
 monsters spawned during play (BL13). `damage` = damage to the player; `hit` = damage to anything else (monsters,
 barrels): `target;id;amount;source;inflictor;target_health` (health before the hit). `fire`: one per attack started in
 `P_FireWeapon` (trigger pull or refire, not per bullet): `weapon` (readyweapon), `refire`; ammo columns are before the
-shot's ammo is taken (BL16 step 1). Code: `prboom2/src/dsda/trace.c`. The fork's `analysis.txt` also prints `any_secrets`,
+shot's ammo is taken (BL16 step 1). `explode` (rocket layer 3): one per `P_RadiusAttack` (rockets, STRG grenades, barrels as
+BEXP, the arch-vile's fire): `blast=<n>;spot;id;source;bx;by;bz;damage;distance[;direct;direct_id]`; hits and player damage that
+belong to a blast get `blast=<n>;part=direct|splash` appended (the missile's contact hit is written just before its explode row,
+the splash after it), so no rocket damage is counted twice. Code: `prboom2/src/dsda/trace.c`. The fork's `analysis.txt` also prints `any_secrets`,
 `any_counted_monsters`, `any_monsters` (BL1). After a trace build change: `node scripts/category.mjs update <path> --retrace`.
 
 Build: `cmake --build build --config Release --target dsda-doom -- -m -v:minimal` (run from Bash;

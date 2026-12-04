@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Fork trace (user): `explode` rows for every radius attack, and `blast`/`part` on the direct and splash hits that belong to
+  each, so a rocket's direct hit and its splash link exactly even when several explode on one tic (fork fbb3c263c, local).
+  Integration test on strg04m-00189 (still 6:10.17; 65 explode rows). Query tests updated for the new strg04m PB (01114).
 - Explosion reader (rocket layer 3, user): `node sim/explosions.mjs <trace.csv...> [--json]` (sim/lib/explosions.mjs, pure) reads
   what each of the player's Doom II rockets did from trace hit rows only: direct hit, things caught by splash, the gap
   from the blast each was at (128 - splash), kills, overkill and self damage; summarised per rocket and per thing type.

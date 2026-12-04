@@ -35,10 +35,11 @@ describe('BL6: query CLI on the real strg04 runs', () => {
   let before189;
   before(() => { if (!missing.length) before189 = mtimes(MAP); });
 
-  test('189 is the strg04m PB and its milestones end with the exit at tic 12,955', (t) => {
+  // the PB moved from 189 (6:10.17) to 01114 (6:02.94, a record) on 2026-12-01, on a new route
+  test('01114 is the strg04m PB; 189 milestones end with the exit at tic 12,955', (t) => {
     if (!ready(t)) return;
     const runs = q(['runs', '--cat', 'm']);
-    assert.deepEqual(runs.filter(r => r.pb).map(r => r.name), ['strg04m-00189']);
+    assert.deepEqual(runs.filter(r => r.pb).map(r => r.name), ['strg04m-01114']);
     const ms = q(['milestones', '189', '--cat', 'm']);
     // (with region-map.json present each milestone also names its region)
     const { id, tic, kind, label } = ms.at(-1);
@@ -60,9 +61,9 @@ describe('BL6: query CLI on the real strg04 runs', () => {
   test('sections and routes include the PB route; data/ is unchanged', (t) => {
     if (!ready(t)) return;
     const s = q(['sections', '--cat', 'm']);
-    assert.equal(s.pbRoute.pb, 12955);
+    assert.equal(s.pbRoute.pb, 12702);
     const sec = s.sections.find(x => x.from === 'secret:103' && x.to === 'key:blue-card');
-    assert.equal(sec.pb, 3376);
+    assert.deepEqual([sec.pb, sec.onPbRoute], [null, false]);     // the new PB route takes these milestones in another order
     assert.ok(sec.best <= 2905, `best ${sec.best}`);
     const r = q(['routes', '--cat', 'm']);
     assert.ok(r.routes.some(x => x.runs.includes('strg04m-00189')));
@@ -171,7 +172,7 @@ describe('BL14: herding on the real strg04 runs', () => {
     const r239 = x.things.filter(k => k.run === 'strg04m-00239');
     assert.deepEqual(r239.map(k => [k.id, k.to, k.stray]), [[710, 'eastern canyon trench', false], [711, 'eastern canyon trench', false]]);
     assert.ok(Math.abs(r239[0].tic - r239[1].tic) <= 70);
-    assert.equal(x.runs[0].name, 'strg04m-00189');
+    assert.equal(x.runs[0].name, 'strg04m-01114');   // fastest first: the record since 2026-12-01
     const r = spawnSync(process.execPath, [CLI, 'strg/strg04', 'herding', '--all', '--cat', 'm'], { env, encoding: 'utf8', timeout: 60000 });
     assert.equal(r.status, 0, r.stderr);
     const header = r.stdout.split(/\r?\n/).find(l => l.startsWith('run '));

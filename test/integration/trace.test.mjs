@@ -89,7 +89,9 @@ describe('STRG MAP04: trace of strg04m-00189 and map prep', () => {
 
     const events = parseTrace(traceText).filter((e) => e.type !== 'tic');
     const counts = countBy(events);
-    assert.equal(events.length, 3007, `expected 3007, got ${events.length} (${fmtCounts(counts)})`);
+    // 3007 events before the explode rows (2026-12-04) + 65 explode rows
+    assert.equal(events.length, 3072, `expected 3072, got ${events.length} (${fmtCounts(counts)})`);
+    assert.equal(counts.explode, 65);
     assert.equal(counts.kill, 224, `kill events (${fmtCounts(counts)})`);
     assert.equal(counts.hit, 1691, `hit events (${fmtCounts(counts)})`);
     assert.equal(counts.fire, 737, `fire events (${fmtCounts(counts)})`);
