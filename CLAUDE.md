@@ -104,6 +104,13 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    per ammo worth) and the monsters killed with health and suited weapons, each with a reason. Names, ammo worth and
    pairings: `DOOM2_BALANCE`, with the hand-written `data/runs/<wad>/balance.json` over it (tracked; STRG: 9mm/shells/40mm/.223,
    worth by max ammo, dual-wield, grenade launcher, assault rifle, leichenfaust, drill).
+   Fights (user, 2026-12-04; `scripts/lib/fights.mjs`, `scripts/lib/fightweapons.mjs`, pure): a route is milestones and
+   fights; a fight is the stretch between two milestones where the killing happens (weapon pickups count as milestones),
+   declared per map in `data/runs/<wad>/<map>/fights.json` (tracked; `fights --propose [--write]` drafts it from the PB).
+   `outline <run> [--weapons]`: per fight time, kills, damage, attacks; --weapons compares, in trigger time (attack
+   cycles x held cycle; the chaingun fires 2 bullets a cycle), what you did, the same kills with every attack hitting
+   (efficiency) and every weapon owned used alone (Doom II game data, vanilla/boom by complevel; rockets and the BFG per
+   target), flagging feasible ones at least 1 s faster. Built on test data; first real map: Holyhell.
 
 ## Trace build (submodule `dsda-doom/`)
 Submodule of the user's fork https://github.com/sc-player/dsda-doom-trace-analyzer, branch

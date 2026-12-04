@@ -27,10 +27,18 @@
 //                                 and tics per attack, damage per attack, dps, damage per ammo and per ammo worth; the
 //                                 monsters killed with their health and the weapons that suit them, with the reason
 //                                 (Doom II defaults, data/<wad>/balance.json over them; BL16 step 3)
+//   fights [--propose [<run>]] [--write] [--min-kills 3]  the map's fights (fights.json: stretches of the route between two
+//                                 milestones where the killing happens; weapon pickups count as milestones) with their PB
+//                                 spans; --propose drafts them from a run (default the PB: 3+ kills between milestones,
+//                                 named by region), --write saves the draft as fights.json (never over an existing one)
+//   outline <run> [--weapons]     the route as milestones and fights: time, kills, damage taken, attacks per fight;
+//                                 --weapons adds per fight what you did (actual and with every attack hitting, efficiency),
+//                                 every weapon you owned used alone, and flags where one is clearly faster and you had the
+//                                 ammo (Doom II game data, data/game/doom2; vanilla or boom by the WAD's complevel)
 // With map/region-map.json (scripts/regions.mjs), milestones, sectors, bursts and pickups also name the region.
 // Monsters and items are shown by name (things.json, DEHACKED renames included), not by sprite (BL15).
 // Times in text output are seconds; --json / --csv print the raw rows (tics).
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -48,12 +56,15 @@ import { thingNamer } from './lib/names.mjs';
 import { parseTrace } from './lib/trace.mjs';
 import { AMMO_TYPES, WEAPON_NAMES, ammoByVisit, ammoLabels, ammoStretch } from './lib/ammo.mjs';
 import { weaponStats, monsterHealth, readBalance } from './lib/balance.mjs';
+import { routeMilestones, proposeFights, fightSpans, fightStats, outline } from './lib/fights.mjs';
+import { ownedWeapons, compareFightWeapons } from './lib/fightweapons.mjs';
 
 const USAGE = 'usage: node scripts/query.mjs <map path> <command> [args] [--cat <code>] [--json | --csv]\n' +
   '  commands: runs | milestones <run> | compare <a> [b] | sections [--all] | routes | bursts [--n N]\n' +
   '            | pickups <run> [b] [--all] | sectors <a> [b] [--from M] [--to M] | regions | route <run>\n' +
   '            | routes --by regions | deaths | ammo <run> | herding <run> | herding --all [--things a,b]\n' +
-  '            | weapons [<run>]   (b defaults to the PB)';
+  '            | weapons [<run>] | fights [--propose [run]] [--write] [--min-kills N] | outline <run> [--weapons]\n' +
+  '            (b defaults to the PB)';
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);
@@ -97,7 +108,31 @@ function load(mapPath, code) {
     })
     .filter(Boolean)
     .sort((a, b) => a.timeTics - b.timeTics || a.name.localeCompare(b.name));
-  return { runs, things, pbRun: runs.find(r => r.pb) ?? null, regions, dir };
+  return { runs, things, pbRun: runs.find(r => r.pb) ?? null, regions, dir, lines, wad: parts[0] };
+}
+
+// The map's declared fights (fights.json next to index.csv), null when there is none
+function readFights(dir) {
+  const p = join(dir, 'fights.json');
+  return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')).fights ?? [] : null;
+}
+
+// Doom II game data for the weapon comparison (data/game/doom2), vanilla or boom numbers by the WAD's complevel
+// (data/wads.json; below 7 is vanilla). Warns when the WAD changes things by DEHACKED (data/runs/<wad>/wad.json).
+function loadGame(wad) {
+  const { dataDir, gameDir, runsDir } = getConfig();
+  const dir = join(gameDir, 'doom2');
+  const need = f => { const p = join(dir, f); if (!existsSync(p)) fail(`no game data (${p}): run node sim/build-game-data.mjs`); return JSON.parse(readFileSync(p, 'utf8')); };
+  const reg = existsSync(join(dataDir, 'wads.json')) ? JSON.parse(readFileSync(join(dataDir, 'wads.json'), 'utf8')).wads?.[wad] : null;
+  const complevel = reg?.complevel ?? null;
+  const model = complevel != null && complevel >= 7 ? 'boom' : 'vanilla';
+  const wadJson = join(runsDir, wad, 'wad.json');
+  if (existsSync(wadJson) && (JSON.parse(readFileSync(wadJson, 'utf8')).dehacked ?? []).length)
+    console.error(`warning: ${wad} changes things by DEHACKED; the weapon numbers are Doom II defaults`);
+  const weapons = need('weapons.json'), kills = need('kills.json'), monsters = need('monsters.json').monsters;
+  const sprites = {};
+  for (const [name, m] of Object.entries(monsters)) if (m.sprite && !(m.sprite in sprites)) sprites[m.sprite] = name;
+  return { model, complevel, game: { switchTics: weapons.switch?.total ?? 32, weapons: weapons.weapons, kills: kills[model], sprites } };
 }
 
 // map/region-map.json (scripts/regions.mjs) + map/map.json: { list: [{ id, name }], name(id), at({ sector, x, y }) ->
@@ -183,15 +218,16 @@ function main() {
     parsed = parseArgs({ allowPositionals: true, options: {
       cat: { type: 'string', default: '' }, json: { type: 'boolean' }, csv: { type: 'boolean' }, all: { type: 'boolean' },
       n: { type: 'string', default: '5' }, things: { type: 'string' }, from: { type: 'string', default: 'start' }, to: { type: 'string' },
-      by: { type: 'string', default: 'milestones' },
+      by: { type: 'string', default: 'milestones' }, propose: { type: 'boolean' }, write: { type: 'boolean' },
+      weapons: { type: 'boolean' }, 'min-kills': { type: 'string', default: '3' },
     } });
   } catch (e) { usage(e.message); }
   const { values: o, positionals: [mapPath, command, ...args] } = parsed;
   if (!mapPath || !command) usage('');
   const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'deaths',
-    'ammo', 'herding', 'weapons'];
+    'ammo', 'herding', 'weapons', 'fights', 'outline'];
   if (!COMMANDS.includes(command)) usage(`unknown command: ${command}`);
-  const { runs, things, pbRun, regions, dir } = load(mapPath, o.cat);
+  const { runs, things, pbRun, regions, dir, lines, wad } = load(mapPath, o.cat);
   const needRegions = () => { if (!regions) fail('no regions for this map: run node scripts/regions.mjs <map path> first'); };
   // the region name where run r is at tic (without regions the field is left out)
   const regionOf = (r, tic) => regions.name(r.regionAtTic.get(tic) ?? null);
@@ -494,6 +530,64 @@ function main() {
           table(trows, ['run', 'time', 'thing', 'died', 'from', 'to', 'moved', 'blow', 'fight', 'stray']);
       }
       out(data, rows, cols, text);
+      break;
+    }
+    case 'fights': {
+      const fightsPath = join(dir, 'fights.json');
+      if (o.propose) {
+        const r = pick(runs, pbRun, args[0]);
+        const ms = routeMilestones(r.tl, lines);
+        const fights = proposeFights(ms, r.events, { minKills: Number(o['min-kills']) || 3,
+          regionAt: regions ? tic => regionOf(r, tic) : null });
+        const doc = { map: mapPath, reference: r.name, fights };
+        if (o.write) {
+          if (existsSync(fightsPath)) fail(`${fightsPath}: fights.json already exists (edit it, or delete it to propose again)`);
+          writeFileSync(fightsPath, JSON.stringify(doc, null, 2) + '\n');
+          console.log(`wrote ${fightsPath} (${fights.length} fights from ${r.name}; rename, merge or drop them by hand)`);
+          break;
+        }
+        const rows = fights.map(f => ({ id: f.id, name: f.name, from: f.from, to: f.to }));
+        out(doc, rows, ['id', 'name', 'from', 'to']);
+        break;
+      }
+      const fights = readFights(dir) ?? fail(`no fights.json for ${mapPath}: node scripts/query.mjs ${mapPath} fights --propose --write`);
+      const r = pick(runs, pbRun, args[0]);
+      const spans = fightSpans(routeMilestones(r.tl, lines), fights);
+      out(spans, spans.map(s => ({ id: s.id, name: s.name, from: s.from, to: s.to, start: s.start == null ? '-' : formatTics(s.start),
+        time: s.start == null ? '-' : sec(s.end - s.start) })), ['id', 'name', 'from', 'to', 'start', 'time']);
+      break;
+    }
+    case 'outline': {
+      const fights = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
+      const r = pick(runs, pbRun, args[0]);
+      const rows = traceRows(r);
+      const steps = outline(routeMilestones(r.tl, lines), fights);
+      const g = o.weapons ? loadGame(r.wad || wad) : null;
+      for (const s of steps) {
+        if (s.kind !== 'fight') continue;
+        s.stats = fightStats(rows, s);
+        if (g) {
+          const before = rows.filter(x => x.type === 'tic' && x.tic <= s.start).at(-1);
+          s.weapons = compareFightWeapons({ kills: s.stats.kills, attacks: s.stats.attacks, ammo: s.stats.ammo,
+            owned: ownedWeapons(r.events, s.start), weaponAtStart: before?.weapon ?? null }, g.game);
+        }
+      }
+      if (o.json) { console.log(JSON.stringify(g ? { model: g.model, complevel: g.complevel, steps } : steps, null, 2)); break; }
+      const atk = a => Object.entries(a ?? {}).map(([w, n]) => `${WEAPON_NAMES[w] ?? 'weapon ' + w} ${n}`).join(', ');
+      const lineOut = [];
+      for (const s of steps) {
+        if (s.kind === 'milestone') { lineOut.push(`${formatTics(s.tic).padStart(8)}  ${s.id === 'start' ? 'start' : s.id}`); continue; }
+        const st = s.stats;
+        lineOut.push(`${formatTics(s.start).padStart(8)}  [${s.name}]  ${sec(s.end - s.start)} s, ${st.kills.length} kills, ${st.damage} damage taken${atk(st.attacks) ? `, ${atk(st.attacks)}` : ''}`);
+        if (s.weapons) {
+          const w = s.weapons;
+          const eff = w.efficiency == null ? '' : `; with every attack hitting ${sec(w.model.tics)} s (efficiency ${Math.round(w.efficiency * 100)}%)`;
+          lineOut.push(`            you: ${sec(w.actual.tics)} s of trigger time${eff}`);
+          for (const f of w.flags) lineOut.push(`            faster: ${f.weapon} alone ${sec(f.tics)} s (${sec(f.saving)} s faster${f.ammo ? `, ${Math.ceil(f.ammoNeeded)} of ${f.ammoAvailable} ${f.ammo}` : ''})${f.singleTarget ? ' [per target; better in a group]' : ''}`);
+          if (w.unknown.length) lineOut.push(`            not counted: ${w.unknown.join(', ')}`);
+        }
+      }
+      console.log(lineOut.join('\n') + `\nend ${r.time}` + (g ? ` (${g.model} numbers)` : ''));
       break;
     }
     case 'regions': {

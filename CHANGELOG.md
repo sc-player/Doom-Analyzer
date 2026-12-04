@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Fights and the per-fight weapon comparison (user; BL16 step 4): `query fights [--propose] [--write]` and
+  `query outline <run> [--weapons]` over `fights.json` (route sections between milestones, weapon pickups included); the
+  comparison uses the Doom II game data, in trigger time, with efficiency and flags. Tested on made-up runs only.
 - Fork trace (user): BFG sprays as `explode` rows (`kind=spray`), tracer hits `part=tracer`, linked to the ball's direct hit;
   every explode row has `kind` (fork local). `node sim/explosions.mjs` adds a BFG section per spray (ball hit, tracers that
   hit, split across targets, kills). Integration test on a Holyhell MAP01 attempt (skips without the demo).

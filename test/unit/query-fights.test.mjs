@@ -1,0 +1,154 @@
+// Fights in the query CLI (user, 2026-12-04): `fights` lists a map's declared fights (fights.json) or proposes them from
+// a run (--propose [run], --write saves fights.json when there is none); `outline <run>` shows the route as milestones
+// and fights with what happened in each, and with --weapons the weapon comparison per fight (Doom II game data from
+// data/game/doom2; vanilla or boom numbers by the WAD's complevel in data/wads.json). Runs against a sandbox data dir.
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { INDEX_COLUMNS } from '../../scripts/lib/category.mjs';
+import { toCsv } from '../../scripts/lib/demo.mjs';
+import { withSandbox } from '../helpers/sandbox.mjs';
+
+const CLI = fileURLToPath(new URL('../../scripts/query.mjs', import.meta.url));
+const GAME = fileURLToPath(new URL('../../data/game/doom2/', import.meta.url));
+const HEADER = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,ammo_clip,ammo_shell,ammo_misl,ammo_cell,detail';
+const LINES = [{ id: 10, special: 23, tag: 3, trigger: 'S1', action: 'Floor lower to lowest adjacent' },
+  { id: 12, special: 11, tag: 0, trigger: 'S1', action: 'Exit level' }];
+
+// start; shotgun at 100 (kept on the pistol); fight 1: three imps with the pistol (18 shots); chaingun at 900; fight 2: a
+// demon and two imps with the chaingun (60 cycles, many misses); the switch (tag 3) at 1500; exit at 2000
+function runTrace() {
+  const rows = [];
+  let shells = 0, clip = 50, weapon = 1;
+  const ev = new Map();
+  const at = (tic, type, detail, w) => (ev.get(tic) ?? ev.set(tic, []).get(tic)).push({ type, detail, w });
+  at(100, 'pickup', 'thing=SHOT;type=27;counted=1;tx=0;ty=0');
+  for (const [i, tic] of [[1, 200], [2, 320], [3, 440]]) {
+    for (let s = 0; s < 6; s++) at(tic + s * 14, 'fire', `weapon=1;refire=${s ? 1 : 0}`, 1);
+    at(tic + 74, 'hit', `target=TROO;id=${i};amount=60;source=player;inflictor=player;target_health=60`, 1);
+    at(tic + 74, 'kill', `thing=TROO;type=11;tx=0;ty=0;id=${i}`, 1);
+  }
+  at(900, 'pickup', 'thing=MGUN;type=29;counted=1;tx=0;ty=0');
+  for (let k = 0; k < 60; k++) at(1000 + k * 4, 'fire', `weapon=3;refire=${k ? 1 : 0}`, 3);
+  at(1100, 'hit', 'target=SARG;id=4;amount=150;source=player;inflictor=player;target_health=150', 3);
+  at(1100, 'kill', 'thing=SARG;type=8;tx=0;ty=0;id=4', 3);
+  at(1200, 'hit', 'target=TROO;id=5;amount=60;source=player;inflictor=player;target_health=60', 3);
+  at(1200, 'kill', 'thing=TROO;type=11;tx=0;ty=0;id=5', 3);
+  at(1210, 'hit', 'target=TROO;id=6;amount=60;source=player;inflictor=player;target_health=60', 3);
+  at(1210, 'kill', 'thing=TROO;type=11;tx=0;ty=0;id=6', 3);
+  at(1300, 'damage', 'amount=12;source=TROO;inflictor=BAL1', 3);
+  at(1500, 'line_use', 'line=10;special=23;tag=3', 3);
+  at(2000, 'line_use', 'line=12;special=11;tag=0', 3);
+  at(2000, 'exit', 'secret=0', 3);
+  let kills = 0;
+  for (let t = 0; t <= 2000; t++) {
+    if (t === 100) shells = 8;
+    if (t === 900) { clip += 20; weapon = 3; }
+    const line = (type, detail = '') => `${t},${type},0.00,0.00,0.00,90.00,0.000,1,100,0,${weapon},${kills},0,0,0,0,0,0,${clip},${shells},0,0,${detail}`;
+    rows.push(line('tic'));
+    for (const e of ev.get(t) ?? []) {
+      if (e.type === 'fire') clip--;
+      if (e.type === 'kill') kills++;
+      rows.push(line(e.type, e.detail));
+    }
+  }
+  return [HEADER, ...rows].join('\n') + '\n';
+}
+
+function setup(t, { dehacked = false } = {}) {
+  const sb = withSandbox(t, {});
+  const md = join(sb.paths.runs, 'test', 't01');
+  const put = (p, text) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, text); };
+  put(join(sb.paths.data, 'wads.json'), JSON.stringify({ wads: { test: { files: ['test.wad'], complevel: 2 } } }));
+  if (dehacked) put(join(sb.paths.runs, 'test', 'wad.json'), JSON.stringify({ wad: 'test', dehacked: ['test.wad:DEHACKED'] }));
+  put(join(md, 'map', 'lines.json'), JSON.stringify(LINES));
+  put(join(md, 'map', 'things.json'), '[]');
+  const row = { ...Object.fromEntries(INDEX_COLUMNS.map(c => [c, ''])), file: 't01m-00001.lmp', intended: 'm', source: 'test/t01/t01m-00001.lmp',
+    recorded: '2026-12-04T10:00:00.000Z', wad: 'test', map: 'MAP01', tics: '2010', finished: 'true', time: '0:57.14', timeTics: '2000',
+    category: 'UV Max', satisfied: 'm' };
+  put(join(md, 'index.csv'), toCsv([row], INDEX_COLUMNS));
+  put(join(md, 'runs', '0057.14_t01m-00001', 'trace.csv'), runTrace());
+  put(join(md, 't01m', 'analysis', 'pb.json'), JSON.stringify({ pb: 'runs/0057.14_t01m-00001', file: 't01m-00001.lmp', time: '0:57.14', timeTics: 2000 }));
+  for (const f of ['weapons.json', 'kills.json', 'monsters.json']) {
+    mkdirSync(join(sb.paths.data, 'game', 'doom2'), { recursive: true });
+    copyFileSync(join(GAME, f), join(sb.paths.data, 'game', 'doom2', f));
+  }
+  const q = (...args) => spawnSync(process.execPath, [CLI, 'test/t01', ...args, '--cat', 'm'], { env: { ...process.env, DRA_DATA_DIR: sb.paths.data }, encoding: 'utf8' });
+  return { sb, md, q };
+}
+
+describe('query fights', () => {
+  test('--propose: fights between milestones with 3+ kills, from the PB by default', (t) => {
+    const { q } = setup(t);
+    const r = q('fights', '--propose', '--json');
+    assert.equal(r.status, 0, r.stderr);
+    const p = JSON.parse(r.stdout);
+    assert.equal(p.reference, 't01m-00001');
+    assert.deepEqual(p.fights.map(f => [f.name, f.from, f.to]), [['fight 1', 'got:shotgun', 'got:chaingun'], ['fight 2', 'got:chaingun', 'tag:3']]);
+  });
+
+  test('--write saves fights.json (never over an existing one); fights lists them with their PB spans', (t) => {
+    const { md, q } = setup(t);
+    assert.equal(q('fights', '--propose', '--write').status, 0);
+    assert.ok(existsSync(join(md, 'fights.json')));
+    const again = q('fights', '--propose', '--write');
+    assert.notEqual(again.status, 0);
+    assert.match(again.stderr, /fights\.json already exists/);
+    const list = JSON.parse(q('fights', '--json').stdout);
+    assert.deepEqual(list.map(f => [f.id, f.start, f.end]), [['fight-1', 100, 900], ['fight-2', 900, 1500]]);
+  });
+});
+
+describe('query outline', () => {
+  test('without fights.json it says how to make one', (t) => {
+    const { q } = setup(t);
+    const r = q('outline', 'pb');
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /fights --propose --write/);
+  });
+
+  test('the route as milestones and fights, with kills, damage and attacks per fight', (t) => {
+    const { q } = setup(t);
+    q('fights', '--propose', '--write');
+    const steps = JSON.parse(q('outline', 'pb', '--json').stdout);
+    assert.deepEqual(steps.map(s => s.kind === 'fight' ? `[${s.name}]` : s.id), ['start', 'got:shotgun', '[fight 1]', 'got:chaingun', '[fight 2]', 'tag:3', 'line:12', 'exit']);   // the exit switch is an S1 line
+    const f2 = steps.find(s => s.name === 'fight 2');
+    assert.deepEqual([f2.stats.kills.length, f2.stats.damage, f2.stats.attacks['3']], [3, 12, 60]);
+    assert.deepEqual(steps.find(s => s.name === 'fight 1').stats.attacks, { 1: 18 });
+    const text = q('outline', 'pb').stdout;
+    assert.match(text, /fight 2/);
+  });
+
+  test('--weapons: per fight what you did, the model of it, efficiency, alternatives and flags (vanilla by complevel)', (t) => {
+    const { q } = setup(t);
+    q('fights', '--propose', '--write');
+    const r = q('outline', 'pb', '--weapons', '--json');
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    const f1 = out.steps.find(s => s.name === 'fight 1'), f2 = out.steps.find(s => s.name === 'fight 2');
+    assert.equal(out.model, 'vanilla');
+    // fight 1: 18 pistol shots (252 tics) where every shot landing would take 3 x 6.13; the shotgun in hand was faster
+    assert.equal(f1.weapons.actual.tics, 18 * 14);
+    assert.deepEqual(f1.weapons.flags.map(f => f.weapon), ['shotgun']);
+    assert.ok(!f1.weapons.alternatives.some(a => a.weapon === 'chaingun'), 'not owned yet');
+    // fight 2: 60 chaingun cycles (480 tics) for about 27 bullets of monsters: low efficiency, nothing faster
+    assert.equal(f2.weapons.actual.tics, 60 * 8);
+    assert.ok(f2.weapons.efficiency < 0.3, String(f2.weapons.efficiency));
+    assert.ok(f2.weapons.alternatives.some(a => a.weapon === 'chaingun' && a.switchTics === 0));
+    assert.deepEqual(f2.weapons.flags, []);
+    const text = q('outline', 'pb', '--weapons').stdout;
+    assert.match(text, /faster: shotgun/);
+  });
+
+  test('a WAD with DEHACKED gets a warning that the numbers are Doom II defaults', (t) => {
+    const { q } = setup(t, { dehacked: true });
+    q('fights', '--propose', '--write');
+    const r = q('outline', 'pb', '--weapons');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /DEHACKED/);
+  });
+});

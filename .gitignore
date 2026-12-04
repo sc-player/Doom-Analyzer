@@ -8,6 +8,7 @@ node_modules/
 data/**
 !data/**/
 !data/**/regions.json
+!data/**/fights.json
 !data/game/**
 !data/**/balance.json
 !data/**/category.json
