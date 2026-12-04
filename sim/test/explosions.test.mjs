@@ -89,3 +89,45 @@ describe('sim/explosions.mjs', () => {
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });
+
+// traces with explode rows (fork fbb3c263c): grouping and direct hits come from blast / part, no guessing
+describe('readExplosions with explode rows', () => {
+  const ex = (tic, blast, extra = {}) => ({ tic, type: 'explode', blast: String(blast), spot: 'MISL', source: 'player', bx: '0', by: '0', ...extra });
+  const h = (tic, target, id, amount, health, blast, part, extra = {}) => ({ ...hit(tic, target, id, amount, health, extra), blast: String(blast), part });
+
+  test('two rockets on one tic stay two explosions; each direct hit links to its own blast', () => {
+    const rows = [
+      h(2720, 'SKEL', 776, 20, 300, 41, 'direct'), ex(2720, 41, { direct: 'SKEL', direct_id: '776' }),
+      h(2720, 'SKEL', 802, 86, 15, 41, 'splash'), { tic: 2720, type: 'kill', id: '802' },
+      h(2720, 'SKEL', 776, 103, 28, 41, 'splash'),
+      h(2720, 'SKEL', 782, 140, 21, 42, 'direct'), ex(2720, 42, { direct: 'SKEL', direct_id: '782' }),
+      h(2720, 'SKEL', 782, 105, 75, 42, 'splash'), { tic: 2720, type: 'kill', id: '782' },
+    ];
+    const e = readExplosions(rows, s => RADIUS[s] ?? 20);
+    assert.equal(e.length, 2);
+    assert.deepEqual(e.map(x => [x.blast, x.contact?.id, x.contact?.amount, x.caught.map(c => [c.id, c.splash])]), [
+      [41, '776', 20, [['802', 86], ['776', 103]]],
+      [42, '782', 140, [['782', 105]]]]);
+    assert.deepEqual(e.map(x => x.kills), [1, 1]);
+    assert.equal(e[0].damage + e[1].damage, 20 + 86 + 103 + 140 + 105);   // nothing counted twice
+  });
+
+  test('a direct hit on a cyberdemon (no splash) is still the direct hit; barrels and monster rockets are left out', () => {
+    const rows = [
+      h(2119, 'CYBR', 6819, 100, 825, 7, 'direct'), ex(2119, 7, { direct: 'CYBR', direct_id: '6819' }),
+      h(2119, 'CPOS', 196, 89, 34, 7, 'splash'), { tic: 2119, type: 'kill', id: '196' },
+      ex(2200, 8, { spot: 'BEXP', id: '597' }), h(2200, 'POSS', 243, 60, 20, 8, 'splash', { inflictor: 'BEXP' }),
+      ex(2300, 9, { source: 'CYBR' }), h(2300, 'TROO', 5, 50, 60, 9, 'splash', { source: 'CYBR' }),
+    ];
+    const e = readExplosions(rows, s => RADIUS[s] ?? 40);
+    assert.equal(e.length, 1);
+    assert.deepEqual([e[0].contact, e[0].caught.map(c => c.id)], [{ id: '6819', target: 'CYBR', amount: 100 }, ['196']]);
+  });
+
+  test('a rocket into a wall has no direct hit; your own splash is counted by its blast', () => {
+    const rows = [ex(500, 3), h(500, 'TROO', 9, 30, 60, 3, 'splash'),
+      { tic: 500, type: 'damage', amount: 40, source: 'player', inflictor: 'MISL', blast: '3', part: 'splash' }];
+    const [e] = readExplosions(rows, s => RADIUS[s]);
+    assert.deepEqual([e.contact, e.caught.length, e.self], [null, 1, 40]);
+  });
+});

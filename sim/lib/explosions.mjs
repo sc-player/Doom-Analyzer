@@ -10,6 +10,7 @@
 export const CONTACT_STEP = 20, CONTACT_MAX = 160, SPLASH = 128;
 
 export function readExplosions(rows, radiusOf) {
+  if (rows.some(r => r.type === 'explode')) return readLinkedExplosions(rows, radiusOf);
   const byTic = new Map();
   const at = tic => byTic.get(tic) ?? byTic.set(tic, { hits: [], kills: new Set(), self: 0 }).get(tic);
   for (const r of rows) {
@@ -41,6 +42,45 @@ export function readExplosions(rows, radiusOf) {
       overkill: killedIds.reduce((s, id) => s + Math.max(0, per.get(id).dealt - per.get(id).health), 0) });
   }
   return out;
+}
+
+// Traces with explode rows (fork fbb3c263c): each explode row is one blast; the hits and player damage carrying its
+// blast number are its direct hit (part=direct) and splash (part=splash), so grouping is exact. Only the player's
+// missile blasts (spot MISL, source player) are rockets; barrels and monsters' rockets are left out here.
+function readLinkedExplosions(rows, radiusOf) {
+  const blasts = new Map();
+  for (const r of rows) if (r.type === 'explode' && r.spot === 'MISL' && r.source === 'player')
+    blasts.set(String(r.blast), { tic: r.tic, blast: +r.blast, bx: +r.bx, by: +r.by, rows: [], self: 0 });
+  const killTic = new Map();
+  for (const r of rows) if (r.type === 'kill') killTic.set(String(r.id), r.tic);
+  for (const r of rows) {
+    const b = r.blast != null && blasts.get(String(r.blast));
+    if (!b) continue;
+    if (r.type === 'hit') b.rows.push(r);
+    else if (r.type === 'damage') b.self += +r.amount;
+  }
+  const out = [];
+  for (const b of blasts.values()) {
+    const directRow = b.rows.find(r => r.part === 'direct');
+    const contact = directRow ? { id: String(directRow.id), target: directRow.target, amount: +directRow.amount } : null;
+    const died = id => killTic.get(String(id)) === b.tic;
+    const caught = b.rows.filter(r => r.part === 'splash').map(r => {
+      const splash = +r.amount, gap = SPLASH - splash, radius = radiusOf(r.target);
+      return { id: String(r.id), target: r.target, splash, gap, distance: radius == null ? null : gap + radius, killed: died(r.id) };
+    });
+    const per = new Map();
+    for (const r of b.rows) {
+      const p = per.get(r.id) ?? { health: +r.targetHealth, dealt: 0 };
+      p.dealt += +r.amount;
+      per.set(r.id, p);
+    }
+    // a kill belongs to this blast if the thing died on its tic after a hit from it (killed by its last damage)
+    const killedIds = [...per.keys()].filter(id => died(id) && per.get(id).dealt >= per.get(id).health);
+    out.push({ tic: b.tic, blast: b.blast, bx: b.bx, by: b.by, contact, caught, kills: killedIds.length, self: b.self,
+      damage: b.rows.reduce((s, r) => s + +r.amount, 0),
+      overkill: killedIds.reduce((s, id) => s + Math.max(0, per.get(id).dealt - per.get(id).health), 0) });
+  }
+  return out.sort((a, b) => a.blast - b.blast);
 }
 
 const describe = xs => xs.length ? { n: xs.length, mean: Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 100) / 100,

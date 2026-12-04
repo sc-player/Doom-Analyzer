@@ -8,6 +8,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Explosion reader uses explode rows when a trace has them (exact grouping and direct hits by blast/part; only the
+  player's rockets); older traces keep the per-tic grouping.
 - Fork trace (user): `explode` rows for every radius attack, and `blast`/`part` on the direct and splash hits that belong to
   each, so a rocket's direct hit and its splash link exactly even when several explode on one tic (fork fbb3c263c, local).
   Integration test on strg04m-00189 (still 6:10.17; 65 explode rows). Query tests updated for the new strg04m PB (01114).

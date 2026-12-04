@@ -17,10 +17,10 @@ export function readTraceRows(text) {
   const out = [];
   for (const l of lines.slice(1)) {
     const c = l.split(','), type = c[ix('type')];
-    if (type !== 'hit' && type !== 'kill' && type !== 'damage') continue;
+    if (type !== 'hit' && type !== 'kill' && type !== 'damage' && type !== 'explode') continue;
     const d = Object.fromEntries(c.slice(di).join(',').split(';').filter(Boolean).map(kv => kv.split('=')));
     out.push({ tic: +c[0], type, target: d.target ?? d.thing, id: d.id, amount: d.amount, targetHealth: d.target_health,
-      source: d.source, inflictor: d.inflictor });
+      source: d.source, inflictor: d.inflictor, blast: d.blast, part: d.part, spot: d.spot, bx: d.bx, by: d.by });
   }
   return out;
 }
