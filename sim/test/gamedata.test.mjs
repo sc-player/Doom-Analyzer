@@ -15,7 +15,7 @@ describe('weapon timing from the engine frames', () => {
   const w = weaponTiming(eng);
 
   test('the weapons covered (rockets and the BFG left out)', () => {
-    assert.deepEqual(WEAPON_IDS, ['fist', 'berserk', 'chainsaw', 'pistol', 'shotgun', 'ssg', 'chaingun', 'plasma']);
+    assert.deepEqual(WEAPON_IDS, ['fist', 'berserk', 'chainsaw', 'pistol', 'shotgun', 'ssg', 'chaingun', 'rocket', 'plasma']);
     assert.deepEqual(Object.keys(w.weapons), WEAPON_IDS);
   });
 
@@ -356,4 +356,59 @@ test('wolfenstein ss: the chaingunner bullet in a slow stream, 2 bullets every 2
   const { readFileSync } = await import('node:fs');
   const b = JSON.parse(readFileSync(new URL('../../data/game/doom2/behaviour.json', import.meta.url), 'utf8'));
   assert.deepEqual([b.monsters['wolfenstein ss'].family, b.monsters['wolfenstein ss'].priority, b.monsters.zombieman.family], ['zombieman', 'low', 'zombieman']);
+});
+
+// Rockets (user, 2026-12-04): contact (P_Random % 8 + 1) * 20 plus splash on the target. The rocket explodes where it was the
+// tic before the move that would touch the target (P_TryMove), so the gap (larger of x, y minus the target's radius) is
+// 11 + k for k = 0..19 head-on: splash 117 - k. On a tic the target walks toward it (1 in its step tics) the gap shrinks by
+// its speed; splash is capped at 128. Spider and cyberdemon take none (MF2_BOSS). Checked against Billa's datadump.
+describe('rockets', () => {
+  test('launcher timing: rocket leaves 8 tics in, 20 per rocket held or released; MT_ROCKET speed 20, radius 11', () => {
+    const w = weaponTiming(eng).weapons.rocket;
+    assert.deepEqual([w.hits, w.heldCycle, w.releasedCycle, w.ammo, w.ammoPerAttack, w.noAutofire], [[8], 20, 20, 'misl', 1, true]);
+    assert.deepEqual([w.projectile.mobj, w.projectile.speed, w.projectile.radius, w.projectile.damage], ['MT_ROCKET', 20, 11, 20]);
+  });
+
+  test('splash on the target, head-on: ranges as in the datadump', async () => {
+    const { rocketSplash } = await import('../lib/gamedata.mjs');
+    const m = monsterFacts(eng).monsters;
+    const range = name => { const v = rocketSplash(m[name], 'head-on').map(([s]) => s); return [Math.min(...v), Math.max(...v)]; };
+    assert.deepEqual(range('hell knight'), [98, 125]);
+    assert.deepEqual(range('demon'), [98, 127]);
+    assert.deepEqual(range('arachnotron'), [98, 128]);
+    assert.deepEqual(range('mancubus'), [98, 125]);
+    assert.deepEqual(range('arch-vile'), [98, 128]);
+    assert.deepEqual(rocketSplash(m.cyberdemon, 'head-on'), [[0, 1]]);
+    const vile = rocketSplash(m['arch-vile'], 'head-on');
+    const p = s => vile.find(([v]) => v === s)?.[1] ?? 0;
+    // step tics give 113-128 with 128 for gaps 0-4 (capped); 118-127 only come from step tics
+    assert.ok(Math.abs(p(128) / p(120) - 5) < 1e-9, 'vile: 128 five times as likely as any single value from a step tic');
+  });
+
+  test('rockets to kill (vanilla, head-on) match the datadump averages', async () => {
+    const { rocketsToKill } = await import('../lib/gamedata.mjs');
+    const m = monsterFacts(eng).monsters;
+    const billa = { demon: 1.166, revenant: 2.0584, cacodemon: 2.5036, 'hell knight': 3.0429, mancubus: 3.5259, 'arch-vile': 3.9591,
+      'baron of hell': 5.5303, 'spider mastermind': 34.025, cyberdemon: 45.194 };
+    for (const [name, mean] of Object.entries(billa))
+      assert.ok(Math.abs(rocketsToKill(m[name], 'vanilla', 'head-on').mean - mean) < 1e-3, `${name}: ${rocketsToKill(m[name], 'vanilla', 'head-on').mean}`);
+    const caco = rocketsToKill(m.cacodemon, 'vanilla', 'head-on');
+    assert.equal(caco.first, 2);
+    assert.ok(Math.abs(caco.p[0] - 0.49895) < 1e-5, String(caco.p[0]));   // datadump: rockets kill a caco in 2, 49.895%
+  });
+
+  test('the default splash model averages over approach angles 0-45 degrees and gives a bit more than head-on', async () => {
+    const { rocketSplash } = await import('../lib/gamedata.mjs');
+    const m = monsterFacts(eng).monsters;
+    const mean = d => d.reduce((a, [s, p]) => a + s * p, 0);
+    assert.ok(mean(rocketSplash(m['hell knight'])) > mean(rocketSplash(m['hell knight'], 'head-on')));
+    assert.ok(Math.abs(rocketSplash(m.imp).reduce((a, [, p]) => a + p, 0) - 1) < 1e-12);
+  });
+
+  test('game data: rocket kills per monster and splash per monster in damage.json', () => {
+    const g = buildGameData(eng);
+    assert.ok(g.kills.vanilla.rocket.cacodemon.mean > 2 && g.kills.vanilla.rocket.cacodemon.mean < 2.6);
+    assert.deepEqual(g.damage.vanilla.rocket.contact.min, 20);
+    assert.ok(g.damage.vanilla.rocket.splashOnTarget['hell knight'].headOn.max === 125);
+  });
 });

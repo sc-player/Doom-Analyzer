@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { RNDTABLE, blastDamage } from './engine.mjs';
 
 export const ENGINE_SRC = fileURLToPath(new URL('../../dsda-doom/prboom2/src/', import.meta.url));
-export const WEAPON_IDS = ['fist', 'berserk', 'chainsaw', 'pistol', 'shotgun', 'ssg', 'chaingun', 'plasma'];
+export const WEAPON_IDS = ['fist', 'berserk', 'chainsaw', 'pistol', 'shotgun', 'ssg', 'chaingun', 'rocket', 'plasma'];
 export const MODELS = ['vanilla', 'boom'];
 
 const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -73,7 +73,7 @@ function functionBodies(pspr) {
 
 const DAMAGE_ACTIONS = new Set(['A_Punch', 'A_Saw', 'A_FirePistol', 'A_FireShotgun', 'A_FireShotgun2', 'A_FireCGun',
   'A_FireMissile', 'A_FirePlasma', 'A_FireBFG']);
-const WEAPON_BY_NAME = { fist: 'fist', pistol: 'pistol', shotgun: 'shotgun', chaingun: 'chaingun', 'plasma rifle': 'plasma',
+const WEAPON_BY_NAME = { 'missile launcher': 'rocket', fist: 'fist', pistol: 'pistol', shotgun: 'shotgun', chaingun: 'chaingun', 'plasma rifle': 'plasma',
   chainsaw: 'chainsaw', 'super shotgun': 'ssg' };
 const AMMO = { am_clip: 'clip', am_shell: 'shell', am_cell: 'cell', am_misl: 'misl', am_noammo: null };
 // vanilla P_Random calls between one pellet's damage roll and the next (damage, spread, P_SpawnBlood 4, pain roll)
@@ -287,7 +287,7 @@ const BYTES = Array.from({ length: 256 }, (_, i) => i);
 const ROLL = {
   fist: r => ((r % 10) + 1) * 2, berserk: r => ((r % 10) + 1) * 2 * 10, chainsaw: r => ((r % 10) + 1) * 2,
   pistol: r => 5 * ((r % 3) + 1), chaingun: r => 5 * ((r % 3) + 1), shotgun: r => 5 * ((r % 3) + 1),
-  ssg: r => 5 * ((r % 3) + 1), plasma: r => ((r % 8) + 1) * 5,
+  ssg: r => 5 * ((r % 3) + 1), plasma: r => ((r % 8) + 1) * 5, rocket: r => ((r % 8) + 1) * 20,   // rocket: contact only
 };
 const PELLETS = { shotgun: 7, ssg: 20 };
 
@@ -305,8 +305,48 @@ export function damageDistribution(id, model) {
 }
 
 // attacks to kill from full health: { first: fewest attacks, p: [P(first), P(first+1), ...], mean }; attacks independent
-export function attacksToKill(id, health, model, { eps = 1e-12, maxAttacks = 10000 } = {}) {
-  const dmg = damageDistribution(id, model).values;
+export function attacksToKill(id, health, model, opts = {}) {
+  return killDistribution(damageDistribution(id, model).values, health, opts);
+}
+
+// Rocket splash on the rocket's own target (user, 2026-12-04; checked against Billa's datadump). The rocket explodes where it
+// was on the tic before the move that would touch the target (P_TryMove fails, P_ExplodeMissile), so along its path it stops
+// k = 0..19 units short of touching: the gap the splash uses (larger of x, y distance minus the target's radius,
+// PIT_RadiusAttack) is 11 + k * cos(angle) for the rocket's radius 11. On the tic the target takes a walking step toward
+// the rocket (1 in its step tics) the gap shrinks by its speed. Splash = 128 - gap, gap floored and never below 0.
+// Approach: 'head-on' (along an axis, the datadump's model) or 'average' (0-45 degrees, every degree equally likely).
+// Targets with MF2_NORADIUSDMG or MF2_BOSS (spider, cyberdemon) take none. Returns [[splash, probability], ...].
+export const ROCKET = { radius: 11, speed: 20, splash: 128 };
+export function rocketSplash(monster, approach = 'average') {
+  if ((monster.flags2 ?? []).some(f => f === 'MF2_NORADIUSDMG' || f === 'MF2_BOSS')) return [[0, 1]];
+  const angles = approach === 'head-on' ? [0] : Array.from({ length: 46 }, (_, i) => i);
+  const step = monster.speed ?? 0, every = monster.chaseTics > 0 ? monster.chaseTics : Infinity;
+  const pStep = every === Infinity ? 0 : 1 / every;
+  const d = new Map();
+  const add = (s, p) => d.set(s, (d.get(s) ?? 0) + p);
+  for (const deg of angles) {
+    const c = Math.cos(deg * Math.PI / 180);
+    for (let k = 0; k < ROCKET.speed; k++) {
+      for (const [closed, p] of [[0, 1 - pStep], [step, pStep]]) {
+        if (!p) continue;
+        const gap = Math.max(0, Math.floor(ROCKET.radius + (k - closed) * c + 1e-9));
+        add(Math.max(0, ROCKET.splash - gap), p / ROCKET.speed / angles.length);
+      }
+    }
+  }
+  return [...d].sort((a, b) => a[0] - b[0]);
+}
+
+// damage per rocket on its target: contact roll plus splash (independent), as [[damage, probability], ...]
+export function rocketDamage(monster, model, approach = 'average') {
+  const contact = fromRolls(model === 'vanilla' ? RNDTABLE : BYTES, ROLL.rocket);
+  return [...convolve(contact, new Map(rocketSplash(monster, approach)))].sort((a, b) => a[0] - b[0]);
+}
+export const rocketsToKill = (monster, model, approach = 'average', opts = {}) =>
+  killDistribution(rocketDamage(monster, model, approach), monster.health, opts);
+
+// attacks to kill a target of `health` with per-attack damage `dmg` ([[damage, probability], ...]), every attack hitting
+export function killDistribution(dmg, health, { eps = 1e-12, maxAttacks = 10000 } = {}) {
   let alive = new Float64Array(health + 1);
   alive[health] = 1;
   const p = [];
@@ -334,14 +374,21 @@ export function attacksToKill(id, health, model, { eps = 1e-12, maxAttacks = 100
 export function buildGameData(eng = readEngine()) {
   const weapons = weaponTiming(eng), monsters = monsterFacts(eng);
   const targets = Object.entries(monsters.monsters).filter(([, m]) => m.countKill || m.mobj === 'MT_SKULL');
+  const stats = values => ({ min: values[0][0], max: values.at(-1)[0], mean: round(values.reduce((s, [v, p]) => s + v * p, 0)) });
   const damage = Object.fromEntries(MODELS.map(model => [model, Object.fromEntries(WEAPON_IDS.map(id => {
     const d = damageDistribution(id, model);
-    return [id, { ...d, values: d.values.map(([v, q]) => [v, round(q)]) }];
+    const out = { ...d, values: d.values.map(([v, q]) => [v, round(q)]) };
+    // rocket: `values` is the contact roll only; the splash on the target depends on the monster (rocketSplash)
+    if (id === 'rocket') return [id, { contact: out, splashOnTarget: Object.fromEntries(targets.map(([name, m]) =>
+      [name, { headOn: stats(rocketSplash(m, 'head-on')), average: stats(rocketSplash(m, 'average')) }])) }];
+    return [id, out];
   }))]));
   const kills = Object.fromEntries(MODELS.map(model => [model, Object.fromEntries(WEAPON_IDS.map(id => [id,
     Object.fromEntries(targets.map(([name, m]) => {
-      const k = attacksToKill(id, m.health, model);
-      return [name, { health: m.health, mean: round(k.mean), first: k.first, p: k.p.map(round) }];
+      const k = id === 'rocket' ? rocketsToKill(m, model, 'average') : attacksToKill(id, m.health, model);
+      const entry = { health: m.health, mean: round(k.mean), first: k.first, p: k.p.map(round) };
+      if (id === 'rocket') entry.meanHeadOn = round(rocketsToKill(m, model, 'head-on').mean);
+      return [name, entry];
     }))]))]));
   return { weapons, monsters, damage, kills };
 }

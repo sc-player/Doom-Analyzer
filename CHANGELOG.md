@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Rockets in the game data (user): launcher timing (rocket 8 tics in, 20 per rocket), contact damage, and the splash on the
+  rocket's own target from the explosion geometry (`rocketSplash`: gap 11 + 0..19 units, closed by the target's walking step;
+  head-on or averaged over 0-45 degrees). Rockets-to-kill per monster match every rocket average in Billa's datadump (head-on).
 - Monster data, monster by monster with the user: every Doom II monster's attack (hitscan, melee-or-missile, streams, volleys,
   homing, vile blast), projectiles, melee range, drops, death spawns and flags2 in monsters.json; behaviour.json notes for each
   (lost souls collated with the pain elemental) plus retarget and infighting rules. Corrected: the chaingunner's refire keeps

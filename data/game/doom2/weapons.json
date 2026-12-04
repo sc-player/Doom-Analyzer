@@ -1,5 +1,5 @@
 {
- "about": "weapon timing from the engine frames (tics): hits = tics from the trigger to each damaging action; heldCycle = tics per attack while the trigger is held (A_ReFire starts the next attack at once); releasedCycle = tics until ready again when released (the A_ReFire frame plays out); ammoPerAttack from P_SubtractAmmo; switch = lower + raise tics. Rockets and the BFG are left out for now.",
+ "about": "weapon timing from the engine frames (tics): hits = tics from the trigger to each damaging action; heldCycle = tics per attack while the trigger is held (A_ReFire starts the next attack at once); releasedCycle = tics until ready again when released (the A_ReFire frame plays out); ammoPerAttack from P_SubtractAmmo; switch = lower + raise tics. The BFG is left out for now.",
  "source": "dsda-doom submodule: info.c (frames, mobjinfo), d_items.c (weaponinfo), p_pspr.c (actions, switch)",
  "switch": {
   "lower": 16,
@@ -109,6 +109,26 @@
    "releasedCycle": 8,
    "readyFrameTics": 1,
    "noAutofire": false
+  },
+  "rocket": {
+   "name": "missile launcher",
+   "ammo": "misl",
+   "ammoPerAttack": 1,
+   "pellets": 1,
+   "action": "A_FireMissile",
+   "hits": [
+    8
+   ],
+   "heldCycle": 20,
+   "releasedCycle": 20,
+   "readyFrameTics": 1,
+   "noAutofire": true,
+   "projectile": {
+    "mobj": "MT_ROCKET",
+    "speed": 20,
+    "damage": 20,
+    "radius": 11
+   }
   },
   "plasma": {
    "name": "plasma rifle",

@@ -1,5 +1,5 @@
 {
- "about": "damage per attack, exact. vanilla (complevel below 7): rolls from the engine's rndtable; one blast's pellets walk it with stride 8 (shotgun) / 10 (SSG). boom (7 and up): every roll an independent uniform byte.",
+ "about": "damage per attack, exact. rocket: contact is the roll only; splashOnTarget gives the splash on the rocket's own target per monster (head-on and averaged over 0-45 degrees, see rocketSplash). vanilla (complevel below 7): rolls from the engine's rndtable; one blast's pellets walk it with stride 8 (shotgun) / 10 (SSG). boom (7 and up): every roll an independent uniform byte.",
  "vanilla": {
   "fist": {
    "values": [
@@ -305,6 +305,277 @@
    "mean": 10.3515625,
    "min": 5,
    "max": 15
+  },
+  "rocket": {
+   "contact": {
+    "values": [
+     [
+      20,
+      0.125
+     ],
+     [
+      40,
+      0.1171875
+     ],
+     [
+      60,
+      0.1484375
+     ],
+     [
+      80,
+      0.10546875
+     ],
+     [
+      100,
+      0.1328125
+     ],
+     [
+      120,
+      0.1328125
+     ],
+     [
+      140,
+      0.1171875
+     ],
+     [
+      160,
+      0.12109375
+     ]
+    ],
+    "mean": 89.53125,
+    "min": 20,
+    "max": 160
+   },
+   "splashOnTarget": {
+    "zombieman": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 109.5
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.824728261
+     }
+    },
+    "shotgun guy": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.166666667
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 111.414492754
+     }
+    },
+    "chaingunner": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.166666667
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 111.414492754
+     }
+    },
+    "imp": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.166666667
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 111.414492754
+     }
+    },
+    "demon": {
+     "headOn": {
+      "min": 98,
+      "max": 127,
+      "mean": 112.5
+     },
+     "average": {
+      "min": 98,
+      "max": 127,
+      "mean": 113.482065217
+     }
+    },
+    "spectre": {
+     "headOn": {
+      "min": 98,
+      "max": 127,
+      "mean": 112.5
+     },
+     "average": {
+      "min": 98,
+      "max": 127,
+      "mean": 113.482065217
+     }
+    },
+    "lost soul": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 108.833333333
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.234963768
+     }
+    },
+    "cacodemon": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.166666667
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 111.414492754
+     }
+    },
+    "pain elemental": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.166666667
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 111.414492754
+     }
+    },
+    "revenant": {
+     "headOn": {
+      "min": 98,
+      "max": 127,
+      "mean": 112.5
+     },
+     "average": {
+      "min": 98,
+      "max": 127,
+      "mean": 113.482065217
+     }
+    },
+    "hell knight": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.166666667
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 111.414492754
+     }
+    },
+    "baron of hell": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.166666667
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 111.414492754
+     }
+    },
+    "mancubus": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 109.5
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.824728261
+     }
+    },
+    "arachnotron": {
+     "headOn": {
+      "min": 98,
+      "max": 128,
+      "mean": 111.483333333
+     },
+     "average": {
+      "min": 98,
+      "max": 128,
+      "mean": 112.589492754
+     }
+    },
+    "arch-vile": {
+     "headOn": {
+      "min": 98,
+      "max": 128,
+      "mean": 114.75
+     },
+     "average": {
+      "min": 98,
+      "max": 128,
+      "mean": 115.534782609
+     }
+    },
+    "spider mastermind": {
+     "headOn": {
+      "min": 0,
+      "max": 0,
+      "mean": 0
+     },
+     "average": {
+      "min": 0,
+      "max": 0,
+      "mean": 0
+     }
+    },
+    "cyberdemon": {
+     "headOn": {
+      "min": 0,
+      "max": 0,
+      "mean": 0
+     },
+     "average": {
+      "min": 0,
+      "max": 0,
+      "mean": 0
+     }
+    },
+    "wolfenstein ss": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.166666667
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 111.414492754
+     }
+    },
+    "commander keen": {
+     "headOn": {
+      "min": 98,
+      "max": 117,
+      "mean": 107.5
+     },
+     "average": {
+      "min": 98,
+      "max": 117,
+      "mean": 109.055434783
+     }
+    }
+   }
   },
   "plasma": {
    "values": [
@@ -763,6 +1034,277 @@
    "mean": 9.98046875,
    "min": 5,
    "max": 15
+  },
+  "rocket": {
+   "contact": {
+    "values": [
+     [
+      20,
+      0.125
+     ],
+     [
+      40,
+      0.125
+     ],
+     [
+      60,
+      0.125
+     ],
+     [
+      80,
+      0.125
+     ],
+     [
+      100,
+      0.125
+     ],
+     [
+      120,
+      0.125
+     ],
+     [
+      140,
+      0.125
+     ],
+     [
+      160,
+      0.125
+     ]
+    ],
+    "mean": 90,
+    "min": 20,
+    "max": 160
+   },
+   "splashOnTarget": {
+    "zombieman": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 109.5
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.824728261
+     }
+    },
+    "shotgun guy": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.166666667
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 111.414492754
+     }
+    },
+    "chaingunner": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.166666667
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 111.414492754
+     }
+    },
+    "imp": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.166666667
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 111.414492754
+     }
+    },
+    "demon": {
+     "headOn": {
+      "min": 98,
+      "max": 127,
+      "mean": 112.5
+     },
+     "average": {
+      "min": 98,
+      "max": 127,
+      "mean": 113.482065217
+     }
+    },
+    "spectre": {
+     "headOn": {
+      "min": 98,
+      "max": 127,
+      "mean": 112.5
+     },
+     "average": {
+      "min": 98,
+      "max": 127,
+      "mean": 113.482065217
+     }
+    },
+    "lost soul": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 108.833333333
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.234963768
+     }
+    },
+    "cacodemon": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.166666667
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 111.414492754
+     }
+    },
+    "pain elemental": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.166666667
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 111.414492754
+     }
+    },
+    "revenant": {
+     "headOn": {
+      "min": 98,
+      "max": 127,
+      "mean": 112.5
+     },
+     "average": {
+      "min": 98,
+      "max": 127,
+      "mean": 113.482065217
+     }
+    },
+    "hell knight": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.166666667
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 111.414492754
+     }
+    },
+    "baron of hell": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.166666667
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 111.414492754
+     }
+    },
+    "mancubus": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 109.5
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.824728261
+     }
+    },
+    "arachnotron": {
+     "headOn": {
+      "min": 98,
+      "max": 128,
+      "mean": 111.483333333
+     },
+     "average": {
+      "min": 98,
+      "max": 128,
+      "mean": 112.589492754
+     }
+    },
+    "arch-vile": {
+     "headOn": {
+      "min": 98,
+      "max": 128,
+      "mean": 114.75
+     },
+     "average": {
+      "min": 98,
+      "max": 128,
+      "mean": 115.534782609
+     }
+    },
+    "spider mastermind": {
+     "headOn": {
+      "min": 0,
+      "max": 0,
+      "mean": 0
+     },
+     "average": {
+      "min": 0,
+      "max": 0,
+      "mean": 0
+     }
+    },
+    "cyberdemon": {
+     "headOn": {
+      "min": 0,
+      "max": 0,
+      "mean": 0
+     },
+     "average": {
+      "min": 0,
+      "max": 0,
+      "mean": 0
+     }
+    },
+    "wolfenstein ss": {
+     "headOn": {
+      "min": 98,
+      "max": 125,
+      "mean": 110.166666667
+     },
+     "average": {
+      "min": 98,
+      "max": 125,
+      "mean": 111.414492754
+     }
+    },
+    "commander keen": {
+     "headOn": {
+      "min": 98,
+      "max": 117,
+      "mean": 107.5
+     },
+     "average": {
+      "min": 98,
+      "max": 117,
+      "mean": 109.055434783
+     }
+    }
+   }
   },
   "plasma": {
    "values": [

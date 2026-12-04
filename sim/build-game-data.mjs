@@ -12,13 +12,13 @@ import { getConfig } from '../scripts/lib/config.mjs';
 const ABOUT = {
   weapons: 'weapon timing from the engine frames (tics): hits = tics from the trigger to each damaging action; heldCycle = tics per attack '
     + 'while the trigger is held (A_ReFire starts the next attack at once); releasedCycle = tics until ready again when released (the '
-    + 'A_ReFire frame plays out); ammoPerAttack from P_SubtractAmmo; switch = lower + raise tics. Rockets and the BFG are left out for now.',
+    + 'A_ReFire frame plays out); ammoPerAttack from P_SubtractAmmo; switch = lower + raise tics. The BFG is left out for now.',
   monsters: 'monster facts from the mobj table: health, painchance (of 256), speed (units per A_Chase step), size; painTics = pain '
     + 'frames until the monster chases again; melee/missile = attack frames (actions with the tic they run), total tics, first attack action.',
-  damage: 'damage per attack, exact. vanilla (complevel below 7): rolls from the engine\'s rndtable; one blast\'s pellets walk it with '
+  damage: 'damage per attack, exact. rocket: contact is the roll only; splashOnTarget gives the splash on the rocket\x27s own target per monster (head-on and averaged over 0-45 degrees, see rocketSplash). vanilla (complevel below 7): rolls from the engine\'s rndtable; one blast\'s pellets walk it with '
     + 'stride 8 (shotgun) / 10 (SSG). boom (7 and up): every roll an independent uniform byte.',
   kills: 'attacks to kill from full health, exact, every attack hits: first = fewest attacks, p = probabilities of first, first+1, ...; '
-    + 'mean. Per RNG model, weapon, monster (counted monsters and the lost soul).',
+    + 'mean. Per RNG model, weapon, monster (counted monsters and the lost soul). rocket: contact + splash on the target, averaged over approach angles; meanHeadOn is the datadump\x27s head-on model.',
 };
 
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('sim/build-game-data.mjs')) {

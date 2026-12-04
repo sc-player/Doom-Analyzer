@@ -12,7 +12,8 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
   Game data: `node sim/build-game-data.mjs` (sim/lib/gamedata.mjs) writes `data/game/doom2/` (tracked): weapons.json (frame
   timing: hit tics, held / released cycle, ammo per attack, pellets, switch 16+16), monsters.json (health, pain chance, speed,
   size, pain tics, chase step, attack frames), damage.json and kills.json (exact distributions per RNG model, weapon, monster;
-  every attack hits). Read from the submodule source; rockets and the BFG left out for now.
+  every attack hits). Read from the submodule source; rockets include the splash on their target (`rocketSplash`: head-on as in
+  Billa's datadump, or averaged over approach angles); the BFG is left out for now.
   `data/game/doom2/behaviour.json` is hand-written (the generator never touches it): the user's speedrunning notes per monster
   (priority, rank, family, notes) and engine rules (retarget threshold, infighting), each checked against the source.
 - `.claude/agents/` — subagent definitions for this workflow
