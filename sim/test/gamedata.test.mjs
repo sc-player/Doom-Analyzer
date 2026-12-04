@@ -412,3 +412,15 @@ describe('rockets', () => {
     assert.ok(g.damage.vanilla.rocket.splashOnTarget['hell knight'].headOn.max === 125);
   });
 });
+
+test('rockets to kill (boom, head-on) match the datadump averages and key chances', async () => {
+  const { rocketsToKill } = await import('../lib/gamedata.mjs');
+  const m = monsterFacts(eng).monsters;
+  const billa = { demon: 1.16875, revenant: 2.059, cacodemon: 2.4976, 'hell knight': 3.0372, mancubus: 3.5188, 'arch-vile': 3.9513,
+    'baron of hell': 5.519, 'spider mastermind': 33.852, cyberdemon: 44.963 };
+  for (const [name, mean] of Object.entries(billa))
+    assert.ok(Math.abs(rocketsToKill(m[name], 'boom', 'head-on').mean - mean) < 1e-3, `${name}: ${rocketsToKill(m[name], 'boom', 'head-on').mean}`);
+  const caco = rocketsToKill(m.cacodemon, 'boom', 'head-on'), hk = rocketsToKill(m['hell knight'], 'boom', 'head-on');
+  assert.ok(Math.abs(caco.p[0] - 0.50499) < 1e-5);                                         // caco in 2
+  assert.ok(Math.abs(hk.p.slice(0, 3 - hk.first + 1).reduce((a, b) => a + b, 0) - 0.89001) < 1e-5);   // hell knight in at most 3
+});
