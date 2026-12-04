@@ -424,3 +424,31 @@ test('rockets to kill (boom, head-on) match the datadump averages and key chance
   assert.ok(Math.abs(caco.p[0] - 0.50499) < 1e-5);                                         // caco in 2
   assert.ok(Math.abs(hk.p.slice(0, 3 - hk.first + 1).reduce((a, b) => a + b, 0) - 0.89001) < 1e-5);   // hell knight in at most 3
 });
+
+// Neighbour splash (rocket layer 2, user 2026-12-04): every other shootable thing within reach of the blast takes
+// 128 - gap, gap = floor(max(|dx|, |dy|) - radius) and never below 0 (PIT_RadiusAttack); a square, not a circle.
+describe('rocket splash on neighbours', () => {
+  test('splash by distance from the blast, along an axis and on the diagonal', async () => {
+    const { neighbourSplash } = await import('../lib/gamedata.mjs');
+    const imp = monsterFacts(eng).monsters.imp;                          // radius 20
+    assert.equal(neighbourSplash(imp, 0), 128);
+    assert.equal(neighbourSplash(imp, 20), 128);
+    assert.equal(neighbourSplash(imp, 100), 48);
+    assert.equal(neighbourSplash(imp, 147), 1);
+    assert.equal(neighbourSplash(imp, 148), 0);
+    assert.equal(neighbourSplash(imp, 100, 45), 78);                    // max(|dx|,|dy|) = 70.7 -> gap 50
+    assert.equal(neighbourSplash(monsterFacts(eng).monsters.cyberdemon, 10), 0);
+  });
+
+  test('game data: per monster reach, table, averages within a packing radius, splash-only kill range; the player too', () => {
+    const n = buildGameData(eng).damage.vanilla.rocket.neighbours;
+    const imp = n.imp;
+    assert.deepEqual([imp.radius, imp.reachAxis, imp.reachDiagonal], [20, 147, 209]);   // diagonal: 209 * 0.7071 = 147.8, gap 127
+    assert.ok(imp.averageWithin['64'] > imp.averageWithin['128'] && imp.averageWithin['128'] > imp.averageWithin['192']);
+    assert.ok(imp.averageWithin['64'] > 100 && imp.averageWithin['64'] <= 128);
+    assert.equal(n.zombieman.killedBySplashWithinAxis, 128 - 20 + 20);   // 20 health: splash >= 20 while gap <= 108
+    assert.equal(n.demon.killedBySplashWithinAxis, null);                // 150 health: never from splash alone
+    assert.equal(n.player.radius, 16);
+    assert.ok(Array.isArray(imp.byDistance) && imp.byDistance[0][0] === 0);
+  });
+});

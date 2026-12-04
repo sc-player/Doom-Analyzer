@@ -337,6 +337,41 @@ export function rocketSplash(monster, approach = 'average') {
   return [...d].sort((a, b) => a[0] - b[0]);
 }
 
+// Splash on anything else near the blast (rocket layer 2): 128 - gap, gap = floor(max(|dx|, |dy|) - radius), never below 0
+// (PIT_RadiusAttack), for a thing whose centre is `dist` units from the blast at `deg` degrees off an axis (0 = along an
+// axis, 45 = diagonal, where the square reaches furthest). Needs sight from the blast; height is ignored (unless the map
+// turns on 3D explosions); spider and cyberdemon take none.
+export function neighbourSplash(monster, dist, deg = 0) {
+  if ((monster.flags2 ?? []).some(f => f === 'MF2_NORADIUSDMG' || f === 'MF2_BOSS')) return 0;
+  const a = deg * Math.PI / 180;
+  const maxAxis = dist * Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+  const gap = Math.max(0, Math.floor(maxAxis - monster.radius + 1e-9));
+  return Math.max(0, ROCKET.splash - gap);
+}
+
+// average splash on a thing whose centre is anywhere within `within` units of the blast, every spot equally likely
+export function averageNeighbourSplash(monster, within, steps = 240) {
+  let sum = 0, weight = 0;
+  for (let i = 0; i < steps; i++) {
+    const r = (i + 0.5) / steps * within;
+    for (let deg = 0; deg <= 45; deg++) { sum += r * neighbourSplash(monster, r, deg); weight += r; }
+  }
+  return sum / weight;
+}
+
+// per thing: reach (last distance with any splash) along an axis and on the diagonal, a table by distance, averages within
+// packing distances, and for things with at most 128 health the distance along an axis inside which the splash alone kills
+export const PACKING = [64, 96, 128, 160, 192];
+export function neighbourTable(monster, health = monster.health) {
+  const reach = deg => { let d = 0; while (neighbourSplash(monster, d + 1, deg) > 0) d++; return d; };
+  const kill = health > 0 && health <= ROCKET.splash && neighbourSplash(monster, 0) >= health ? (() => {
+    let d = 0; while (neighbourSplash(monster, d + 1) >= health) d++; return d; })() : null;
+  return { radius: monster.radius, reachAxis: reach(0), reachDiagonal: reach(45),
+    byDistance: Array.from({ length: 38 }, (_, i) => [i * 8, neighbourSplash(monster, i * 8), neighbourSplash(monster, i * 8, 45)]),
+    averageWithin: Object.fromEntries(PACKING.map(p => [p, Math.round(averageNeighbourSplash(monster, p) * 10) / 10])),
+    killedBySplashWithinAxis: kill };
+}
+
 // damage per rocket on its target: contact roll plus splash (independent), as [[damage, probability], ...]
 export function rocketDamage(monster, model, approach = 'average') {
   const contact = fromRolls(model === 'vanilla' ? RNDTABLE : BYTES, ROLL.rocket);
@@ -380,7 +415,9 @@ export function buildGameData(eng = readEngine()) {
     const out = { ...d, values: d.values.map(([v, q]) => [v, round(q)]) };
     // rocket: `values` is the contact roll only; the splash on the target depends on the monster (rocketSplash)
     if (id === 'rocket') return [id, { contact: out, splashOnTarget: Object.fromEntries(targets.map(([name, m]) =>
-      [name, { headOn: stats(rocketSplash(m, 'head-on')), average: stats(rocketSplash(m, 'average')) }])) }];
+      [name, { headOn: stats(rocketSplash(m, 'head-on')), average: stats(rocketSplash(m, 'average')) }])),
+      neighbours: { ...Object.fromEntries(targets.map(([name, m]) => [name, neighbourTable(m)])),
+        player: neighbourTable({ radius: num(parseMobjs(eng.info).get('MT_PLAYER').radius) }, 100) } }];
     return [id, out];
   }))]));
   const kills = Object.fromEntries(MODELS.map(model => [model, Object.fromEntries(WEAPON_IDS.map(id => [id,

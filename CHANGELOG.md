@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Rocket splash on neighbours (rocket layer 2, user): `neighbourSplash` / `neighbourTable` in sim/lib/gamedata.mjs and
+  damage.json `rocket.neighbours`: per monster and the player, reach along an axis and the diagonal, splash by distance,
+  average splash within 64-192 units (packing), and the splash-only kill distance.
 - Rockets in the game data (user): launcher timing (rocket 8 tics in, 20 per rocket), contact damage, and the splash on the
   rocket's own target from the explosion geometry (`rocketSplash`: gap 11 + 0..19 units, closed by the target's walking step;
   head-on or averaged over 0-45 degrees). Rockets-to-kill per monster match every rocket average in Billa's datadump (head-on).
