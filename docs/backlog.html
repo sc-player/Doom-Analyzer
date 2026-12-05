@@ -116,7 +116,15 @@
         <tr><td class="n">27</td><td><span class="id">BR4</span> Keep a broken run.json</td><td>Reliability and tooling</td><td>S</td></tr>
         <tr><td class="n">28</td><td><span class="id">BR5</span> Warn when an output file is locked</td><td>Reliability and tooling</td><td>S</td></tr>
         <tr><td class="n">29</td><td><span class="id">BX1</span> Vile jumps: find and measure</td><td>Misc tools</td><td>M</td></tr>
-        <tr class="sub"><td class="n">–</td><td><span class="id">BB9 BR6 BR7 BR8 BB10 BR9</span> deferred</td><td></td><td></td></tr>
+        <tr><td class="n">30</td><td><span class="id">BD1</span> Survey DEHACKED use in the WADs</td><td>DEHACKED</td><td>S</td></tr>
+        <tr><td class="n">31</td><td><span class="id">BD2</span> Sprite renames</td><td>DEHACKED</td><td>S</td></tr>
+        <tr><td class="n">32</td><td><span class="id">BD3</span> MBF21 thing fields</td><td>DEHACKED</td><td>M</td></tr>
+        <tr><td class="n">33</td><td><span class="id">BD4</span> MBF21 weapon actions</td><td>DEHACKED</td><td>L</td></tr>
+        <tr><td class="n">34</td><td><span class="id">BD5</span> MBF21 monster actions</td><td>DEHACKED</td><td>L</td></tr>
+        <tr><td class="n">35</td><td><span class="id">BD6</span> New things and frames, monster names</td><td>DEHACKED</td><td>M</td></tr>
+        <tr><td class="n">36</td><td><span class="id">BD7</span> MBF actions with misc1/misc2</td><td>DEHACKED</td><td>M</td></tr>
+        <tr><td class="n">37</td><td><span class="id">BD8</span> Misc player and infighting settings</td><td>DEHACKED</td><td>S</td></tr>
+        <tr class="sub"><td class="n">–</td><td><span class="id">BB9 BR6 BR7 BR8 BB10 BR9 BD9</span> deferred</td><td></td><td></td></tr>
       </tbody>
     </table></div>
   </section>
@@ -303,6 +311,54 @@
         <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
       <li><span class="id">BR9</span><div class="body"><span class="title">CI for the unit tier</span>
         <span class="why">Run <code>npm test</code> on push once the repo has a remote.</span></div>
+        <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>DEHACKED <span class="id">BD</span></h2>
+    <p>Coverage of a WAD's DEHACKED in the game data (<code>sim/build-game-data.mjs &lt;wad&gt;</code>, <code>patchEngine</code>). Done
+      (2026-12-04): vanilla DEHACKED in full where it changes play: Thing stats, frames and flags, Frame duration / next / sprite, Pointer
+      and BEX [CODEPTR], Weapon ammo type and frames, Ammo caps and pickups, BFG cells; checked on STRG against its traces. Not needed
+      (cosmetic or no effect on play numbers): sounds, music, cheats, strings, par times, the MBF helper, rip sound, blood colour, sprite
+      subnumber, god mode and IDFA/IDKFA values. Order: find out what the WADs use, then correctness, then MBF21 by impact.</p>
+    <ol class="items">
+      <li><span class="id">BD1</span><div class="body"><span class="title">Survey which DEHACKED features the WADs use</span>
+        <span class="why">Scan every WAD in <code>wads/</code> (DEHACKED lumps and .deh files): which blocks, fields, actions and
+        extensions (MBF, MBF21, DEHEXTRA / DSDHacked) each uses, and which WADs we run. Decides the order of the rest so we only build
+        what is used.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BD2</span><div class="body"><span class="title">Sprite renames ([SPRITES], Sprite and Text blocks)</span>
+        <span class="why">The trace names monsters by sprite; a WAD that renames sprites would break the sprite-to-monster mapping the
+        fight comparison and explosion reader use. Correctness, small.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BD3</span><div class="body"><span class="title">MBF21 thing fields</span>
+        <span class="why">Infighting, projectile and splash groups; MBF21 Bits (boss, splash immunity, missile range rules); melee
+        range; dropped item. They change who infights, who takes splash, attack ranges and drops.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BD4</span><div class="body"><span class="title">MBF21 weapon actions and fields</span>
+        <span class="why">A_WeaponProjectile, A_WeaponBulletAttack, A_WeaponMeleeAttack with damage, spread and count from Args;
+        A_ConsumeAmmo, A_CheckAmmo, A_RefireTo, A_WeaponJump, A_GunFlashTo (frame flow); Weapon "Ammo per shot" and MBF21 Bits.
+        Needs Frame Args1-8. Without it a modern WAD's custom weapons have no damage numbers.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">L</span></div></li>
+      <li><span class="id">BD5</span><div class="body"><span class="title">MBF21 monster actions</span>
+        <span class="why">A_MonsterProjectile, A_MonsterBulletAttack, A_MonsterMeleeAttack, A_RadiusDamage (damage and radius from
+        Args, so splash other than 128), A_SpawnObject, the jumps and tracer actions; extends the monster attack table.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">L</span></div></li>
+      <li><span class="id">BD6</span><div class="body"><span class="title">New things and frames (DEHEXTRA / DSDHacked) and monster names</span>
+        <span class="why">Frames, things and sprites beyond the vanilla tables, and new monster types; names from the patch (Thing
+        block names) instead of the hard-coded vanilla list.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BD7</span><div class="body"><span class="title">MBF actions with misc1/misc2</span>
+        <span class="why">A_Detonate (damage from the thing), A_Mushroom, A_Spawn, A_RandomJump, A_LineEffect, A_FireOldBFG; Frame
+        "Unknown 1 / Unknown 2".</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BD8</span><div class="body"><span class="title">Misc player and infighting settings</span>
+        <span class="why">Monsters Infight (whether monsters fight at all); initial health and bullets, max health and armour, armour
+        classes, soulsphere and megasphere values: for health and ammo budgets later.</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BD9</span><div class="body"><span class="title">Bits2, Fast speed, Frame MBF21 Bits</span>
+        <span class="why">dsda's extra flags, speeds with -fast, frames that run faster on Nightmare. Only matters for those modes.</span></div>
         <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
     </ol>
   </section>
