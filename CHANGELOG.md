@@ -10,7 +10,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ### Added
 - Texture context (user: "go off its name for now"): `scripts/lib/textures.mjs` classifies wall textures and flats by
   name (rock, brick, stone, wood, tech, metal, flesh, liquid, trim; sky; water / slime / lava / blood) and sums a
-  region's walls (by visible area), floors (by sector area, from the linedefs), sky and heights into a label such as
+  region's outline walls (one-sided and facing other regions, by visible area; user: region edges, not sector edges),
+  floors (by sector area, from the linedefs), sky and heights into a label such as
   "outdoor, rock, slime floor, big height changes" ("mostly unknown textures" when half the walls have unknown names).
   `scripts/regions.mjs` writes it per region into region-map.json, with the WAD's own names from
   `data/runs/<wad>/textures.json` ({ NAME: material }, tracked); `query regions` shows it.

@@ -111,3 +111,15 @@ describe('texture context: liquids on walls, unknown-heavy regions, per-WAD name
     assert.equal(regionContext(map, [0, 1], undefined, { PTSCRP: 'rock' }).label, 'outdoor, rock');
   });
 });
+
+describe('texture context: region edges only (user, 2026-12-05)', () => {
+  test('walls between two sectors of the same region do not count; walls facing another region do, seen from inside', () => {
+    const map = structuredClone(MAP);
+    map.sectors[1].floor = 64;                   // the inner square is a raised platform: its rim shows a lower texture
+    map.sides[4].lower = map.sides[5].lower = map.sides[6].lower = map.sides[7].lower = 'BRICK7';
+    // one region holding both sectors: the platform's rim is inside the region
+    assert.deepEqual(regionContext(map, [0, 1]).walls, { rock: 1 });
+    // a region of the outer sector only: the rim faces another region, so it is part of the outline
+    assert.deepEqual(regionContext(map, [0]).walls, { rock: 0.889, brick: 0.111 });   // 4 x 256 x 128 rock, 4 x 64 x 64 brick
+  });
+});

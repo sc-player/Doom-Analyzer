@@ -54,8 +54,9 @@ export function sectorAreas(map) {
 const shares = (m, total) => Object.fromEntries([...m].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
   .map(([k, v]) => [k, Math.round((v / total) * 1000) / 1000]));
 
-// The context of a set of sectors (a region). Walls: each side's visible parts (middle of a one-sided line: ceiling to
-// floor; upper / lower: the step to the other sector) weighted by length x height. Floors by sector area.
+// The context of a set of sectors (a region). Walls (user, 2026-12-05: the region's edges, not every sector's): one-sided
+// lines and lines to a sector outside the set, seen from inside: the middle of a one-sided line (ceiling to floor), the
+// upper / lower step to the other sector, weighted by length x height. Steps between the set's own sectors don't count. Floors by sector area.
 // names: the WAD's own texture names (textureClass). Half or more unknown wall area: the label names no material.
 // -> { walls: { material: share } (known materials only), unknown: share of wall area with an unknown name,
 //      unknownNames, outdoor: share of floor area under sky, liquids: { liquid: share of floor area },
@@ -80,6 +81,7 @@ export function regionContext(map, sectorIds, areas = sectorAreas(map), names = 
       if (sideId == null || mine == null || !set.has(mine)) continue;
       const side = map.sides[sideId], s = sec(mine);
       if (other == null) { addWall(side.middle, len * (s.ceiling - s.floor)); continue; }
+      if (set.has(other)) continue;        // inside the region: only its outline counts
       const o = sec(other);
       addWall(side.upper, len * (s.ceiling - o.ceiling));
       addWall(side.lower, len * (o.floor - s.floor));
