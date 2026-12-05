@@ -21,6 +21,7 @@ import {
 } from './lib/regions.mjs';
 import { ticPositions } from './lib/timeline.mjs';
 import { regionContext, sectorAreas, regionEdges, describeRegion } from './lib/textures.mjs';
+import { regionRelations, sectorCentroids } from './lib/relations.mjs';
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -89,7 +90,7 @@ export function regionMap(map, lines, things, sectors, config, { runTraces = [],
     if (r == null) return;
     (sectorRegions[a.sector] ??= []).includes(r) || sectorRegions[a.sector].push(r);
   });
-  const areasBySector = map.sides ? sectorAreas(map) : {};
+  const areasBySector = sectorAreas(map);
   const out = {
     map: map.map,
     regions: regions.map(r => ({
@@ -101,11 +102,26 @@ export function regionMap(map, lines, things, sectors, config, { runTraces = [],
       context: regionContext(map, [...new Set(r.areas.map(a => graph.areas[a].sector))], areasBySector, textureNames),
       edges: regionEdges(map, new Set(r.areas.map(a => graph.areas[a].sector))),
     })),
+    groups: [],
     areaRegion, sectorRegions,
     clipped: graph.areas.filter(a => !playable.has(a.id)).map(a => a.id),
     fromRuns: [...fromRuns].sort((a, b) => a - b),
     triggers,
   };
+  // regions compared with their neighbours: area-weighted centre and floor of each region, then regionRelations
+  const cents = sectorCentroids(map);
+  const rel = regionRelations(out.regions.map(r => {
+    let A = 0, x = 0, y = 0, f = 0;
+    for (const s of r.sectors) {
+      const a = areasBySector[s] ?? 0, c = cents[s];
+      if (!c || !a) continue;
+      A += a; x += a * c.x; y += a * c.y; f += a * map.sectors[s].floor;
+    }
+    return { id: r.id, centroid: { x: A ? x / A : 0, y: A ? y / A : 0 }, area: A, floor: A ? f / A : 0,
+      outdoor: r.context?.outdoor ?? 0, monsters: r.monsters, links: r.links };
+  }));
+  out.groups = rel.groups;
+  out.regions.forEach((r, i) => { r.relations = rel.regions[i]; });
   return { out, graph, created, config: resolved.config, changed: created || resolved.changed, warnings };
 }
 
@@ -330,7 +346,8 @@ function main() {
   if (describe) {
     const nameOf = new Map(res.out.regions.map(r => [r.id, r.name]));
     console.log('');
-    for (const r of res.out.regions) console.log(describeRegion(r, id => nameOf.get(id) ?? id), String.fromCharCode(10));
+    const groupsById = new Map(res.out.groups.map(g => [g.id, g]));
+    for (const r of res.out.regions) console.log(describeRegion(r, id => nameOf.get(id) ?? id, groupsById), String.fromCharCode(10));
   }
 }
 

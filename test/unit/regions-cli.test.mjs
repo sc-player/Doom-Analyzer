@@ -218,3 +218,25 @@ describe('scripts/regions.mjs: things per region (user, 2026-12-05: thing data f
     assert.match(r.stdout, /things: monster Imp/);
   });
 });
+
+describe('scripts/regions.mjs: regions compared with their neighbours (user, 2026-12-05)', () => {
+  test('region-map.json has groups and per region relations; --describe prints them', (t) => {
+    const { sb, md } = setup(t);
+    const mp = join(md, 'map', 'map.json');
+    const m = readJson(mp);
+    for (const l of m.lines) [l.v1, l.v2] = [l.v2, l.v1];      // front side on the right, as in Doom
+    m.sectors[3].floor = 16;
+    writeFileSync(mp, JSON.stringify(m));
+    const r = cli(sb, ['strg/strg04', '--describe']);
+    assert.equal(r.code, 0, r.stderr);
+    const rm = readJson(join(md, 'map', 'region-map.json'));
+    assert.deepEqual(rm.groups.map(g => g.regions), [['start', 's1:101', 'section:2', 'weapon:1']]);
+    const rel = id => rm.regions.find(x => x.id === id).relations;
+    assert.deepEqual(rel('start').neighbours, [{ to: 's1:101', dir: 'E', dz: 0, kinds: ['open'] }]);
+    assert.ok(rel('start').role.includes('dead end'));
+    assert.ok(rel('s1:101').role.includes('chokepoint'));
+    assert.equal(rel('weapon:1').rank, 'upper');
+    assert.match(r.stdout, /group 1 \(indoor, 4 regions\), upper, E side/);
+    assert.match(r.stdout, /neighbours: S1 door open stay \(tag 7\) \(open, E, level\)/);
+  });
+});

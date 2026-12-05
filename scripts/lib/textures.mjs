@@ -199,7 +199,7 @@ const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 // One region as text for naming (Claude reads it and names the region): landmarks, monsters, sky, wall materials,
 // liquids, floor heights, size, edges by direction, things by kind and neighbours. r: a region-map.json region (context, edges, links);
 // nameOf(id): a neighbour's name.
-export function describeRegion(r, nameOf = id => id) {
+export function describeRegion(r, nameOf = id => id, groupsById = new Map()) {
   const c = r.context ?? {};
   const pct = v => `${Math.round(v * 100)}%`;
   const list = o => Object.entries(o ?? {}).map(([k, v]) => `${k} ${pct(v)}`).join(', ');
@@ -222,6 +222,17 @@ export function describeRegion(r, nameOf = id => id) {
   const things = Object.entries(r.things ?? {}).map(([kind, names]) => `${kind} ${Object.entries(names)
     .sort((a, b) => b[1] - a[1]).map(([n, k]) => (k > 1 ? `${n} ${k}` : n)).join(', ')}`);
   if (things.length) lines.push(`  things: ${things.join(' | ')}`);
-  if (r.links?.length) lines.push(`  neighbours: ${r.links.map(l => `${nameOf(l.to)} (${l.kinds.join(', ')})`).join('; ')}`);
+  const rel = r.relations;
+  if (rel) {
+    const g = groupsById.get(rel.group);
+    const p = [`${rel.group}${g ? ` (${g.outdoor ? 'outdoor' : 'indoor'}, ${g.regions.length} regions)` : ''}, ${rel.rank}, ${rel.side === 'centre' ? 'centre' : `${rel.side} side`}`];
+    if (rel.role.length) p.push(`role: ${rel.role.join(', ')}`);
+    if (rel.overlooks.length) p.push(`overlooks: ${rel.overlooks.map(nameOf).join(', ')}`);
+    if (rel.entranceTo.length) p.push(`entrance to ${rel.entranceTo.join(', ')}`);
+    if (rel.nearestOther) p.push(`nearest other group: ${nameOf(rel.nearestOther.id)} (${rel.nearestOther.distance})`);
+    p.push(`monster density x${rel.density}`);
+    lines.push(`  ${p.join('; ')}`);
+    if (rel.neighbours.length) lines.push(`  neighbours: ${rel.neighbours.map(x => `${nameOf(x.to)} (${x.kinds.join(', ')}, ${x.dir}, ${x.dz > 0 ? `+${x.dz}` : x.dz < 0 ? x.dz : 'level'})`).join('; ')}`);
+  } else if (r.links?.length) lines.push(`  neighbours: ${r.links.map(l => `${nameOf(l.to)} (${l.kinds.join(', ')})`).join('; ')}`);
   return lines.join('\n');
 }

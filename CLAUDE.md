@@ -64,6 +64,8 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    Region naming (user, 2026-12-05: no hard-coded place words; Claude names them): region-map.json has each region's
    `edges` by compass direction (wall heights, rises, drops, level openings; `regionEdges`); `regions.mjs --describe`
    prints landmarks, monsters, textures, floors, size, edges and neighbours per region (`describeRegion`) to name from.
+   Relations (`scripts/lib/relations.mjs`): region-map.json `groups` and per region `relations` (neighbours with direction
+   and height difference, overlooks, rank and side in its group, role, entrances, nearest other group, monster density).
    Regions (BL5): `node scripts/regions.mjs <map path> [--no-runs]` (`scripts/lib/regions.mjs`, pure). Graph nodes are
    areas (the disjoint pieces of a sector). Only playable areas count: reachable from the start on foot or by a jump across
    a lower sector (gap links), plus areas runs entered. Regions are passability sections: cut at one-way passages, keyed

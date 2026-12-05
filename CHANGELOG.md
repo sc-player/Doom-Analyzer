@@ -8,6 +8,12 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Regions compared with their neighbours (user): `scripts/lib/relations.mjs` (`regionRelations`, `sectorCentroids`)
+  gives region-map.json `groups` (connected regions of the same openness) and per region `relations`: neighbours with
+  direction and height difference, overlooks (64+ lower), rank in its group by floor height (upper / middle / lower),
+  side of the group, role (hub, dead end, connector, ledge, chokepoint), entrances to other groups, the nearest region of
+  another group and monster density against the group; `--describe` prints them. STRG MAP04 from scratch: base, canyon,
+  back building, red key caves and final arena found as groups; canyon upper/lower and sides match the user's names.
 - Region descriptions for naming (user: Claude names regions, no hard-coded place words): each region's `edges` by
   compass direction in region-map.json (walls with height, rises, drops, level openings; `regionEdges`) and its shape
   (area, outline, average width), and its placed things by kind (monsters by type, weapons, keys, powerups, health,
