@@ -5,12 +5,15 @@
 //   monsters: per counted monster (and the lost soul) health, pain chance, speed, size, pain length, attack frames
 //   damage:   per RNG model and weapon, the distribution of damage per attack
 //   kills:    per RNG model, weapon and monster, the distribution of attacks to kill (every attack hits)
-// Rockets and the BFG are left out (splash and tracer geometry need decisions, user 2026-11-30).
+// Rockets carry their splash on the target and on neighbours; the BFG its tracers. A WAD's DEHACKED is applied to the
+// engine model first (patchEngine), and everything follows from the patched frames, things, weapons and ammo.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { RNDTABLE, blastDamage } from './engine.mjs';
+import { parseDehacked, dehInt } from '../../scripts/lib/wad/dehacked.mjs';
+import { parseSpriteNames, parseMobjFlags } from '../../scripts/lib/wad/engine-info.mjs';
 
 export const ENGINE_SRC = fileURLToPath(new URL('../../dsda-doom/prboom2/src/', import.meta.url));
 export const WEAPON_IDS = ['fist', 'berserk', 'chainsaw', 'pistol', 'shotgun', 'ssg', 'chaingun', 'rocket', 'plasma', 'bfg'];
@@ -22,7 +25,86 @@ const num = v => { const m = String(v).match(/^-?\d+/); return m ? Number(m[0]) 
 export function readEngine(src = ENGINE_SRC) {
   const read = f => readFileSync(join(src, f), 'utf8').replace(/\r\n/g, '\n');
   return { info: read('info.c'), items: read('d_items.c'), pspr: read('p_pspr.c'), enemy: read('p_enemy.c'),
-    global: read(join('dsda', 'global.c')), maph: read('p_map.h'), inter: read('p_inter.c') };
+    global: read(join('dsda', 'global.c')), maph: read('p_map.h'), inter: read('p_inter.c'), mobjh: read('p_mobj.h') };
+}
+
+// The engine model the game data is built from (parsed once per engine object): frames (state name -> { sprite, tics,
+// action, next }, in the engine's order), things (MT name -> fields, in order), weaponinfo, action code, sprite names,
+// ammo caps and pickups (p_inter.c maxammo / clipammo, order am_clip, am_shell, am_cell, am_misl), BFG cells per shot.
+const AMMO_ORDER = ['clip', 'shell', 'cell', 'misl'];
+export function engineModel(eng) {
+  if (eng.model) return eng.model;
+  const arr = n => (eng.inter?.match(new RegExp(`int ${n}\\[NUMAMMO\\]\\s*=\\s*\\{([^}]*)\\}`))?.[1] ?? '').split(',').map(s => Number(s.trim()));
+  const max = arr('maxammo'), clip = arr('clipammo');
+  eng.model = { states: parseStates(eng.info), mobjs: parseMobjs(eng.info), weaponInfo: parseWeaponInfo(eng.items),
+    bodies: functionBodies(eng.pspr), sprites: parseSpriteNames(eng.info),
+    ammo: Object.fromEntries(AMMO_ORDER.map((k, i) => [k, { max: max[i], perClip: clip[i] }])),
+    bfgcells: Number(eng.inter?.match(/int bfgcells = (\d+);/)?.[1] ?? 40) };
+  return eng.model;
+}
+
+// A WAD's DEHACKED (text or parseDehacked output) applied to a copy of the engine model; the rest of the game data reads
+// the model, so it follows. Frames, things and weapons are numbered in the engine's order; a Pointer gives a frame the
+// original action of its Codep Frame (d_deh.c deh_procPointer), BEX [CODEPTR] an action by name.
+const DEH_THING = { 'id #': 'doomednum', 'initial frame': 'spawnstate', 'hit points': 'spawnhealth', 'first moving frame': 'seestate',
+  'alert sound': 'seesound', 'reaction time': 'reactiontime', 'attack sound': 'attacksound', 'injury frame': 'painstate',
+  'pain chance': 'painchance', 'pain sound': 'painsound', 'close attack frame': 'meleestate', 'far attack frame': 'missilestate',
+  'death frame': 'deathstate', 'exploding frame': 'xdeathstate', 'death sound': 'deathsound', speed: 'speed', width: 'radius',
+  height: 'height', mass: 'mass', 'missile damage': 'damage', 'action sound': 'activesound', bits: 'flags', 'respawn frame': 'raisestate' };
+const STATE_FIELDS = new Set(['spawnstate', 'seestate', 'painstate', 'meleestate', 'missilestate', 'deathstate', 'xdeathstate', 'raisestate']);
+const AMMO_ENUM = { 0: 'am_clip', 1: 'am_shell', 2: 'am_cell', 3: 'am_misl', 5: 'am_noammo' };
+const WEAPON_STATES = ['upstate', 'downstate', 'readystate', 'atkstate', 'flashstate'];
+export function patchEngine(eng, patch) {
+  const p = typeof patch === 'string' ? parseDehacked(patch) : patch;
+  const base = engineModel(eng);
+  const states = new Map([...base.states].map(([k, v]) => [k, { ...v }]));
+  const mobjs = new Map([...base.mobjs].map(([k, v]) => [k, { ...v }]));
+  const weaponInfo = base.weaponInfo.map(w => ({ ...w }));
+  const ammo = Object.fromEntries(Object.entries(base.ammo).map(([k, v]) => [k, { ...v }]));
+  const names = [...base.states.keys()], originalAction = names.map(n => base.states.get(n).action);
+  const stateName = i => names[i] ?? null;
+  for (const [i, f] of p.frames ?? []) {
+    const s = states.get(names[i]);
+    if (!s) continue;
+    if (f.duration != null) s.tics = f.duration;
+    if (f.next != null) s.next = stateName(f.next) ?? s.next;
+    if (f.sprite != null && base.sprites[f.sprite]) s.sprite = base.sprites[f.sprite];
+  }
+  for (const [i, src] of p.pointers ?? []) { const s = states.get(names[i]); if (s && originalAction[src] != null) s.action = originalAction[src]; }
+  for (const [i, action] of p.codeptrs ?? []) { const s = states.get(names[i]); if (s) s.action = action; }
+  const flagBits = eng.mobjh ? parseMobjFlags(eng.mobjh) : {};
+  const flagNames = value => /^\s*[+-]?\d/.test(value)
+    ? Object.entries(flagBits).filter(([, b]) => (BigInt(dehInt(value)) & b) === b && b).map(([n]) => n).join('|')
+    : value.split(/[+|,\s]+/).filter(Boolean).map(f => `MF_${f.toUpperCase().replace(/^MF_/, '')}`).join('|');
+  const mtNames = [...base.mobjs.keys()];
+  for (const [n, t] of p.things ?? []) {
+    const m = mobjs.get(mtNames[n - 1]);
+    if (!m) continue;
+    for (const [key, value] of Object.entries(t.all ?? {})) {
+      const field = DEH_THING[key];
+      if (!field) continue;
+      const v = dehInt(value);
+      if (STATE_FIELDS.has(field)) m[field] = stateName(v) ?? m[field];
+      else if (field === 'radius' || field === 'height') m[field] = String(v / 65536);
+      else if (field === 'speed') m[field] = String(v >= 65536 ? v / 65536 : v);   // missiles use fixed point
+      else if (field === 'flags') m[field] = flagNames(value);
+      else m[field] = String(v);
+    }
+  }
+  for (const [n, w] of p.weapons ?? []) {
+    const wi = weaponInfo[n];
+    if (!wi) continue;
+    if (w.ammo != null && AMMO_ENUM[w.ammo]) wi.ammo = AMMO_ENUM[w.ammo];
+    for (const k of WEAPON_STATES) if (w[k] != null) wi[k] = stateName(w[k]) ?? wi[k];
+  }
+  for (const [n, a] of p.ammo ?? []) {
+    const k = AMMO_ORDER[n];
+    if (!k) continue;
+    if (a.max != null) ammo[k].max = a.max;
+    if (a.per != null) ammo[k].perClip = a.per;
+  }
+  const bfgcells = p.misc?.['bfg cells/shot'] ?? base.bfgcells;
+  return { ...eng, model: { ...base, states, mobjs, weaponInfo, ammo, bfgcells }, patched: true };
 }
 
 // state name -> { sprite, tics, action, next }
@@ -77,7 +159,8 @@ const WEAPON_BY_NAME = { 'missile launcher': 'rocket', 'bfg 9000': 'bfg', fist: 
   chainsaw: 'chainsaw', 'super shotgun': 'ssg' };
 const AMMO = { am_clip: 'clip', am_shell: 'shell', am_cell: 'cell', am_misl: 'misl', am_noammo: null };
 // vanilla P_Random calls between one pellet's damage roll and the next (damage, spread, P_SpawnBlood 4, pain roll)
-const STRIDE = { shotgun: 8, ssg: 10 };
+// (by pellet count, so a WAD that swaps the blast still gets the right walk)
+const STRIDE_BY_PELLETS = { 7: 8, 20: 10 };
 
 // Walk a weapon's attack frames: hits (tics from the trigger to each damaging action), held cycle, released cycle.
 function walkAttack(states, atk) {
@@ -95,12 +178,13 @@ function walkAttack(states, atk) {
 }
 
 export function weaponTiming(eng) {
-  const states = parseStates(eng.info), mobjs = parseMobjs(eng.info), bodies = functionBodies(eng.pspr);
+  const model = engineModel(eng);
+  const { states, mobjs, bodies } = model;
   const define = n => num(eng.pspr.match(new RegExp(`#define ${n}\\s+\\(FRACUNIT\\*(\\d+)\\)`))?.[1]);
   const travel = define('WEAPONBOTTOM') - define('WEAPONTOP');
   const sw = { lower: travel / define('LOWERSPEED'), raise: travel / define('RAISESPEED') };
   const weapons = {};
-  for (const wi of parseWeaponInfo(eng.items)) {
+  for (const wi of model.weaponInfo) {
     const id = WEAPON_BY_NAME[wi.name];
     if (!id) continue;
     const walk = walkAttack(states, wi.atkstate);
@@ -108,14 +192,14 @@ export function weaponTiming(eng) {
     const body = bodies.get(action) ?? '';
     // the BFG takes BFGCELLS = bfgcells (p_inter.c; DEHACKED can change it)
     const ammoPerAttack = /P_SubtractAmmo\(player,\s*BFGCELLS\)/.test(body)
-      ? Number(eng.inter?.match(/int bfgcells = (\d+);/)?.[1] ?? 0)
+      ? model.bfgcells
       : Number(body.match(/P_SubtractAmmo\(player,\s*(\d+)\)/)?.[1] ?? 0);
     const pellets = Number(body.match(/for \(i=0; i<(\d+); i\+\+\)/)?.[1] ?? 1);
     const projectile = body.match(/P_SpawnPlayerMissile\(player->mo,\s*(MT_\w+)/)?.[1];
     const entry = { name: wi.name, ammo: AMMO[wi.ammo], ammoPerAttack, pellets, action, hits: walk.hits,
       heldCycle: walk.heldCycle, releasedCycle: walk.releasedCycle, readyFrameTics: states.get(wi.readystate).tics,
       noAutofire: /WPF_NOAUTOFIRE/.test(wi.flags ?? '') };
-    if (STRIDE[id]) entry.vanillaPelletStride = STRIDE[id];
+    if (STRIDE_BY_PELLETS[pellets]) entry.vanillaPelletStride = STRIDE_BY_PELLETS[pellets];
     if (projectile) {
       const p = mobjs.get(projectile);
       entry.projectile = { mobj: projectile, speed: num(p.speed), damage: num(p.damage), radius: num(p.radius) };
@@ -125,7 +209,8 @@ export function weaponTiming(eng) {
     if (id === 'fist') weapons.berserk = { ...entry, name: 'berserk fist', damageMultiplier: 10 };
   }
   return { source: 'dsda-doom submodule: info.c (frames, mobjinfo), d_items.c (weaponinfo), p_pspr.c (actions, switch)',
-    switch: { ...sw, total: sw.lower + sw.raise }, weapons: Object.fromEntries(WEAPON_IDS.map(id => [id, weapons[id]])) };
+    switch: { ...sw, total: sw.lower + sw.raise }, ammo: Object.fromEntries(Object.entries(model.ammo).map(([k, v]) => [k, { ...v }])),
+    weapons: Object.fromEntries(WEAPON_IDS.map(id => [id, weapons[id]])) };
 }
 
 const MONSTER_NAMES = { MT_POSSESSED: 'zombieman', MT_SHOTGUY: 'shotgun guy', MT_CHAINGUY: 'chaingunner', MT_TROOP: 'imp',
@@ -235,7 +320,7 @@ function parseGlobalTweaks(global) {
 }
 
 export function monsterFacts(eng) {
-  const states = parseStates(eng.info), mobjs = parseMobjs(eng.info);
+  const { states, mobjs } = engineModel(eng);
   const tweaks = parseGlobalTweaks(eng.global ?? '');
   // reach against the player: meleerange (MELEERANGE by default) + player radius - 20 (P_CheckMeleeRange)
   const meleeRange = num(eng.maph?.match(/#define MELEERANGE\s+\((\d+)\*FRACUNIT\)/)?.[1]) + num(mobjs.get('MT_PLAYER').radius) - 20;
@@ -296,14 +381,33 @@ const ROLL = {
 };
 const PELLETS = { shotgun: 7, ssg: 20 };
 
-// damage per attack: { values: [[damage, probability]...], mean, min, max }
-export function damageDistribution(id, model) {
+// How one hit of a weapon rolls its damage: from its weapon entry (the action its frames run, pellets, its missile's
+// damage; a WAD's DEHACKED can change all three) or, without one, the Doom II default for that weapon id.
+// -> { roll: byte -> damage, pellets, walk: 'shotgun' | 'ssg' | null (the vanilla pellet walk, sim/lib/engine.mjs) }
+function rollSpec(id, entry) {
+  if (!entry) return { roll: ROLL[id], pellets: PELLETS[id] ?? 1, walk: PELLETS[id] ? id : null };
+  const a = entry.action, d = entry.projectile?.damage;
+  if (a === 'A_Punch') return { roll: id === 'berserk' ? ROLL.berserk : ROLL.fist, pellets: 1 };
+  if (a === 'A_Saw') return { roll: ROLL.chainsaw, pellets: 1 };
+  if (a === 'A_FireShotgun' || a === 'A_FireShotgun2') {
+    const n = entry.pellets ?? (a === 'A_FireShotgun' ? 7 : 20);
+    return { roll: ROLL.pistol, pellets: n, walk: n === 7 ? 'shotgun' : n === 20 ? 'ssg' : null };
+  }
+  if (a === 'A_FirePistol' || a === 'A_FireCGun') return { roll: ROLL.pistol, pellets: 1 };
+  if (d != null) return { roll: r => ((r % 8) + 1) * d, pellets: 1 };
+  return { roll: ROLL[id], pellets: PELLETS[id] ?? 1 };
+}
+
+// damage per attack (one hit: a punch, bullet, blast, rocket contact, BFG ball): { values: [[damage, probability]...],
+// mean, min, max }; entry: the weapon's entry from weaponTiming (a patched one for a WAD), else Doom II defaults
+export function damageDistribution(id, model, entry = null) {
+  const spec = rollSpec(id, entry);
   let d;
-  if (PELLETS[id] && model === 'vanilla') d = fromRolls(BYTES, s => blastDamage(id, s));
+  if (spec.walk && model === 'vanilla') d = fromRolls(BYTES, s => blastDamage(spec.walk, s));
   else {
-    const one = fromRolls(model === 'vanilla' ? RNDTABLE : BYTES, ROLL[id]);
+    const one = fromRolls(model === 'vanilla' ? RNDTABLE : BYTES, spec.roll);
     d = one;
-    for (let i = 1; i < (PELLETS[id] ?? 1); i++) d = convolve(d, one);
+    for (let i = 1; i < spec.pellets; i++) d = convolve(d, one);
   }
   const values = [...d].sort((a, b) => a[0] - b[0]);
   return { values, mean: values.reduce((s, [v, p]) => s + v * p, 0), min: values[0][0], max: values.at(-1)[0] };
@@ -311,7 +415,7 @@ export function damageDistribution(id, model) {
 
 // attacks to kill from full health: { first: fewest attacks, p: [P(first), P(first+1), ...], mean }; attacks independent
 export function attacksToKill(id, health, model, opts = {}) {
-  return killDistribution(damageDistribution(id, model).values, health, opts);
+  return killDistribution(damageDistribution(id, model, opts.entry ?? null).values, health, opts);
 }
 
 // Rocket splash on the rocket's own target (user, 2026-12-04; checked against Billa's datadump). The rocket explodes where it
@@ -322,7 +426,9 @@ export function attacksToKill(id, health, model, opts = {}) {
 // Approach: 'head-on' (along an axis, the datadump's model) or 'average' (0-45 degrees, every degree equally likely).
 // Targets with MF2_NORADIUSDMG or MF2_BOSS (spider, cyberdemon) take none. Returns [[splash, probability], ...].
 export const ROCKET = { radius: 11, speed: 20, splash: 128 };
-export function rocketSplash(monster, approach = 'average') {
+// rocket: { radius, speed } of the missile (a WAD's DEHACKED can change them; STRG's 40mm is 12 and 30)
+export function rocketSplash(monster, approach = 'average', rocket = ROCKET) {
+  const R = { ...ROCKET, ...rocket };
   if ((monster.flags2 ?? []).some(f => f === 'MF2_NORADIUSDMG' || f === 'MF2_BOSS')) return [[0, 1]];
   const angles = approach === 'head-on' ? [0] : Array.from({ length: 46 }, (_, i) => i);
   const step = monster.speed ?? 0, every = monster.chaseTics > 0 ? monster.chaseTics : Infinity;
@@ -331,11 +437,11 @@ export function rocketSplash(monster, approach = 'average') {
   const add = (s, p) => d.set(s, (d.get(s) ?? 0) + p);
   for (const deg of angles) {
     const c = Math.cos(deg * Math.PI / 180);
-    for (let k = 0; k < ROCKET.speed; k++) {
+    for (let k = 0; k < R.speed; k++) {
       for (const [closed, p] of [[0, 1 - pStep], [step, pStep]]) {
         if (!p) continue;
-        const gap = Math.max(0, Math.floor(ROCKET.radius + (k - closed) * c + 1e-9));
-        add(Math.max(0, ROCKET.splash - gap), p / ROCKET.speed / angles.length);
+        const gap = Math.max(0, Math.floor(R.radius + (k - closed) * c + 1e-9));
+        add(Math.max(0, R.splash - gap), p / R.speed / angles.length);
       }
     }
   }
@@ -378,12 +484,14 @@ export function neighbourTable(monster, health = monster.health) {
 }
 
 // damage per rocket on its target: contact roll plus splash (independent), as [[damage, probability], ...]
-export function rocketDamage(monster, model, approach = 'average') {
-  const contact = fromRolls(model === 'vanilla' ? RNDTABLE : BYTES, ROLL.rocket);
-  return [...convolve(contact, new Map(rocketSplash(monster, approach)))].sort((a, b) => a[0] - b[0]);
+// rocket: { radius, speed, damage } of the missile (Doom II: 11, 20, 20)
+export function rocketDamage(monster, model, approach = 'average', rocket = { ...ROCKET, damage: 20 }) {
+  const d = rocket.damage ?? 20;
+  const contact = fromRolls(model === 'vanilla' ? RNDTABLE : BYTES, r => ((r % 8) + 1) * d);
+  return [...convolve(contact, new Map(rocketSplash(monster, approach, rocket)))].sort((a, b) => a[0] - b[0]);
 }
 export const rocketsToKill = (monster, model, approach = 'average', opts = {}) =>
-  killDistribution(rocketDamage(monster, model, approach), monster.health, opts);
+  killDistribution(rocketDamage(monster, model, approach, opts.rocket), monster.health, opts);
 
 // attacks to kill a target of `health` with per-attack damage `dmg` ([[damage, probability], ...]), every attack hitting
 export function killDistribution(dmg, health, { eps = 1e-12, maxAttacks = 10000 } = {}) {
@@ -453,12 +561,14 @@ export function bfgTracers(n, model) {
 // the datadump's tracers-to-kill: every tracer an independent draw
 export const bfgTracersToKill = (monster, model) => killDistribution(bfgTracer(model), monster.health);
 // full shots (ball + 40 tracers on the one target) to kill, shots independent: the datadump's "full bfg shot"
-export const bfgFullShots = (monster, model) =>
-  killDistribution(sortD(convolve(fromRolls(model === 'vanilla' ? RNDTABLE : BYTES, ROLL.bfg), new Map(bfgTracers(40, model)))), monster.health);
+// ball: the BFG ball's missile damage (Doom II 100; a WAD's DEHACKED can change it)
+const ballRoll = (model, ball = 100) => fromRolls(model === 'vanilla' ? RNDTABLE : BYTES, r => ((r % 8) + 1) * ball);
+export const bfgFullShots = (monster, model, ball = 100) =>
+  killDistribution(sortD(convolve(ballRoll(model, ball), new Map(bfgTracers(40, model)))), monster.health);
 // chance one shot kills: n tracers on it, with or without the ball hitting it
-export function bfgKillChance(monster, model, n, ball = true) {
+export function bfgKillChance(monster, model, n, ball = true, ballDamage = 100) {
   const t = new Map(bfgTracers(n, model));
-  const d = ball ? convolve(fromRolls(model === 'vanilla' ? RNDTABLE : BYTES, ROLL.bfg), t) : t;
+  const d = ball ? convolve(ballRoll(model, ballDamage), t) : t;
   let p = 0;
   for (const [v, q] of d) if (v >= monster.health) p += q;
   return Math.min(1, p);
@@ -474,11 +584,11 @@ export function bfgTracersOn(monster, distance, view = 'average', range = 1024) 
   return Math.min(40, Math.round(deg / 2.25 * 100) / 100);
 }
 export const BFG_DISTANCES = [64, 128, 192, 256, 384, 512, 768, 1024];
-export function bfgByDistance(monster, model) {
-  const ballMean = fromRollsMean(model === 'vanilla' ? RNDTABLE : BYTES, ROLL.bfg);
+export function bfgByDistance(monster, model, ballDamage = 100) {
+  const ballMean = fromRollsMean(model === 'vanilla' ? RNDTABLE : BYTES, r => ((r % 8) + 1) * ballDamage);
   const tracerMean = bfgTracer(model).reduce((a, [v, p]) => a + v * p, 0);
   const mix = (n, ball) => { const lo = Math.floor(n), f = n - lo;
-    return (1 - f) * bfgKillChance(monster, model, lo, ball) + (f ? f * bfgKillChance(monster, model, lo + 1, ball) : 0); };
+    return (1 - f) * bfgKillChance(monster, model, lo, ball, ballDamage) + (f ? f * bfgKillChance(monster, model, lo + 1, ball, ballDamage) : 0); };
   return BFG_DISTANCES.map(distance => {
     const tracers = bfgTracersOn(monster, distance);
     return { distance, tracers, meanDamageWithBall: round(ballMean + tracers * tracerMean), meanDamageTracersOnly: round(tracers * tracerMean),
@@ -492,14 +602,18 @@ export function buildGameData(eng = readEngine()) {
   const weapons = weaponTiming(eng), monsters = monsterFacts(eng);
   const targets = Object.entries(monsters.monsters).filter(([, m]) => m.countKill || m.mobj === 'MT_SKULL');
   const stats = values => ({ min: values[0][0], max: values.at(-1)[0], mean: round(values.reduce((s, [v, p]) => s + v * p, 0)) });
+  // each weapon's damage follows its (possibly patched) entry: action, pellets, its missile's numbers
+  const W = weapons.weapons, entryOf = id => W[id] ?? null;
+  const rp = W.rocket?.projectile, rocket = rp ? { radius: rp.radius, speed: rp.speed, damage: rp.damage } : undefined;
+  const ball = W.bfg?.projectile?.damage ?? 100;
   const damage = Object.fromEntries(MODELS.map(model => [model, Object.fromEntries(WEAPON_IDS.map(id => {
-    const d = damageDistribution(id, model);
+    const d = damageDistribution(id, model, entryOf(id));
     const out = { ...d, values: d.values.map(([v, q]) => [v, round(q)]) };
     // rocket: `values` is the contact roll only; the splash on the target depends on the monster (rocketSplash)
     if (id === 'rocket') return [id, { contact: out, splashOnTarget: Object.fromEntries(targets.map(([name, m]) =>
-      [name, { headOn: stats(rocketSplash(m, 'head-on')), average: stats(rocketSplash(m, 'average')) }])),
+      [name, { headOn: stats(rocketSplash(m, 'head-on', rocket)), average: stats(rocketSplash(m, 'average', rocket)) }])),
       neighbours: { ...Object.fromEntries(targets.map(([name, m]) => [name, neighbourTable(m)])),
-        player: neighbourTable({ radius: num(parseMobjs(eng.info).get('MT_PLAYER').radius) }, 100) } }];
+        player: neighbourTable({ radius: num(engineModel(eng).mobjs.get('MT_PLAYER').radius) }, 100) } }];
     if (id === 'bfg') {
       const forty = bfgTracers(40, model);
       return [id, { ball: out, tracer: { ...stats(bfgTracer(model)), values: bfgTracer(model).map(([v, q]) => [v, round(q)]) },
@@ -509,11 +623,12 @@ export function buildGameData(eng = readEngine()) {
   }))]));
   const kills = Object.fromEntries(MODELS.map(model => [model, Object.fromEntries(WEAPON_IDS.map(id => [id,
     Object.fromEntries(targets.map(([name, m]) => {
-      const k = id === 'rocket' ? rocketsToKill(m, model, 'average') : id === 'bfg' ? bfgFullShots(m, model) : attacksToKill(id, m.health, model);
+      const k = id === 'rocket' ? rocketsToKill(m, model, 'average', { rocket })
+        : id === 'bfg' ? bfgFullShots(m, model, ball) : attacksToKill(id, m.health, model, { entry: entryOf(id) });
       const entry = { health: m.health, mean: round(k.mean), first: k.first, p: k.p.map(round) };
-      if (id === 'rocket') entry.meanHeadOn = round(rocketsToKill(m, model, 'head-on').mean);
-      if (id === 'bfg') Object.assign(entry, { balls: round(attacksToKill('bfg', m.health, model).mean),
-        tracersIndependent: round(bfgTracersToKill(m, model).mean), byDistance: bfgByDistance(m, model) });
+      if (id === 'rocket') entry.meanHeadOn = round(rocketsToKill(m, model, 'head-on', { rocket }).mean);
+      if (id === 'bfg') Object.assign(entry, { balls: round(attacksToKill('bfg', m.health, model, { entry: entryOf('bfg') }).mean),
+        tracersIndependent: round(bfgTracersToKill(m, model).mean), byDistance: bfgByDistance(m, model, ball) });
       return [name, entry];
     }))]))]));
   return { weapons, monsters, damage, kills };

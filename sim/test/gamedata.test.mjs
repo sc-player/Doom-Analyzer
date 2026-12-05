@@ -5,7 +5,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { readEngine, weaponTiming, monsterFacts, damageDistribution, attacksToKill, buildGameData, WEAPON_IDS }
+import { readEngine, weaponTiming, monsterFacts, damageDistribution, attacksToKill, buildGameData, WEAPON_IDS, parseStates }
   from '../lib/gamedata.mjs';
 
 const eng = readEngine();
@@ -522,5 +522,57 @@ describe('BFG', () => {
     const row = g.kills.vanilla.bfg.cyberdemon.byDistance.find(r => r.distance === 256);
     assert.ok(row.tracers > 9 && row.tracers < 11, String(row.tracers));     // averaged over view angles: about 10
     assert.ok(row.killWithBall === 0 && row.meanDamageWithBall > 1000);
+  });
+});
+
+// DEHACKED (user, 2026-12-04): a WAD's patch applied to the engine model; the game data follows. Frames, things and
+// weapons are numbered in the engine's order; a Pointer gives a frame the original action of another frame.
+describe('patched game data (DEHACKED)', () => {
+  const states = () => [...parseStates(eng.info).keys()];
+  const fr = name => states().indexOf(name);
+  const patch = async text => { const { patchEngine } = await import('../lib/gamedata.mjs'); return patchEngine(eng, text); };
+
+  test('an empty patch changes nothing', async () => {
+    const p = await patch('');
+    assert.deepEqual(weaponTiming(p), weaponTiming(eng));
+    assert.deepEqual(monsterFacts(p), monsterFacts(eng));
+  });
+
+  test('frame durations change a weapon\'s cycle; a Pointer swaps the action (shotgun firing the SSG blast)', async () => {
+    const s2 = parseStates(eng.info).get('S_SGUN2');
+    const p = await patch(`Frame ${fr('S_SGUN2')}\nDuration = ${s2.tics - 5}\n\nPointer 1 (Frame ${fr('S_SGUN2')})\nCodep Frame = ${fr('S_DSGUN2')}\n`);
+    const sg = weaponTiming(p).weapons.shotgun;
+    assert.equal(sg.heldCycle, 37 - 5);
+    assert.deepEqual([sg.action, sg.pellets, sg.ammoPerAttack], ['A_FireShotgun2', 20, 2]);
+  });
+
+  test('BEX [CODEPTR] sets an action by name', async () => {
+    const p = await patch(`[CODEPTR]\nFRAME ${fr('S_SGUN2')} = FireShotgun2\n`);
+    assert.equal(weaponTiming(p).weapons.shotgun.action, 'A_FireShotgun2');
+  });
+
+  test('a faster, bigger, harder rocket (STRG\'s 40mm): projectile, contact 50-400, splash on its target', async () => {
+    const p = await patch('Thing 34 (Rocket in flight)\nWidth = 786432\nSpeed = 1966080\nMissile damage = 50\n');
+    const w = weaponTiming(p).weapons.rocket;
+    assert.deepEqual([w.projectile.speed, w.projectile.radius, w.projectile.damage], [30, 12, 50]);
+    const g = buildGameData(p);
+    assert.deepEqual([g.damage.vanilla.rocket.contact.min, g.damage.vanilla.rocket.contact.max], [50, 400]);
+    // imp: gap 12 + 0..29 head-on (splash 116..87), its 8-unit step closes it up to 124
+    assert.deepEqual([g.damage.vanilla.rocket.splashOnTarget.imp.headOn.min, g.damage.vanilla.rocket.splashOnTarget.imp.headOn.max], [87, 124]);
+  });
+
+  test('a monster change reaches the facts and the kills', async () => {
+    const p = await patch('Thing 12 (Imp)\nHit points = 80\n');
+    assert.equal(monsterFacts(p).monsters.imp.health, 80);
+    assert.equal(buildGameData(p).kills.vanilla.shotgun.imp.health, 80);
+  });
+
+  test('Ammo caps and pickups, BFG cells per shot and a weapon\'s ammo type', async () => {
+    const p = await patch('Ammo 0 (Bullets)\nMax ammo = 180\nPer ammo = 12\n\nMisc 0\nBFG Cells/Shot = 6\n\nWeapon 6 (BFG 9000)\nAmmo type = 3\n');
+    const w = weaponTiming(p);
+    assert.deepEqual(w.ammo.clip, { max: 180, perClip: 12 });
+    assert.deepEqual(w.ammo.misl, { max: 50, perClip: 1 });
+    assert.deepEqual([w.weapons.bfg.ammo, w.weapons.bfg.ammoPerAttack], ['misl', 6]);
+    assert.deepEqual(weaponTiming(eng).ammo.clip, { max: 200, perClip: 10 });
   });
 });

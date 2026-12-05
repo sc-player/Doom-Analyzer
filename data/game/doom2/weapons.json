@@ -6,6 +6,24 @@
   "raise": 16,
   "total": 32
  },
+ "ammo": {
+  "clip": {
+   "max": 200,
+   "perClip": 10
+  },
+  "shell": {
+   "max": 50,
+   "perClip": 4
+  },
+  "cell": {
+   "max": 300,
+   "perClip": 20
+  },
+  "misl": {
+   "max": 50,
+   "perClip": 1
+  }
+ },
  "weapons": {
   "fist": {
    "name": "fist",
