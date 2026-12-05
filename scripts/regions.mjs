@@ -19,12 +19,14 @@ import {
   reachable, areaAt, pressArea, passabilitySections, regionsFromSections,
 } from './lib/regions.mjs';
 import { ticPositions } from './lib/timeline.mjs';
+import { regionContext, sectorAreas } from './lib/textures.mjs';
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// runTraces: trace CSV texts of runs on this map (their areas count as playable).
-export function regionMap(map, lines, things, sectors, config, { runTraces = [] } = {}) {
+// runTraces: trace CSV texts of runs on this map (their areas count as playable). textureNames: the WAD's own texture
+// names ({ NAME: material }, data/runs/<wad>/textures.json) for each region's texture context.
+export function regionMap(map, lines, things, sectors, config, { runTraces = [], textureNames = null } = {}) {
   const graph = sectorGraph(map, lines);
   const placed = placeThings(map, graph, things);
   const start = placed.find(t => t.type === 1 && t.spawns);
@@ -74,6 +76,7 @@ export function regionMap(map, lines, things, sectors, config, { runTraces = [] 
     if (r == null) return;
     (sectorRegions[a.sector] ??= []).includes(r) || sectorRegions[a.sector].push(r);
   });
+  const areasBySector = map.sides ? sectorAreas(map) : {};
   const out = {
     map: map.map,
     regions: regions.map(r => ({
@@ -81,6 +84,7 @@ export function regionMap(map, lines, things, sectors, config, { runTraces = [] 
       sectors: [...new Set(r.areas.map(a => graph.areas[a].sector))].sort((a, b) => a - b),
       monsters: monsters.get(r.id) ?? 0,
       links: [...links.get(r.id)].map(([to, kinds]) => ({ to, kinds: [...kinds].sort() })),
+      context: regionContext(map, [...new Set(r.areas.map(a => graph.areas[a].sector))], areasBySector, textureNames),
     })),
     areaRegion, sectorRegions,
     clipped: graph.areas.filter(a => !playable.has(a.id)).map(a => a.id),
@@ -290,7 +294,12 @@ function main() {
   const runsDir = join(dir, 'runs');
   const runTraces = noRuns || !existsSync(runsDir) ? [] : readdirSync(runsDir)
     .map(r => join(runsDir, r, 'trace.csv')).filter(p => existsSync(p)).map(p => readFileSync(p, 'utf8'));
-  try { res = regionMap(map, lines, things, sectors, config, { runTraces }); } catch (e) { fail(`${rj}: ${e.message}`); }
+  const tj = join(getConfig().runsDir, mapPath.split(/[\\/]+/).filter(Boolean)[0], 'textures.json');
+  let textureNames = null;
+  if (existsSync(tj)) {
+    try { textureNames = JSON.parse(readFileSync(tj, 'utf8')); } catch (e) { fail(`${tj}: not valid JSON (${e.message}); nothing written`); }
+  }
+  try { res = regionMap(map, lines, things, sectors, config, { runTraces, textureNames }); } catch (e) { fail(`${rj}: ${e.message}`); }
   if (res.changed) writeFileSync(rj, JSON.stringify(res.config, null, 2) + '\n');
   writeFileSync(join(md, 'region-map.json'), JSON.stringify(res.out, null, 1));
   writeFileSync(join(md, 'regions.html'), regionsHtml(map, res.graph, res.out));

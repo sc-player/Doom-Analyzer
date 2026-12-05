@@ -157,3 +157,29 @@ describe('scripts/regions.mjs: playable areas (BL5 follow-up)', () => {
     assert.equal(rm.areaRegion[4], null);
   });
 });
+
+describe('scripts/regions.mjs: texture context (user, 2026-12-05)', () => {
+  test('each region gets a context from its textures; data/runs/<wad>/textures.json names custom textures', (t) => {
+    const { sb, md } = setup(t);
+    const mp = join(md, 'map', 'map.json');
+    const m = readJson(mp);
+    m.sides = [];
+    for (const l of m.lines) {
+      l.right = m.sides.length;
+      m.sides.push({ upper: '-', lower: '-', middle: l.backSector == null ? 'PTSCRP' : '-', sector: l.frontSector });
+      if (l.backSector != null) { l.left = m.sides.length; m.sides.push({ upper: '-', lower: '-', middle: '-', sector: l.backSector }); }
+    }
+    m.sectors[3].ceilingTex = 'F_SKY1';
+    writeFileSync(mp, JSON.stringify(m));
+    assert.equal(cli(sb, ['strg/strg04']).code, 0);
+    let rm = readJson(join(md, 'map', 'region-map.json'));
+    const ctx = id => rm.regions.find(r => r.id === id).context;
+    assert.equal(ctx('start').label, 'indoor, mostly unknown textures');
+    assert.equal(ctx('weapon:1').label, 'outdoor, mostly unknown textures');
+    assert.deepEqual(ctx('start').unknownNames, ['PTSCRP']);
+    writeFileSync(join(sb.paths.runs, 'strg', 'textures.json'), JSON.stringify({ PTSCRP: 'rock' }));
+    assert.equal(cli(sb, ['strg/strg04']).code, 0);
+    rm = readJson(join(md, 'map', 'region-map.json'));
+    assert.equal(ctx('weapon:1').label, 'outdoor, rock');
+  });
+});

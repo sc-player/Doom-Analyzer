@@ -158,11 +158,14 @@ function loadRegions(dir, lines) {
     return null;
   }
   const names = new Map(rm.regions.map(r => [r.id, r.name]));
+  const contexts = new Map(rm.regions.map(r => [r.id, r.context?.label ?? null]));
   const cache = new Map();
   let sectorAt = null;
   return {
     list: rm.regions.map(r => ({ id: r.id, name: r.name })),
     name: id => (id == null ? null : names.get(id) ?? id),
+    // the region's texture context label (region-map.json, scripts/regions.mjs), null before it was made
+    context: id => contexts.get(id) ?? null,
     at: p => {
       if (p.sector == null) {
         sectorAt ??= raycastSectorLocator(map);
@@ -665,12 +668,12 @@ function main() {
     case 'regions': {
       if (!regions) fail('no regions for this map: run node scripts/regions.mjs <map path> first');
       if (!pbRun) fail('no PB for this category');
-      const rows = regionTimes(runs, pbRun.name, regions.list);
+      const rows = regionTimes(runs, pbRun.name, regions.list).map(r => ({ ...r, context: regions.context(r.region) }));
       const txt = rows.map(r => ({ ...r, pbFirstT: r.pbFirst == null ? '-' : formatTics(r.pbFirst), pbS: sec(r.pb), bestS: sec(r.best),
         medianS: sec(r.median), lossS: sec(r.loss) }));
-      out(rows, rows, ['region', 'name', 'pbFirst', 'pb', 'best', 'bestRun', 'median', 'runs', 'loss'],
-        'time spent in each region (seconds), in the order the PB enters them' + String.fromCharCode(10) +
-        table(txt, ['name', 'pbFirstT', 'pbS', 'bestS', 'bestRun', 'medianS', 'runs', 'lossS']));
+      out(rows, rows, ['region', 'name', 'pbFirst', 'pb', 'best', 'bestRun', 'median', 'runs', 'loss', 'context'],
+        'time spent in each region (seconds), in the order the PB enters them; context: from its textures' + String.fromCharCode(10) +
+        table(txt, ['name', 'pbFirstT', 'pbS', 'bestS', 'bestRun', 'medianS', 'runs', 'lossS', 'context']));
       break;
     }
   }

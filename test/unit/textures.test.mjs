@@ -1,0 +1,113 @@
+// Texture context (user, 2026-12-05: go by texture names for now): each wall texture and flat gets a rough class from
+// its name; a region's context is the share of its wall area per material, of its floor area per liquid, how much of it
+// is under sky, its height range, and a short label ("outdoor, rock, slime floor, big height changes").
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { textureClass, sectorAreas, regionContext } from '../../scripts/lib/textures.mjs';
+
+describe('textureClass', () => {
+  test('materials from name keywords, stock and common custom names', () => {
+    const c = n => textureClass(n).material;
+    assert.equal(c('ROCK3'), 'rock');
+    assert.equal(c('ASHWALL4'), 'rock');
+    assert.equal(c('FLATROCK'), 'rock');
+    assert.equal(c('PTBRCK'), 'brick');
+    assert.equal(c('BRICK7'), 'brick');
+    assert.equal(c('METAL2'), 'metal');
+    assert.equal(c('PTMETAL'), 'metal');
+    assert.equal(c('COMPBLUE'), 'tech');
+    assert.equal(c('STARTAN2'), 'tech');
+    assert.equal(c('SUPPORT2'), 'metal');
+    assert.equal(c('WOOD5'), 'wood');
+    assert.equal(c('MARBLE1'), 'stone');
+    assert.equal(c('STONE3'), 'stone');
+    assert.equal(c('SKIN2'), 'flesh');
+    assert.equal(c('SP_FACE1'), 'flesh');
+    assert.equal(c('STEP1'), 'trim');
+    assert.equal(c('DOORTRAK'), 'trim');
+    assert.equal(c('LITE5'), 'trim');
+    assert.equal(c('PTSCRP'), 'unknown');
+  });
+
+  test('sky and liquids from flat and wall names', () => {
+    assert.equal(textureClass('F_SKY1').sky, true);
+    assert.equal(textureClass('NUKAGE1').liquid, 'slime');
+    assert.equal(textureClass('FWATER2').liquid, 'water');
+    assert.equal(textureClass('LAVA1').liquid, 'lava');
+    assert.equal(textureClass('BLOOD3').liquid, 'blood');
+    assert.equal(textureClass('WFALL1').liquid, 'water');
+    assert.equal(textureClass('FLATROCK').liquid ?? null, null);
+    assert.equal(textureClass('-').material, 'none');
+  });
+});
+
+// sector 0: a 256 x 256 square; sector 1: a 64 x 64 square inside it (a pillar or pool)
+const SQ = (x, y, s) => [{ x, y }, { x, y: y + s }, { x: x + s, y: y + s }, { x: x + s, y }];
+const MAP = {
+  vertices: [...SQ(0, 0, 256), ...SQ(96, 96, 64)],
+  // outer walls: one-sided, front = sector 0 (clockwise, interior on the right); inner square: front sector 0, back 1
+  lines: [[0, 1], [1, 2], [2, 3], [3, 0]].map(([v1, v2], i) => ({ id: i, v1, v2, frontSector: 0, backSector: null, right: i, left: null }))
+    .concat([[4, 7], [7, 6], [6, 5], [5, 4]].map(([v1, v2], i) => ({ id: 4 + i, v1, v2, frontSector: 0, backSector: 1, right: 4 + i, left: 8 + i }))),
+  sides: [
+    ...[0, 1, 2, 3].map(() => ({ upper: '-', lower: '-', middle: 'ROCK3', sector: 0 })),
+    ...[0, 1, 2, 3].map(() => ({ upper: '-', lower: 'METAL2', middle: '-', sector: 0 })),   // the pool's rim, 0 high (no area)
+    ...[0, 1, 2, 3].map(() => ({ upper: '-', lower: '-', middle: '-', sector: 1 })),
+  ],
+  sectors: [
+    { id: 0, floor: 0, ceiling: 128, floorTex: 'FLATROCK', ceilingTex: 'F_SKY1', light: 160, damaging: false },
+    { id: 1, floor: 0, ceiling: 128, floorTex: 'NUKAGE1', ceilingTex: 'F_SKY1', light: 160, damaging: true },
+  ],
+};
+
+describe('sectorAreas', () => {
+  test('area of each sector from its lines (holes subtracted)', () => {
+    assert.deepEqual(sectorAreas(MAP), { 0: 256 * 256 - 64 * 64, 1: 64 * 64 });
+  });
+});
+
+describe('regionContext', () => {
+  test('wall material shares, floor liquids, sky share, heights and a label', () => {
+    const c = regionContext(MAP, [0, 1]);
+    assert.deepEqual(c.walls, { rock: 1 });
+    assert.equal(c.outdoor, 1);
+    assert.deepEqual(c.liquids, { slime: 0.063 });     // 64 x 64 of 256 x 256, shares rounded to 3 decimals
+    assert.equal(c.heights.range, 0);
+    assert.equal(c.label, 'outdoor, rock');
+  });
+
+  test('a liquid share of 15% or more and a height range of 256+ go in the label; unknown names are reported', () => {
+    const map = structuredClone(MAP);
+    map.vertices = [...SQ(0, 0, 128), ...SQ(32, 32, 64)];
+    map.sectors[0].floor = 300;
+    map.sectors[0].ceiling = 512;
+    map.sectors[0].ceilingTex = 'CEIL5_1';
+    map.sectors[1].ceilingTex = 'CEIL5_1';
+    map.sides[0].middle = 'PTSCRP';
+    const c = regionContext(map, [0, 1]);
+    assert.equal(c.outdoor, 0);
+    assert.equal(c.heights.range, 300);
+    assert.ok(c.unknown > 0.2 && c.unknown < 0.3, String(c.unknown));
+    assert.deepEqual(c.unknownNames, ['PTSCRP']);
+    assert.equal(c.label, 'indoor, rock, slime floor, big height changes');
+  });
+});
+
+describe('texture context: liquids on walls, unknown-heavy regions, per-WAD names', () => {
+  test('waterfalls and nukage edges are liquid walls, not unknown', () => {
+    assert.deepEqual(textureClass('WFALL1'), { material: 'liquid', liquid: 'water' });
+    assert.deepEqual(textureClass('NUKEDGE1'), { material: 'liquid', liquid: 'slime' });
+  });
+
+  test('a per-WAD name list classifies custom names (case-insensitive), over the keywords', () => {
+    assert.equal(textureClass('PTSCRP', { ptscrp: 'rock' }).material, 'rock');
+    assert.equal(textureClass('PTBRCK', { PTBRCK: 'metal' }).material, 'metal');
+  });
+
+  test('half or more unknown wall area: the label names no material; the name list fixes it', () => {
+    const map = structuredClone(MAP);
+    for (const i of [0, 1, 2]) map.sides[i].middle = 'PTSCRP';
+    assert.equal(regionContext(map, [0, 1]).label, 'outdoor, mostly unknown textures');
+    assert.equal(regionContext(map, [0, 1], undefined, { PTSCRP: 'rock' }).label, 'outdoor, rock');
+  });
+});

@@ -1,0 +1,118 @@
+// Texture context (user, 2026-12-05: "go off its name for now, if anything wrong comes up we can revisit it"). Each wall
+// texture and flat gets a rough class from its name; a region's context sums its sectors' walls (by visible area),
+// floors (by area), sky ceilings and heights into shares and a short label. Pure: map.json data in, data out.
+// Fallback if names mislead on some WAD: classify by appearance (decode the WAD's graphics), see memory notes.
+
+// name keyword -> material, first match wins (trim: steps, door tracks, lights; not counted in material shares)
+const MATERIALS = [
+  ['trim', /^(STEP|DOORSTOP|DOORTRAK|LITE|TLITE|EXITSIGN|SW[12])/],
+  ['flesh', /(SKIN|^SK_|FLESH|GORE|SP_FACE|MARBFAC|SKSNAKE|SKSPINE|SKULWAL|CRUCIFIX|FIREBLU|FIRELAV|FIREMAG|FIREWALL)/],
+  ['rock', /(ROCK|ASH|GRASS|GRND|DIRT|CAVE|MUD|SAND|ZIMMER|^RROCK)/],
+  ['brick', /(BRICK|BRIK|BRCK|BRIC)/],
+  ['wood', /(WOOD|WOD)/],
+  ['stone', /(STONE|MARB|GSTON|GSTVINE|GSTLION|GSTGARG|CEMENT|CONC|BLAKWAL)/],
+  ['tech', /(COMP|TEK|TECH|STARTAN|STARG|STARBR|STARTAN|SHAWN|PANEL|PLANET|SPACEW)/],
+  ['metal', /(METAL|SUPPORT|SUPPRT|PIPE|STEEL|SILVER|BRONZE|IRON|PLAT|GRATE|DOOR)/],
+];
+// name keyword -> liquid (animated flats, waterfalls)
+const LIQUIDS = [
+  ['water', /(WATER|WFALL)/],
+  ['slime', /(NUKAGE|^NUKE|^SLIME0[1-8]$|SLIME)/],
+  ['lava', /(LAVA|^RROCK0[5-8]$)/],
+  ['blood', /(BLOOD|BFALL)/],
+];
+
+// names: the WAD's own list (data/runs/<wad>/textures.json: { NAME: material }, any case), checked before the keywords.
+// -> { material: 'rock' | 'brick' | 'wood' | 'stone' | 'tech' | 'metal' | 'flesh' | 'liquid' | 'trim' | 'unknown' | 'none',
+//      liquid?: 'water' | 'slime' | 'lava' | 'blood', sky?: true }
+export function textureClass(name, names = null) {
+  const n = String(name ?? '-').toUpperCase();
+  if (n === '-' || n === '') return { material: 'none' };
+  const own = names ? Object.entries(names).find(([k]) => k.toUpperCase() === n)?.[1] : null;
+  const out = { material: own ?? MATERIALS.find(([, re]) => re.test(n))?.[0] ?? 'unknown' };
+  // Doom II's SLIME09-12 are lava-coloured, SLIME13-16 a static tech floor
+  const liquid = /^SLIME(09|1[0-2])$/.test(n) ? 'lava' : /^SLIME1[3-6]$/.test(n) ? null : LIQUIDS.find(([, re]) => re.test(n))?.[0];
+  if (liquid) { out.liquid = liquid; if (!own && out.material === 'unknown') out.material = 'liquid'; }
+  if (/^SLIME1[3-6]$/.test(n)) out.material = 'tech';
+  if (/^F_SKY/.test(n)) out.sky = true;
+  return out;
+}
+
+// Area of every sector from its lines: the front side is on the right of v1 -> v2, so a sector's boundary sums to minus
+// twice its area (inner boundaries, holes, subtract themselves). -> { sectorId: area }
+export function sectorAreas(map) {
+  const sum = {};
+  for (const l of map.lines) {
+    const a = map.vertices[l.v1], b = map.vertices[l.v2];
+    const cross = a.x * b.y - b.x * a.y;
+    if (l.frontSector != null) sum[l.frontSector] = (sum[l.frontSector] ?? 0) + cross;
+    if (l.backSector != null) sum[l.backSector] = (sum[l.backSector] ?? 0) - cross;
+  }
+  return Object.fromEntries(Object.entries(sum).map(([s, v]) => [s, Math.abs(v) / 2]));
+}
+
+const shares = (m, total) => Object.fromEntries([...m].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
+  .map(([k, v]) => [k, Math.round((v / total) * 1000) / 1000]));
+
+// The context of a set of sectors (a region). Walls: each side's visible parts (middle of a one-sided line: ceiling to
+// floor; upper / lower: the step to the other sector) weighted by length x height. Floors by sector area.
+// names: the WAD's own texture names (textureClass). Half or more unknown wall area: the label names no material.
+// -> { walls: { material: share } (known materials only), unknown: share of wall area with an unknown name,
+//      unknownNames, outdoor: share of floor area under sky, liquids: { liquid: share of floor area },
+//      heights: { min, max, range } (floors), light (area-weighted), label }
+export function regionContext(map, sectorIds, areas = sectorAreas(map), names = null) {
+  const set = new Set(sectorIds.map(Number));
+  const sec = id => map.sectors[id];
+  const wall = new Map(), unknownNames = new Map();
+  let wallTotal = 0, unknownArea = 0;
+  const addWall = (tex, w) => {
+    if (w <= 0) return;
+    const c = textureClass(tex, names);
+    if (c.material === 'none') return;
+    wallTotal += w;
+    if (c.material === 'unknown') { unknownArea += w; unknownNames.set(tex, (unknownNames.get(tex) ?? 0) + w); return; }
+    if (c.material !== 'trim') wall.set(c.material, (wall.get(c.material) ?? 0) + w);
+  };
+  for (const l of map.sides ? map.lines : []) {
+    const a = map.vertices[l.v1], b = map.vertices[l.v2];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    for (const [sideId, mine, other] of [[l.right, l.frontSector, l.backSector], [l.left, l.backSector, l.frontSector]]) {
+      if (sideId == null || mine == null || !set.has(mine)) continue;
+      const side = map.sides[sideId], s = sec(mine);
+      if (other == null) { addWall(side.middle, len * (s.ceiling - s.floor)); continue; }
+      const o = sec(other);
+      addWall(side.upper, len * (s.ceiling - o.ceiling));
+      addWall(side.lower, len * (o.floor - s.floor));
+    }
+  }
+  let floorArea = 0, skyArea = 0, light = 0;
+  const liquid = new Map();
+  const floors = [];
+  for (const id of set) {
+    const s = sec(id), area = areas[id] ?? 0;
+    floorArea += area;
+    light += area * (s.light ?? 0);
+    floors.push(s.floor);
+    if (textureClass(s.ceilingTex).sky) skyArea += area;
+    const lq = textureClass(s.floorTex).liquid;
+    if (lq) liquid.set(lq, (liquid.get(lq) ?? 0) + area);
+  }
+  const knownWall = [...wall.values()].reduce((x, y) => x + y, 0);
+  const walls = knownWall ? shares(wall, knownWall) : {};
+  const liquids = floorArea ? shares(liquid, floorArea) : {};
+  const outdoor = floorArea ? Math.round((skyArea / floorArea) * 1000) / 1000 : 0;
+  const heights = floors.length ? { min: Math.min(...floors), max: Math.max(...floors), range: Math.max(...floors) - Math.min(...floors) }
+    : { min: null, max: null, range: 0 };
+  // label: openness, the main material (and a second one at 25%+), a liquid floor at 15%+, big height changes at 256+
+  const parts = [outdoor >= 0.5 ? 'outdoor' : outdoor >= 0.2 ? 'partly outdoor' : 'indoor'];
+  const mats = Object.entries(walls);
+  const unknown = wallTotal ? unknownArea / wallTotal : 0;
+  if (unknown >= 0.5) parts.push('mostly unknown textures');
+  else if (mats[0] && mats[0][1] >= 0.4) parts.push(mats[1] && mats[1][1] >= 0.25 ? `${mats[0][0]} and ${mats[1][0]}` : mats[0][0]);
+  else if (mats.length) parts.push('mixed');
+  for (const [lq, sh] of Object.entries(liquids)) if (sh >= 0.15) parts.push(`${lq} floor`);
+  if (heights.range >= 256) parts.push('big height changes');
+  return { walls, unknown: wallTotal ? Math.round((unknownArea / wallTotal) * 1000) / 1000 : 0,
+    unknownNames: [...unknownNames].sort((x, y) => y[1] - x[1]).map(([n]) => n), outdoor, liquids, heights,
+    light: floorArea ? Math.round(light / floorArea) : null, label: parts.join(', ') };
+}
