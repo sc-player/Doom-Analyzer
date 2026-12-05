@@ -214,3 +214,47 @@ describe('applyDehacked accumulates patches', () => {
     assert.equal(byMt('MT_POSSESSED').sprite, 'POSS');
   });
 });
+
+// Full DEHACKED for the game data (user, 2026-12-04): every Thing field, Frame durations / next frames, Pointer blocks
+// (the frame in brackets takes the original action of the Codep Frame), BEX [CODEPTR], Weapon, Ammo and Misc blocks.
+describe('parseDehacked: the rest of the format', () => {
+  const TEXT = [
+    'Patch File for DeHackEd v3.0', 'Doom version = 21', 'Patch format = 6', '',
+    'Thing 34 (Rocket in flight)', 'Width = 786432', 'Speed = 1966080', 'Missile damage = 50', '',
+    'Thing 12 (Imp)', 'Hit points = 80', 'Far attack frame = 450', 'Injury frame = 455', '',
+    'Frame 52', 'Duration = 2', 'Sprite subnumber = 32769', '',
+    'Frame 55', 'Duration = 3', 'Next frame = 56', 'Sprite number = 7', '',
+    'Weapon 6 (BFG 9000)', 'Ammo type = 3', 'Firing frame = 795', 'Shooting frame = 100', '',
+    'Ammo 0 (Bullets)', 'Max ammo = 180', 'Per ammo = 12', '',
+    'Ammo 1 (Shells)', 'Max ammo = 36', '',
+    'Misc 0', 'Initial Bullets = 42', 'BFG Cells/Shot = 6', '',
+    'Pointer 10 (Frame 16)', 'Codep Frame = 419', '',
+    '[CODEPTR]', 'FRAME 20 = FireShotgun2', 'FRAME 21 = NULL', '',
+  ].join('\n');
+
+  test('every Thing field, as written, lower-cased keys (fields keeps the old subset)', () => {
+    const { things } = parseDehacked(TEXT);
+    assert.deepEqual(things.get(34).all, { width: '786432', speed: '1966080', 'missile damage': '50' });
+    assert.deepEqual(things.get(12).all, { 'hit points': '80', 'far attack frame': '450', 'injury frame': '455' });
+    assert.equal(things.get(12).fields.health, '80');
+  });
+
+  test('Frame duration, next frame, sprite and subnumber as numbers', () => {
+    const { frames } = parseDehacked(TEXT);
+    assert.deepEqual(frames.get(52), { duration: 2, subnumber: 32769 });
+    assert.deepEqual(frames.get(55), { duration: 3, next: 56, sprite: 7 });
+  });
+
+  test('Pointer blocks and BEX [CODEPTR]', () => {
+    const { pointers, codeptrs } = parseDehacked(TEXT);
+    assert.deepEqual([...pointers], [[16, 419]]);
+    assert.deepEqual([...codeptrs], [[20, 'A_FireShotgun2'], [21, 'NULL']]);
+  });
+
+  test('Weapon, Ammo and Misc blocks', () => {
+    const { weapons, ammo, misc } = parseDehacked(TEXT);
+    assert.deepEqual(weapons.get(6), { ammo: 3, flashstate: 795, atkstate: 100 });
+    assert.deepEqual([...ammo], [[0, { max: 180, per: 12 }], [1, { max: 36 }]]);
+    assert.deepEqual(misc, { 'initial bullets': 42, 'bfg cells/shot': 6 });
+  });
+});
