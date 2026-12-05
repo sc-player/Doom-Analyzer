@@ -175,3 +175,28 @@ describe('query outline --weapons: the WAD\'s own game data', () => {
     assert.equal(JSON.parse(r.stdout).gameData, 'test');
   });
 });
+
+describe('query attempts', () => {
+  test('attempts and finished runs on the declared fights: entered, through, died or reset there, best and median', async (t) => {
+    const { gzipSync } = await import('node:zlib');
+    const { md, q } = setup(t);
+    q('fights', '--propose', '--write', '--min-kills', '3');
+    const cut = end => runTrace().split('\n').filter((l, i) => i === 0 || (l && Number(l.split(',')[0]) <= end)).join('\n') + '\n';
+    mkdirSync(join(md, 'attempts'), { recursive: true });
+    writeFileSync(join(md, 'attempts', 't01m-00002.csv.gz'), gzipSync(cut(1250)));   // dies in fight 2 after 3 kills there
+    writeFileSync(join(md, 'attempts', 't01m-00003.csv.gz'), gzipSync(cut(50)));     // resets before the shotgun
+    writeFileSync(join(md, 'attempts.csv'), 'file,intended,cause,endTic\n' +
+      't01m-00002.lmp,m,death,1250\nt01m-00003.lmp,m,reset,50\nt01m-00004.lmp,m,death,700\nt01m-00005.lmp,o,death,700\n');
+    const r = q('attempts', '--json');
+    assert.equal(r.status, 0, r.stderr);
+    const d = JSON.parse(r.stdout);
+    assert.deepEqual(d.fights.map(f => [f.id, f.entered, f.through, f.died, f.reset, f.best]),
+      [['fight-1', 3, 2, 0, 1, 800], ['fight-2', 2, 1, 1, 0, 600]]);
+    const a2 = d.attempts.find(a => a.name === 't01m-00002');
+    assert.deepEqual([a2.through, a2.endedIn.id, a2.endedIn.tics, a2.endedIn.kills], [['fight-1'], 'fight-2', 350, 3]);
+    assert.deepEqual(d.noTrace, ['t01m-00004.lmp']);     // t01m-00005 is another category
+    const text = q('attempts');
+    assert.match(text.stdout, /2 attempts and 1 finished runs; 0 off route/);
+    assert.match(text.stdout, /1 attempts without a kept trace/);
+  });
+});

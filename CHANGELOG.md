@@ -7,6 +7,12 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 
+### Added
+- Attempts on the route (user): processing keeps every attempt's trace gzipped (`attempts/<stem>.csv.gz`; short ones
+  and finishes get none). `query <map> attempts` maps attempts and finished runs onto the declared fights
+  (`scripts/lib/attempts.mjs`: fights got through, the fight it ended in by death or reset, time and kills there, off
+  route) and prints per fight: entered, got through, died, reset, best and median time through.
+
 ### Changed
 - Fights proposal (user): milestones under 2 s apart are one unit; every stretch between units is a fight (`--min-kills`
   now defaults to 0); with regions, a stretch splits at 5 s+ kill pauses at the first new region entered (pieces under 3

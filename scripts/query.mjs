@@ -35,10 +35,14 @@
 //                                 --weapons adds per fight what you did (actual and with every attack hitting, efficiency),
 //                                 every weapon you owned used alone, and flags where one is clearly faster and you had the
 //                                 ammo (Doom II game data, data/game/doom2; vanilla or boom by the WAD's complevel)
+//   attempts                      attempts and finished runs on the declared fights (fights.json): per fight how many
+//                                 entered it, got through, died or reset there, best and median time through; attempts
+//                                 need their kept traces (attempts/<stem>.csv.gz); --cat filters by intended category
 // With map/region-map.json (scripts/regions.mjs), milestones, sectors, bursts and pickups also name the region.
 // Monsters and items are shown by name (things.json, DEHACKED renames included), not by sprite (BL15).
 // Times in text output are seconds; --json / --csv print the raw rows (tics).
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -58,12 +62,13 @@ import { AMMO_TYPES, WEAPON_NAMES, ammoByVisit, ammoLabels, ammoStretch } from '
 import { weaponStats, monsterHealth, readBalance } from './lib/balance.mjs';
 import { routeMilestones, proposeFights, fightSpans, fightStats, outline } from './lib/fights.mjs';
 import { ownedWeapons, compareFightWeapons } from './lib/fightweapons.mjs';
+import { attemptProgress, fightFunnel } from './lib/attempts.mjs';
 
 const USAGE = 'usage: node scripts/query.mjs <map path> <command> [args] [--cat <code>] [--json | --csv]\n' +
   '  commands: runs | milestones <run> | compare <a> [b] | sections [--all] | routes | bursts [--n N]\n' +
   '            | pickups <run> [b] [--all] | sectors <a> [b] [--from M] [--to M] | regions | route <run>\n' +
   '            | routes --by regions | deaths | ammo <run> | herding <run> | herding --all [--things a,b]\n' +
-  '            | weapons [<run>] | fights [--propose [run]] [--write] [--min-kills N] | outline <run> [--weapons]\n' +
+  '            | weapons [<run>] | fights [--propose [run]] [--write] [--min-kills N] | outline <run> [--weapons] | attempts\n' +
   '            (b defaults to the PB)';
 
 const fail = msg => { console.error(msg); process.exit(1); };
@@ -228,7 +233,7 @@ function main() {
   const { values: o, positionals: [mapPath, command, ...args] } = parsed;
   if (!mapPath || !command) usage('');
   const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'deaths',
-    'ammo', 'herding', 'weapons', 'fights', 'outline'];
+    'ammo', 'herding', 'weapons', 'fights', 'outline', 'attempts'];
   if (!COMMANDS.includes(command)) usage(`unknown command: ${command}`);
   const { runs, things, pbRun, regions, dir, lines, wad } = load(mapPath, o.cat);
   const needRegions = () => { if (!regions) fail('no regions for this map: run node scripts/regions.mjs <map path> first'); };
@@ -560,6 +565,36 @@ function main() {
       const spans = fightSpans(routeMilestones(r.tl, lines), fights, visitsOf(r));
       out(spans, spans.map(s => ({ id: s.id, name: s.name, from: s.from, to: s.to, start: s.start == null ? '-' : formatTics(s.start),
         time: s.start == null ? '-' : sec(s.end - s.start) })), ['id', 'name', 'from', 'to', 'start', 'time']);
+      break;
+    }
+    case 'attempts': {
+      const fights = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
+      const killTics = tl => tl.events.filter(e => e.type === 'kill').map(e => e.tic);
+      const progressOf = (r, end, cause) => attemptProgress(routeMilestones(r.tl, lines), fights,
+        { visits: visitsOf(r), kills: killTics(r.tl), end, cause });
+      const rows = existsSync(join(dir, 'attempts.csv')) ? parseCsv(readFileSync(join(dir, 'attempts.csv'), 'utf8')) : [];
+      const list = [], missing = [];
+      for (const a of rows.filter(x => !o.cat || x.intended === o.cat)) {
+        const tp = join(dir, 'attempts', `${stem(a.file).toLowerCase()}.csv.gz`);
+        if (!existsSync(tp)) { missing.push(a.file); continue; }
+        const text = gunzipSync(readFileSync(tp)).toString('utf8');
+        const r = { name: stem(a.file).toLowerCase(), tl: timeline(text) };
+        if (regions) r.regionByTic = ticPositions(text).map(p => regions.at(p));
+        list.push({ name: r.name, kind: 'attempt', cause: a.cause, endTic: Number(a.endTic), ...progressOf(r, Number(a.endTic), a.cause) });
+      }
+      for (const r of runs) list.push({ name: r.name, kind: 'run', cause: 'exit', endTic: r.timeTics, ...progressOf(r, r.timeTics, 'exit') });
+      const funnel = fightFunnel(fights, list);
+      const nameOf = new Map(fights.map(f => [f.id, f.name ?? f.id]));
+      const offRoute = list.filter(x => x.offRoute).length;
+      const data = { fights: funnel.map(f => ({ ...f, name: nameOf.get(f.id) })), attempts: list.map(({ name, kind, cause, endTic, completed, endedIn, offRoute: off }) =>
+        ({ name, kind, cause, endTic, through: completed.map(c => c.id), endedIn, offRoute: off })), noTrace: missing };
+      const trows = funnel.map(f => ({ fight: nameOf.get(f.id), entered: f.entered, through: f.through, died: f.died, reset: f.reset,
+        best: sec(f.best), median: sec(f.median) }));
+      const cols = ['fight', 'entered', 'through', 'died', 'reset', 'best', 'median'];
+      const NL = String.fromCharCode(10);
+      out(data, trows, cols, table(trows, cols) + NL + NL +
+        `${list.filter(x => x.kind === 'attempt').length} attempts and ${runs.length} finished runs; ${offRoute} off route (not counted)` +
+        (missing.length ? `; ${missing.length} attempts without a kept trace (short ones keep none; any processed before traces were kept need node scripts/category.mjs update ${mapPath} --retrace)` : ''));
       break;
     }
     case 'outline': {
