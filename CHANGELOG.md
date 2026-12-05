@@ -12,6 +12,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   and finishes get none). `query <map> attempts` maps attempts and finished runs onto the declared fights
   (`scripts/lib/attempts.mjs`: fights got through, the fight it ended in by death or reset, time and kills there, off
   route) and prints per fight: entered, got through, died, reset, best and median time through.
+- Routes in fights.json (user): a catalogue of every fight on the map plus routes that list fight ids in order (an
+  entry may override boundaries). `fights --propose <run> --route <name> --write` adds a run's route, reusing catalogue
+  fights with the same boundaries. `attempts` matches each attempt and run to the route it fits (on route, most fights
+  got through) and prints the funnel per route plus the fights shared by routes; `outline` uses the route the run fits
+  (or `--route`). STRG MAP04: routes record (01114) and old (00189); 141 of 951 attempts and runs fit neither.
 
 ### Changed
 - Fights proposal (user): milestones under 2 s apart are one unit; every stretch between units is a fight (`--min-kills`

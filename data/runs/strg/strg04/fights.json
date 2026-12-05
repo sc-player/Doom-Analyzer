@@ -1,6 +1,5 @@
 {
   "map": "strg/strg04",
-  "reference": "strg04m-01114",
   "fights": [
     {
       "id": "start-fight",
@@ -103,6 +102,113 @@
       "name": "final fight enterance fight",
       "from": "tag:30",
       "to": "exit"
+    },
+    {
+      "id": "start-fight-2",
+      "name": "start fight 2",
+      "from": "start",
+      "to": "got:shotgun"
+    },
+    {
+      "id": "ssg-lower-switch-fight",
+      "name": "ssg lower switch fight",
+      "from": "secret:73",
+      "to": "tag:8"
+    },
+    {
+      "id": "center-fight-3",
+      "name": "center fight 3",
+      "from": "tag:8",
+      "to": "got:super shotgun"
+    },
+    {
+      "id": "dual-weild-enterance-fight",
+      "name": "dual-weild enterance fight",
+      "from": "got:super shotgun",
+      "to": "got:chaingun"
+    },
+    {
+      "id": "red-key-lower-switch-fight-2",
+      "name": "red key lower switch fight 2",
+      "from": "got:chaingun",
+      "to": "tag:7"
+    },
+    {
+      "id": "upper-canyon-opposite-of-base-fight-2",
+      "name": "upper canyon opposite of base fight 2",
+      "from": "secret:103",
+      "to": "key:blue-card",
+      "endAt": "middle canyon with waterfall"
+    },
+    {
+      "id": "canyon-and-stairs-fight",
+      "name": "canyon and stairs fight",
+      "from": "secret:103",
+      "to": "key:blue-card",
+      "startAt": "middle canyon with waterfall",
+      "endAt": "canyon lowest ledge"
+    },
+    {
+      "id": "upper-canyon-vile-side-fight-2",
+      "name": "upper canyon vile side fight 2",
+      "from": "secret:103",
+      "to": "key:blue-card",
+      "startAt": "canyon lowest ledge",
+      "endAt": "blue keycard"
+    },
+    {
+      "id": "blue-keycard-fight-2",
+      "name": "blue keycard fight 2",
+      "from": "secret:103",
+      "to": "key:blue-card",
+      "startAt": "blue keycard"
+    }
+  ],
+  "routes": [
+    {
+      "id": "record",
+      "reference": "strg04m-01114",
+      "fights": [
+        "start-fight",
+        "center-fight",
+        "upper-canyon-opposite-of-base-fight",
+        "red-key-lower-switch-fight",
+        "upper-chaingun-fight",
+        "backpack-secret-path-to-ssg-fight",
+        "center-fight-2",
+        "bridge-to-ssg-fight",
+        "middle-canyon-with-waterfall-fight",
+        "upper-canyon-vile-side-fight",
+        "blue-keycard-fight",
+        "lower-canyon-red-key-side-fight",
+        "red-keycard-fight",
+        "spiral-stair-enterance-fight",
+        "pinky-spiral-stairs-fight",
+        "final-fight-enterance-fight"
+      ]
+    },
+    {
+      "id": "old",
+      "reference": "strg04m-00189",
+      "fights": [
+        "start-fight-2",
+        "ssg-lower-switch-fight",
+        "center-fight-3",
+        "dual-weild-enterance-fight",
+        "red-key-lower-switch-fight-2",
+        "upper-chaingun-fight",
+        "backpack-secret-path-to-ssg-fight",
+        "upper-canyon-opposite-of-base-fight-2",
+        "canyon-and-stairs-fight",
+        "upper-canyon-vile-side-fight-2",
+        "blue-keycard-fight-2",
+        "blue-keycard-fight",
+        "lower-canyon-red-key-side-fight",
+        "red-keycard-fight",
+        "spiral-stair-enterance-fight",
+        "pinky-spiral-stairs-fight",
+        "final-fight-enterance-fight"
+      ]
     }
   ]
 }

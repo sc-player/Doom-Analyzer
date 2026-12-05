@@ -116,6 +116,11 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    kill pauses of 5 s+ at the first new region entered in the pause, pieces under 3 kills or 8 s merge back. A piece's
    region boundary is `startAt`/`endAt` in fights.json, resolved per run by `fightSpans` (first entry between the two
    milestones). Bigger fights (Holyhell) will show whether more splitting is needed.
+   fights.json = a catalogue of every fight on the map (`fights`) + `routes` listing fight ids in order (entries may
+   override boundaries; `routesOf`, `addRoute`; `fights --propose <run> --route <name> --write` adds a route).
+   Attempts (`scripts/lib/attempts.mjs`): processing keeps attempt traces in `attempts/<stem>.csv.gz`; `attempts` fits
+   each attempt and run to a route (`bestRoute`), then `attemptProgress` (fights got through, the fight it ended in) and
+   `fightFunnel` (entered / through / died / reset per fight).
    `outline <run> [--weapons]`: per fight time, kills, damage, attacks; --weapons compares, in trigger time (attack
    cycles x held cycle; the chaingun fires 2 bullets a cycle), what you did, the same kills with every attack hitting
    (efficiency) and every weapon owned used alone (Doom II game data, vanilla/boom by complevel; rockets and the BFG per

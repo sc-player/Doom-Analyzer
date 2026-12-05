@@ -68,3 +68,14 @@ describe('fightFunnel', () => {
     ]);
   });
 });
+
+describe('bestRoute', () => {
+  test('the route an attempt fits: on route first, then most fights got through, then the earlier route', async () => {
+    const { bestRoute } = await import('../../scripts/lib/attempts.mjs');
+    const P = { r1: { completed: [1, 2, 3], endedIn: { id: 'x' }, offRoute: true }, r2: { completed: [1], endedIn: { id: 'y' }, offRoute: false },
+      r3: { completed: [1, 2], endedIn: { id: 'z' }, offRoute: false }, r4: { completed: [1, 2], endedIn: { id: 'w' }, offRoute: false } };
+    const pick = bestRoute(['r1', 'r2', 'r3', 'r4'].map(id => ({ id })), r => P[r.id]);
+    assert.equal(pick.route.id, 'r3');
+    assert.equal(pick.progress, P.r3);
+  });
+});

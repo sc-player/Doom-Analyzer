@@ -30,7 +30,8 @@
 //   fights [--propose [<run>]] [--write] [--min-kills 0]  the map's fights (fights.json: stretches of the route between two
 //                                 milestones where the killing happens; weapon pickups count as milestones) with their PB
 //                                 spans; --propose drafts them from a run (default the PB: every stretch between milestone units, split at 5 s kill pauses,
-//                                 named by region), --write saves the draft as fights.json (never over an existing one)
+//                                 named by region), --write saves the draft as fights.json; with --route <name> it adds the run's
+//                                 route to an existing one (fights with the same boundaries are reused from the catalogue)
 //   outline <run> [--weapons]     the route as milestones and fights: time, kills, damage taken, attacks per fight;
 //                                 --weapons adds per fight what you did (actual and with every attack hitting, efficiency),
 //                                 every weapon you owned used alone, and flags where one is clearly faster and you had the
@@ -60,15 +61,15 @@ import { thingNamer } from './lib/names.mjs';
 import { parseTrace } from './lib/trace.mjs';
 import { AMMO_TYPES, WEAPON_NAMES, ammoByVisit, ammoLabels, ammoStretch } from './lib/ammo.mjs';
 import { weaponStats, monsterHealth, readBalance } from './lib/balance.mjs';
-import { routeMilestones, proposeFights, fightSpans, fightStats, outline } from './lib/fights.mjs';
+import { routeMilestones, proposeFights, fightSpans, fightStats, outline, routesOf, addRoute } from './lib/fights.mjs';
 import { ownedWeapons, compareFightWeapons } from './lib/fightweapons.mjs';
-import { attemptProgress, fightFunnel } from './lib/attempts.mjs';
+import { attemptProgress, fightFunnel, bestRoute } from './lib/attempts.mjs';
 
 const USAGE = 'usage: node scripts/query.mjs <map path> <command> [args] [--cat <code>] [--json | --csv]\n' +
   '  commands: runs | milestones <run> | compare <a> [b] | sections [--all] | routes | bursts [--n N]\n' +
   '            | pickups <run> [b] [--all] | sectors <a> [b] [--from M] [--to M] | regions | route <run>\n' +
   '            | routes --by regions | deaths | ammo <run> | herding <run> | herding --all [--things a,b]\n' +
-  '            | weapons [<run>] | fights [--propose [run]] [--write] [--min-kills N] | outline <run> [--weapons] | attempts\n' +
+  '            | weapons [<run>] | fights [--propose [run]] [--write] [--route R] [--min-kills N] | outline <run> [--weapons] [--route R] | attempts\n' +
   '            (b defaults to the PB)';
 
 const fail = msg => { console.error(msg); process.exit(1); };
@@ -116,10 +117,10 @@ function load(mapPath, code) {
   return { runs, things, pbRun: runs.find(r => r.pb) ?? null, regions, dir, lines, wad: parts[0] };
 }
 
-// The map's declared fights (fights.json next to index.csv), null when there is none
+// The map's fights.json (next to index.csv): a catalogue of fights and the routes that use them; null when there is none
 function readFights(dir) {
   const p = join(dir, 'fights.json');
-  return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')).fights ?? [] : null;
+  return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null;
 }
 
 // Game data for the weapon comparison: the WAD's own (data/game/<wad>, built from its DEHACKED by sim/build-game-data.mjs)
@@ -226,7 +227,7 @@ function main() {
     parsed = parseArgs({ allowPositionals: true, options: {
       cat: { type: 'string', default: '' }, json: { type: 'boolean' }, csv: { type: 'boolean' }, all: { type: 'boolean' },
       n: { type: 'string', default: '5' }, things: { type: 'string' }, from: { type: 'string', default: 'start' }, to: { type: 'string' },
-      by: { type: 'string', default: 'milestones' }, propose: { type: 'boolean' }, write: { type: 'boolean' },
+      by: { type: 'string', default: 'milestones' }, propose: { type: 'boolean' }, write: { type: 'boolean' }, route: { type: 'string' },
       weapons: { type: 'boolean' }, 'min-kills': { type: 'string', default: '0' },
     } });
   } catch (e) { usage(e.message); }
@@ -551,27 +552,35 @@ function main() {
           regionAt: regions ? tic => regionOf(r, tic) : null, visits: regions ? visitsOf(r) : null });
         const doc = { map: mapPath, reference: r.name, fights };
         if (o.write) {
-          if (existsSync(fightsPath)) fail(`${fightsPath}: fights.json already exists (edit it, or delete it to propose again)`);
-          writeFileSync(fightsPath, JSON.stringify(doc, null, 2) + '\n');
-          console.log(`wrote ${fightsPath} (${fights.length} fights from ${r.name}; rename, merge or drop them by hand)`);
+          const old = readFights(dir);
+          if (old && !o.route) fail(`${fightsPath}: fights.json already exists (add this run's route with --route <name>, or edit it)`);
+          let next;
+          try { next = addRoute(old ?? { map: mapPath }, { id: o.route || 'route', reference: r.name, fights }); } catch (e) { fail(e.message); }
+          writeFileSync(fightsPath, JSON.stringify(next, null, 2) + '\n');
+          const added = next.fights.length - (old?.fights?.length ?? 0);
+          console.log(`wrote ${fightsPath}: route ${o.route || 'route'} (${fights.length} fights from ${r.name}, ${added} new in the catalogue; rename, merge or drop them by hand)`);
           break;
         }
         const rows = fights.map(f => ({ id: f.id, name: f.name, from: f.from + (f.startAt ? ` > ${f.startAt}` : ''), to: (f.endAt ? `${f.endAt} < ` : '') + f.to }));
         out(doc, rows, ['id', 'name', 'from', 'to']);
         break;
       }
-      const fights = readFights(dir) ?? fail(`no fights.json for ${mapPath}: node scripts/query.mjs ${mapPath} fights --propose --write`);
+      const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
       const r = pick(runs, pbRun, args[0]);
-      const spans = fightSpans(routeMilestones(r.tl, lines), fights, visitsOf(r));
-      out(spans, spans.map(s => ({ id: s.id, name: s.name, from: s.from, to: s.to, start: s.start == null ? '-' : formatTics(s.start),
-        time: s.start == null ? '-' : sec(s.end - s.start) })), ['id', 'name', 'from', 'to', 'start', 'time']);
+      const ms = routeMilestones(r.tl, lines);
+      const spans = routesOf(doc).flatMap(route => fightSpans(ms, route.fights, visitsOf(r)).map(f => ({ route: route.id, ...f })));
+      out(spans, spans.map(s => ({ route: s.route, id: s.id, name: s.name, from: s.from, to: s.to, start: s.start == null ? '-' : formatTics(s.start),
+        time: s.start == null ? '-' : sec(s.end - s.start) })), ['route', 'id', 'name', 'from', 'to', 'start', 'time']);
       break;
     }
     case 'attempts': {
-      const fights = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
+      const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
+      const routes = routesOf(doc);
       const killTics = tl => tl.events.filter(e => e.type === 'kill').map(e => e.tic);
-      const progressOf = (r, end, cause) => attemptProgress(routeMilestones(r.tl, lines), fights,
-        { visits: visitsOf(r), kills: killTics(r.tl), end, cause });
+      const fit = (r, end, cause) => {
+        const ms = routeMilestones(r.tl, lines), visits = visitsOf(r), kills = killTics(r.tl);
+        return bestRoute(routes, route => attemptProgress(ms, route.fights, { visits, kills, end, cause }));
+      };
       const rows = existsSync(join(dir, 'attempts.csv')) ? parseCsv(readFileSync(join(dir, 'attempts.csv'), 'utf8')) : [];
       const list = [], missing = [];
       for (const a of rows.filter(x => !o.cat || x.intended === o.cat)) {
@@ -580,28 +589,51 @@ function main() {
         const text = gunzipSync(readFileSync(tp)).toString('utf8');
         const r = { name: stem(a.file).toLowerCase(), tl: timeline(text) };
         if (regions) r.regionByTic = ticPositions(text).map(p => regions.at(p));
-        list.push({ name: r.name, kind: 'attempt', cause: a.cause, endTic: Number(a.endTic), ...progressOf(r, Number(a.endTic), a.cause) });
+        const { route, progress } = fit(r, Number(a.endTic), a.cause);
+        list.push({ name: r.name, kind: 'attempt', cause: a.cause, endTic: Number(a.endTic), route: route.id, ...progress });
       }
-      for (const r of runs) list.push({ name: r.name, kind: 'run', cause: 'exit', endTic: r.timeTics, ...progressOf(r, r.timeTics, 'exit') });
-      const funnel = fightFunnel(fights, list);
-      const nameOf = new Map(fights.map(f => [f.id, f.name ?? f.id]));
+      for (const r of runs) {
+        const { route, progress } = fit(r, r.timeTics, 'exit');
+        list.push({ name: r.name, kind: 'run', cause: 'exit', endTic: r.timeTics, route: route.id, ...progress });
+      }
+      const nameOf = new Map((doc.fights ?? []).map(f => [f.id, f.name ?? f.id]));
+      const perRoute = routes.map(route => {
+        const mine = list.filter(x => x.route === route.id);
+        return { id: route.id, reference: route.reference, attempts: mine.filter(x => x.kind === 'attempt' && !x.offRoute).length,
+          runs: mine.filter(x => x.kind === 'run' && !x.offRoute).length,
+          fights: fightFunnel(route.fights, mine).map(f => ({ ...f, name: nameOf.get(f.id) })) };
+      });
+      // fights in more than one route, over every attempt and run on any route
+      const count = new Map();
+      for (const route of routes) for (const id of new Set(route.fights.map(f => f.id))) count.set(id, (count.get(id) ?? 0) + 1);
+      const sharedIds = [...count].filter(([, n]) => n > 1).map(([id]) => id);
+      const shared = fightFunnel(sharedIds.map(id => ({ id })), list).map(f => ({ ...f, name: nameOf.get(f.id) }));
       const offRoute = list.filter(x => x.offRoute).length;
-      const data = { fights: funnel.map(f => ({ ...f, name: nameOf.get(f.id) })), attempts: list.map(({ name, kind, cause, endTic, completed, endedIn, offRoute: off }) =>
-        ({ name, kind, cause, endTic, through: completed.map(c => c.id), endedIn, offRoute: off })), noTrace: missing };
-      const trows = funnel.map(f => ({ fight: nameOf.get(f.id), entered: f.entered, through: f.through, died: f.died, reset: f.reset,
-        best: sec(f.best), median: sec(f.median) }));
+      const data = { routes: perRoute, shared, attempts: list.map(({ name, kind, cause, endTic, route, completed, endedIn, offRoute: off }) =>
+        ({ name, kind, cause, endTic, route, through: completed.map(c => c.id), endedIn, offRoute: off })), noTrace: missing };
       const cols = ['fight', 'entered', 'through', 'died', 'reset', 'best', 'median'];
+      const tableOf = fs => fs.map(f => ({ fight: f.name ?? f.id, entered: f.entered, through: f.through, died: f.died, reset: f.reset,
+        best: sec(f.best), median: sec(f.median) }));
       const NL = String.fromCharCode(10);
-      out(data, trows, cols, table(trows, cols) + NL + NL +
-        `${list.filter(x => x.kind === 'attempt').length} attempts and ${runs.length} finished runs; ${offRoute} off route (not counted)` +
+      const parts = perRoute.map(pr => `route ${pr.id}${pr.reference ? ` (${pr.reference})` : ''}: ${pr.attempts} attempts, ${pr.runs} finished runs` + NL +
+        table(tableOf(pr.fights), cols));
+      if (shared.length) parts.push('fights in more than one route, all routes together' + NL + table(tableOf(shared), cols));
+      parts.push(`${list.filter(x => x.kind === 'attempt').length} attempts and ${runs.length} finished runs; ${offRoute} fit no route (not counted)` +
         (missing.length ? `; ${missing.length} attempts without a kept trace (short ones keep none; any processed before traces were kept need node scripts/category.mjs update ${mapPath} --retrace)` : ''));
+      out(data, perRoute.flatMap(pr => tableOf(pr.fights).map(x => ({ route: pr.id, ...x }))), ['route', ...cols], parts.join(NL + NL));
       break;
     }
     case 'outline': {
-      const fights = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
+      const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
       const r = pick(runs, pbRun, args[0]);
       const rows = traceRows(r);
-      const steps = outline(routeMilestones(r.tl, lines), fights, visitsOf(r));
+      const ms = routeMilestones(r.tl, lines);
+      // the route the run fits, or --route
+      const routes = routesOf(doc);
+      const kills = r.events.filter(e => e.type === 'kill').map(e => e.tic);
+      const route = o.route ? routes.find(x => x.id === o.route) ?? fail(`no route ${o.route} in fights.json (routes: ${routes.map(x => x.id).join(', ')})`)
+        : bestRoute(routes, x => attemptProgress(ms, x.fights, { visits: visitsOf(r), kills, end: r.timeTics, cause: 'exit' })).route;
+      const steps = outline(ms, route.fights, visitsOf(r));
       const g = o.weapons ? loadGame(r.wad || wad) : null;
       for (const s of steps) {
         if (s.kind !== 'fight') continue;

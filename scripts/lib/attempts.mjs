@@ -56,3 +56,16 @@ export function fightFunnel(fights, progress) {
       best: spans.length ? Math.min(...spans) : null, median: median(spans) };
   });
 }
+
+// The route an attempt or run fits (routes: routesOf; progressFor(route) -> attemptProgress): on route before off
+// route, then the most fights got through, then the earlier route. -> { route, progress }
+export function bestRoute(routes, progressFor) {
+  let best = null;
+  for (const route of routes) {
+    const progress = progressFor(route);
+    const better = !best || (best.progress.offRoute && !progress.offRoute)
+      || (best.progress.offRoute === progress.offRoute && progress.completed.length > best.progress.completed.length);
+    if (better) best = { route, progress };
+  }
+  return best;
+}

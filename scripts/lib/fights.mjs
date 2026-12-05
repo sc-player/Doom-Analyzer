@@ -141,3 +141,47 @@ export function outline(ms, fights, visits = []) {
   for (const f of fightSpans(ms, fights, visits)) if (f.start != null) steps.push({ kind: 'fight', ...f, tic: f.start, order: 1 });
   return steps.sort((a, b) => a.tic - b.tic || a.order - b.order).map(({ order, ...s }) => s);
 }
+
+// fights.json (user, 2026-12-05): { fights: [catalogue: { id, name, from, to, startAt?, endAt? }], routes: [{ id, name?,
+// reference, fights: [id | { fight: id, from?, to?, startAt?, endAt? }] }] }: every fight on the map once, and each
+// route lists the fights it takes in order (an entry may override boundaries for that route, keeping the fight's id so
+// it compares across routes). A file without routes is one route ('route') of all its fights.
+// -> [{ id, name, reference, fights: [resolved fight] }]
+export function routesOf(doc) {
+  const cat = new Map((doc?.fights ?? []).map(f => [f.id, f]));
+  const routes = doc?.routes?.length ? doc.routes
+    : [{ id: 'route', reference: doc?.reference ?? null, fights: (doc?.fights ?? []).map(f => f.id) }];
+  return routes.map(r => ({ id: r.id, name: r.name ?? r.id, reference: r.reference ?? null, fights: (r.fights ?? []).map(s => {
+    const { fight, ...over } = typeof s === 'string' ? { fight: s } : s;
+    const base = cat.get(fight);
+    if (!base) throw new Error(`fights.json route ${r.id}: unknown fight ${fight}`);
+    return { ...base, ...over };
+  }) }));
+}
+
+const sameBounds = (a, b) => a.from === b.from && a.to === b.to && (a.startAt ?? null) === (b.startAt ?? null)
+  && (a.endAt ?? null) === (b.endAt ?? null);
+
+// A new route from proposed fights (proposeFights): a proposed fight with the same boundaries as a catalogue fight is
+// that fight; the others join the catalogue (name and id made unique: '<name> 2', ...). A file without routes first
+// becomes its catalogue plus one route. -> the new doc (the input is not changed)
+export function addRoute(doc, { id, name, reference, fights }) {
+  const cat = [...(doc?.fights ?? [])];
+  const routes = doc?.routes?.length ? [...doc.routes]
+    : cat.length ? [{ id: 'route', reference: doc?.reference ?? null, fights: cat.map(f => f.id) }] : [];
+  if (routes.some(r => r.id === id)) throw new Error(`fights.json: route ${id} already exists`);
+  const ids = [];
+  for (const f of fights) {
+    const hit = cat.find(c => sameBounds(c, f));
+    if (hit) { ids.push(hit.id); continue; }
+    let nm = f.name, n = 1;
+    const base = f.name;
+    while (cat.some(c => c.id === slug(nm) || c.name === nm)) nm = `${base} ${++n}`;
+    const add = { ...f, id: slug(nm), name: nm };
+    cat.push(add);
+    ids.push(add.id);
+  }
+  const route = { id, ...(name && name !== id ? { name } : {}), reference: reference ?? null, fights: ids };
+  const { reference: _r, ...rest } = doc ?? {};
+  return { ...rest, fights: cat, routes: [...routes, route] };
+}

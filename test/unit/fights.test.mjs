@@ -156,3 +156,41 @@ describe('fightSpans with region boundaries', () => {
     assert.deepEqual(fightSpans(ms, fights, [{ region: 'B', enter: 150 }]).map(s => [s.start, s.end]), [[null, null], [null, null]]);
   });
 });
+
+// fights.json (user, 2026-12-05): a catalogue of every fight on the map, and routes that list fight ids in order
+// (an entry may override from/to/startAt/endAt for that route). A file without routes is one route of all its fights.
+describe('routesOf / addRoute', () => {
+  const CAT = [{ id: 'a', name: 'a', from: 'start', to: 'x' }, { id: 'b', name: 'b', from: 'x', to: 'y', endAt: 'R' },
+    { id: 'c', name: 'c', from: 'x', to: 'y', startAt: 'R' }];
+
+  test('routes resolve their fight ids against the catalogue; an entry may override boundaries', async () => {
+    const { routesOf } = await import('../../scripts/lib/fights.mjs');
+    const doc = { fights: CAT, routes: [{ id: 'new', reference: 'r1', fights: ['a', 'b', 'c'] },
+      { id: 'old', reference: 'r2', fights: ['a', { fight: 'c', from: 'z' }] }] };
+    const rs = routesOf(doc);
+    assert.deepEqual(rs.map(r => [r.id, r.reference, r.fights.map(f => f.id)]), [['new', 'r1', ['a', 'b', 'c']], ['old', 'r2', ['a', 'c']]]);
+    assert.deepEqual(rs[1].fights[1], { id: 'c', name: 'c', from: 'z', to: 'y', startAt: 'R' });
+    assert.throws(() => routesOf({ fights: CAT, routes: [{ id: 'bad', fights: ['nope'] }] }), /unknown fight nope/);
+  });
+
+  test('a file without routes is one route of all its fights, in order', async () => {
+    const { routesOf } = await import('../../scripts/lib/fights.mjs');
+    const rs = routesOf({ reference: 'r1', fights: CAT });
+    assert.deepEqual(rs.map(r => [r.id, r.reference, r.fights.map(f => f.id)]), [['route', 'r1', ['a', 'b', 'c']]]);
+  });
+
+  test('addRoute reuses catalogue fights with the same boundaries and adds the rest (names kept unique)', async () => {
+    const { addRoute, routesOf } = await import('../../scripts/lib/fights.mjs');
+    const doc = { fights: CAT, routes: [{ id: 'new', reference: 'r1', fights: ['a', 'b', 'c'] }] };
+    const proposed = [{ id: 'a', name: 'a', from: 'start', to: 'x' }, { id: 'b', name: 'b', from: 'x', to: 'z' },
+      { id: 'c', name: 'c', from: 'x', to: 'y', startAt: 'R' }];
+    const next = addRoute(doc, { id: 'old', reference: 'r2', fights: proposed });
+    assert.deepEqual(next.fights.map(f => f.id), ['a', 'b', 'c', 'b-2']);
+    assert.deepEqual(next.fights[3], { id: 'b-2', name: 'b 2', from: 'x', to: 'z' });
+    assert.deepEqual(next.routes.map(r => [r.id, r.fights]), [['new', ['a', 'b', 'c']], ['old', ['a', 'b-2', 'c']]]);
+    assert.throws(() => addRoute(next, { id: 'old', reference: 'r3', fights: [] }), /route old already exists/);
+    // a file without routes becomes the catalogue plus its one route
+    const legacy = addRoute({ reference: 'r1', fights: CAT }, { id: 'old', reference: 'r2', fights: proposed.slice(0, 1) });
+    assert.deepEqual(routesOf(legacy).map(r => [r.id, r.fights.map(f => f.id)]), [['route', ['a', 'b', 'c']], ['old', ['a']]]);
+  });
+});
