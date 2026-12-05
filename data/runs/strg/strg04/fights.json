@@ -1,0 +1,108 @@
+{
+  "map": "strg/strg04",
+  "reference": "strg04m-01114",
+  "fights": [
+    {
+      "id": "start-fight",
+      "name": "start fight",
+      "from": "start",
+      "to": "got:rocket launcher"
+    },
+    {
+      "id": "center-fight",
+      "name": "center fight",
+      "from": "got:shotgun",
+      "to": "got:chaingun"
+    },
+    {
+      "id": "upper-canyon-opposite-of-base-fight",
+      "name": "upper canyon opposite of base fight",
+      "from": "got:chaingun",
+      "to": "tag:8"
+    },
+    {
+      "id": "red-key-lower-switch-fight",
+      "name": "red key lower switch fight",
+      "from": "tag:8",
+      "to": "tag:7"
+    },
+    {
+      "id": "upper-chaingun-fight",
+      "name": "upper chaingun fight",
+      "from": "tag:7",
+      "to": "tag:16"
+    },
+    {
+      "id": "backpack-secret-path-to-ssg-fight",
+      "name": "backpack secret path to ssg fight",
+      "from": "tag:16",
+      "to": "secret:103"
+    },
+    {
+      "id": "center-fight-2",
+      "name": "center fight 2",
+      "from": "secret:103",
+      "to": "got:super shotgun"
+    },
+    {
+      "id": "bridge-to-ssg-fight",
+      "name": "bridge to ssg fight",
+      "from": "got:super shotgun",
+      "to": "key:blue-card",
+      "endAt": "main hall"
+    },
+    {
+      "id": "middle-canyon-with-waterfall-fight",
+      "name": "middle canyon with waterfall fight",
+      "from": "got:super shotgun",
+      "to": "key:blue-card",
+      "startAt": "main hall",
+      "endAt": "grenade jump and health pack"
+    },
+    {
+      "id": "upper-canyon-vile-side-fight",
+      "name": "upper canyon vile side fight",
+      "from": "got:super shotgun",
+      "to": "key:blue-card",
+      "startAt": "grenade jump and health pack"
+    },
+    {
+      "id": "blue-keycard-fight",
+      "name": "blue keycard fight",
+      "from": "key:blue-card",
+      "to": "key:red-card",
+      "endAt": "canyon and stairs"
+    },
+    {
+      "id": "lower-canyon-red-key-side-fight",
+      "name": "lower canyon red key side fight",
+      "from": "key:blue-card",
+      "to": "key:red-card",
+      "startAt": "canyon and stairs"
+    },
+    {
+      "id": "red-keycard-fight",
+      "name": "red keycard fight",
+      "from": "key:red-card",
+      "to": "tag:2"
+    },
+    {
+      "id": "spiral-stair-enterance-fight",
+      "name": "spiral stair enterance fight",
+      "from": "tag:2",
+      "to": "tag:46"
+    },
+    {
+      "id": "pinky-spiral-stairs-fight",
+      "name": "pinky spiral stairs fight",
+      "from": "secret:591",
+      "to": "tag:30"
+    },
+    {
+      "id": "final-fight-enterance-fight",
+      "name": "final fight enterance fight",
+      "from": "tag:30",
+      "to": "exit"
+    }
+  ]
+}
