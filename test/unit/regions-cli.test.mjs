@@ -204,3 +204,17 @@ describe('scripts/regions.mjs --describe (user, 2026-12-05: Claude names regions
     assert.match(r.stdout, /neighbours: S1 door open stay \(tag 7\)/);
   });
 });
+
+describe('scripts/regions.mjs: things per region (user, 2026-12-05: thing data for naming)', () => {
+  test('each region lists its placed things by kind; --describe prints them', (t) => {
+    const { sb, md } = setup(t);
+    const r = cli(sb, ['strg/strg04', '--describe']);
+    assert.equal(r.code, 0, r.stderr);
+    const rm = readJson(join(md, 'map', 'region-map.json'));
+    const th = id => rm.regions.find(x => x.id === id).things;
+    assert.deepEqual(th('s1:101').monster, { Imp: 1 });
+    assert.deepEqual(th('weapon:1').weapon, { Shotgun: 1 });
+    assert.deepEqual(th('start'), {});        // the player start is a marker, not listed
+    assert.match(r.stdout, /things: monster Imp/);
+  });
+});

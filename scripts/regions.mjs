@@ -60,6 +60,18 @@ export function regionMap(map, lines, things, sectors, config, { runTraces = [],
   for (const t of placed) if (t.spawns && t.category === 'monster' && areaRegion[t.area] != null) {
     monsters.set(areaRegion[t.area], (monsters.get(areaRegion[t.area]) ?? 0) + 1);
   }
+  // things per region by kind and name (spawning on this skill; markers, decorations and obstacles left out, teleport
+  // destinations kept as 'teleport landing': where monsters or the player arrive)
+  const thingsIn = new Map(regions.map(r => [r.id, {}]));
+  for (const t of placed) {
+    const rid = areaRegion[t.area];
+    if (!t.spawns || rid == null) continue;
+    const kind = t.category === 'marker' ? (/teleport/i.test(t.name) ? 'teleport landing' : null)
+      : ['decoration', 'obstacle'].includes(t.category) ? null : t.category;
+    if (!kind) continue;
+    const o = thingsIn.get(rid);
+    (o[kind] ??= {})[t.name] = (o[kind][t.name] ?? 0) + 1;
+  }
   const links = new Map(regions.map(r => [r.id, new Map()]));
   for (const l of graph.links) {
     const ra = areaRegion[l.a], rb = areaRegion[l.b];
@@ -84,6 +96,7 @@ export function regionMap(map, lines, things, sectors, config, { runTraces = [],
       id: r.id, name: r.name, seeds: r.seeds, areas: r.areas,
       sectors: [...new Set(r.areas.map(a => graph.areas[a].sector))].sort((a, b) => a - b),
       monsters: monsters.get(r.id) ?? 0,
+      things: thingsIn.get(r.id) ?? {},
       links: [...links.get(r.id)].map(([to, kinds]) => ({ to, kinds: [...kinds].sort() })),
       context: regionContext(map, [...new Set(r.areas.map(a => graph.areas[a].sector))], areasBySector, textureNames),
       edges: regionEdges(map, new Set(r.areas.map(a => graph.areas[a].sector))),

@@ -197,7 +197,7 @@ export function regionContext(map, sectorIds, areas = sectorAreas(map), names = 
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
 // One region as text for naming (Claude reads it and names the region): landmarks, monsters, sky, wall materials,
-// liquids, floor heights, size, edges by direction and neighbours. r: a region-map.json region (context, edges, links);
+// liquids, floor heights, size, edges by direction, things by kind and neighbours. r: a region-map.json region (context, edges, links);
 // nameOf(id): a neighbour's name.
 export function describeRegion(r, nameOf = id => id) {
   const c = r.context ?? {};
@@ -219,6 +219,9 @@ export function describeRegion(r, nameOf = id => id) {
     return `${d}: ${p.join(', ')}`;
   };
   const lines = [head, `  ${facts.join(' | ')}`, `  ${DIRS.map(edge).filter(Boolean).join('; ')}`];
+  const things = Object.entries(r.things ?? {}).map(([kind, names]) => `${kind} ${Object.entries(names)
+    .sort((a, b) => b[1] - a[1]).map(([n, k]) => (k > 1 ? `${n} ${k}` : n)).join(', ')}`);
+  if (things.length) lines.push(`  things: ${things.join(' | ')}`);
   if (r.links?.length) lines.push(`  neighbours: ${r.links.map(l => `${nameOf(l.to)} (${l.kinds.join(', ')})`).join('; ')}`);
   return lines.join('\n');
 }
