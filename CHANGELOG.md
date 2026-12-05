@@ -8,8 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Changed
-- Milestones (user): only switches (S1, SR), shoot-switches (G1, GR), keys, weapons, secrets and the exit. Walk-over lines
-  (W1, WR) are passed through, not route steps (STRG MAP04's final trap fired 11 walk-overs in 3 s, one 0.1 s section each).
+- Milestones (user): only deliberate actions: one-shot switches you press or shoot (S1, G1), keys, weapons, secrets and
+  the exit. Walk-over lines (W1, WR) are passed through, not route steps (STRG MAP04's final trap fired 11 walk-overs in
+  3 s, one 0.1 s section each); repeatable switches (SR, GR) are lifts and doors; exit lines are covered by the exit.
 
 ### Added
 - DEHACKED game data (user): the reader now takes every Thing field, Frame durations and next frames, Pointer and BEX

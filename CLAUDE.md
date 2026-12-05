@@ -89,7 +89,7 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    = the .lmp files directly in that folder.
 4. Analysis (BL6): `node scripts/query.mjs <map path> <command> [--cat <code>] [--json|--csv]` answers questions over a
    map's finished runs from their traces (`scripts/lib/timeline.mjs`, pure): milestones (keys, secrets, first activation
-   of switch lines S1/SR and shoot-switches G1/GR keyed by tag; walk-over lines are not milestones; exit), `compare <a> [b]`, `sections` (PB/best/median, sum of best), `routes`,
+   of one-shot switches S1 and shoot-switches G1 keyed by tag; walk-overs, repeatable switches and exit lines are not milestones; exit), `compare <a> [b]`, `sections` (PB/best/median, sum of best), `routes`,
    `bursts`, `pickups`, `sectors`, `regions` (time per region), `route <run>`, `routes --by regions` (named regions only
    unless `--all`), `deaths` (where attempts end, per region; needs attempts.csv end/death positions), `ammo <run>` (BL16: per region visit ammo held
    at entry/exit, spent, picked up, time and attacks per weapon; `scripts/lib/ammo.mjs`, pure, over `parseTrace` rows; generic

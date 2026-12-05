@@ -63,7 +63,7 @@ describe('BL6: query CLI on the real strg04 runs', () => {
     const s = q(['sections', '--cat', 'm']);
     assert.equal(s.pbRoute.pb, 12702);
     const sec = s.sections.find(x => x.from === 'secret:103' && x.to === 'key:blue-card');
-    assert.deepEqual([sec.pb, sec.onPbRoute], [null, false]);     // the new PB route takes these milestones in another order
+    assert.deepEqual([sec.pb, sec.onPbRoute], [3377, true]);     // no switch between them since repeatable lifts left the milestones
     assert.ok(sec.best <= 2905, `best ${sec.best}`);
     const r = q(['routes', '--cat', 'm']);
     assert.ok(r.routes.some(x => x.runs.includes('strg04m-00189')));

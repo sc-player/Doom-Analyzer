@@ -54,12 +54,13 @@ const KEY_NAMES = [
   ['blue-card', 'blue keycard'], ['yellow-card', 'yellow keycard'], ['red-card', 'red keycard'],
   ['blue-skull', 'blue skull key'], ['yellow-skull', 'yellow skull key'], ['red-skull', 'red skull key'],
 ];
-// switch and gun triggers, once or repeatable; walk-over (W1, WR), manual doors (DR, D1) and - (no activation) are left out
-const MILESTONE_TRIGGERS = new Set(['S1', 'G1', 'SR', 'GR']);
+// one-shot switches you press or shoot: a deliberate action. Walk-overs (W1, WR), repeatable switches (SR, GR: lifts,
+// doors), manual doors (DR, D1) and - (no activation) are left out; so are exit lines (the exit milestone covers them)
+const MILESTONE_TRIGGERS = new Set(['S1', 'G1']);
 
 // Milestones of a run: stable anchors with the same id in every run, in tic order (file order on ties).
 //   key:<colour>-card|skull   key pickups        secret:<sector>   secret sectors (once each)
-//   tag:<tag> | line:<id>     first activation of an S1/G1/SR/GR line (lines.json: an array or { lines }); lines
+//   tag:<tag> | line:<id>     first activation of an S1/G1 line, not an exit line (lines.json: an array or { lines }); lines
 //                             sharing a tag trigger the same effect, so a tagged line is keyed by its tag (the first
 //                             line with that tag counts); untagged lines (tag 0) by line id
 //   exit | exit:secret
@@ -81,7 +82,7 @@ export function milestones(tl, lines) {
       add(`secret:${e.sector}`, e.tic, 'secret', `secret sector ${e.sector}`);
     } else if (e.type.startsWith('line_')) {
       const l = byId.get(Number(e.detail.line));
-      if (l && MILESTONE_TRIGGERS.has(l.trigger)) {
+      if (l && MILESTONE_TRIGGERS.has(l.trigger) && l.category !== 'exit') {
         const tag = Number(l.tag) || 0;
         if (tag) add(`tag:${tag}`, e.tic, 'line', `${l.trigger} ${l.action} (tag ${tag}, line ${l.id})`);
         else add(`line:${l.id}`, e.tic, 'line', `${l.trigger} ${l.action} (line ${l.id})`);
