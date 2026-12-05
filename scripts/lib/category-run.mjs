@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
+import { gzipSync } from 'node:zlib';
 
 import {
   demoTarget, groupByMap, defaultCategory, indexRow, withReplay, mergeIndex, stillRecording, attemptSummary,
@@ -171,6 +172,18 @@ function writeMap(g, cfg, { traceBuild, timeZone }) {
   mkdirSync(dir, { recursive: true });
   for (const job of g.finished) writeRun(dir, job, traceBuild);
   removeStaleRuns(dir, g);
+  // attempt traces, gzipped (attempts/<stem>.csv.gz): kept for every attempt so attempts can be analysed like runs;
+  // a demo that is short now or has finished (retraced) loses its file
+  const attDir = join(dir, 'attempts');
+  const attTrace = file => join(attDir, `${basename(file).replace(/.lmp$/i, '').toLowerCase()}.csv.gz`);
+  for (const job of g.unfinished) {
+    if (!job.keepTrace) continue;
+    mkdirSync(attDir, { recursive: true });
+    writeFile(attTrace(job.row.file), gzipSync(job.traceText));
+  }
+  for (const job of [...g.finished, ...g.unfinished.filter(j => !j.keepTrace)]) {
+    if (existsSync(attTrace(job.row.file))) rmSync(attTrace(job.row.file), RM_OPTS);
+  }
   syncRunIntents(dir, g.merged);
 
   // attempts.csv: always present. One row per file (intended as in the merged index), ordered by the recorded time
@@ -317,11 +330,13 @@ export async function processDemos(paths, opts = {}) {
     const mismatch = row => { const m = mismatchOf(row, ref); return m ? { mismatch: m } : {}; };
     // every unfinished demo goes into attempts.csv; 'attempt' only from its intended view's cutoff on (an unknown
     // intent has no view, so it is always an attempt, counted nowhere)
-    for (const { row, summary, base, item } of g.unfinished) {
+    for (const job of g.unfinished) {
+      const { row, summary, base, item } = job;
       g.attempts.push(attemptRow(row, summary));
       const tics = Number(row.tics);
       const attempt = row.intended === '?'
         || (row.tics !== '' && tics >= attemptCutoff(g.merged, g.viewOf(row.intended).view));
+      job.keepTrace = attempt;
       outcomes[item.i] = attempt
         ? { ...base, status: 'attempt', failed: false, intended: row.intended, ...summary, ...mismatch(row) }
         : { ...base, status: 'short', failed: false, time: formatTics(tics), ...mismatch(row) };

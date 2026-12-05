@@ -237,7 +237,7 @@ async function afterFirst(t) {
 }
 
 const VIEWS4 = ['strg04', 'strg04m', 'strg04o', 'strg04os'];
-const MAP_LIST4 = ['attempts.csv', 'index.csv', 'runs', ...VIEWS4];
+const MAP_LIST4 = ['attempts', 'attempts.csv', 'index.csv', 'runs', ...VIEWS4];
 
 // ---- AC13 ----
 describe('processDemos: map level (BL11 AC13)', () => {
@@ -247,8 +247,8 @@ describe('processDemos: map level (BL11 AC13)', () => {
     const viewFiles = VIEWS4.flatMap(v => [`${v}/category.json`, `${v}/analysis/pb.json`, `${v}/analysis/progress.csv`]);
     const runFiles = ['0610.17_strg04m-00189', '0700.00_strg04os-00007']
       .flatMap(r => ['demo.lmp', 'run.json', 'trace.csv'].map(f => `runs/${r}/${f}`));
-    const expected = ['index.csv', 'attempts.csv', ...runFiles, ...viewFiles].map(f => `${MAP}/${f}`).sort();
-    assert.equal(expected.length, 20);
+    const expected = ['index.csv', 'attempts.csv', 'attempts/strg04m-00100.csv.gz', ...runFiles, ...viewFiles].map(f => `${MAP}/${f}`).sort();
+    assert.equal(expected.length, 21);
     assert.deepEqual(walk(g.sb.paths.runs).sort(), expected);
     const idx = join(mapDir(g.sb), 'index.csv');
     assert.equal(firstLine(idx), INDEX_COLUMNS.join(','));
@@ -309,6 +309,23 @@ describe('processDemos: map level (BL11 AC13)', () => {
     assert.deepEqual(traces, []);
     assert.deepEqual(readdirSync(g.tmp), []);
   });
+
+  test('processDemos keeps each attempt\'s trace gzipped in attempts/<stem>.csv.gz; short ones and finishes get none',
+    async (t) => {
+      const { gunzipSync } = await import('node:zlib');
+      const g = givenMap(t);
+      const res = await run(g, g.paths, { jobs: 2 });
+      const status = Object.fromEntries(res.outcomes.map(o => [o.file, o.status]));
+      const attDir = join(mapDir(g.sb), 'attempts');
+      const kept = existsSync(attDir) ? readdirSync(attDir).sort() : [];
+      const want = Object.entries(status).filter(([, st]) => st === 'attempt').map(([f]) => f.replace(/\.lmp$/, '.csv.gz')).sort();
+      assert.ok(want.length >= 1, JSON.stringify(status));
+      assert.deepEqual(kept, want);
+      const text = gunzipSync(readFileSync(join(attDir, want[0]))).toString('utf8');
+      const textLines = text.split(/\r?\n/);
+      assert.match(textLines[0], /^tic,type,/);
+      assert.ok(textLines.filter(Boolean).length > 1);
+    });
 
   test("processDemos writes every view's category.json, pb.json and progress.csv", async (t) => {
     const g = givenMap(t);
@@ -1018,7 +1035,7 @@ describe('processDemos: unknown intent (BL12 AC5)', () => {
       'strg04o-00001.lmp  attempt  ended 0:11.43  sector 12  hp 0  death',
       'tiny.lmp  attempt  ended 0:00.57  sector 12  hp 0  death  (intended unknown: not counted)',
     ]);
-    assert.deepEqual(lsSorted(md), ['attempts.csv', 'index.csv', 'runs', 'strg04', 'strg04m', 'strg04o']);
+    assert.deepEqual(lsSorted(md), ['attempts', 'attempts.csv', 'index.csv', 'runs', 'strg04', 'strg04m', 'strg04o']);
     assert.deepEqual(progress(ctx.sb, 'strg04'), [day('1', '1', '1.000', '6:10.17', '6:10.17')]);
     assert.deepEqual(progress(ctx.sb, 'strg04m'), [day('1', '1', '1.000', '6:10.17', '6:10.17')]);
     // the o cutoff is 25% of 200 = 50, not raised by mydemo's 5000 tics
@@ -1155,7 +1172,7 @@ describe('regression: an upper-case demo file name made a second category group'
     // readdirSync, not existsSync: the file system may not care about case (Windows)
     assert.deepEqual(readdirSync(ctx.sb.paths.runs), ['strg']);
     assert.deepEqual(readdirSync(join(ctx.sb.paths.runs, 'strg')), ['strg04']);
-    assert.deepEqual(lsSorted(mapDir(ctx.sb)), ['attempts.csv', 'index.csv', 'strg04m']);
+    assert.deepEqual(lsSorted(mapDir(ctx.sb)), ['attempts', 'attempts.csv', 'index.csv', 'strg04m']);
     assert.deepEqual(files(join(mapDir(ctx.sb), 'index.csv')), [U750, L751]);
     assert.deepEqual(files(join(mapDir(ctx.sb), 'attempts.csv')), [L751]);
   });
@@ -1215,7 +1232,7 @@ describe('processDemos: the folder is the map (BL12 AC9)', () => {
     assert.deepEqual(files(join(succ, 'attempts.csv')), ['y.lmp']);
     assert.deepEqual(fake.launches().map(l => l.demo).sort(), ['top.lmp', 'x.lmp', 'y.lmp', 'z.lmp']);
     // lower case; no views, since every intent is '?'
-    assert.deepEqual(readdirSync(keyDir(sb, 'strg/strg04')).sort(), ['attempts.csv', 'index.csv', 'success']);
+    assert.deepEqual(readdirSync(keyDir(sb, 'strg/strg04')).sort(), ['attempts', 'attempts.csv', 'index.csv', 'success']);
   });
 
   test('a demo with an unknown WAD in the demo dir is replayed and indexed in its folder', async (t) => {
@@ -1370,7 +1387,7 @@ describe('processDemos: intent.csv (BL12 AC17-AC18)', () => {
       assert.deepEqual(progress(ctx.sb, 'strg04m'), [day('2', '1', '0.500', '6:10.17', '6:10.17')]);
       const rj1 = readJson(otherRun(md));
       assert.equal(rj1.intended, 'm');
-      assert.deepEqual(lsSorted(md), ['attempts.csv', 'index.csv', 'intent.csv', 'runs', 'strg04', 'strg04m']);
+      assert.deepEqual(lsSorted(md), ['attempts', 'attempts.csv', 'index.csv', 'intent.csv', 'runs', 'strg04', 'strg04m']);
       assert.equal(readFileSync(join(md, 'intent.csv'), 'utf8'), TEXT1);
       assert.deepEqual(res1.warnings, []);
 
@@ -1410,7 +1427,7 @@ describe('processDemos: intent.csv (BL12 AC17-AC18)', () => {
       const ctx = given(t);
       const { md, fake } = ctx;
       await run(ctx, [ctx.demo(MY), ctx.demo(OT)]);
-      assert.deepEqual(lsSorted(md), ['attempts.csv', 'index.csv', 'runs', 'strg04', 'strg04m']);
+      assert.deepEqual(lsSorted(md), ['attempts', 'attempts.csv', 'index.csv', 'runs', 'strg04', 'strg04m']);
       fake.clear();
       ageAll(ctx.sb.paths.data, T0 - DAY);
       ctx.intent('file,code\nmydemo.lmp,o\nother.lmp,m\n');
@@ -1424,7 +1441,7 @@ describe('processDemos: intent.csv (BL12 AC17-AC18)', () => {
       assert.deepEqual(intents(md), { [MY]: 'o', [OT]: 'm' });
       assert.equal(attIntent(md, MY), 'o');
       assert.deepEqual(lsSorted(md),
-        ['attempts.csv', 'index.csv', 'intent.csv', 'runs', 'strg04', 'strg04m', 'strg04o']);
+        ['attempts', 'attempts.csv', 'index.csv', 'intent.csv', 'runs', 'strg04', 'strg04m', 'strg04o']);
       assert.equal(readFileSync(join(viewDir(ctx.sb, 'strg04o'), 'category.json'), 'utf8'), defaultText('o'));
       assert.deepEqual(pbJson(ctx.sb, 'strg04o'), { pb: null });
       assert.deepEqual(progress(ctx.sb, 'strg04o'), [day('1', '0', '0.000', '', '')]);
