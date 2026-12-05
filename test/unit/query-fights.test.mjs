@@ -84,18 +84,26 @@ function setup(t, { dehacked = false } = {}) {
 describe('query fights', () => {
   test('--propose: fights between milestones with 3+ kills, from the PB by default', (t) => {
     const { q } = setup(t);
-    const r = q('fights', '--propose', '--json');
+    const r = q('fights', '--propose', '--json', '--min-kills', '3');
     assert.equal(r.status, 0, r.stderr);
     const p = JSON.parse(r.stdout);
     assert.equal(p.reference, 't01m-00001');
     assert.deepEqual(p.fights.map(f => [f.name, f.from, f.to]), [['fight 1', 'got:shotgun', 'got:chaingun'], ['fight 2', 'got:chaingun', 'tag:3']]);
   });
 
+  test('--propose by default: every stretch between milestone units is a fight, kills or not', (t) => {
+    const { q } = setup(t);
+    const r = q('fights', '--propose', '--json');
+    assert.equal(r.status, 0, r.stderr);
+    const p = JSON.parse(r.stdout);
+    assert.deepEqual(p.fights.map(f => [f.from, f.to]).slice(0, 3), [['start', 'got:shotgun'], ['got:shotgun', 'got:chaingun'], ['got:chaingun', 'tag:3']]);
+  });
+
   test('--write saves fights.json (never over an existing one); fights lists them with their PB spans', (t) => {
     const { md, q } = setup(t);
-    assert.equal(q('fights', '--propose', '--write').status, 0);
+    assert.equal(q('fights', '--propose', '--write', '--min-kills', '3').status, 0);
     assert.ok(existsSync(join(md, 'fights.json')));
-    const again = q('fights', '--propose', '--write');
+    const again = q('fights', '--propose', '--write', '--min-kills', '3');
     assert.notEqual(again.status, 0);
     assert.match(again.stderr, /fights\.json already exists/);
     const list = JSON.parse(q('fights', '--json').stdout);
@@ -113,7 +121,7 @@ describe('query outline', () => {
 
   test('the route as milestones and fights, with kills, damage and attacks per fight', (t) => {
     const { q } = setup(t);
-    q('fights', '--propose', '--write');
+    q('fights', '--propose', '--write', '--min-kills', '3');
     const steps = JSON.parse(q('outline', 'pb', '--json').stdout);
     assert.deepEqual(steps.map(s => s.kind === 'fight' ? `[${s.name}]` : s.id), ['start', 'got:shotgun', '[fight 1]', 'got:chaingun', '[fight 2]', 'tag:3', 'line:12', 'exit']);   // the exit switch is an S1 line
     const f2 = steps.find(s => s.name === 'fight 2');
@@ -125,7 +133,7 @@ describe('query outline', () => {
 
   test('--weapons: per fight what you did, the model of it, efficiency, alternatives and flags (vanilla by complevel)', (t) => {
     const { q } = setup(t);
-    q('fights', '--propose', '--write');
+    q('fights', '--propose', '--write', '--min-kills', '3');
     const r = q('outline', 'pb', '--weapons', '--json');
     assert.equal(r.status, 0, r.stderr);
     const out = JSON.parse(r.stdout);
@@ -146,7 +154,7 @@ describe('query outline', () => {
 
   test('a WAD with DEHACKED gets a warning that the numbers are Doom II defaults', (t) => {
     const { q } = setup(t, { dehacked: true });
-    q('fights', '--propose', '--write');
+    q('fights', '--propose', '--write', '--min-kills', '3');
     const r = q('outline', 'pb', '--weapons');
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stderr, /DEHACKED/);
@@ -160,7 +168,7 @@ describe('query outline --weapons: the WAD\'s own game data', () => {
       mkdirSync(join(sb.paths.data, 'game', 'test'), { recursive: true });
       copyFileSync(join(GAME, f), join(sb.paths.data, 'game', 'test', f));
     }
-    q('fights', '--propose', '--write');
+    q('fights', '--propose', '--write', '--min-kills', '3');
     const r = q('outline', 'pb', '--weapons', '--json');
     assert.equal(r.status, 0, r.stderr);
     assert.doesNotMatch(r.stderr, /DEHACKED/);

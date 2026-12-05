@@ -8,6 +8,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Changed
+- Fights proposal (user): milestones under 2 s apart are one unit; every stretch between units is a fight (`--min-kills`
+  now defaults to 0); with regions, a stretch splits at 5 s+ kill pauses at the first new region entered (pieces under 3
+  kills or 8 s merge back), saved as `startAt`/`endAt` and resolved per run. STRG MAP04's record: 16 fights.
 - Milestones (user): only deliberate actions: one-shot switches you press or shoot (S1, G1), keys, weapons, secrets and
   the exit. Walk-over lines (W1, WR) are passed through, not route steps (STRG MAP04's final trap fired 11 walk-overs in
   3 s, one 0.1 s section each); repeatable switches (SR, GR) are lifts and doors; exit lines are covered by the exit.

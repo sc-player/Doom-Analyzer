@@ -22,32 +22,87 @@ export function routeMilestones(tl, lines) {
 
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-// A first draft of a map's fights from one run (usually the PB): every stretch between consecutive milestones (from
-// the start) with at least minKills kills becomes a fight, named after the region of its middle kill ('<region> fight',
-// repeats numbered) or 'fight <n>' without regions. -> [{ id, name, from, to }]
-export function proposeFights(ms, events, { minKills = 3, regionAt = null } = {}) {
-  const anchors = [{ id: 'start', tic: 0 }, ...ms];
-  const kills = (events ?? []).filter(e => e.type === 'kill').map(e => e.tic).sort((a, b) => a - b);
+// Milestones grouped into units: one less than `within` tics (default 2 s) after the previous joins its unit (chained),
+// e.g. a switch and the secret it opens. -> [{ ids, start, end }] (start/end: first/last milestone tic)
+export function milestoneUnits(ms, { within = 70 } = {}) {
+  const units = [];
+  for (const m of ms ?? []) {
+    const u = units.at(-1);
+    if (u && m.tic - u.end < within) { u.ids.push(m.id); u.end = m.tic; } else units.push({ ids: [m.id], start: m.tic, end: m.tic });
+  }
+  return units;
+}
+
+// Cut points inside a stretch [a, b): at each pause of `pause` tics or more between kills, the first region entered in
+// the pause that the stretch has not been in yet (none: no cut); pieces with fewer than minKills kills or shorter than
+// minTics merge into the previous piece (the first into the next). -> [{ start, end, startAt?, kills: [tic] }]
+function splitStretch(a, b, kills, visits, { pause, minKills, minTics }) {
+  const k = kills.filter(t => t >= a && t < b);
+  const seen = new Set();
+  const at = visits.filter(v => v.enter <= a).at(-1);
+  if (at) seen.add(at.region);
+  let pieces = [{ start: a }];
+  let vi = 0;
+  const inStretch = visits.filter(v => v.enter > a && v.enter < b);
+  for (let j = 0; j + 1 < k.length; j++) {
+    while (vi < inStretch.length && inStretch[vi].enter <= k[j]) seen.add(inStretch[vi++].region);
+    if (k[j + 1] - k[j] < pause) continue;
+    const cut = inStretch.find(v => v.enter > k[j] && v.enter < k[j + 1] && !seen.has(v.region));
+    if (cut) pieces.push({ start: cut.enter, startAt: cut.region });
+  }
+  pieces = pieces.map((p, i) => ({ ...p, end: pieces[i + 1]?.start ?? b }));
+  const small = p => k.filter(t => t >= p.start && t < p.end).length < minKills || p.end - p.start < minTics;
+  for (let i; pieces.length > 1 && (i = pieces.findIndex(small)) >= 0;) {
+    if (i === 0) { const { start } = pieces[0]; pieces.splice(0, 1); pieces[0].start = start; delete pieces[0].startAt; }
+    else { pieces[i - 1].end = pieces[i].end; pieces.splice(i, 1); }
+  }
+  return pieces.map(p => ({ ...p, kills: k.filter(t => t >= p.start && t < p.end) }));
+}
+
+// A first draft of a map's fights from one run (usually the PB). The route model (user, 2026-12-05): cut at milestones,
+// with milestones under 2 s apart as one unit (no fight between them); every stretch between units (from the start)
+// with at least minKills kills (default 0: every stretch) is a fight. With visits ([{ region, enter }], the run's region
+// visits) a stretch is split further at pauses in killing (see splitStretch); a piece's boundary is the region it
+// starts in: startAt / endAt (resolved per run by fightSpans). Named after the region of the middle kill (the middle
+// tic without kills; '<region> fight', repeats numbered) or 'fight <n>' without regions.
+// -> [{ id, name, from, to, startAt?, endAt? }]
+export function proposeFights(ms, events, { minKills = 0, regionAt = null, visits = null, pause = 175, pieceKills = 3,
+  pieceTics = 280, within = 70 } = {}) {
+  const units = [{ ids: ['start'], start: 0, end: 0 }, ...milestoneUnits(ms, { within })];
+  const kills = (events ?? []).filter(e => e.type === 'kill').map(e => e.tic).sort((x, y) => x - y);
   const out = [], used = new Map();
-  for (let i = 0; i + 1 < anchors.length; i++) {
-    const a = anchors[i], b = anchors[i + 1];
-    const inside = kills.filter(t => t >= a.tic && t < b.tic);
-    if (inside.length < minKills) continue;
-    let name = regionAt ? `${regionAt(inside[Math.floor(inside.length / 2)]) ?? 'unnamed'} fight` : `fight ${out.length + 1}`;
-    const n = (used.get(name) ?? 0) + 1;
-    used.set(name, n);
-    if (n > 1) name = `${name} ${n}`;
-    out.push({ id: slug(name), name, from: a.id, to: b.id });
+  for (let i = 0; i + 1 < units.length; i++) {
+    const from = units[i].ids.at(-1), to = units[i + 1].ids[0], a = units[i].end, b = units[i + 1].start;
+    const pieces = visits ? splitStretch(a, b, kills, visits, { pause, minKills: pieceKills, minTics: pieceTics })
+      : [{ start: a, end: b, kills: kills.filter(t => t >= a && t < b) }];
+    pieces.forEach((p, x) => {
+      if (p.kills.length < minKills) return;
+      const mid = p.kills.length ? p.kills[Math.floor(p.kills.length / 2)] : Math.floor((p.start + p.end) / 2);
+      let name = regionAt ? `${regionAt(mid) ?? 'unnamed'} fight` : `fight ${out.length + 1}`;
+      const n = (used.get(name) ?? 0) + 1;
+      used.set(name, n);
+      if (n > 1) name = `${name} ${n}`;
+      const f = { id: slug(name), name, from, to };
+      if (p.startAt) f.startAt = p.startAt;
+      if (pieces[x + 1]?.startAt) f.endAt = pieces[x + 1].startAt;
+      out.push(f);
+    });
   }
   return out;
 }
 
-// Each fight's span in one run: from its 'from' milestone to its 'to' milestone ('start' = tic 0); null when the run
-// misses either or hits them in the other order. -> [{ ...fight, start, end }]
-export function fightSpans(ms, fights) {
+// Each fight's span in one run: from its 'from' milestone to its 'to' milestone ('start' = tic 0); a piece's startAt /
+// endAt (region names) move its ends to the first entry into that region between the two (visits: [{ region, enter }]).
+// null when the run misses a milestone or region or hits them in the other order. -> [{ ...fight, start, end }]
+export function fightSpans(ms, fights, visits = []) {
   const at = new Map([['start', 0], ...ms.map(m => [m.id, m.tic])]);
   return (fights ?? []).map(f => {
-    const s = at.get(f.from), e = at.get(f.to);
+    let s = at.get(f.from), e = at.get(f.to);
+    if (s != null && e != null) {
+      const entry = r => visits.find(v => v.region === r && v.enter >= at.get(f.from) && v.enter < at.get(f.to))?.enter ?? null;
+      if (f.startAt) s = entry(f.startAt);
+      if (f.endAt) e = entry(f.endAt);
+    }
     return s != null && e != null && s < e ? { ...f, start: s, end: e } : { ...f, start: null, end: null };
   });
 }
@@ -78,10 +133,11 @@ export function fightStats(rows, { start, end }) {
 }
 
 // The route as milestones and fights: start, every milestone, and each fight (with a span in this run) right after its
-// 'from' milestone. -> [{ kind: 'milestone', id, tic, label } | { kind: 'fight', id, name, from, to, start, end }]
-export function outline(ms, fights) {
+// 'from' milestone (pieces in tic order; visits as in fightSpans).
+// -> [{ kind: 'milestone', id, tic, label } | { kind: 'fight', id, name, from, to, start, end }]
+export function outline(ms, fights, visits = []) {
   const steps = [{ kind: 'milestone', id: 'start', tic: 0, label: 'start', order: 0 },
     ...ms.map(m => ({ kind: 'milestone', id: m.id, tic: m.tic, label: m.label, order: 0 }))];
-  for (const f of fightSpans(ms, fights)) if (f.start != null) steps.push({ kind: 'fight', ...f, tic: f.start, order: 1 });
+  for (const f of fightSpans(ms, fights, visits)) if (f.start != null) steps.push({ kind: 'fight', ...f, tic: f.start, order: 1 });
   return steps.sort((a, b) => a.tic - b.tic || a.order - b.order).map(({ order, ...s }) => s);
 }

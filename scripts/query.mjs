@@ -27,9 +27,9 @@
 //                                 and tics per attack, damage per attack, dps, damage per ammo and per ammo worth; the
 //                                 monsters killed with their health and the weapons that suit them, with the reason
 //                                 (Doom II defaults, data/<wad>/balance.json over them; BL16 step 3)
-//   fights [--propose [<run>]] [--write] [--min-kills 3]  the map's fights (fights.json: stretches of the route between two
+//   fights [--propose [<run>]] [--write] [--min-kills 0]  the map's fights (fights.json: stretches of the route between two
 //                                 milestones where the killing happens; weapon pickups count as milestones) with their PB
-//                                 spans; --propose drafts them from a run (default the PB: 3+ kills between milestones,
+//                                 spans; --propose drafts them from a run (default the PB: every stretch between milestone units, split at 5 s kill pauses,
 //                                 named by region), --write saves the draft as fights.json (never over an existing one)
 //   outline <run> [--weapons]     the route as milestones and fights: time, kills, damage taken, attacks per fight;
 //                                 --weapons adds per fight what you did (actual and with every attack hitting, efficiency),
@@ -222,7 +222,7 @@ function main() {
       cat: { type: 'string', default: '' }, json: { type: 'boolean' }, csv: { type: 'boolean' }, all: { type: 'boolean' },
       n: { type: 'string', default: '5' }, things: { type: 'string' }, from: { type: 'string', default: 'start' }, to: { type: 'string' },
       by: { type: 'string', default: 'milestones' }, propose: { type: 'boolean' }, write: { type: 'boolean' },
-      weapons: { type: 'boolean' }, 'min-kills': { type: 'string', default: '3' },
+      weapons: { type: 'boolean' }, 'min-kills': { type: 'string', default: '0' },
     } });
   } catch (e) { usage(e.message); }
   const { values: o, positionals: [mapPath, command, ...args] } = parsed;
@@ -234,6 +234,8 @@ function main() {
   const needRegions = () => { if (!regions) fail('no regions for this map: run node scripts/regions.mjs <map path> first'); };
   // the region name where run r is at tic (without regions the field is left out)
   const regionOf = (r, tic) => regions.name(r.regionAtTic.get(tic) ?? null);
+  // a run's region visits by region name (fights: pause splits and piece boundaries); [] without regions
+  const visitsOf = r => (regions ? regionRoute(r.regionByTic).map(v => ({ region: regions.name(v.region), enter: v.enter })) : []);
   const withRegion = (obj, r, tic) => (regions ? { ...obj, region: regionOf(r, tic) } : obj);
   const rc = regions ? ['region'] : [];
   if (!runs.length) fail(`no finished runs for category '${o.cat}' in ${mapPath}`);
@@ -540,8 +542,8 @@ function main() {
       if (o.propose) {
         const r = pick(runs, pbRun, args[0]);
         const ms = routeMilestones(r.tl, lines);
-        const fights = proposeFights(ms, r.events, { minKills: Number(o['min-kills']) || 3,
-          regionAt: regions ? tic => regionOf(r, tic) : null });
+        const fights = proposeFights(ms, r.events, { minKills: Number(o['min-kills']) || 0,
+          regionAt: regions ? tic => regionOf(r, tic) : null, visits: regions ? visitsOf(r) : null });
         const doc = { map: mapPath, reference: r.name, fights };
         if (o.write) {
           if (existsSync(fightsPath)) fail(`${fightsPath}: fights.json already exists (edit it, or delete it to propose again)`);
@@ -549,13 +551,13 @@ function main() {
           console.log(`wrote ${fightsPath} (${fights.length} fights from ${r.name}; rename, merge or drop them by hand)`);
           break;
         }
-        const rows = fights.map(f => ({ id: f.id, name: f.name, from: f.from, to: f.to }));
+        const rows = fights.map(f => ({ id: f.id, name: f.name, from: f.from + (f.startAt ? ` > ${f.startAt}` : ''), to: (f.endAt ? `${f.endAt} < ` : '') + f.to }));
         out(doc, rows, ['id', 'name', 'from', 'to']);
         break;
       }
       const fights = readFights(dir) ?? fail(`no fights.json for ${mapPath}: node scripts/query.mjs ${mapPath} fights --propose --write`);
       const r = pick(runs, pbRun, args[0]);
-      const spans = fightSpans(routeMilestones(r.tl, lines), fights);
+      const spans = fightSpans(routeMilestones(r.tl, lines), fights, visitsOf(r));
       out(spans, spans.map(s => ({ id: s.id, name: s.name, from: s.from, to: s.to, start: s.start == null ? '-' : formatTics(s.start),
         time: s.start == null ? '-' : sec(s.end - s.start) })), ['id', 'name', 'from', 'to', 'start', 'time']);
       break;
@@ -564,7 +566,7 @@ function main() {
       const fights = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
       const r = pick(runs, pbRun, args[0]);
       const rows = traceRows(r);
-      const steps = outline(routeMilestones(r.tl, lines), fights);
+      const steps = outline(routeMilestones(r.tl, lines), fights, visitsOf(r));
       const g = o.weapons ? loadGame(r.wad || wad) : null;
       for (const s of steps) {
         if (s.kind !== 'fight') continue;

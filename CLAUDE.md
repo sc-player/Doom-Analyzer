@@ -111,6 +111,11 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    Fights (user, 2026-12-04; `scripts/lib/fights.mjs`, `scripts/lib/fightweapons.mjs`, pure): a route is milestones and
    fights; a fight is the stretch between two milestones where the killing happens (weapon pickups count as milestones),
    declared per map in `data/runs/<wad>/<map>/fights.json` (tracked; `fights --propose [--write]` drafts it from the PB).
+   Route model (user, 2026-12-05): cut at milestones; milestones under 2 s apart are one unit (`milestoneUnits`); every
+   stretch between units is a fight (no types: whether kills were incidental is judged in analysis); a stretch splits at
+   kill pauses of 5 s+ at the first new region entered in the pause, pieces under 3 kills or 8 s merge back. A piece's
+   region boundary is `startAt`/`endAt` in fights.json, resolved per run by `fightSpans` (first entry between the two
+   milestones). Bigger fights (Holyhell) will show whether more splitting is needed.
    `outline <run> [--weapons]`: per fight time, kills, damage, attacks; --weapons compares, in trigger time (attack
    cycles x held cycle; the chaingun fires 2 bullets a cycle), what you did, the same kills with every attack hitting
    (efficiency) and every weapon owned used alone (Doom II game data, vanilla/boom by complevel; rockets and the BFG per

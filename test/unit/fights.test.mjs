@@ -108,3 +108,51 @@ describe('fightStats: the weapon of each kill', () => {
     assert.deepEqual(s.kills.map(k => [k.id, k.weapon]), [['4', 8], ['1', 3], ['9', null]]);
   });
 });
+
+// Route model (user, 2026-12-05): cut at milestones; milestones under 2 s apart are one unit; inside a stretch, a pause
+// in killing of 5 s or more cuts at the first region entered for the first time in the stretch; pieces with fewer than
+// 3 kills or under 8 s merge into a neighbour.
+describe('milestoneUnits', () => {
+  test('milestones less than 70 tics after the previous one join its unit (chained); the start is never joined', async () => {
+    const { milestoneUnits } = await import('../../scripts/lib/fights.mjs');
+    const ms = [{ id: 'a', tic: 30 }, { id: 'b', tic: 100 }, { id: 'c', tic: 150 }, { id: 'd', tic: 210 }, { id: 'e', tic: 400 }];
+    assert.deepEqual(milestoneUnits(ms).map(u => [u.ids, u.start, u.end]),
+      [[['a'], 30, 30], [['b', 'c', 'd'], 100, 210], [['e'], 400, 400]]);
+  });
+});
+
+describe('proposeFights with units and pause splits', () => {
+  const K = tic => ev(tic, 'kill', { thing: 'TROO', id: String(tic) });
+  const MS = [{ id: 'got:shotgun', tic: 100 }, { id: 'tag:4', tic: 3000 }, { id: 'secret:9', tic: 3040 }, { id: 'exit', tic: 4000 }];
+  // A at the start; kills 200-300 in B; back through A (seen) then C (new) in the pause; kills 700-800 in C;
+  // D in the next pause, one kill there (too small: merges back)
+  const VISITS = [{ region: 'A', enter: 0 }, { region: 'B', enter: 150 }, { region: 'A', enter: 400 }, { region: 'C', enter: 550 },
+    { region: 'D', enter: 1500 }, { region: 'E', enter: 3050 }];
+  const EV = [K(200), K(250), K(300), K(700), K(750), K(800), K(2000), K(3020), K(3500), K(3600), K(3700)];
+  const regionAt = tic => VISITS.filter(v => v.enter <= tic).at(-1).region;
+
+  test('a pause cuts at the first new region entered in it; small pieces merge; a unit is not split by a fight', async () => {
+    const f = proposeFights(MS, EV, { minKills: 1, regionAt, visits: VISITS });
+    assert.deepEqual(f, [
+      { id: 'b-fight', name: 'B fight', from: 'got:shotgun', to: 'tag:4', endAt: 'C' },
+      { id: 'c-fight', name: 'C fight', from: 'got:shotgun', to: 'tag:4', startAt: 'C' },
+      { id: 'e-fight', name: 'E fight', from: 'secret:9', to: 'exit' }]);
+  });
+
+  test('without visits there are no splits; every stretch is a fight by default (minKills 0)', async () => {
+    const f = proposeFights(MS, EV, { regionAt });
+    assert.deepEqual(f.map(x => [x.from, x.to, x.startAt ?? null, x.endAt ?? null]), [
+      ['start', 'got:shotgun', null, null], ['got:shotgun', 'tag:4', null, null], ['secret:9', 'exit', null, null]]);
+  });
+});
+
+describe('fightSpans with region boundaries', () => {
+  test('startAt / endAt resolve to the first entry into that region between the two milestones', () => {
+    const ms = [{ id: 'got:shotgun', tic: 100 }, { id: 'tag:4', tic: 3000 }];
+    const fights = [{ id: 'b', from: 'got:shotgun', to: 'tag:4', endAt: 'C' }, { id: 'c', from: 'got:shotgun', to: 'tag:4', startAt: 'C' }];
+    const visits = [{ region: 'C', enter: 50 }, { region: 'B', enter: 150 }, { region: 'C', enter: 900 }, { region: 'C', enter: 1200 }];
+    assert.deepEqual(fightSpans(ms, fights, visits).map(s => [s.id, s.start, s.end]), [['b', 100, 900], ['c', 900, 3000]]);
+    // a run that never enters C between them: neither piece has a span
+    assert.deepEqual(fightSpans(ms, fights, [{ region: 'B', enter: 150 }]).map(s => [s.start, s.end]), [[null, null], [null, null]]);
+  });
+});
