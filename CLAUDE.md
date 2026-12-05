@@ -65,6 +65,10 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    then it decides: names, own seeds by sector (to name a section), `exclude`, sector pins. Writes `map/region-map.json`
    (+ trigger table) and `map/regions.html` (filled by region). Map pictures: filled sections, thin walls, hidden walls
    dashed, no labels.
+   Game data for a WAD with DEHACKED: `node sim/build-game-data.mjs <wad>` (after map prep wrote `data/runs/<wad>/wad.json`)
+   applies its PWADs' DEHACKED lumps to the engine model (`patchEngine`: frames, actions via Pointer / BEX [CODEPTR], things,
+   weapons, ammo caps, BFG cells) and writes `data/game/<wad>/` (tracked); a WAD without DEHACKED uses `data/game/doom2`.
+   The query tool's weapon comparison uses the WAD's own set when it exists. STRG's matches its traces (cycles 32/5/51/35).
 
 **Per demo (as each run comes in):**
 1. Static triage (`node scripts/demo.mjs triage <folder> --filter ...`): header + tic count, discard runs too short to finish.

@@ -162,11 +162,15 @@ const AMMO = { am_clip: 'clip', am_shell: 'shell', am_cell: 'cell', am_misl: 'mi
 // (by pellet count, so a WAD that swaps the blast still gets the right walk)
 const STRIDE_BY_PELLETS = { 7: 8, 20: 10 };
 
-// Walk a weapon's attack frames: hits (tics from the trigger to each damaging action), held cycle, released cycle.
-function walkAttack(states, atk) {
+// Walk a weapon's attack frames: hits (tics from the trigger to each damaging action), held cycle, released cycle. An
+// attack ends at A_ReFire (held: the next attack starts there; released: that frame plays out) or, in a WAD whose frames
+// skip it, on reaching the weapon's ready frame (A_WeaponReady fires again at once while the button is held): both cycles
+// are then the time back to ready.
+function walkAttack(states, atk, ready = null) {
   const hits = [], seen = new Set();
   let s = atk, t = 0;
   while (s && s !== 'S_NULL' && !seen.has(s)) {
+    if (s === ready && seen.size) return { hits, heldCycle: t, releasedCycle: t, actions: [...seen], noRefire: true };
     seen.add(s);
     const x = states.get(s);
     if (DAMAGE_ACTIONS.has(x.action)) hits.push(t);
@@ -187,7 +191,7 @@ export function weaponTiming(eng) {
   for (const wi of model.weaponInfo) {
     const id = WEAPON_BY_NAME[wi.name];
     if (!id) continue;
-    const walk = walkAttack(states, wi.atkstate);
+    const walk = walkAttack(states, wi.atkstate, wi.readystate);
     const action = walk.actions.map(s => states.get(s).action).find(a => DAMAGE_ACTIONS.has(a));
     const body = bodies.get(action) ?? '';
     // the BFG takes BFGCELLS = bfgcells (p_inter.c; DEHACKED can change it)

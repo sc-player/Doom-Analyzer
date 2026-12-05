@@ -1,0 +1,207 @@
+{
+ "about": "weapon timing from the engine frames (tics): hits = tics from the trigger to each damaging action; heldCycle = tics per attack while the trigger is held (A_ReFire starts the next attack at once); releasedCycle = tics until ready again when released (the A_ReFire frame plays out); ammoPerAttack from P_SubtractAmmo; switch = lower + raise tics; bfg.spray: tics from the ball touching to the tracers, tracer count, fan and range.",
+ "dehacked": [
+  "STRG.wad:DEHACKED"
+ ],
+ "source": "dsda-doom submodule: info.c (frames, mobjinfo), d_items.c (weaponinfo), p_pspr.c (actions, switch)",
+ "switch": {
+  "lower": 16,
+  "raise": 16,
+  "total": 32
+ },
+ "ammo": {
+  "clip": {
+   "max": 180,
+   "perClip": 12
+  },
+  "shell": {
+   "max": 36,
+   "perClip": 2
+  },
+  "cell": {
+   "max": 160,
+   "perClip": 20
+  },
+  "misl": {
+   "max": 18,
+   "perClip": 1
+  }
+ },
+ "weapons": {
+  "fist": {
+   "name": "fist",
+   "ammo": null,
+   "ammoPerAttack": 0,
+   "pellets": 1,
+   "action": "A_Punch",
+   "hits": [
+    2,
+    2
+   ],
+   "heldCycle": 25,
+   "releasedCycle": 28,
+   "readyFrameTics": 1,
+   "noAutofire": false
+  },
+  "berserk": {
+   "name": "berserk fist",
+   "ammo": null,
+   "ammoPerAttack": 0,
+   "pellets": 1,
+   "action": "A_Punch",
+   "hits": [
+    2,
+    2
+   ],
+   "heldCycle": 25,
+   "releasedCycle": 28,
+   "readyFrameTics": 1,
+   "noAutofire": false,
+   "damageMultiplier": 10
+  },
+  "chainsaw": {
+   "name": "chainsaw",
+   "ammo": null,
+   "ammoPerAttack": 0,
+   "pellets": 1,
+   "action": "A_Saw",
+   "hits": [
+    0,
+    2
+   ],
+   "heldCycle": 4,
+   "releasedCycle": 4,
+   "readyFrameTics": 1,
+   "noAutofire": false
+  },
+  "pistol": {
+   "name": "pistol",
+   "ammo": "clip",
+   "ammoPerAttack": 1,
+   "pellets": 1,
+   "action": "A_FirePistol",
+   "hits": [
+    1,
+    3
+   ],
+   "heldCycle": 13,
+   "releasedCycle": 13,
+   "readyFrameTics": 1,
+   "noAutofire": false
+  },
+  "shotgun": {
+   "name": "shotgun",
+   "ammo": "shell",
+   "ammoPerAttack": 1,
+   "pellets": 7,
+   "action": "A_FireShotgun",
+   "hits": [
+    3
+   ],
+   "heldCycle": 32,
+   "releasedCycle": 38,
+   "readyFrameTics": 1,
+   "noAutofire": false,
+   "vanillaPelletStride": 8
+  },
+  "ssg": {
+   "name": "super shotgun",
+   "ammo": "shell",
+   "ammoPerAttack": 2,
+   "pellets": 20,
+   "action": "A_FireShotgun2",
+   "hits": [
+    3
+   ],
+   "heldCycle": 51,
+   "releasedCycle": 56,
+   "readyFrameTics": 1,
+   "noAutofire": false,
+   "vanillaPelletStride": 10
+  },
+  "chaingun": {
+   "name": "chaingun",
+   "ammo": "clip",
+   "ammoPerAttack": 1,
+   "pellets": 1,
+   "action": "A_FireCGun",
+   "hits": [
+    0,
+    2
+   ],
+   "heldCycle": 5,
+   "releasedCycle": 11,
+   "readyFrameTics": 1,
+   "noAutofire": false
+  },
+  "rocket": {
+   "name": "missile launcher",
+   "ammo": "misl",
+   "ammoPerAttack": 1,
+   "pellets": 1,
+   "action": "A_FireMissile",
+   "hits": [
+    2
+   ],
+   "heldCycle": 35,
+   "releasedCycle": 35,
+   "readyFrameTics": 1,
+   "noAutofire": true,
+   "projectile": {
+    "mobj": "MT_ROCKET",
+    "speed": 30,
+    "damage": 50,
+    "radius": 12
+   }
+  },
+  "plasma": {
+   "name": "plasma rifle",
+   "ammo": "cell",
+   "ammoPerAttack": 1,
+   "pellets": 1,
+   "action": "A_FirePlasma",
+   "hits": [
+    0
+   ],
+   "heldCycle": 3,
+   "releasedCycle": 20,
+   "readyFrameTics": 1,
+   "noAutofire": false,
+   "projectile": {
+    "mobj": "MT_PLASMA",
+    "speed": 35,
+    "damage": 7,
+    "radius": 11
+   }
+  },
+  "bfg": {
+   "name": "bfg 9000",
+   "ammo": "misl",
+   "ammoPerAttack": 6,
+   "pellets": 1,
+   "action": "A_FireBFG",
+   "hits": [
+    2
+   ],
+   "heldCycle": 90,
+   "releasedCycle": 94,
+   "readyFrameTics": 1,
+   "noAutofire": true,
+   "projectile": {
+    "mobj": "MT_BFG",
+    "speed": 25,
+    "damage": 50,
+    "radius": 13
+   },
+   "spray": {
+    "delayTics": {
+     "min": 0,
+     "max": 2
+    },
+    "tracers": 40,
+    "fanDegrees": 90,
+    "range": 1024
+   }
+  }
+ }
+}

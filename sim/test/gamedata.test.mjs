@@ -576,3 +576,14 @@ describe('patched game data (DEHACKED)', () => {
     assert.deepEqual(weaponTiming(eng).ammo.clip, { max: 200, perClip: 10 });
   });
 });
+
+test('a weapon whose attack returns to its ready frame without A_ReFire: the cycle is the time back to ready', async () => {
+  const { patchEngine } = await import('../lib/gamedata.mjs');
+  const names = [...parseStates(eng.info).keys()];
+  // pistol: S_PISTOL4 (A_ReFire) jumps straight back to the ready frame S_PISTOL instead
+  const p = patchEngine(eng, `Frame ${names.indexOf('S_PISTOL3')}\nNext frame = ${names.indexOf('S_PISTOL')}\n`);
+  const w = weaponTiming(p).weapons.pistol;
+  const s = parseStates(eng.info);
+  const back = ['S_PISTOL1', 'S_PISTOL2', 'S_PISTOL3'].reduce((a, n) => a + s.get(n).tics, 0);
+  assert.deepEqual([w.heldCycle, w.releasedCycle, w.hits], [back, back, [4]]);
+});

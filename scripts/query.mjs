@@ -117,22 +117,25 @@ function readFights(dir) {
   return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')).fights ?? [] : null;
 }
 
-// Doom II game data for the weapon comparison (data/game/doom2), vanilla or boom numbers by the WAD's complevel
-// (data/wads.json; below 7 is vanilla). Warns when the WAD changes things by DEHACKED (data/runs/<wad>/wad.json).
+// Game data for the weapon comparison: the WAD's own (data/game/<wad>, built from its DEHACKED by sim/build-game-data.mjs)
+// when it exists, else Doom II's (data/game/doom2), with a warning if the WAD has DEHACKED (data/runs/<wad>/wad.json).
+// Vanilla or boom numbers by the WAD's complevel (data/wads.json; below 7 is vanilla).
 function loadGame(wad) {
   const { dataDir, gameDir, runsDir } = getConfig();
-  const dir = join(gameDir, 'doom2');
+  const own = existsSync(join(gameDir, wad, 'weapons.json'));
+  const source = own ? wad : 'doom2';
+  const dir = join(gameDir, source);
   const need = f => { const p = join(dir, f); if (!existsSync(p)) fail(`no game data (${p}): run node sim/build-game-data.mjs`); return JSON.parse(readFileSync(p, 'utf8')); };
   const reg = existsSync(join(dataDir, 'wads.json')) ? JSON.parse(readFileSync(join(dataDir, 'wads.json'), 'utf8')).wads?.[wad] : null;
   const complevel = reg?.complevel ?? null;
   const model = complevel != null && complevel >= 7 ? 'boom' : 'vanilla';
   const wadJson = join(runsDir, wad, 'wad.json');
-  if (existsSync(wadJson) && (JSON.parse(readFileSync(wadJson, 'utf8')).dehacked ?? []).length)
-    console.error(`warning: ${wad} changes things by DEHACKED; the weapon numbers are Doom II defaults`);
+  if (!own && existsSync(wadJson) && (JSON.parse(readFileSync(wadJson, 'utf8')).dehacked ?? []).length)
+    console.error(`warning: ${wad} changes things by DEHACKED; the weapon numbers are Doom II defaults (build its own: node sim/build-game-data.mjs ${wad})`);
   const weapons = need('weapons.json'), kills = need('kills.json'), monsters = need('monsters.json').monsters;
   const sprites = {};
   for (const [name, m] of Object.entries(monsters)) if (m.sprite && !(m.sprite in sprites)) sprites[m.sprite] = name;
-  return { model, complevel, game: { switchTics: weapons.switch?.total ?? 32, weapons: weapons.weapons, kills: kills[model], sprites } };
+  return { model, complevel, source, game: { switchTics: weapons.switch?.total ?? 32, weapons: weapons.weapons, kills: kills[model], sprites } };
 }
 
 // map/region-map.json (scripts/regions.mjs) + map/map.json: { list: [{ id, name }], name(id), at({ sector, x, y }) ->
@@ -572,7 +575,7 @@ function main() {
             owned: ownedWeapons(r.events, s.start), weaponAtStart: before?.weapon ?? null }, g.game);
         }
       }
-      if (o.json) { console.log(JSON.stringify(g ? { model: g.model, complevel: g.complevel, steps } : steps, null, 2)); break; }
+      if (o.json) { console.log(JSON.stringify(g ? { gameData: g.source, model: g.model, complevel: g.complevel, steps } : steps, null, 2)); break; }
       const atk = a => Object.entries(a ?? {}).map(([w, n]) => `${WEAPON_NAMES[w] ?? 'weapon ' + w} ${n}`).join(', ');
       const lineOut = [];
       for (const s of steps) {
@@ -587,7 +590,7 @@ function main() {
           if (w.unknown.length) lineOut.push(`            not counted: ${w.unknown.join(', ')}`);
         }
       }
-      console.log(lineOut.join('\n') + `\nend ${r.time}` + (g ? ` (${g.model} numbers)` : ''));
+      console.log(lineOut.join('\n') + `\nend ${r.time}` + (g ? ` (${g.source} game data, ${g.model} numbers)` : ''));
       break;
     }
     case 'regions': {

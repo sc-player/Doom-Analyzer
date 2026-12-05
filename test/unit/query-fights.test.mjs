@@ -152,3 +152,18 @@ describe('query outline', () => {
     assert.match(r.stderr, /DEHACKED/);
   });
 });
+
+describe('query outline --weapons: the WAD\'s own game data', () => {
+  test('data/game/<wad> is used when it exists (no DEHACKED warning); it is named in the output', (t) => {
+    const { sb, q } = setup(t, { dehacked: true });
+    for (const f of ['weapons.json', 'kills.json', 'monsters.json']) {
+      mkdirSync(join(sb.paths.data, 'game', 'test'), { recursive: true });
+      copyFileSync(join(GAME, f), join(sb.paths.data, 'game', 'test', f));
+    }
+    q('fights', '--propose', '--write');
+    const r = q('outline', 'pb', '--weapons', '--json');
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stderr, /DEHACKED/);
+    assert.equal(JSON.parse(r.stdout).gameData, 'test');
+  });
+});

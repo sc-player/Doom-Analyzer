@@ -8,6 +8,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- DEHACKED game data (user): the reader now takes every Thing field, Frame durations and next frames, Pointer and BEX
+  [CODEPTR], Weapon, Ammo and Misc blocks; the game data is built from an engine model the patch is applied to (damage follows
+  each weapon's action, pellets and missile); `node sim/build-game-data.mjs <wad>` writes `data/game/<wad>/`, and
+  `query outline --weapons` uses it. Weapons whose attack goes back to the ready frame without A_ReFire (STRG's dual 9mm) get
+  their cycle from the time back to ready. STRG's data matches what its traces measured.
 - Fights and the per-fight weapon comparison (user; BL16 step 4): `query fights [--propose] [--write]` and
   `query outline <run> [--weapons]` over `fights.json` (route sections between milestones, weapon pickups included); the
   comparison uses the Doom II game data, in trigger time, with efficiency and flags. Tested on made-up runs only.

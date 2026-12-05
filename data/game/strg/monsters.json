@@ -1,0 +1,1807 @@
+{
+ "about": "monster facts from the mobj table: health, painchance (of 256), speed (units per A_Chase step), size; painTics = pain frames until the monster chases again; melee/missile = attack frames (actions with the tic they run), total tics, first attack action.",
+ "dehacked": [
+  "STRG.wad:DEHACKED"
+ ],
+ "source": "dsda-doom submodule: info.c (mobjinfo, frames)",
+ "monsters": {
+  "zombieman": {
+   "mobj": "MT_POSSESSED",
+   "doomednum": 3004,
+   "sprite": "POSS",
+   "health": 20,
+   "painchance": 128,
+   "speed": 11,
+   "radius": 20,
+   "height": 56,
+   "mass": 100,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 6,
+   "chaseTics": 4,
+   "melee": null,
+   "missile": {
+    "state": "S_POSS_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_POSS_ATK1"
+     },
+     {
+      "at": 5,
+      "action": "A_PosAttack",
+      "state": "S_POSS_ATK2"
+     },
+     {
+      "at": 11,
+      "action": "A_CPosRefire",
+      "state": "S_PISTOL4"
+     }
+    ],
+    "total": 14,
+    "firstAction": {
+     "at": 5,
+     "action": "A_PosAttack",
+     "state": "S_POSS_ATK2"
+    },
+    "attack": {
+     "kind": "hitscan",
+     "shots": 1,
+     "damage": {
+      "formula": "(P_Random % 5 + 1) * 3",
+      "min": 3,
+      "max": 15
+     },
+     "spreadShift": 20,
+     "spreadDegrees": 22.41
+    }
+   },
+   "death": {
+    "total": 20
+   },
+   "flies": false,
+   "meleeRange": 60,
+   "drops": "MT_CLIP",
+   "flags2": []
+  },
+  "shotgun guy": {
+   "mobj": "MT_SHOTGUY",
+   "doomednum": 9,
+   "sprite": "SPOS",
+   "health": 30,
+   "painchance": 100,
+   "speed": 11,
+   "radius": 20,
+   "height": 56,
+   "mass": 100,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 6,
+   "chaseTics": 3,
+   "melee": null,
+   "missile": {
+    "state": "S_SPOS_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_SPOS_ATK1"
+     },
+     {
+      "at": 10,
+      "action": "A_SPosAttack",
+      "state": "S_SPOS_ATK2"
+     }
+    ],
+    "total": 30,
+    "firstAction": {
+     "at": 10,
+     "action": "A_SPosAttack",
+     "state": "S_SPOS_ATK2"
+    },
+    "attack": {
+     "kind": "hitscan",
+     "shots": 3,
+     "damage": {
+      "formula": "((P_Random % 5) + 1) * 3",
+      "min": 3,
+      "max": 15
+     },
+     "spreadShift": 20,
+     "spreadDegrees": 22.41
+    }
+   },
+   "death": {
+    "total": 20
+   },
+   "flies": false,
+   "meleeRange": 60,
+   "drops": "MT_SHOTGUN",
+   "flags2": []
+  },
+  "chaingunner": {
+   "mobj": "MT_CHAINGUY",
+   "doomednum": 65,
+   "sprite": "CPOS",
+   "health": 70,
+   "painchance": 100,
+   "speed": 11,
+   "radius": 20,
+   "height": 56,
+   "mass": 100,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 6,
+   "chaseTics": 3,
+   "melee": null,
+   "missile": {
+    "state": "S_CPOS_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_CPOS_ATK1"
+     },
+     {
+      "at": 10,
+      "action": "A_CPosAttack",
+      "state": "S_CPOS_ATK2"
+     },
+     {
+      "at": 14,
+      "action": "A_CPosAttack",
+      "state": "S_CPOS_ATK3"
+     },
+     {
+      "at": 18,
+      "action": "A_CPosRefire",
+      "state": "S_CPOS_ATK4"
+     }
+    ],
+    "total": 19,
+    "firstAction": {
+     "at": 10,
+     "action": "A_CPosAttack",
+     "state": "S_CPOS_ATK2"
+    },
+    "attack": {
+     "kind": "hitscan",
+     "shots": 1,
+     "damage": {
+      "formula": "((P_Random % 5) + 1) * 3",
+      "min": 3,
+      "max": 15
+     },
+     "spreadShift": 20,
+     "stream": {
+      "refireAction": "A_CPosRefire",
+      "bulletsPerCycle": 2,
+      "cycleTics": 9,
+      "stopsWhen": "out of sight or target dead",
+      "keepFiringChance": 0.15625
+     },
+     "spreadDegrees": 22.41
+    }
+   },
+   "death": {
+    "total": 30
+   },
+   "flies": false,
+   "meleeRange": 60,
+   "drops": "MT_CHAINGUN",
+   "flags2": []
+  },
+  "imp": {
+   "mobj": "MT_TROOP",
+   "doomednum": 3001,
+   "sprite": "TROO",
+   "health": 60,
+   "painchance": 128,
+   "speed": 11,
+   "radius": 20,
+   "height": 56,
+   "mass": 100,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 4,
+   "chaseTics": 3,
+   "melee": {
+    "state": "S_TROO_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_TROO_ATK1"
+     },
+     {
+      "at": 8,
+      "action": "A_FaceTarget",
+      "state": "S_TROO_ATK2"
+     },
+     {
+      "at": 16,
+      "action": "A_TroopAttack",
+      "state": "S_TROO_ATK3"
+     }
+    ],
+    "total": 22,
+    "firstAction": {
+     "at": 16,
+     "action": "A_TroopAttack",
+     "state": "S_TROO_ATK3"
+    },
+    "attack": {
+     "kind": "melee-or-missile",
+     "damage": {
+      "formula": "(P_Random % 8 + 1) * 3",
+      "min": 3,
+      "max": 24
+     },
+     "outOfRange": "missile",
+     "projectile": {
+      "mobj": "MT_TROOPSHOT",
+      "speed": 10,
+      "radius": 6,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 3",
+       "min": 3,
+       "max": 24
+      }
+     }
+    }
+   },
+   "missile": {
+    "state": "S_TROO_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_TROO_ATK1"
+     },
+     {
+      "at": 8,
+      "action": "A_FaceTarget",
+      "state": "S_TROO_ATK2"
+     },
+     {
+      "at": 16,
+      "action": "A_TroopAttack",
+      "state": "S_TROO_ATK3"
+     }
+    ],
+    "total": 22,
+    "firstAction": {
+     "at": 16,
+     "action": "A_TroopAttack",
+     "state": "S_TROO_ATK3"
+    },
+    "attack": {
+     "kind": "melee-or-missile",
+     "damage": {
+      "formula": "(P_Random % 8 + 1) * 3",
+      "min": 3,
+      "max": 24
+     },
+     "outOfRange": "missile",
+     "projectile": {
+      "mobj": "MT_TROOPSHOT",
+      "speed": 10,
+      "radius": 6,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 3",
+       "min": 3,
+       "max": 24
+      }
+     }
+    }
+   },
+   "death": {
+    "total": 28
+   },
+   "flies": false,
+   "meleeRange": 60,
+   "drops": null,
+   "flags2": []
+  },
+  "demon": {
+   "mobj": "MT_SERGEANT",
+   "doomednum": 3002,
+   "sprite": "SARG",
+   "health": 150,
+   "painchance": 120,
+   "speed": 11,
+   "radius": 30,
+   "height": 56,
+   "mass": 400,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 4,
+   "chaseTics": 2,
+   "melee": {
+    "state": "S_SARG_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_SARG_ATK1"
+     },
+     {
+      "at": 8,
+      "action": "A_FaceTarget",
+      "state": "S_SARG_ATK2"
+     },
+     {
+      "at": 16,
+      "action": "A_SargAttack",
+      "state": "S_SARG_ATK3"
+     }
+    ],
+    "total": 24,
+    "firstAction": {
+     "at": 16,
+     "action": "A_SargAttack",
+     "state": "S_SARG_ATK3"
+    },
+    "attack": {
+     "kind": "melee",
+     "damage": {
+      "formula": "((P_Random % 10) + 1) * 4",
+      "min": 4,
+      "max": 40
+     },
+     "outOfRange": "miss"
+    }
+   },
+   "missile": null,
+   "death": {
+    "total": 28
+   },
+   "flies": false,
+   "meleeRange": 60,
+   "drops": null,
+   "flags2": []
+  },
+  "spectre": {
+   "mobj": "MT_SHADOWS",
+   "doomednum": 58,
+   "sprite": "HEAD",
+   "health": 240,
+   "painchance": 48,
+   "speed": 12,
+   "radius": 31,
+   "height": 56,
+   "mass": 400,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_NOGRAVITY",
+    "MF_FLOAT",
+    "MF_SHADOW",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 12,
+   "chaseTics": 3,
+   "melee": null,
+   "missile": {
+    "state": "S_HEAD_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_HEAD_ATK1"
+     },
+     {
+      "at": 5,
+      "action": "A_FaceTarget",
+      "state": "S_HEAD_ATK2"
+     },
+     {
+      "at": 10,
+      "action": "A_HeadAttack",
+      "state": "S_HEAD_ATK3"
+     }
+    ],
+    "total": 15,
+    "firstAction": {
+     "at": 10,
+     "action": "A_HeadAttack",
+     "state": "S_HEAD_ATK3"
+    },
+    "attack": {
+     "kind": "melee-or-missile",
+     "damage": {
+      "formula": "(P_Random % 6 + 1) * 10",
+      "min": 10,
+      "max": 60
+     },
+     "outOfRange": "missile",
+     "projectile": {
+      "mobj": "MT_HEADSHOT",
+      "speed": 11,
+      "radius": 6,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 6",
+       "min": 6,
+       "max": 48
+      }
+     }
+    }
+   },
+   "death": {
+    "total": 40
+   },
+   "flies": true,
+   "meleeRange": 60,
+   "drops": null,
+   "flags2": []
+  },
+  "lost soul": {
+   "mobj": "MT_SKULL",
+   "doomednum": 3006,
+   "sprite": "SKUL",
+   "health": 45,
+   "painchance": 256,
+   "speed": 16,
+   "radius": 16,
+   "height": 56,
+   "mass": 50,
+   "reactiontime": 8,
+   "countKill": false,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_FLOAT",
+    "MF_NOGRAVITY"
+   ],
+   "painTics": 6,
+   "chaseTics": 6,
+   "melee": null,
+   "missile": {
+    "state": "S_SKULL_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_SKULL_ATK1"
+     },
+     {
+      "at": 1,
+      "action": "A_SkullAttack",
+      "state": "S_SKULL_ATK2"
+     }
+    ],
+    "total": 10,
+    "firstAction": {
+     "at": 1,
+     "action": "A_SkullAttack",
+     "state": "S_SKULL_ATK2"
+    }
+   },
+   "death": {
+    "total": 30
+   },
+   "flies": true,
+   "meleeRange": 60,
+   "drops": null,
+   "flags2": [
+    "MF2_RANGEHALF"
+   ]
+  },
+  "cacodemon": {
+   "mobj": "MT_HEAD",
+   "doomednum": 3005,
+   "sprite": "HEAD",
+   "health": 400,
+   "painchance": 48,
+   "speed": 10,
+   "radius": 31,
+   "height": 56,
+   "mass": 400,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_FLOAT",
+    "MF_NOGRAVITY",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 12,
+   "chaseTics": 3,
+   "melee": null,
+   "missile": {
+    "state": "S_HEAD_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_HEAD_ATK1"
+     },
+     {
+      "at": 5,
+      "action": "A_FaceTarget",
+      "state": "S_HEAD_ATK2"
+     },
+     {
+      "at": 10,
+      "action": "A_HeadAttack",
+      "state": "S_HEAD_ATK3"
+     }
+    ],
+    "total": 15,
+    "firstAction": {
+     "at": 10,
+     "action": "A_HeadAttack",
+     "state": "S_HEAD_ATK3"
+    },
+    "attack": {
+     "kind": "melee-or-missile",
+     "damage": {
+      "formula": "(P_Random % 6 + 1) * 10",
+      "min": 10,
+      "max": 60
+     },
+     "outOfRange": "missile",
+     "projectile": {
+      "mobj": "MT_HEADSHOT",
+      "speed": 11,
+      "radius": 6,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 6",
+       "min": 6,
+       "max": 48
+      }
+     }
+    }
+   },
+   "death": {
+    "total": 40
+   },
+   "flies": true,
+   "meleeRange": 60,
+   "drops": null,
+   "flags2": []
+  },
+  "pain elemental": {
+   "mobj": "MT_PAIN",
+   "doomednum": 71,
+   "sprite": "PAIN",
+   "health": 300,
+   "painchance": 128,
+   "speed": 12,
+   "radius": 31,
+   "height": 56,
+   "mass": 400,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_FLOAT",
+    "MF_NOGRAVITY",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 12,
+   "chaseTics": 3,
+   "melee": null,
+   "missile": {
+    "state": "S_PAIN_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_PAIN_ATK1"
+     },
+     {
+      "at": 5,
+      "action": "A_FaceTarget",
+      "state": "S_PAIN_ATK2"
+     },
+     {
+      "at": 10,
+      "action": "A_FaceTarget",
+      "state": "S_PAIN_ATK3"
+     },
+     {
+      "at": 15,
+      "action": "A_PainAttack",
+      "state": "S_PAIN_ATK4"
+     }
+    ],
+    "total": 15,
+    "firstAction": {
+     "at": 15,
+     "action": "A_PainAttack",
+     "state": "S_PAIN_ATK4"
+    },
+    "attack": {
+     "kind": "spawn",
+     "spawns": "MT_SKULL",
+     "charging": true,
+     "limit": {
+      "souls": 20,
+      "when": "comp_pain: complevels 0-7, or 11+ when the option is set (default off)"
+     }
+    }
+   },
+   "death": {
+    "total": 48,
+    "spawns": {
+     "action": "A_PainDie",
+     "at": 32,
+     "count": 3
+    }
+   },
+   "flies": true,
+   "meleeRange": 60,
+   "drops": null,
+   "flags2": []
+  },
+  "revenant": {
+   "mobj": "MT_UNDEAD",
+   "doomednum": 66,
+   "sprite": "SKEL",
+   "health": 300,
+   "painchance": 80,
+   "speed": 10,
+   "radius": 20,
+   "height": 56,
+   "mass": 500,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 10,
+   "chaseTics": 2,
+   "melee": {
+    "state": "S_SKEL_FIST1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_SKEL_FIST1"
+     },
+     {
+      "at": 0,
+      "action": "A_SkelWhoosh",
+      "state": "S_SKEL_FIST2"
+     },
+     {
+      "at": 6,
+      "action": "A_FaceTarget",
+      "state": "S_SKEL_FIST3"
+     },
+     {
+      "at": 12,
+      "action": "A_SkelFist",
+      "state": "S_SKEL_FIST4"
+     }
+    ],
+    "total": 18,
+    "firstAction": {
+     "at": 12,
+     "action": "A_SkelFist",
+     "state": "S_SKEL_FIST4"
+    },
+    "attack": {
+     "kind": "melee",
+     "damage": {
+      "formula": "((P_Random % 10) + 1) * 6",
+      "min": 6,
+      "max": 60
+     },
+     "outOfRange": "miss"
+    }
+   },
+   "missile": {
+    "state": "S_SKEL_MISS1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_SKEL_MISS1"
+     },
+     {
+      "at": 10,
+      "action": "A_SkelMissile",
+      "state": "S_SKEL_MISS2"
+     },
+     {
+      "at": 20,
+      "action": "A_SkelMissile",
+      "state": "S_SKEL_MISS3"
+     },
+     {
+      "at": 30,
+      "action": "A_FaceTarget",
+      "state": "S_SKEL_MISS4"
+     }
+    ],
+    "total": 40,
+    "firstAction": {
+     "at": 10,
+     "action": "A_SkelMissile",
+     "state": "S_SKEL_MISS2"
+    },
+    "attack": {
+     "kind": "missile",
+     "projectile": {
+      "mobj": "MT_TRACER",
+      "speed": 18,
+      "radius": 11,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 8",
+       "min": 8,
+       "max": 64
+      }
+     },
+     "homing": {
+      "action": "A_Tracer",
+      "everyTics": 4,
+      "turnDegrees": 16.88,
+      "firstFrameTwoTics": {
+       "vanilla": 0.2578125,
+       "boom": 0.25
+      }
+     }
+    }
+   },
+   "death": {
+    "total": 35
+   },
+   "flies": false,
+   "meleeRange": 60,
+   "drops": null,
+   "flags2": [
+    "MF2_LONGMELEE",
+    "MF2_RANGEHALF"
+   ]
+  },
+  "hell knight": {
+   "mobj": "MT_KNIGHT",
+   "doomednum": 69,
+   "sprite": "BOS2",
+   "health": 500,
+   "painchance": 50,
+   "speed": 10,
+   "radius": 24,
+   "height": 64,
+   "mass": 1000,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 4,
+   "chaseTics": 3,
+   "melee": {
+    "state": "S_BOS2_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_BOS2_ATK1"
+     },
+     {
+      "at": 8,
+      "action": "A_FaceTarget",
+      "state": "S_BOS2_ATK2"
+     },
+     {
+      "at": 16,
+      "action": "A_BruisAttack",
+      "state": "S_BOS2_ATK3"
+     }
+    ],
+    "total": 24,
+    "firstAction": {
+     "at": 16,
+     "action": "A_BruisAttack",
+     "state": "S_BOS2_ATK3"
+    },
+    "attack": {
+     "kind": "melee-or-missile",
+     "damage": {
+      "formula": "(P_Random % 8 + 1) * 10",
+      "min": 10,
+      "max": 80
+     },
+     "outOfRange": "missile",
+     "projectile": {
+      "mobj": "MT_BRUISERSHOT",
+      "speed": 15,
+      "radius": 6,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 8",
+       "min": 8,
+       "max": 64
+      }
+     }
+    }
+   },
+   "missile": {
+    "state": "S_BOS2_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_BOS2_ATK1"
+     },
+     {
+      "at": 8,
+      "action": "A_FaceTarget",
+      "state": "S_BOS2_ATK2"
+     },
+     {
+      "at": 16,
+      "action": "A_BruisAttack",
+      "state": "S_BOS2_ATK3"
+     }
+    ],
+    "total": 24,
+    "firstAction": {
+     "at": 16,
+     "action": "A_BruisAttack",
+     "state": "S_BOS2_ATK3"
+    },
+    "attack": {
+     "kind": "melee-or-missile",
+     "damage": {
+      "formula": "(P_Random % 8 + 1) * 10",
+      "min": 10,
+      "max": 80
+     },
+     "outOfRange": "missile",
+     "projectile": {
+      "mobj": "MT_BRUISERSHOT",
+      "speed": 15,
+      "radius": 6,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 8",
+       "min": 8,
+       "max": 64
+      }
+     }
+    }
+   },
+   "death": {
+    "total": 48
+   },
+   "flies": false,
+   "meleeRange": 60,
+   "drops": null,
+   "flags2": []
+  },
+  "baron of hell": {
+   "mobj": "MT_BRUISER",
+   "doomednum": 3003,
+   "sprite": "BOSS",
+   "health": 650,
+   "painchance": 50,
+   "speed": 10,
+   "radius": 20,
+   "height": 64,
+   "mass": 1000,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 4,
+   "chaseTics": 3,
+   "melee": null,
+   "missile": {
+    "state": "S_BOSS_RUN4",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_BOSS_RUN4"
+     },
+     {
+      "at": 12,
+      "action": "A_HeadAttack",
+      "state": "S_BOSS_RUN5"
+     },
+     {
+      "at": 16,
+      "action": "A_HeadAttack",
+      "state": "S_BOSS_RUN6"
+     },
+     {
+      "at": 20,
+      "action": "A_HeadAttack",
+      "state": "S_BOSS_RUN7"
+     },
+     {
+      "at": 24,
+      "action": "A_FaceTarget",
+      "state": "S_BOSS_RUN8"
+     },
+     {
+      "at": 32,
+      "action": "A_BspiAttack",
+      "state": "S_BOSS_ATK1"
+     },
+     {
+      "at": 32,
+      "action": "A_BspiAttack",
+      "state": "S_BOSS_ATK2"
+     },
+     {
+      "at": 32,
+      "action": "A_BspiAttack",
+      "state": "S_BOSS_ATK3"
+     }
+    ],
+    "total": 38,
+    "firstAction": {
+     "at": 12,
+     "action": "A_HeadAttack",
+     "state": "S_BOSS_RUN5"
+    },
+    "attack": {
+     "kind": "melee-or-missile",
+     "damage": {
+      "formula": "(P_Random % 6 + 1) * 10",
+      "min": 10,
+      "max": 60
+     },
+     "outOfRange": "missile",
+     "projectile": {
+      "mobj": "MT_HEADSHOT",
+      "speed": 11,
+      "radius": 6,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 6",
+       "min": 6,
+       "max": 48
+      }
+     }
+    }
+   },
+   "death": {
+    "total": 30
+   },
+   "flies": false,
+   "meleeRange": 60,
+   "drops": null,
+   "flags2": [
+    "MF2_E1M8BOSS"
+   ]
+  },
+  "mancubus": {
+   "mobj": "MT_FATSO",
+   "doomednum": 67,
+   "sprite": "FATT",
+   "health": 600,
+   "painchance": 80,
+   "speed": 8,
+   "radius": 40,
+   "height": 64,
+   "mass": 1000,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 6,
+   "chaseTics": 4,
+   "melee": null,
+   "missile": {
+    "state": "S_FATT_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FatRaise",
+      "state": "S_FATT_ATK1"
+     },
+     {
+      "at": 20,
+      "action": "A_FatAttack1",
+      "state": "S_FATT_ATK2"
+     },
+     {
+      "at": 30,
+      "action": "A_FaceTarget",
+      "state": "S_FATT_ATK3"
+     },
+     {
+      "at": 35,
+      "action": "A_FaceTarget",
+      "state": "S_FATT_ATK4"
+     },
+     {
+      "at": 40,
+      "action": "A_FatAttack2",
+      "state": "S_FATT_ATK5"
+     },
+     {
+      "at": 50,
+      "action": "A_FaceTarget",
+      "state": "S_FATT_ATK6"
+     },
+     {
+      "at": 55,
+      "action": "A_FaceTarget",
+      "state": "S_FATT_ATK7"
+     },
+     {
+      "at": 60,
+      "action": "A_FatAttack3",
+      "state": "S_FATT_ATK8"
+     },
+     {
+      "at": 70,
+      "action": "A_FaceTarget",
+      "state": "S_FATT_ATK9"
+     },
+     {
+      "at": 75,
+      "action": "A_FaceTarget",
+      "state": "S_FATT_ATK10"
+     }
+    ],
+    "total": 80,
+    "firstAction": {
+     "at": 20,
+     "action": "A_FatAttack1",
+     "state": "S_FATT_ATK2"
+    },
+    "attack": {
+     "kind": "volleys",
+     "projectile": {
+      "mobj": "MT_FATSHOT",
+      "speed": 18,
+      "radius": 10,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 8",
+       "min": 8,
+       "max": 64
+      }
+     },
+     "volleys": [
+      {
+       "at": 20,
+       "degrees": [
+        0,
+        11.25
+       ]
+      },
+      {
+       "at": 40,
+       "degrees": [
+        0,
+        -22.5
+       ]
+      },
+      {
+       "at": 60,
+       "degrees": [
+        -5.625,
+        5.625
+       ]
+      }
+     ]
+    }
+   },
+   "death": {
+    "total": 54
+   },
+   "flies": false,
+   "meleeRange": 60,
+   "drops": null,
+   "flags2": [
+    "MF2_MAP07BOSS1"
+   ]
+  },
+  "arachnotron": {
+   "mobj": "MT_BABY",
+   "doomednum": 68,
+   "sprite": "BSPI",
+   "health": 500,
+   "painchance": 128,
+   "speed": 14,
+   "radius": 56,
+   "height": 64,
+   "mass": 600,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 6,
+   "chaseTics": 3,
+   "melee": null,
+   "missile": {
+    "state": "S_BSPI_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_BSPI_ATK1"
+     },
+     {
+      "at": 20,
+      "action": "A_CPosAttack",
+      "state": "S_BSPI_ATK2"
+     },
+     {
+      "at": 23,
+      "action": "A_CPosRefire",
+      "state": "S_BSPI_ATK4"
+     }
+    ],
+    "total": 24,
+    "firstAction": {
+     "at": 20,
+     "action": "A_CPosAttack",
+     "state": "S_BSPI_ATK2"
+    },
+    "attack": {
+     "kind": "hitscan",
+     "shots": 1,
+     "damage": {
+      "formula": "((P_Random % 5) + 1) * 3",
+      "min": 3,
+      "max": 15
+     },
+     "spreadShift": 20,
+     "stream": {
+      "refireAction": "A_CPosRefire",
+      "bulletsPerCycle": 2,
+      "cycleTics": 9,
+      "stopsWhen": "out of sight or target dead",
+      "keepFiringChance": 0.15625
+     },
+     "spreadDegrees": 22.41
+    }
+   },
+   "death": {
+    "total": 40
+   },
+   "flies": false,
+   "meleeRange": 60,
+   "drops": null,
+   "flags2": [
+    "MF2_MAP07BOSS2"
+   ]
+  },
+  "arch-vile": {
+   "mobj": "MT_VILE",
+   "doomednum": 64,
+   "sprite": "VILE",
+   "health": 700,
+   "painchance": 16,
+   "speed": 15,
+   "radius": 16,
+   "height": 56,
+   "mass": 500,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 10,
+   "chaseTics": 2,
+   "melee": null,
+   "missile": {
+    "state": "S_VILE_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_VileStart",
+      "state": "S_VILE_ATK1"
+     },
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_VILE_ATK2"
+     },
+     {
+      "at": 10,
+      "action": "A_VileTarget",
+      "state": "S_VILE_ATK3"
+     },
+     {
+      "at": 18,
+      "action": "A_FaceTarget",
+      "state": "S_VILE_ATK4"
+     },
+     {
+      "at": 26,
+      "action": "A_FaceTarget",
+      "state": "S_VILE_ATK5"
+     },
+     {
+      "at": 34,
+      "action": "A_FaceTarget",
+      "state": "S_VILE_ATK6"
+     },
+     {
+      "at": 42,
+      "action": "A_FaceTarget",
+      "state": "S_VILE_ATK7"
+     },
+     {
+      "at": 50,
+      "action": "A_FaceTarget",
+      "state": "S_VILE_ATK8"
+     },
+     {
+      "at": 58,
+      "action": "A_FaceTarget",
+      "state": "S_VILE_ATK9"
+     },
+     {
+      "at": 66,
+      "action": "A_VileAttack",
+      "state": "S_VILE_ATK10"
+     }
+    ],
+    "total": 94,
+    "firstAction": {
+     "at": 10,
+     "action": "A_VileTarget",
+     "state": "S_VILE_ATK3"
+    },
+    "attack": {
+     "kind": "vile",
+     "blast": {
+      "action": "A_VileAttack",
+      "at": 66,
+      "needsSight": true,
+      "direct": 20,
+      "radius": 70,
+      "firePlacedUnits": 24,
+      "launchMomz": "1000 / target mass (player: 10 units per tic up)"
+     },
+     "knockback": "damage * 100 / 8 / mass units per tic away from the inflictor (player mass 100: damage / 8)"
+    }
+   },
+   "death": {
+    "total": 54
+   },
+   "flies": false,
+   "meleeRange": 60,
+   "drops": null,
+   "flags2": [
+    "MF2_SHORTMRANGE",
+    "MF2_DMGIGNORED",
+    "MF2_NOTHRESHOLD"
+   ]
+  },
+  "spider mastermind": {
+   "mobj": "MT_SPIDER",
+   "doomednum": 7,
+   "sprite": "SPID",
+   "health": 3300,
+   "painchance": 10,
+   "speed": 8,
+   "radius": 128,
+   "height": 100,
+   "mass": 500,
+   "reactiontime": 4,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 6,
+   "chaseTics": 2,
+   "melee": null,
+   "missile": {
+    "state": "S_SPID_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_SPID_ATK1"
+     },
+     {
+      "at": 14,
+      "action": "A_BspiAttack",
+      "state": "S_SPID_ATK2"
+     },
+     {
+      "at": 14,
+      "action": "A_BspiAttack",
+      "state": "S_PLAY_XDIE3"
+     },
+     {
+      "at": 16,
+      "action": "A_BspiAttack",
+      "state": "S_SPID_STND2"
+     },
+     {
+      "at": 16,
+      "action": "A_CPosAttack",
+      "state": "S_SPID_ATK3"
+     },
+     {
+      "at": 18,
+      "action": "A_SpidRefire",
+      "state": "S_SPID_ATK4"
+     }
+    ],
+    "total": 19,
+    "firstAction": {
+     "at": 14,
+     "action": "A_BspiAttack",
+     "state": "S_SPID_ATK2"
+    },
+    "attack": {
+     "kind": "missile",
+     "projectile": {
+      "mobj": "MT_ARACHPLAZ",
+      "speed": 27,
+      "radius": 13,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 4",
+       "min": 4,
+       "max": 32
+      }
+     },
+     "stream": {
+      "refireAction": "A_SpidRefire",
+      "blastsPerCycle": 2,
+      "cycleTics": 9,
+      "stopsWhen": "out of sight or target dead",
+      "keepFiringChance": 0.0390625
+     }
+    }
+   },
+   "death": {
+    "total": 100
+   },
+   "flies": false,
+   "meleeRange": 60,
+   "drops": null,
+   "flags2": [
+    "MF2_NORADIUSDMG",
+    "MF2_RANGEHALF",
+    "MF2_FULLVOLSOUNDS",
+    "MF2_E3M8BOSS",
+    "MF2_E4M8BOSS"
+   ]
+  },
+  "cyberdemon": {
+   "mobj": "MT_CYBORG",
+   "doomednum": 16,
+   "sprite": "CYBR",
+   "health": 4000,
+   "painchance": 20,
+   "speed": 18,
+   "radius": 40,
+   "height": 110,
+   "mass": 1000,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 10,
+   "chaseTics": 3,
+   "melee": null,
+   "missile": {
+    "state": "S_CYBER_ATK1",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_CYBER_ATK1"
+     },
+     {
+      "at": 6,
+      "action": "A_CyberAttack",
+      "state": "S_CYBER_ATK2"
+     },
+     {
+      "at": 18,
+      "action": "A_FaceTarget",
+      "state": "S_CYBER_ATK3"
+     },
+     {
+      "at": 30,
+      "action": "A_CyberAttack",
+      "state": "S_CYBER_ATK4"
+     },
+     {
+      "at": 42,
+      "action": "A_FaceTarget",
+      "state": "S_CYBER_ATK5"
+     },
+     {
+      "at": 54,
+      "action": "A_CyberAttack",
+      "state": "S_CYBER_ATK6"
+     }
+    ],
+    "total": 66,
+    "firstAction": {
+     "at": 6,
+     "action": "A_CyberAttack",
+     "state": "S_CYBER_ATK2"
+    },
+    "attack": {
+     "kind": "volleys",
+     "projectile": {
+      "mobj": "MT_ROCKET",
+      "speed": 30,
+      "radius": 12,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 50",
+       "min": 50,
+       "max": 400
+      }
+     },
+     "splash": {
+      "damage": 128,
+      "radius": 128
+     },
+     "volleys": [
+      {
+       "at": 6,
+       "degrees": [
+        0
+       ]
+      },
+      {
+       "at": 24,
+       "degrees": [
+        0
+       ]
+      },
+      {
+       "at": 42,
+       "degrees": [
+        0
+       ]
+      }
+     ]
+    }
+   },
+   "death": {
+    "total": 64
+   },
+   "flies": false,
+   "meleeRange": 60,
+   "drops": null,
+   "flags2": [
+    "MF2_NORADIUSDMG",
+    "MF2_HIGHERMPROB",
+    "MF2_RANGEHALF",
+    "MF2_FULLVOLSOUNDS",
+    "MF2_E2M8BOSS",
+    "MF2_E4M6BOSS"
+   ]
+  },
+  "wolfenstein ss": {
+   "mobj": "MT_WOLFSS",
+   "doomednum": 84,
+   "sprite": "IFOG",
+   "health": 80,
+   "painchance": 80,
+   "speed": 8,
+   "radius": 16,
+   "height": 56,
+   "mass": 100,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 4,
+   "chaseTics": 2,
+   "melee": null,
+   "missile": {
+    "state": "S_SARG_STND2",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_SARG_STND2"
+     },
+     {
+      "at": 16,
+      "action": "A_BspiAttack",
+      "state": "S_BOS2_STND2"
+     },
+     {
+      "at": 19,
+      "action": "A_BspiAttack",
+      "state": "S_BSPI_STND2"
+     },
+     {
+      "at": 22,
+      "action": "A_BspiAttack",
+      "state": "S_CYBER_STND2"
+     },
+     {
+      "at": 25,
+      "action": "A_BspiAttack",
+      "state": "S_SPAWN3"
+     }
+    ],
+    "total": 31,
+    "firstAction": {
+     "at": 16,
+     "action": "A_BspiAttack",
+     "state": "S_BOS2_STND2"
+    },
+    "attack": {
+     "kind": "missile",
+     "projectile": {
+      "mobj": "MT_ARACHPLAZ",
+      "speed": 27,
+      "radius": 13,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 4",
+       "min": 4,
+       "max": 32
+      }
+     },
+     "stream": {
+      "refireAction": "A_CPosRefire",
+      "bulletsPerCycle": 2,
+      "cycleTics": 25,
+      "stopsWhen": "out of sight or target dead",
+      "keepFiringChance": 0.15625
+     }
+    }
+   },
+   "death": {
+    "total": 33
+   },
+   "flies": false,
+   "meleeRange": 60,
+   "drops": "MT_CLIP",
+   "flags2": []
+  },
+  "commander keen": {
+   "mobj": "MT_KEEN",
+   "doomednum": 72,
+   "sprite": "KEEN",
+   "health": 10000,
+   "painchance": 16,
+   "speed": 24,
+   "radius": 40,
+   "height": 96,
+   "mass": 1000,
+   "reactiontime": 8,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 32,
+   "chaseTics": 2,
+   "melee": null,
+   "missile": {
+    "state": "S_FIRE29",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_FIRE29"
+     },
+     {
+      "at": 10,
+      "action": "A_FatAttack1",
+      "state": "S_FIRE30"
+     },
+     {
+      "at": 10,
+      "action": "A_FatAttack2",
+      "state": "S_SSWV_ATK3"
+     },
+     {
+      "at": 10,
+      "action": "A_FatAttack3",
+      "state": "S_SSWV_ATK4"
+     },
+     {
+      "at": 10,
+      "action": "A_FaceTarget",
+      "state": "S_DSGUN9"
+     },
+     {
+      "at": 14,
+      "action": "A_SpidRefire",
+      "state": "S_SSWV_ATK5"
+     }
+    ],
+    "total": 15,
+    "firstAction": {
+     "at": 10,
+     "action": "A_FatAttack1",
+     "state": "S_FIRE30"
+    },
+    "attack": {
+     "kind": "volleys",
+     "projectile": {
+      "mobj": "MT_FATSHOT",
+      "speed": 18,
+      "radius": 10,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 8",
+       "min": 8,
+       "max": 64
+      }
+     },
+     "volleys": [
+      {
+       "at": 20,
+       "degrees": [
+        0,
+        11.25
+       ]
+      },
+      {
+       "at": 40,
+       "degrees": [
+        0,
+        -22.5
+       ]
+      },
+      {
+       "at": 60,
+       "degrees": [
+        -5.625,
+        5.625
+       ]
+      }
+     ]
+    }
+   },
+   "death": {
+    "total": 72
+   },
+   "flies": false,
+   "meleeRange": 60,
+   "drops": null,
+   "flags2": []
+  },
+  "boss brain": {
+   "mobj": "MT_BOSSBRAIN",
+   "doomednum": 88,
+   "sprite": "BBRN",
+   "health": 22400,
+   "painchance": 4,
+   "speed": 25,
+   "radius": 64,
+   "height": 96,
+   "mass": 100000,
+   "reactiontime": 2,
+   "countKill": true,
+   "flags": [
+    "MF_SOLID",
+    "MF_SHOOTABLE",
+    "MF_JUSTHIT",
+    "MF_SPAWNCEILING",
+    "MF_NOGRAVITY",
+    "MF_FLOAT",
+    "MF_COUNTKILL"
+   ],
+   "painTics": 20,
+   "chaseTics": 1,
+   "melee": null,
+   "missile": {
+    "state": "S_BRAIN_DIE4",
+    "actions": [
+     {
+      "at": 0,
+      "action": "A_FaceTarget",
+      "state": "S_BRAIN_DIE4"
+     },
+     {
+      "at": 1,
+      "action": "A_FatAttack1",
+      "state": "S_SSWV_RUN7"
+     },
+     {
+      "at": 1,
+      "action": "A_FatAttack2",
+      "state": "S_SSWV_ATK6"
+     }
+    ],
+    "total": 1,
+    "firstAction": {
+     "at": 1,
+     "action": "A_FatAttack1",
+     "state": "S_SSWV_RUN7"
+    },
+    "attack": {
+     "kind": "volleys",
+     "projectile": {
+      "mobj": "MT_FATSHOT",
+      "speed": 18,
+      "radius": 10,
+      "damage": {
+       "formula": "(P_Random % 8 + 1) * 8",
+       "min": 8,
+       "max": 64
+      }
+     },
+     "volleys": [
+      {
+       "at": 20,
+       "degrees": [
+        0,
+        11.25
+       ]
+      },
+      {
+       "at": 40,
+       "degrees": [
+        0,
+        -22.5
+       ]
+      },
+      {
+       "at": 60,
+       "degrees": [
+        -5.625,
+        5.625
+       ]
+      }
+     ]
+    }
+   },
+   "death": {
+    "total": 149
+   },
+   "flies": true,
+   "meleeRange": 60,
+   "drops": null,
+   "flags2": []
+  }
+ }
+}

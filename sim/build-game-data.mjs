@@ -1,12 +1,15 @@
 // Game data generator: engine facts and exact distributions from the dsda-doom submodule source into
 // data/game/<source>/ (weapons.json, monsters.json, damage.json, kills.json). Only doom2 (the base values) for now; a WAD's
-// folder will hold what its DEHACKED changes.
-//   node sim/build-game-data.mjs [doom2] [--out <dir>]   (default dir: the config's gameDir, data/game)
-import { mkdirSync, writeFileSync } from 'node:fs';
+// folder holds what its DEHACKED changes.
+//   node sim/build-game-data.mjs [doom2 | <wad>] [--out <dir>]   (default dir: the config's gameDir, data/game)
+// <wad>: a registered WAD with a prepared map (data/runs/<wad>/wad.json); its PWADs' DEHACKED lumps are applied in load
+// order to the engine model, and the whole set is rebuilt from it into data/game/<wad>/.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { buildGameData } from './lib/gamedata.mjs';
+import { buildGameData, readEngine, patchEngine } from './lib/gamedata.mjs';
+import { readWad } from '../scripts/lib/wad/wad.mjs';
 import { getConfig } from '../scripts/lib/config.mjs';
 
 const ABOUT = {
@@ -23,13 +26,42 @@ const ABOUT = {
 
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('sim/build-game-data.mjs')) {
   const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' } } });
-  const source = positionals[0] ?? 'doom2';
-  if (source !== 'doom2') { console.error(`unknown source: ${source} (only doom2 so far)`); process.exit(1); }
+  const source = (positionals[0] ?? 'doom2').toLowerCase();
   const dir = join(o.out ?? getConfig().gameDir, source);
+  try {
+    if (source === 'doom2') write(dir, buildGameData());
+    else {
+      // a WAD: its DEHACKED on top of the engine (Doom II) model; without DEHACKED its game data is doom2's
+      const patches = wadDehacked(source);
+      if (!patches.length) { console.log(`${source} has no DEHACKED: it uses data/game/doom2`); process.exit(0); }
+      let eng = readEngine();
+      for (const p of patches) eng = patchEngine(eng, p.text);
+      write(dir, buildGameData(eng), { dehacked: patches.map(p => p.from) });
+    }
+  } catch (e) { console.error(e.message); process.exit(1); }
+}
+
+// A WAD's DEHACKED patches in load order: every PWAD's DEHACKED lump (data/runs/<wad>/wad.json from map prep; a PWAD is
+// looked for at its recorded path, then data/runs/<wad>/wads/, then the WAD directory). -> [{ from, text }]
+export function wadDehacked(wad) {
+  const { runsDir, wadDir } = getConfig();
+  const manifest = join(runsDir, wad, 'wad.json');
+  if (!existsSync(manifest)) throw new Error(`no ${manifest}: prepare a map of ${wad} first (node scripts/prepare-map.mjs)`);
+  const m = JSON.parse(readFileSync(manifest, 'utf8'));
+  const out = [];
+  for (const p of m.pwads ?? []) {
+    const path = [p.path, join(runsDir, wad, 'wads', p.file), join(wadDir, p.file)].find(x => x && existsSync(x));
+    if (!path) throw new Error(`${wad}: cannot find ${p.file}`);
+    const w = readWad(path), lump = w.find('DEHACKED');
+    if (lump) out.push({ from: `${p.file}:DEHACKED`, text: w.text(lump) });
+  }
+  return out;
+}
+
+function write(dir, g, extra = {}) {
   mkdirSync(dir, { recursive: true });
-  const g = buildGameData();
   for (const [name, data] of Object.entries(g)) {
-    const body = { about: ABOUT[name], ...data };
+    const body = { about: ABOUT[name], ...extra, ...data };
     writeFileSync(join(dir, `${name}.json`), JSON.stringify(body, null, 1) + '\n');
   }
   console.log(`wrote ${Object.keys(g).map(n => `${n}.json`).join(', ')} to ${dir}`);
