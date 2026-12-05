@@ -54,13 +54,16 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 ## Pipeline
 **Per map (once, before runs; cached in `data/runs/<wad>/<wad><map#>/map/`, redo only if the WAD changes):**
 0. Map prep (`node scripts/prepare-map.mjs`): parse geometry/things/line specials, resolve tag → sector
-   effects, find teleport closets + their triggers, keys/secrets/exit, group sectors into regions
-   (user names the key ones), render a base map image.
+   effects, find teleport closets + their triggers, keys/secrets/exit; writes `map/` and `data/runs/<wad>/wad.json`.
+   Then: texture review (below), regions, naming (Claude names regions from `regions.mjs --describe`, the user corrects).
    Texture context (user, 2026-12-05: judge each texture from its picture, the name only a hint):
    `scripts/lib/textures.mjs` (pure) gives each region a `context` in region-map.json (outline wall materials by visible
    area, liquids and sky by floor area, height range, label). Per WAD, review once: `node scripts/textures.mjs <map>`
    draws the map's textures as numbered contact sheets (output/textures/<wad>/) with a legend; look at them and write
    the labels to `data/runs/<wad>/textures.json` (tracked; material or { material, liquid }), then rerun regions.
+   Region naming (user, 2026-12-05: no hard-coded place words; Claude names them): region-map.json has each region's
+   `edges` by compass direction (wall heights, rises, drops, level openings; `regionEdges`); `regions.mjs --describe`
+   prints landmarks, monsters, textures, floors, size, edges and neighbours per region (`describeRegion`) to name from.
    Regions (BL5): `node scripts/regions.mjs <map path> [--no-runs]` (`scripts/lib/regions.mjs`, pure). Graph nodes are
    areas (the disjoint pieces of a sector). Only playable areas count: reachable from the start on foot or by a jump across
    a lower sector (gap links), plus areas runs entered. Regions are passability sections: cut at one-way passages, keyed

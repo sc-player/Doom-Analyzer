@@ -81,6 +81,62 @@ export function outlineWalls(map, sectorSet, add) {
   }
 }
 
+// The outline lines of a set of sectors: one-sided lines and lines to a sector outside the set (each once), calling
+// add(length).
+export function outlineLines(map, sectorSet, add) {
+  const set = sectorSet instanceof Set ? sectorSet : new Set([...sectorSet].map(Number));
+  for (const l of map.lines) {
+    const f = l.frontSector != null && set.has(l.frontSector), b = l.backSector != null && set.has(l.backSector);
+    if (f === b && !(f && l.backSector == null)) continue;
+    const a = map.vertices[l.v1], c = map.vertices[l.v2];
+    add(Math.hypot(c.x - a.x, c.y - a.y));
+  }
+}
+
+const COMPASS = ['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE'];
+const STEP = 24;   // the highest step the player walks up
+
+// A region's outline by compass direction (the way each edge faces out of the region; N = +y), for naming regions
+// (user, 2026-12-05: Claude reads this and names the region, e.g. rock and big height changes on both sides = canyon).
+// Per direction: wall (one-sided lines: length, height above the floor), rise (a neighbouring floor more than a step
+// higher: length, height), drop (more than a step lower: length, depth), level (length within a step). Lengths and
+// heights are rounded; heights are length-weighted means.
+export function regionEdges(map, sectorIds) {
+  const set = new Set([...sectorIds].map(Number));
+  const acc = {};
+  const add = (dir, kind, len, h) => {
+    const d = (acc[dir] ??= {});
+    const k = (d[kind] ??= { length: 0, sum: 0 });
+    k.length += len; k.sum += len * h;
+  };
+  for (const l of map.lines) {
+    const a = map.vertices[l.v1], b = map.vertices[l.v2];
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+    if (!len) continue;
+    for (const [inside, other, nx, ny] of [[l.frontSector, l.backSector, -dy, dx], [l.backSector, l.frontSector, dy, -dx]]) {
+      if (inside == null || !set.has(inside) || (other != null && set.has(other))) continue;
+      const dir = COMPASS[((Math.round(Math.atan2(ny, nx) / (Math.PI / 4)) % 8) + 8) % 8];
+      const s = map.sectors[inside];
+      if (other == null) { add(dir, 'wall', len, s.ceiling - s.floor); continue; }
+      const dz = map.sectors[other].floor - s.floor;
+      if (dz > STEP) add(dir, 'rise', len, dz);
+      else if (dz < -STEP) add(dir, 'drop', len, -dz);
+      else add(dir, 'level', len, 0);
+    }
+  }
+  const out = {};
+  for (const dir of COMPASS) {
+    const d = acc[dir];
+    if (!d) continue;
+    out[dir] = {};
+    for (const [kind, v] of Object.entries(d)) {
+      const length = Math.round(v.length), mean = Math.round(v.sum / v.length);
+      out[dir][kind] = kind === 'level' ? length : kind === 'drop' ? { length, depth: mean } : { length, height: mean };
+    }
+  }
+  return out;
+}
+
 // The context of a set of sectors (a region). Walls (user, 2026-12-05: the region's edges, not every sector's): one-sided
 // lines and lines to a sector outside the set, seen from inside: the middle of a one-sided line (ceiling to floor), the
 // upper / lower step to the other sector, weighted by length x height. Steps between the set's own sectors don't count. Floors by sector area.
@@ -101,6 +157,8 @@ export function regionContext(map, sectorIds, areas = sectorAreas(map), names = 
     if (c.material === 'unknown') { unknownArea += w; unknownNames.set(tex, (unknownNames.get(tex) ?? 0) + w); return; }
     if (c.material !== 'trim') wall.set(c.material, (wall.get(c.material) ?? 0) + w);
   };
+  let outline = 0;
+  outlineLines(map, set, len => { outline += len; });
   outlineWalls(map, set, addWall);
   let floorArea = 0, skyArea = 0, light = 0;
   const liquid = new Map();
@@ -129,7 +187,38 @@ export function regionContext(map, sectorIds, areas = sectorAreas(map), names = 
   else if (mats.length) parts.push('mixed');
   for (const [lq, sh] of Object.entries(liquids)) if (sh >= 0.15) parts.push(`${lq} floor`);
   if (heights.range >= 256) parts.push('big height changes');
-  return { walls, unknown: wallTotal ? Math.round((unknownArea / wallTotal) * 1000) / 1000 : 0,
+  const shape = { area: Math.round(floorArea), outline: Math.round(outline), width: outline ? Math.round((2 * floorArea) / outline) : null };
+  const ctx = { walls, unknown: wallTotal ? Math.round((unknownArea / wallTotal) * 1000) / 1000 : 0,
     unknownNames: [...unknownNames].sort((x, y) => y[1] - x[1]).map(([n]) => n), outdoor, liquids, heights,
-    light: floorArea ? Math.round(light / floorArea) : null, label: parts.join(', ') };
+    light: floorArea ? Math.round(light / floorArea) : null, label: parts.join(', '), shape };
+  return ctx;
+}
+
+const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+// One region as text for naming (Claude reads it and names the region): landmarks, monsters, sky, wall materials,
+// liquids, floor heights, size, edges by direction and neighbours. r: a region-map.json region (context, edges, links);
+// nameOf(id): a neighbour's name.
+export function describeRegion(r, nameOf = id => id) {
+  const c = r.context ?? {};
+  const pct = v => `${Math.round(v * 100)}%`;
+  const list = o => Object.entries(o ?? {}).map(([k, v]) => `${k} ${pct(v)}`).join(', ');
+  const head = `${r.id} "${r.name}"${r.seeds?.length ? `  landmarks: ${r.seeds.join(', ')}` : ''}  monsters ${r.monsters ?? 0}`;
+  const facts = [`sky over ${pct(c.outdoor ?? 0)}`, `walls ${list(c.walls) || 'none known'}${c.unknown ? ` (unknown ${pct(c.unknown)})` : ''}`];
+  if (Object.keys(c.liquids ?? {}).length) facts.push(`floor ${list(c.liquids)}`);
+  if (c.heights) facts.push(`floors ${c.heights.min}..${c.heights.max}`);
+  if (c.shape) facts.push(`area ${c.shape.area}, average width ${c.shape.width}`);
+  const edge = d => {
+    const e = r.edges?.[d];
+    if (!e) return null;
+    const p = [];
+    if (e.wall) p.push(`wall ${e.wall.height} high (${e.wall.length})`);
+    if (e.rise) p.push(`rise ${e.rise.height} (${e.rise.length})`);
+    if (e.drop) p.push(`drop ${e.drop.depth} (${e.drop.length})`);
+    if (e.level) p.push(`level ${e.level}`);
+    return `${d}: ${p.join(', ')}`;
+  };
+  const lines = [head, `  ${facts.join(' | ')}`, `  ${DIRS.map(edge).filter(Boolean).join('; ')}`];
+  if (r.links?.length) lines.push(`  neighbours: ${r.links.map(l => `${nameOf(l.to)} (${l.kinds.join(', ')})`).join('; ')}`);
+  return lines.join('\n');
 }

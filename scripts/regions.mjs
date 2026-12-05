@@ -1,5 +1,6 @@
 // Regions (BL5): split a prepared map into regions by passability, named by landmark seeds.
-//   node scripts/regions.mjs <map path> [--no-runs]   e.g. strg/strg04 (the map's folder under data/)
+//   node scripts/regions.mjs <map path> [--no-runs] [--describe]   e.g. strg/strg04 (the map's folder under data/)
+// --describe prints each region's description (landmarks, textures, heights, edges by direction, neighbours) for naming.
 // Only playable areas get a region: those reachable from the player start on foot or by a jump across a lower sector,
 // plus areas the map's runs entered (runs/*/trace.csv; --no-runs leaves them out, as before any run).
 // Regions are passability sections (passabilitySections in lib/regions.mjs): cut at one-way passages, keyed doors and
@@ -19,7 +20,7 @@ import {
   reachable, areaAt, pressArea, passabilitySections, regionsFromSections,
 } from './lib/regions.mjs';
 import { ticPositions } from './lib/timeline.mjs';
-import { regionContext, sectorAreas } from './lib/textures.mjs';
+import { regionContext, sectorAreas, regionEdges, describeRegion } from './lib/textures.mjs';
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -85,6 +86,7 @@ export function regionMap(map, lines, things, sectors, config, { runTraces = [],
       monsters: monsters.get(r.id) ?? 0,
       links: [...links.get(r.id)].map(([to, kinds]) => ({ to, kinds: [...kinds].sort() })),
       context: regionContext(map, [...new Set(r.areas.map(a => graph.areas[a].sector))], areasBySector, textureNames),
+      edges: regionEdges(map, new Set(r.areas.map(a => graph.areas[a].sector))),
     })),
     areaRegion, sectorRegions,
     clipped: graph.areas.filter(a => !playable.has(a.id)).map(a => a.id),
@@ -277,8 +279,9 @@ ${rows}
 function main() {
   const args = process.argv.slice(2);
   const noRuns = args.includes('--no-runs');
+  const describe = args.includes('--describe');
   const mapPath = args.find(a => !a.startsWith('--'));
-  if (!mapPath) fail('usage: node scripts/regions.mjs <map path> [--no-runs]   (e.g. strg/strg04)');
+  if (!mapPath) fail('usage: node scripts/regions.mjs <map path> [--no-runs] [--describe]   (e.g. strg/strg04)');
   const dir = join(getConfig().runsDir, ...mapPath.split(/[\\/]+/).filter(Boolean));
   const md = join(dir, 'map');
   const files = ['map.json', 'lines.json', 'things.json', 'sectors.json'];
@@ -311,6 +314,11 @@ function main() {
     (runsN ? `; ${plural(runsN, 'area')} added from runs` : ''));
   console.log(`${res.out.regions.length} regions (${unnamed} unnamed)` +
     `${res.created ? `; created ${rj}` : ''} -> ${join(md, 'region-map.json')}, ${join(md, 'regions.html')}`);
+  if (describe) {
+    const nameOf = new Map(res.out.regions.map(r => [r.id, r.name]));
+    console.log('');
+    for (const r of res.out.regions) console.log(describeRegion(r, id => nameOf.get(id) ?? id), String.fromCharCode(10));
+  }
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop())) main();

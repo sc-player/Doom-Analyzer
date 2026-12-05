@@ -140,3 +140,29 @@ describe('regression: reviewed labels were not used for floors', () => {
     assert.deepEqual(c.liquids, { water: 0.063 });
   });
 });
+
+describe('regionContext: shape', () => {
+  test('the shape: floor area, outline length and the average width (2 x area / outline)', () => {
+    assert.deepEqual(regionContext(MAP, [0, 1]).shape, { area: 65536, outline: 1024, width: 128 });
+  });
+});
+
+// Region edges by direction (user, 2026-12-05: Claude names regions from the description, e.g. rock and big height
+// changes on both sides = canyon, a big drop on one side = cliff or ledge)
+describe('regionEdges', () => {
+  test('outline edges per compass direction (the way they face out): walls with height, rises, drops, level openings', async () => {
+    const { regionEdges } = await import('../../scripts/lib/textures.mjs');
+    // the outer sector alone: four 256-long walls 128 high; the pool (same floor) is a level opening on each side
+    const e = regionEdges(MAP, [0]);
+    for (const d of ['N', 'E', 'S', 'W']) assert.deepEqual(e[d].wall, { length: 256, height: 128 }, d);
+    assert.equal(e.N.level, 64);
+    const raised = structuredClone(MAP);
+    raised.sectors[1].floor = 64;
+    const r = regionEdges(raised, [0]);
+    assert.deepEqual(r.N.rise, { length: 64, height: 64 });
+    // seen from the platform, every side drops 64
+    const p = regionEdges(raised, [1]);
+    for (const d of ['N', 'E', 'S', 'W']) assert.deepEqual(p[d].drop, { length: 64, depth: 64 }, d);
+    assert.equal(p.N.wall, undefined);
+  });
+});

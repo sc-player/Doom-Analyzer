@@ -183,3 +183,24 @@ describe('scripts/regions.mjs: texture context (user, 2026-12-05)', () => {
     assert.equal(ctx('weapon:1').label, 'outdoor, rock');
   });
 });
+
+
+describe('scripts/regions.mjs --describe (user, 2026-12-05: Claude names regions from their description)', () => {
+  test('each region in region-map.json has its edges by direction; --describe prints one block per region', (t) => {
+    const { sb, md } = setup(t);
+    // this fixture draws its lines with the front sector on the left; Doom puts the front side on the right of v1 -> v2
+    const mp = join(md, 'map', 'map.json');
+    const m = readJson(mp);
+    for (const l of m.lines) [l.v1, l.v2] = [l.v2, l.v1];
+    writeFileSync(mp, JSON.stringify(m));
+    const r = cli(sb, ['strg/strg04', '--describe']);
+    assert.equal(r.code, 0, r.stderr);
+    const rm = readJson(join(md, 'map', 'region-map.json'));
+    const start = rm.regions.find(x => x.id === 'start');
+    assert.deepEqual(start.edges.W, { wall: { length: 128, height: 128 } });
+    assert.match(r.stdout, /^start "start"/m);
+    assert.match(r.stdout, /W: wall 128 high/);
+    assert.match(r.stdout, /E: level 128/);
+    assert.match(r.stdout, /neighbours: S1 door open stay \(tag 7\)/);
+  });
+});

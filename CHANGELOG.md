@@ -8,6 +8,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Region descriptions for naming (user: Claude names regions, no hard-coded place words): each region's `edges` by
+  compass direction in region-map.json (walls with height, rises, drops, level openings; `regionEdges`) and its shape
+  (area, outline, average width); `node scripts/regions.mjs <map> --describe` prints one block per region. Tried on a
+  from-scratch STRG MAP04 run: geometry named the bridge, trench, stairwells, flooded trap cave and sunken arena.
 - Texture review from the pictures (user: names are not good enough; judge the picture, the name only a hint):
   `scripts/lib/wad/graphics.mjs` decodes the WAD stack's palette, flats, patches and TEXTURE1/2 (PWAD over IWAD, stock
   names a PWAD changes are flagged); `node scripts/textures.mjs <map>` draws the textures a map's regions use as numbered
