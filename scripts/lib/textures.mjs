@@ -22,19 +22,27 @@ const LIQUIDS = [
   ['blood', /(BLOOD|BFALL)/],
 ];
 
-// names: the WAD's own list (data/runs/<wad>/textures.json: { NAME: material }, any case), checked before the keywords.
+// names: the WAD's reviewed labels (data/runs/<wad>/textures.json: { NAME: material | { material, liquid? } }, any case),
+// judged from the pictures (scripts/textures.mjs); they beat the name keywords, which are only a hint.
 // -> { material: 'rock' | 'brick' | 'wood' | 'stone' | 'tech' | 'metal' | 'flesh' | 'liquid' | 'trim' | 'unknown' | 'none',
 //      liquid?: 'water' | 'slime' | 'lava' | 'blood', sky?: true }
 export function textureClass(name, names = null) {
   const n = String(name ?? '-').toUpperCase();
   if (n === '-' || n === '') return { material: 'none' };
+  const sky = /^F_SKY/.test(n);
+  // a reviewed label (judged from the picture): 'material' or { material, liquid? }; it decides the liquid too
   const own = names ? Object.entries(names).find(([k]) => k.toUpperCase() === n)?.[1] : null;
-  const out = { material: own ?? MATERIALS.find(([, re]) => re.test(n))?.[0] ?? 'unknown' };
-  // Doom II's SLIME09-12 are lava-coloured, SLIME13-16 a static tech floor
+  if (own) {
+    const out = typeof own === 'string' ? { material: own } : { material: own.material ?? 'unknown', ...(own.liquid ? { liquid: own.liquid } : {}) };
+    if (sky) out.sky = true;
+    return out;
+  }
+  // the name as a hint. Doom II's SLIME09-12 are lava-coloured, SLIME13-16 a static tech floor
+  const out = { material: MATERIALS.find(([, re]) => re.test(n))?.[0] ?? 'unknown' };
   const liquid = /^SLIME(09|1[0-2])$/.test(n) ? 'lava' : /^SLIME1[3-6]$/.test(n) ? null : LIQUIDS.find(([, re]) => re.test(n))?.[0];
-  if (liquid) { out.liquid = liquid; if (!own && out.material === 'unknown') out.material = 'liquid'; }
+  if (liquid) { out.liquid = liquid; if (out.material === 'unknown') out.material = 'liquid'; }
   if (/^SLIME1[3-6]$/.test(n)) out.material = 'tech';
-  if (/^F_SKY/.test(n)) out.sky = true;
+  if (sky) out.sky = true;
   return out;
 }
 
@@ -53,6 +61,25 @@ export function sectorAreas(map) {
 
 const shares = (m, total) => Object.fromEntries([...m].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
   .map(([k, v]) => [k, Math.round((v / total) * 1000) / 1000]));
+
+// The outline walls of a set of sectors (a region), calling add(texture name, visible area) for each visible part: one-sided
+// lines (middle, ceiling to floor) and lines to a sector outside the set, seen from inside (upper / lower step).
+export function outlineWalls(map, sectorSet, add) {
+  const set = sectorSet instanceof Set ? sectorSet : new Set([...sectorSet].map(Number));
+  for (const l of map.sides ? map.lines : []) {
+    const a = map.vertices[l.v1], b = map.vertices[l.v2];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    for (const [sideId, mine, other] of [[l.right, l.frontSector, l.backSector], [l.left, l.backSector, l.frontSector]]) {
+      if (sideId == null || mine == null || !set.has(mine)) continue;
+      const side = map.sides[sideId], s = map.sectors[mine];
+      if (other == null) { if (s.ceiling > s.floor) add(side.middle, len * (s.ceiling - s.floor)); continue; }
+      if (set.has(other)) continue;        // inside the region: only its outline counts
+      const o = map.sectors[other];
+      if (s.ceiling > o.ceiling) add(side.upper, len * (s.ceiling - o.ceiling));
+      if (o.floor > s.floor) add(side.lower, len * (o.floor - s.floor));
+    }
+  }
+}
 
 // The context of a set of sectors (a region). Walls (user, 2026-12-05: the region's edges, not every sector's): one-sided
 // lines and lines to a sector outside the set, seen from inside: the middle of a one-sided line (ceiling to floor), the
@@ -74,19 +101,7 @@ export function regionContext(map, sectorIds, areas = sectorAreas(map), names = 
     if (c.material === 'unknown') { unknownArea += w; unknownNames.set(tex, (unknownNames.get(tex) ?? 0) + w); return; }
     if (c.material !== 'trim') wall.set(c.material, (wall.get(c.material) ?? 0) + w);
   };
-  for (const l of map.sides ? map.lines : []) {
-    const a = map.vertices[l.v1], b = map.vertices[l.v2];
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    for (const [sideId, mine, other] of [[l.right, l.frontSector, l.backSector], [l.left, l.backSector, l.frontSector]]) {
-      if (sideId == null || mine == null || !set.has(mine)) continue;
-      const side = map.sides[sideId], s = sec(mine);
-      if (other == null) { addWall(side.middle, len * (s.ceiling - s.floor)); continue; }
-      if (set.has(other)) continue;        // inside the region: only its outline counts
-      const o = sec(other);
-      addWall(side.upper, len * (s.ceiling - o.ceiling));
-      addWall(side.lower, len * (o.floor - s.floor));
-    }
-  }
+  outlineWalls(map, set, addWall);
   let floorArea = 0, skyArea = 0, light = 0;
   const liquid = new Map();
   const floors = [];
@@ -95,8 +110,8 @@ export function regionContext(map, sectorIds, areas = sectorAreas(map), names = 
     floorArea += area;
     light += area * (s.light ?? 0);
     floors.push(s.floor);
-    if (textureClass(s.ceilingTex).sky) skyArea += area;
-    const lq = textureClass(s.floorTex).liquid;
+    if (textureClass(s.ceilingTex, names).sky) skyArea += area;
+    const lq = textureClass(s.floorTex, names).liquid;
     if (lq) liquid.set(lq, (liquid.get(lq) ?? 0) + area);
   }
   const knownWall = [...wall.values()].reduce((x, y) => x + y, 0);

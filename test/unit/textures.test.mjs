@@ -123,3 +123,20 @@ describe('texture context: region edges only (user, 2026-12-05)', () => {
     assert.deepEqual(regionContext(map, [0]).walls, { rock: 0.889, brick: 0.111 });   // 4 x 256 x 128 rock, 4 x 64 x 64 brick
   });
 });
+
+describe('texture context: reviewed labels (user, 2026-12-05: judged from the picture)', () => {
+  test('a reviewed entry may be { material, liquid } and decides the liquid too, over the name', () => {
+    const names = { SLIME01: { material: 'liquid', liquid: 'water' }, NUKEDGE1: 'rock', FLAT14: { material: 'tech' } };
+    assert.deepEqual(textureClass('SLIME01', names), { material: 'liquid', liquid: 'water' });
+    assert.deepEqual(textureClass('NUKEDGE1', names), { material: 'rock' });
+    assert.deepEqual(textureClass('FLAT14', names), { material: 'tech' });
+    assert.deepEqual(textureClass('NUKAGE1', names), { material: 'liquid', liquid: 'slime' });     // not reviewed: name hint
+  });
+});
+
+describe('regression: reviewed labels were not used for floors', () => {
+  test('regression: a floor reviewed as water still counted as slime by its name', () => {
+    const c = regionContext(MAP, [0, 1], undefined, { NUKAGE1: { material: 'liquid', liquid: 'water' } });
+    assert.deepEqual(c.liquids, { water: 0.063 });
+  });
+});

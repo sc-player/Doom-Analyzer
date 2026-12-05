@@ -56,9 +56,11 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 0. Map prep (`node scripts/prepare-map.mjs`): parse geometry/things/line specials, resolve tag → sector
    effects, find teleport closets + their triggers, keys/secrets/exit, group sectors into regions
    (user names the key ones), render a base map image.
-   Texture context (user, 2026-12-05: by texture name for now; appearance-based only if names mislead):
-   `scripts/lib/textures.mjs` (pure) gives each region a `context` in region-map.json (wall materials by visible area,
-   liquids and sky by floor area, height range, label); custom names go in `data/runs/<wad>/textures.json`.
+   Texture context (user, 2026-12-05: judge each texture from its picture, the name only a hint):
+   `scripts/lib/textures.mjs` (pure) gives each region a `context` in region-map.json (outline wall materials by visible
+   area, liquids and sky by floor area, height range, label). Per WAD, review once: `node scripts/textures.mjs <map>`
+   draws the map's textures as numbered contact sheets (output/textures/<wad>/) with a legend; look at them and write
+   the labels to `data/runs/<wad>/textures.json` (tracked; material or { material, liquid }), then rerun regions.
    Regions (BL5): `node scripts/regions.mjs <map path> [--no-runs]` (`scripts/lib/regions.mjs`, pure). Graph nodes are
    areas (the disjoint pieces of a sector). Only playable areas count: reachable from the start on foot or by a jump across
    a lower sector (gap links), plus areas runs entered. Regions are passability sections: cut at one-way passages, keyed

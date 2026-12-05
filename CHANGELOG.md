@@ -8,6 +8,12 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ## [Unreleased]
 
 ### Added
+- Texture review from the pictures (user: names are not good enough; judge the picture, the name only a hint):
+  `scripts/lib/wad/graphics.mjs` decodes the WAD stack's palette, flats, patches and TEXTURE1/2 (PWAD over IWAD, stock
+  names a PWAD changes are flagged); `node scripts/textures.mjs <map>` draws the textures a map's regions use as numbered
+  contact sheets (`scripts/lib/texsheet.mjs`, `scripts/lib/png.mjs`) with a legend; the labels from looking at them go
+  in `data/runs/<wad>/textures.json` (material, or { material, liquid }) and beat the name keywords. STRG reviewed: 98
+  textures (its SLIME01 is water; the canyon cliffs, PTSCRP, rock).
 - Texture context (user: "go off its name for now"): `scripts/lib/textures.mjs` classifies wall textures and flats by
   name (rock, brick, stone, wood, tech, metal, flesh, liquid, trim; sky; water / slime / lava / blood) and sums a
   region's outline walls (one-sided and facing other regions, by visible area; user: region edges, not sector edges),
