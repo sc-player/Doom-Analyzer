@@ -7,6 +7,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 
+### Changed
+- Milestones (user): only switches (S1, SR), shoot-switches (G1, GR), keys, weapons, secrets and the exit. Walk-over lines
+  (W1, WR) are passed through, not route steps (STRG MAP04's final trap fired 11 walk-overs in 3 s, one 0.1 s section each).
+
 ### Added
 - DEHACKED game data (user): the reader now takes every Thing field, Frame durations and next frames, Pointer and BEX
   [CODEPTR], Weapon, Ammo and Misc blocks; the game data is built from an engine model the patch is applied to (damage follows

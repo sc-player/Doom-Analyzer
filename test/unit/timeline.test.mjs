@@ -82,7 +82,7 @@ describe('timeline (BL6 AC1)', () => {
 });
 
 describe('milestones (BL6 AC2)', () => {
-  test('milestones: keys, secrets, trigger lines and the exit, in tic order with ids and labels', async () => {
+  test('milestones: keys, secrets, switches and the exit, in tic order with ids and labels', async () => {
     const { timeline, milestones } = await load();
     const tl = timeline(trace([
       { tic: 0, sector: 1 },
@@ -93,7 +93,6 @@ describe('milestones (BL6 AC2)', () => {
       { tic: 30, type: 'exit', sector: 4, detail: 'secret=0' },
     ]));
     assert.deepEqual(milestones(tl, LINES), [
-      { id: 'tag:3', tic: 5, kind: 'line', label: 'W1 Floor lower to lowest adjacent (tag 3, line 10)' },
       { id: 'key:blue-card', tic: 9, kind: 'key', label: 'blue keycard' },
       { id: 'secret:193', tic: 12, kind: 'secret', label: 'secret sector 193' },
       { id: 'tag:4', tic: 20, kind: 'line', label: 'S1 Door open stay (tag 4, line 11)' },
@@ -113,22 +112,34 @@ describe('milestones (BL6 AC2)', () => {
       { tic: 7, type: 'line_shoot', detail: 'line=16;special=46;tag=5' },
     ]));
     assert.deepEqual(milestones(tl, LINES).map(m => [m.id, m.tic]),
-      [['line:12', 1], ['tag:1', 2], ['tag:6', 4], ['tag:5', 7]]);
+      [['tag:1', 2], ['tag:6', 4], ['tag:5', 7]]);
   });
 
   test('tagged lines are keyed by tag: the first activation of any line with that tag counts', async () => {
     const { timeline, milestones } = await load();
-    const lines = [...LINES, line(20, 'W1', 'Floor lower to lowest adjacent', 3, 38), line(21, 'WR', 'Teleport', 0, 97)];
+    const lines = [...LINES, line(20, 'S1', 'Floor lower to lowest adjacent', 4, 23), line(21, 'SR', 'Door open, wait, close', 0, 63),
+      line(22, 'SR', 'Door open, wait, close', 0, 63)];
     const tl = timeline(trace([
-      { tic: 1, type: 'line_cross', detail: 'line=20;special=38;tag=3' },
-      { tic: 2, type: 'line_cross', detail: 'line=10;special=38;tag=3' },
-      { tic: 3, type: 'line_cross', detail: 'line=21;special=97;tag=0' },
-      { tic: 4, type: 'line_cross', detail: 'line=12;special=97;tag=0' },
+      { tic: 1, type: 'line_use', detail: 'line=20;special=23;tag=4' },
+      { tic: 2, type: 'line_use', detail: 'line=11;special=103;tag=4' },
+      { tic: 3, type: 'line_use', detail: 'line=21;special=63;tag=0' },
+      { tic: 4, type: 'line_use', detail: 'line=22;special=63;tag=0' },
     ]));
     assert.deepEqual(milestones(tl, lines).map(m => [m.id, m.tic, m.label]), [
-      ['tag:3', 1, 'W1 Floor lower to lowest adjacent (tag 3, line 20)'],
-      ['line:21', 3, 'WR Teleport (line 21)'], ['line:12', 4, 'WR Teleport (line 12)'],
+      ['tag:4', 1, 'S1 Floor lower to lowest adjacent (tag 4, line 20)'],
+      ['line:21', 3, 'SR Door open, wait, close (line 21)'], ['line:22', 4, 'SR Door open, wait, close (line 22)'],
     ]);
+  });
+
+  test('walk-over lines (W1, WR) are not milestones: only switches (S1, SR) and shoot-switches (G1, GR) are', async () => {
+    const { timeline, milestones } = await load();
+    const tl = timeline(trace([
+      { tic: 1, type: 'line_cross', detail: 'line=10;special=38;tag=3' },
+      { tic: 2, type: 'line_cross', detail: 'line=12;special=97;tag=0' },
+      { tic: 3, type: 'line_use', detail: 'line=11;special=103;tag=4' },
+      { tic: 4, type: 'line_shoot', detail: 'line=16;special=46;tag=5' },
+    ]));
+    assert.deepEqual(milestones(tl, LINES).map(m => m.id), ['tag:4', 'tag:5']);
   });
 
   test('manual doors (DR, D1), untriggered specials and unknown lines are not milestones', async () => {
@@ -140,7 +151,7 @@ describe('milestones (BL6 AC2)', () => {
       { tic: 4, type: 'line_cross', detail: 'line=999;special=38;tag=1' },
       { tic: 5, type: 'line_cross', detail: 'line=19;special=24600;tag=7' },
     ]));
-    assert.deepEqual(milestones(tl, LINES).map(m => m.id), ['tag:7']);
+    assert.deepEqual(milestones(tl, LINES).map(m => m.id), []);
   });
 
   test('key colours and kinds: cards and skulls are distinct ids', async () => {

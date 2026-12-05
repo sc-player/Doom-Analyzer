@@ -54,12 +54,12 @@ const KEY_NAMES = [
   ['blue-card', 'blue keycard'], ['yellow-card', 'yellow keycard'], ['red-card', 'red keycard'],
   ['blue-skull', 'blue skull key'], ['yellow-skull', 'yellow skull key'], ['red-skull', 'red skull key'],
 ];
-// walk-over, switch and gun triggers, once or repeatable; manual doors (DR, D1) and '-' (no activation) are left out
-const MILESTONE_TRIGGERS = new Set(['W1', 'S1', 'G1', 'WR', 'SR', 'GR']);
+// switch and gun triggers, once or repeatable; walk-over (W1, WR), manual doors (DR, D1) and - (no activation) are left out
+const MILESTONE_TRIGGERS = new Set(['S1', 'G1', 'SR', 'GR']);
 
 // Milestones of a run: stable anchors with the same id in every run, in tic order (file order on ties).
 //   key:<colour>-card|skull   key pickups        secret:<sector>   secret sectors (once each)
-//   tag:<tag> | line:<id>     first activation of a W1/S1/G1/WR/SR/GR line (lines.json: an array or { lines }); lines
+//   tag:<tag> | line:<id>     first activation of an S1/G1/SR/GR line (lines.json: an array or { lines }); lines
 //                             sharing a tag trigger the same effect, so a tagged line is keyed by its tag (the first
 //                             line with that tag counts); untagged lines (tag 0) by line id
 //   exit | exit:secret

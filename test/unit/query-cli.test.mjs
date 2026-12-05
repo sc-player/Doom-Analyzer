@@ -18,7 +18,7 @@ const row = ({ tic, type = 'tic', sector = 0, kills = 0, detail = '' }) =>
 const trace = rows => [HEADER, ...rows.map(row)].join('\n') + '\n';
 
 const LINES = [
-  { id: 10, special: 38, tag: 3, trigger: 'W1', action: 'Floor lower to lowest adjacent' },
+  { id: 10, special: 38, tag: 3, trigger: 'S1', action: 'Floor lower to lowest adjacent' },
   { id: 11, special: 103, tag: 4, trigger: 'S1', action: 'Door open stay' },
   { id: 12, special: 11, tag: 0, trigger: 'S1', action: 'Exit level' },
 ];
@@ -27,7 +27,7 @@ const THINGS = [{ id: 0, x: 64, y: 32, type: 2012, name: 'Medikit' }];
 // a run: tag 3 at t3, tag 4 at t4, exit at end; sectors 1 -> 2 (at t3) -> 3 (at t4); a medikit at tic 5 if medi
 function runTrace({ t3, t4, end, swap = false, medi = false, kills = [], damage = [] }) {
   const ev = [
-    { tic: t3, type: 'line_cross', sector: 1, detail: 'line=10;special=38;tag=3' },
+    { tic: t3, type: 'line_use', sector: 1, detail: 'line=10;special=38;tag=3' },
     { tic: t4, type: 'line_use', sector: 2, detail: 'line=11;special=103;tag=4' },
   ];
   if (swap) { ev[0].tic = t4; ev[1].tic = t3; }
@@ -95,7 +95,7 @@ describe('scripts/query.mjs (BL6 AC7)', () => {
     const ms = json(cli(sb, ['strg/strg04', 'milestones', '239', '--cat', 'm', '--json']));
     assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 30], ['tag:4', 70], ['line:12', 120], ['exit', 120]]);
     assert.deepEqual(json(cli(sb, ['strg/strg04', 'milestones', 'pb', '--cat', 'm', '--json']))[0], {
-      id: 'tag:3', tic: 20, kind: 'line', label: 'W1 Floor lower to lowest adjacent (tag 3, line 10)' });
+      id: 'tag:3', tic: 20, kind: 'line', label: 'S1 Floor lower to lowest adjacent (tag 3, line 10)' });
   });
 
   test('an ambiguous or unknown run name is an error naming the candidates', (t) => {
@@ -353,7 +353,7 @@ function ammoTrace() {
   let clip = 50, shell = 0;
   for (let t = 0; t <= 120; t++) {
     const sector = t < 30 ? 1 : t < 70 ? 2 : 3, weapon = t < 40 ? 1 : 2;
-    if (t === 30) r(t, 'line_cross', sector, weapon, [clip, shell], 'line=10;special=38;tag=3');
+    if (t === 30) r(t, 'line_use', sector, weapon, [clip, shell], 'line=10;special=38;tag=3');
     if (t === 70) r(t, 'line_use', sector, weapon, [clip, shell], 'line=11;special=103;tag=4');
     if (t === 10) { r(t, 'fire', sector, 1, [clip, shell], 'weapon=1;refire=0'); clip--; }
     if (t === 35) { shell += 8; r(t, 'pickup', sector, weapon, [clip, shell], 'thing=SHEL;type=69;counted=0;tx=0;ty=0'); }
