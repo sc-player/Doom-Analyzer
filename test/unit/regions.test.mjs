@@ -447,6 +447,16 @@ describe('passabilitySections (BL5 rework)', () => {
     assert.notEqual(keyed[0], keyed[2]);
   });
 
+  test('a lift joins only pieces within 24 of its floor (user, 2026-12-05: a bridge reached by lift is not the canyon)', async () => {
+    // a low room, a lift (floor 0, it goes up to 128), a high room at 128: the lift is a link between two levels
+    const room = { w: 512, h: 512 };
+    const lift = [{ id: 100, special: 123, tag: 9, trigger: 'SR', category: 'lift', action: 'Lift', key: null,
+      monstersOnly: false, frontSector: 0, backSector: 1, secretLine: false, affects: [1] }];
+    const s = await run(rects([room, { w: 256, h: 512 }, { ...room, floor: 128 }]), lift, new Set([0, 1, 2]));
+    assert.equal(s[0], s[1]);
+    assert.notEqual(s[1], s[2]);
+  });
+
   test('lines hidden from the automap join pieces only when the floors are within 24', async () => {
     // a small sector between two big rooms, both of its walls hidden; floor 8: detail, floor 72: a ledge
     const detail = await run(rects([BIG, { w: 64, h: 64, floor: 8 }, BIG], { 0: { flags: 4 | 128 }, 1: { flags: 4 | 128 } }));

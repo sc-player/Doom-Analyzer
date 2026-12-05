@@ -69,8 +69,8 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    Regions (BL5): `node scripts/regions.mjs <map path> [--no-runs]` (`scripts/lib/regions.mjs`, pure). Graph nodes are
    areas (the disjoint pieces of a sector). Only playable areas count: reachable from the start on foot or by a jump across
    a lower sector (gap links), plus areas runs entered. Regions are passability sections: cut at one-way passages, keyed
-   doors and narrow openings (< 128, or < 15% of the smaller side's outline); stairs, plain doors and floor detail do not
-   cut; small ledges join the neighbour nearest their height. Landmark seeds (start, keys, weapons, big items, secrets, S1
+   doors and narrow openings (< 128, or < 15% of the smaller side's outline), and lifts between levels (a lift joins only
+   within 24 units of height); stairs, plain doors and floor detail do not cut; small ledges join the neighbour nearest their height. Landmark seeds (start, keys, weapons, big items, secrets, S1
    switches, exit) name the section they are in. `data/runs/<map path>/regions.json` (tracked) is created from the auto seeds,
    then it decides: names, own seeds by sector (to name a section), `exclude`, sector pins. Writes `map/region-map.json`
    (+ trigger table) and `map/regions.html` (filled by region). Map pictures: filled sections, thin walls, hidden walls

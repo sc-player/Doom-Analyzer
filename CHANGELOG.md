@@ -43,6 +43,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   (or `--route`). STRG MAP04: routes record (01114) and old (00189); 141 of 951 attempts and runs fit neither.
 
 ### Changed
+- Regions (user): a lift joins pieces into one region only within 24 units of height, like moving floors; otherwise it
+  links two levels. STRG MAP04: the blue bridge (with its lift, sector 77) is no longer one region with the canyon floor
+  and water below it, and the lift below the spiral stair entrance splits that region's two levels.
 - Fights proposal (user): milestones under 2 s apart are one unit; every stretch between units is a fight (`--min-kills`
   now defaults to 0); with regions, a stretch splits at 5 s+ kill pauses at the first new region entered (pieces under 3
   kills or 8 s merge back), saved as `startAt`/`endAt` and resolved per run. STRG MAP04's record: 16 fights.

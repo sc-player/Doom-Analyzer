@@ -462,7 +462,8 @@ const SMALL_OUTLINE = 768; // a piece with a shorter outline is small (a leftove
 const PASSAGE_KINDS = new Set(['open', 'door', 'lift', 'moving', 'gap']);
 
 // Sections: stretches of the map you can move around in both directions. Pieces join across two-way passages (open
-// walls, plain doors, lifts; moving floors and jumps only within 24 units of height), widest opening first, unless the
+// walls, plain doors; lifts, moving floors and jumps only within 24 units of height: a lift links two levels, user
+// 2026-12-05), widest opening first, unless the
 // opening is under 128 units or under 15% of the smaller side's outline. One-way drops, teleports, keyed doors and
 // impassable walls never join. Areas split only by lines hidden from the automap start joined (floors within 24). Then
 // small pieces join a neighbour through a two-way passage (the one they share the most passage with), and small pieces
@@ -480,7 +481,7 @@ export function passabilitySections(map, graph, opts = {}) {
   const join = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[Math.max(a, b)] = Math.min(a, b); };
   const both = l => playable.has(l.a) && playable.has(l.b);
   const passage = l => PASSAGE_KINDS.has(l.kind) && l.ab && l.ba && both(l)
-    && ((l.kind !== 'gap' && l.kind !== 'moving') || Math.abs(floor(l.a) - floor(l.b)) <= MAX_STEP);
+    && ((l.kind !== 'gap' && l.kind !== 'moving' && l.kind !== 'lift') || Math.abs(floor(l.a) - floor(l.b)) <= MAX_STEP);
 
   // hidden-line rooms (a hidden ledge edge is still a drop: only floors within 24)
   for (const l of graph.links) {
