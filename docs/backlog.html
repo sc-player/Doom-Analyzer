@@ -128,6 +128,12 @@
         <tr><td class="n">39</td><td><span class="id">BD11</span> DEHACKED ingest steps per WAD</td><td>DEHACKED</td><td>M</td></tr>
         <tr><td class="n">40</td><td><span class="id">BD12</span> Textures at the WAD step; regions read them as their own step</td><td>DEHACKED</td><td>M</td></tr>
         <tr><td class="n">41</td><td><span class="id">BL17</span> Region links that match what the player can pass</td><td>Analysis loop</td><td>S</td></tr>
+        <tr><td class="n">42</td><td><span class="id">BS1</span> Schema and builder: one SQLite database per map</td><td>Data storage</td><td>M</td></tr>
+        <tr><td class="n">43</td><td><span class="id">BS2</span> Fight data tables (first use)</td><td>Data storage</td><td>M</td></tr>
+        <tr><td class="n">44</td><td><span class="id">BS3</span> Build hooks: on demo processing and after editing definitions</td><td>Data storage</td><td>S</td></tr>
+        <tr><td class="n">45</td><td><span class="id">BS4</span> Event tables from the traces</td><td>Data storage</td><td>M</td></tr>
+        <tr><td class="n">46</td><td><span class="id">BS5</span> Query tool reads the database</td><td>Data storage</td><td>M</td></tr>
+        <tr><td class="n">47</td><td><span class="id">BS6</span> What else moves, what stays files</td><td>Data storage</td><td>S</td></tr>
         <tr class="sub"><td class="n">–</td><td><span class="id">BB9 BR6 BR7 BR8 BB10 BR9 BD9</span> deferred</td><td></td><td></td></tr>
       </tbody>
     </table></div>
@@ -398,6 +404,49 @@
       <li><span class="id">BD9</span><div class="body"><span class="title">Bits2, Fast speed, Frame MBF21 Bits</span>
         <span class="why">dsda's extra flags, speeds with -fast, frames that run faster on Nightmare. Only matters for those modes.</span></div>
         <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Data storage <span class="id">BS</span></h2>
+    <p>Generated data in a database Claude can query (user, 2026-12-06): definitions stay JSON files you review; everything derived from the
+    traces goes into SQLite.</p>
+    <ol class="items">
+      <li><span class="id">BS1</span><div class="body"><span class="title">Schema and builder: one SQLite database per map</span>
+        <span class="why">The generated data moves from JSON files and on-the-fly computation into one SQLite file per map
+        (<code>data/runs/&lt;map path&gt;/analysis.db</code>, Node's built-in <code>node:sqlite</code>, no dependency). It is purely derived: rebuilt from
+        the traces and the tracked definitions, never edited, and not tracked in git (gitignored, like the traces). Definitions stay JSON and tracked
+        (<code>fights.json</code>, <code>regions.json</code>, <code>textures.json</code>, <code>balance.json</code>, <code>wads.json</code>). Write the
+        schema down (tables, keys, what each column means) in <code>scripts/CLAUDE.md</code>; a schema version in the file so a stale database is
+        rebuilt, not misread.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BS2</span><div class="body"><span class="title">Fight data tables (first use)</span>
+        <span class="why">The fight data model (user, 2026-12-06): a route is an ordered list of pointers to milestones and fights;
+        each milestone and fight is a catalogue entry with its own totals, and each (route, fight) and (route, milestone) instance has its own data
+        (attempts that came this way, died here, reset here, times, the state going in, the monsters killed in it). An attempt counts on every route
+        whose completed milestones it matches, but a fight's death count goes up once per attempt, not per route. Tables: milestones, fights,
+        routes, route_items (the ordered pointers), instances, attempts, attempt_progress (fights completed with start and end tic, where it
+        ended). Instead of the <code>fight-data.json</code> drafted in the same discussion.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BS3</span><div class="body"><span class="title">Build hooks: on demo processing and after editing definitions</span>
+        <span class="why">Rebuild the map's database at the end of <code>category.mjs add</code> /
+        <code>update</code> (as the category views are now), and with a command after <code>fights.json</code> or <code>regions.json</code> change
+        (rename, merge, re-cut), so the data follows without reprocessing demos.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BS4</span><div class="body"><span class="title">Event tables from the traces</span>
+        <span class="why">Runs and attempts with their events from the event log: kills (thing id, type, weapon, region),
+        damage and hits, pickups, line uses and crossings, deaths, region visits (enter, tics), state rows (health, armor, weapon, ammo on change).
+        Indexed by run and tic, so "deaths in the trench fight by route, with the health and weapon going in" is one query.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BS5</span><div class="body"><span class="title">Query tool reads the database</span>
+        <span class="why">Move <code>query.mjs</code> commands onto the database one at a time (today each query parses about 1,000
+        traces, about 7.6 s on STRG MAP04). Commands keep their output; analysis can also query the database directly.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BS6</span><div class="body"><span class="title">What else moves, what stays files</span>
+        <span class="why">Decide per file: the category views (<code>category.json</code>, <code>analysis/pb.json</code>,
+        <code>progress.csv</code>), <code>index.csv</code> and <code>attempts.csv</code> are tracked today, so their changes show in git. Keep the
+        ones that are worth reviewing as files (generated from the database or alongside it), move the rest.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
     </ol>
   </section>
 

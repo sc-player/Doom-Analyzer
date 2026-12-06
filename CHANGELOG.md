@@ -7,6 +7,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- Backlog section BS, data storage (user, 2026-12-06): generated data into one SQLite database per map (BS1 schema and
+  builder, BS2 fight data tables, BS3 build hooks, BS4 event tables, BS5 the query tool on the database, BS6 what stays
+  files); definitions stay tracked JSON.
 - Every milestone difference is a route (user, 2026-12-06); an attempts-only branch of one milestone is no route, its
   attempts are early resets. STRG MAP04 UV Max: 11 routes (2 finished, 9 from attempts).
 - Attempts on routes (user, 2026-12-06): an attempt counts on every finished route its completed milestone units match
