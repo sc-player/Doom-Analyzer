@@ -7,6 +7,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- The map page can show flagged areas outside the regions, greyed out and see-through (`regionsHtml` `flagged`); used
+  for the STRG MAP04 --check-runs areas (sectors 155, 217, 519, 520).
 - Regions come from the map alone (user, 2026-12-06): `regions.mjs` no longer adds areas runs entered (`--no-runs` is
   gone); `reached` (sectors) in regions.json adds a place on purpose. Side command `regions.mjs <map> --check-runs`
   lists the unreachable areas finished runs and attempts entered, writing nothing; `query.mjs` notes when runs spend

@@ -195,6 +195,16 @@ describe('scripts/regions.mjs: playable areas (BL5 follow-up)', () => {
     assert.match(r.stdout, /no run entered an area outside the regions/);
   });
 
+  test('the map page can show flagged areas outside the regions, greyed out', async (t) => {
+    const { regionMap, regionsHtml } = await import('../../scripts/regions.mjs');
+    const f = mapFiles({ closet: true });
+    const res = regionMap(f['map.json'], f['lines.json'], f['things.json'], f['sectors.json'], null);
+    assert.doesNotMatch(regionsHtml(f['map.json'], res.graph, res.out), /class="x"/);
+    const html = regionsHtml(f['map.json'], res.graph, res.out, { flagged: [4] });
+    assert.match(html, /<path class="x" d="[^"]+" fill="var\(--muted\)" fill-opacity="0.35"[^>]*><title>area 4 \(sector 4\): outside the regions<\/title>/);
+    assert.match(html, /Grey see-through areas/);
+  });
+
   test('reached (regions.json): sectors the runs showed are reachable count as playable', (t) => {
     const { sb, md, rj } = setup(t, { closet: true });
     writeFileSync(rj, JSON.stringify({ seeds: [], reached: [4] }));

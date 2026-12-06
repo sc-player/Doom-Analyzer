@@ -255,7 +255,8 @@ function areaPath(map, byId, area, X, Y) {
 
 // The map filled by region (thin walls on top, walls hidden from the automap dashed, unreachable areas left out), with a
 // table of the regions below. No labels on the map: the table's swatches say which colour is which.
-export function regionsHtml(map, graph, rm) {
+// flagged: areas outside the regions to show anyway (greyed out, see-through), e.g. what --check-runs found
+export function regionsHtml(map, graph, rm, { flagged = [] } = {}) {
   const clipped = new Set(rm.clipped ?? []);
   const byId = new Map(map.lines.map(l => [l.id, l]));
   const pts = [];
@@ -272,6 +273,9 @@ export function regionsHtml(map, graph, rm) {
     .map(a => `<path class="f" data-r="${index.get(rm.areaRegion[a.id])}" d="${areaPath(map, byId, a, X, Y)}" fill="${colour.get(rm.areaRegion[a.id])}" fill-rule="evenodd"/>`).join('');
   const shown = new Set();
   for (const a of graph.areas) if (!clipped.has(a.id)) for (const id of a.lines) shown.add(id);
+  const marked = graph.areas.filter(a => flagged.includes(a.id))
+    .map(a => `<path class="x" d="${areaPath(map, byId, a, X, Y)}" fill="var(--muted)" fill-opacity="0.35" fill-rule="evenodd"><title>area ${a.id} (sector ${a.sector}): outside the regions</title></path>`).join('');
+  for (const a of graph.areas) if (flagged.includes(a.id)) for (const id of a.lines) shown.add(id);
   const walls = map.lines.filter(l => shown.has(l.id)).map(l => {
     const a = map.vertices[l.v1], b = map.vertices[l.v2];
     const w = l.backSector == null ? u * 0.35 : u * 0.12;
@@ -325,8 +329,9 @@ export function regionsHtml(map, graph, rm) {
 <p>Each colour is a region you can move around in both directions; regions are cut at doors, one-way passages, teleports,
 lifts between levels and the cuts listed in regions.json. Thin lines are walls, dashed walls are hidden from the automap, unreachable areas are left out. Rename regions in the
 table below and press Save; Claude reads the saved names into <code>regions.json</code>.</p>
-<div class="maphead" id="hint" aria-live="polite">Hover a region to see its name; click it to go to its name below.</div>
-<div class="map"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(rm.map)} filled by region">${fills}${walls}</svg></div>
+${flagged.length ? `<p>Grey see-through areas are outside the regions (the map says the player cannot reach them), but runs entered them (<code>regions.mjs --check-runs</code>). Hover one for its sector.</p>
+` : ''}<div class="maphead" id="hint" aria-live="polite">Hover a region to see its name; click it to go to its name below.</div>
+<div class="map"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(rm.map)} filled by region">${fills}${marked}${walls}</svg></div>
 <div class="bar"><button type="button" id="save" disabled>Save names</button><span id="status" role="status">Click a name to rename it; its region lights up on the map.</span></div>
 <div class="tbl"><table><thead><tr><th>Region</th><th>Id</th><th>Sectors</th><th>Monsters</th><th>Leads to</th></tr></thead>
 <tbody>
