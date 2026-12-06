@@ -144,7 +144,7 @@ function gapLinks(map, areas, links, floors) {
   const direct = new Set(links.map(l => `${l.a},${l.b}`));
   const best = new Map();
   for (const [z, list] of around) {
-    const higher = list.filter(n => floor(n.o) > floor(z) && n.lines.length);
+    const higher = list.filter(n => floor(n.o) > floor(z) + MAX_STEP && n.lines.length);   // a real drop: a dip within a step is walked
     for (let i = 0; i < higher.length; i++) {
       for (let j = i + 1; j < higher.length; j++) {
         const p = higher[i], q = higher[j];

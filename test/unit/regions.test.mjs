@@ -371,6 +371,16 @@ describe('gap links (BL5 follow-up)', () => {
     const flat = sectorGraph(rowMap([{}, {}, {}]), []);
     assert.equal(flat.links.filter(l => l.kind === 'gap').length, 0);
   });
+
+  test('no gap link across a dip within a step: you walk through it (user, 2026-12-05: a 16-unit dip counted as a jump)', async () => {
+    const { sectorGraph } = await load();
+    // riverbed (-240) | the trap cave's entrance (-256) | its ledge (-248): one walk, not a jump
+    const dip = sectorGraph(rowMap([{ floor: -240, ceiling: 200 }, { floor: -256, ceiling: 200 }, { floor: -248, ceiling: 200 }]), []);
+    assert.equal(dip.links.filter(l => l.kind === 'gap').length, 0);
+    // the same row with a real drop in the middle (more than 24 below both sides) still has its jump
+    const drop = sectorGraph(rowMap([{ floor: -240, ceiling: 200 }, { floor: -300, ceiling: 200 }, { floor: -248, ceiling: 200 }]), []);
+    assert.equal(drop.links.filter(l => l.kind === 'gap').length, 1);
+  });
 });
 
 describe('reachable without jumps (BL5 follow-up)', () => {

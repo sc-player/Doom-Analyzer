@@ -66,6 +66,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   every explode row has `kind` (fork local). `node sim/explosions.mjs` adds a BFG section per spray (ball hit, tracers that
   hit, split across targets, kills). Integration test on a Holyhell MAP01 attempt (skips without the demo).
 ### Fixed
+- Jumps (gap links) need a real drop: across a dip within 24 units you walk, so it is no jump (STRG MAP04: a 16-unit dip
+  counted as a jump joined the flooded trap cave to the canyon riverbed).
 - BFG spray delay is 12-15 tics after the ball touches (P_ExplodeMissile shortens the first death frame by P_Random & 3 and the
   frame counts down on the explosion tic), not 16.
 - BFG in the game data (user): timing (ball 30 tics in, 40 cells, tracers 16 tics after the ball touches), ball and tracer
