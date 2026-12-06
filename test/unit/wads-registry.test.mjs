@@ -321,3 +321,35 @@ describe('committed data/wads.json', () => {
     assert.equal(r.status, 1);
   });
 });
+
+describe('registering a WAD from its file (user, 2026-12-06: the registry step of the WAD ingest)', () => {
+  test('registerWad adds an entry named after the file (lower case, no extension); a cosmetic WAD goes to the cosmetic list', () => {
+    const raw = { wads: { doom2: { files: [] } }, cosmetic: [] };
+    const a = registryLib.registerWad(raw, { file: 'HolyHell.wad', gameplay: true });
+    assert.deepEqual([a.id, a.kind, a.changed], ['holyhell', 'gameplay', true]);
+    assert.deepEqual(a.raw.wads.holyhell, { files: ['HolyHell.wad'] });
+    assert.deepEqual(raw.wads.holyhell, undefined, 'the input is not changed');
+    const b = registryLib.registerWad(a.raw, { file: 'hud.wad', gameplay: false });
+    assert.deepEqual([b.kind, b.raw.cosmetic], ['cosmetic', ['hud.wad']]);
+  });
+
+  test('registering a WAD that is already listed changes nothing', () => {
+    const raw = { wads: { strg: { files: ['strg.wad'] } }, cosmetic: ['hud.wad'] };
+    assert.deepEqual(registryLib.registerWad(raw, { file: 'STRG.wad', gameplay: true }), { raw, id: 'strg', kind: 'gameplay', changed: false });
+    assert.equal(registryLib.registerWad(raw, { file: 'hud.wad', gameplay: false }).changed, false);
+  });
+
+  test('a file another entry owns, or an id taken by other files, is an error naming them; a path is read as its file name', () => {
+    const raw = { wads: { sodfinal: { files: ['sodfinal.wad'], aliases: ['sod.wad'] }, mscp: { files: ['mscp_v1a.wad'], aliases: ['mscp.wad'] } } };
+    assert.throws(() => registryLib.registerWad(raw, { file: 'sod.wad', gameplay: true }), /sod\.wad.*sodfinal/);
+    // its own entry's alias: already listed
+    assert.equal(registryLib.registerWad(raw, { file: 'C:\\wads\\mscp.wad', gameplay: true }).changed, false);
+    assert.throws(() => registryLib.registerWad({ wads: { strg: { files: ['other.wad'] } } }, { file: 'strg.wad', gameplay: true }),
+      /strg/);
+  });
+
+  test('formatRegistry writes one entry per line: the committed data/wads.json round-trips', () => {
+    const text = readFileSync(new URL('../../data/wads.json', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+    assert.equal(registryLib.formatRegistry(JSON.parse(text)), text);
+  });
+});

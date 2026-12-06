@@ -384,7 +384,7 @@ describe('scripts/demo.mjs usage', () => {
     for (const args of [['frobnicate'], []]) {
       const r = cli(sb, args);
       assert.equal(r.code, 2, `args ${JSON.stringify(args)}: ${r.stderr}`);
-      assert.match(r.stderr, /usage: node scripts\/demo\.mjs <triage\|playback\|trace>/);
+      assert.match(r.stderr, /usage: node scripts\/demo\.mjs <triage\|playback\|trace\|register>/);
       assert.equal(r.stdout, '');
     }
   });
@@ -431,5 +431,35 @@ describe('regression: triage complevel review fixes', () => {
     assert.equal(rows['strg04-00002.lmp'].complevel, '2', 'inferred from the Doom 2 IWAD');
     assert.equal(rows['haste01-00001.lmp'].complevel, '9', 'Boom 202 header');
     assert.equal(rows['nofooter-00001.lmp'].complevel, '');
+  });
+});
+
+describe('demo.mjs register (user, 2026-12-06: the WAD ingest registers a WAD from its file)', () => {
+  const wadsJson = sb => JSON.parse(readFileSync(join(sb.paths.data, 'wads.json'), 'utf8'));
+  test('register <wad> adds a gameplay WAD as an entry and a WAD without maps or gameplay lumps as cosmetic', (t) => {
+    const sb = withSandbox(t, {
+      data: { 'wads.json': JSON.stringify({ wads: { doom2: { files: [] } }, cosmetic: [] }) },
+      wads: { 'NewMaps.wad': buildWad({ lumps: [{ name: 'MAP01' }, { name: 'THINGS' }] }), 'hud.wad': buildWad({ lumps: [{ name: 'PLAYPAL' }] }) },
+    });
+    const a = cli(sb, ['register', 'NewMaps.wad']);
+    assert.equal(a.code, 0, a.stderr);
+    assert.match(a.stdout, /registered newmaps: NewMaps\.wad/);
+    const b = cli(sb, ['register', join(sb.paths.wads, 'hud.wad')]);
+    assert.equal(b.code, 0, b.stderr);
+    assert.match(b.stdout, /hud\.wad: cosmetic/);
+    assert.deepEqual(wadsJson(sb), { wads: { doom2: { files: [] }, newmaps: { files: ['NewMaps.wad'] } }, cosmetic: ['hud.wad'] });
+    const again = cli(sb, ['register', 'NewMaps.wad']);
+    assert.equal(again.code, 0, again.stderr);
+    assert.match(again.stdout, /already registered/);
+  });
+
+  test('register a missing file, or a file another entry owns, fails and leaves wads.json alone', (t) => {
+    const text = JSON.stringify({ wads: { sodfinal: { files: ['sodfinal.wad'], aliases: ['sod.wad'] } }, cosmetic: [] });
+    const sb = withSandbox(t, { data: { 'wads.json': text }, wads: { 'sod.wad': buildWad({ lumps: [{ name: 'MAP01' }] }) } });
+    assert.notEqual(cli(sb, ['register', 'nothere.wad']).code, 0);
+    const r = cli(sb, ['register', 'sod.wad']);
+    assert.notEqual(r.code, 0);
+    assert.match(r.stderr, /sodfinal/);
+    assert.equal(readFileSync(join(sb.paths.data, 'wads.json'), 'utf8'), text);
   });
 });

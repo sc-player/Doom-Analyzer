@@ -4,7 +4,10 @@
 //   node scripts/demo.mjs triage   <folder> [--filter 'strg04m-*.lmp'] [--csv out.csv]
 //   node scripts/demo.mjs playback <demo.lmp|folder>... [--filter ...] [--min-tics N] [--jobs 8] [--csv out.csv]
 //   node scripts/demo.mjs trace    <demo.lmp> --out <trace.csv> [--detail <trace-detail.csv>]
+//   node scripts/demo.mjs register <wad file>
 //
+// register: add a WAD to data/wads.json from its file alone (the WAD ingest's first step): an entry named after the file
+//           (lower case, no extension), or the cosmetic list for a WAD without maps or gameplay lumps.
 // triage:   static header/tic-count parse (no playback). Tics include intermission, so they are
 //           an upper bound on level time.
 // playback: headless replay with the user's dsda-doom build → finished?, real level time, K/I/S,
@@ -19,7 +22,7 @@ import { parseArgs } from 'node:util';
 import { parseDemo, parseCmdline, demoNumber, demoCategory, toCsv } from './lib/demo.mjs';
 import { playDemo, mapPool, resolveWad } from './lib/dsda.mjs';
 import { readWad } from './lib/wad/wad.mjs';
-import { readRegistryFile, identifyWad } from './lib/wads-registry.mjs';
+import { readRegistryFile, identifyWad, isGameplayWad, registerWad, formatRegistry } from './lib/wads-registry.mjs';
 import { getConfig } from './lib/config.mjs';
 
 const [command, ...rest] = process.argv.slice(2);
@@ -202,6 +205,22 @@ async function main() {
       `${finished.length} finished, ${rows.filter(r => r.message).length} errors`);
     for (const r of finished) console.log(`  ${r.file.padEnd(22)} ${r.time.padStart(8)}  K ${r.kills}  I ${r.items}  S ${r.secrets}  ${r.category}`);
     for (const r of rows.filter(r => r.message)) console.log(`  ! ${r.file}: ${r.message}`);
+  } else if (command === 'register') {
+    // the WAD ingest's registry step: identity from the WAD file alone (a path, or a name looked up like a demo's WADs)
+    if (positionals.length !== 1) throw new Error('usage: register <wad file>');
+    const arg = positionals[0];
+    const path = existsSync(arg) ? resolve(arg) : resolveWad(arg, wadDirs());
+    const w = readWad(path);
+    const { dataDir } = getConfig();
+    const regPath = join(dataDir, 'wads.json');
+    const raw = existsSync(regPath) ? JSON.parse(readFileSync(regPath, 'utf8')) : { wads: {}, cosmetic: [] };
+    const r = registerWad(raw, { file: basename(path), gameplay: isGameplayWad(w) });
+    if (!r.changed) console.log(`${basename(path)}: already registered (${r.kind === 'cosmetic' ? 'cosmetic' : r.id})`);
+    else {
+      mkdirSync(dataDir, { recursive: true });
+      writeFileSync(regPath, formatRegistry(r.raw));
+      console.log(r.kind === 'cosmetic' ? `${basename(path)}: cosmetic (no maps or gameplay lumps)` : `registered ${r.id}: ${basename(path)}`);
+    }
   } else if (command === 'trace') {
     if (positionals.length !== 1 || !opt.out) throw new Error('usage: trace <demo.lmp> --out <trace.csv>');
     const { traceExe } = getConfig();
@@ -214,7 +233,7 @@ async function main() {
     if (r.traceDetail) console.log(`  detail trace → ${r.traceDetail}`);
     if (r.message) { console.log(`  ! ${r.message}`); process.exitCode = 1; }
   } else {
-    console.error('usage: node scripts/demo.mjs <triage|playback|trace> ...');
+    console.error('usage: node scripts/demo.mjs <triage|playback|trace|register> ...');
     process.exitCode = 2;
   }
 }

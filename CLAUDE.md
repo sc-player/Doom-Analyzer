@@ -25,7 +25,8 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
   `map/`, the map-level demo index (`index.csv`, `attempts.csv`, `runs/`, optional `intent.csv`) and one view folder per
   category (`<folder name><code>/`) (see `docs/data-layout.html`)
   - `data/wads.json` — tracked WAD registry: id -> footer -file set (+ aliases for renamed files),
-    plus cosmetic PWADs. Add an entry when a new WAD shows up flagged in triage's wadFlag column.
+    plus cosmetic PWADs. `node scripts/demo.mjs register <wad file>` adds a WAD from its file alone (the WAD ingest's
+    first step): an entry named after the file, or the cosmetic list for a WAD without maps or gameplay lumps.
     Ids are returned as written; file names match case-insensitively without extension.
     Identity only (user, 2026-12-06): no complevel (an entry with one is an error); IWAD-only runs are plain
     entries keyed by id (`"doom": {"files": []}`). The complevel is per demo: its Boom/MBF header level, else its
@@ -54,6 +55,9 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 - Windows. Python is NOT installed; Node 24 is (all tooling is Node).
 
 ## Pipeline
+**Per WAD (once):** register it (`node scripts/demo.mjs register <wad file>`); its DEHACKED game data and texture labels
+below are per WAD too.
+
 **Per map (once, before runs; cached in `data/runs/<wad>/<wad><map#>/map/`, redo only if the WAD changes):**
 0. Map prep (`node scripts/prepare-map.mjs`): parse geometry/things/line specials, resolve tag → sector
    effects, find teleport closets + their triggers, keys/secrets/exit; writes `map/` and `data/runs/<wad>/wad.json`.

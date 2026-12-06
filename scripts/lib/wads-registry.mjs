@@ -83,3 +83,36 @@ export function identifyWad({ iwad, pwads = [] }, registry, { inspect } = {}) {
   }
   return out(gameplay[0], false);
 }
+
+// Registering a WAD from its file (the WAD ingest's registry step; user, 2026-12-06): raw = the parsed data/wads.json,
+// file = the WAD's file name, gameplay = isGameplayWad of it. A gameplay WAD becomes entry <file name, lower case, no
+// extension> = { files: [file] }; any other WAD joins the cosmetic list. Already listed: nothing changes. A file another
+// entry owns (as a file or an alias), or an id that names other files, is an error. The input is not changed.
+// -> { raw, id, kind: 'gameplay' | 'cosmetic', changed }
+export function registerWad(raw, { file, gameplay }) {
+  const name = String(file).split(/[\\/]/).pop();
+  const id = base(name);
+  const reg = loadRegistry(raw);
+  const owner = reg.owner.get(id);
+  if (!gameplay) {
+    if (reg.cosmetic.has(id)) return { raw, id, kind: 'cosmetic', changed: false };
+    if (owner) throw new Error(`${name} is a file of the '${owner}' entry, not cosmetic`);
+    return { raw: { ...raw, cosmetic: [...(raw.cosmetic ?? []), name] }, id, kind: 'cosmetic', changed: true };
+  }
+  if (owner && owner !== id) throw new Error(`${name} is already listed in the '${owner}' entry`);
+  if (reg.cosmetic.has(id)) throw new Error(`${name} is listed as cosmetic`);
+  const entry = raw.wads?.[id];
+  if (entry) {
+    if ([...(entry.files ?? []), ...(entry.aliases ?? [])].some(f => base(f) === id)) return { raw, id, kind: 'gameplay', changed: false };
+    throw new Error(`the id '${id}' is taken by other files (${(entry.files ?? []).join(', ') || 'none'}); add ${name} by hand (an alias?)`);
+  }
+  return { raw: { ...raw, wads: { ...raw.wads, [id]: { files: [name] } } }, id, kind: 'gameplay', changed: true };
+}
+
+// data/wads.json text in its layout: one entry per line, { "files": [...], "aliases": [...] }; the cosmetic list last.
+export function formatRegistry(raw) {
+  const value = v => JSON.stringify(v).replace(/","/g, '", "');
+  const entry = e => `{ ${Object.entries(e).map(([k, v]) => `"${k}": ${value(v)}`).join(', ')} }`;
+  const rows = Object.entries(raw.wads ?? {}).map(([id, e]) => `    ${JSON.stringify(id)}: ${entry(e)}`);
+  return `{\n  "wads": {\n${rows.join(',\n')}\n  },\n  "cosmetic": ${value(raw.cosmetic ?? [])}\n}\n`;
+}

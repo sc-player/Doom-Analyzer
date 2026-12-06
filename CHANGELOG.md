@@ -41,6 +41,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   drops stands alone. Real STRG MAP04 with no cuts: 26 regions (13 unnamed).
 
 ### Added
+- `node scripts/demo.mjs register <wad file>` (user: the WAD ingest registers a WAD, from its file alone): adds the
+  WAD to data/wads.json as an entry named after the file, or to the cosmetic list when it has no maps or gameplay lumps;
+  already listed changes nothing; a file another entry owns is an error. `registerWad`, `formatRegistry` (the file's
+  one-entry-per-line layout).
 - Attempts as runs, part 5: `weapons` without a run and `herding --all` use every run, attempts included (`--finished`:
   finished only); herding lists finished runs fastest first, then the attempts. Loading every STRG MAP04 UV Max run takes
   about 15 s; the real-data herding test uses `--finished` to stay under its time limit.

@@ -124,6 +124,7 @@
         <tr><td class="n">35</td><td><span class="id">BD6</span> New things and frames, monster names</td><td>DEHACKED</td><td>M</td></tr>
         <tr><td class="n">36</td><td><span class="id">BD7</span> MBF actions with misc1/misc2</td><td>DEHACKED</td><td>M</td></tr>
         <tr><td class="n">37</td><td><span class="id">BD8</span> Misc player and infighting settings</td><td>DEHACKED</td><td>S</td></tr>
+        <tr><td class="n">38</td><td><span class="id">BD10</span> Ammo labels from balance.json, not ammo.mjs</td><td>DEHACKED</td><td>S</td></tr>
         <tr class="sub"><td class="n">–</td><td><span class="id">BB9 BR6 BR7 BR8 BB10 BR9 BD9</span> deferred</td><td></td><td></td></tr>
       </tbody>
     </table></div>
@@ -356,6 +357,12 @@
       <li><span class="id">BD8</span><div class="body"><span class="title">Misc player and infighting settings</span>
         <span class="why">Monsters Infight (whether monsters fight at all); initial health and bullets, max health and armour, armour
         classes, soulsphere and megasphere values: for health and ammo budgets later.</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BD10</span><div class="body"><span class="title">Ammo labels from balance.json, not ammo.mjs</span>
+        <span class="why">scripts/lib/ammo.mjs holds a table keyed by WAD name with STRG's ammo labels (40mm, .223) in generic code,
+        so every WAD with renamed ammo means editing it; it also disagrees with balance.json (clip: bullets vs 9mm). Read the
+        labels from the WAD's balance.json (a name and an optional short label per ammo type), Doom II's as the default.
+        Raised 2026-12-06 during the STRG rebuild.</span></div>
         <div class="chips"><span class="chip">Idea</span><span class="chip size">S</span></div></li>
       <li><span class="id">BD9</span><div class="body"><span class="title">Bits2, Fast speed, Frame MBF21 Bits</span>
         <span class="why">dsda's extra flags, speeds with -fast, frames that run faster on Nightmare. Only matters for those modes.</span></div>
