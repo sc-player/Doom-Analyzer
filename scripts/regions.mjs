@@ -166,12 +166,15 @@ const NAMES_SCRIPT = `
   const hintText = hint.textContent;
   const regionOf = e => e.target.closest && e.target.closest('path.f');
   svg.addEventListener('pointerover', e => {
+    const x = e.target.closest && e.target.closest('path.x');
+    for (const q of svg.querySelectorAll('path.x')) q.classList.toggle('on', q === x);
+    if (x) { light(null); hint.textContent = x.dataset.label; return; }
     const p = regionOf(e);
     if (!p) return;
     light(p.dataset.r);
     hint.textContent = inputs[Number(p.dataset.r)].value;
   });
-  svg.addEventListener('pointerleave', () => { light(focused); hint.textContent = hintText; });
+  svg.addEventListener('pointerleave', () => { for (const q of svg.querySelectorAll('path.x')) q.classList.remove('on'); light(focused); hint.textContent = hintText; });
   svg.addEventListener('click', e => {
     const p = regionOf(e);
     if (!p) return;
@@ -274,7 +277,7 @@ export function regionsHtml(map, graph, rm, { flagged = [] } = {}) {
   const shown = new Set();
   for (const a of graph.areas) if (!clipped.has(a.id)) for (const id of a.lines) shown.add(id);
   const marked = graph.areas.filter(a => flagged.includes(a.id))
-    .map(a => `<path class="x" d="${areaPath(map, byId, a, X, Y)}" fill="var(--muted)" fill-opacity="0.35" fill-rule="evenodd"><title>area ${a.id} (sector ${a.sector}): outside the regions</title></path>`).join('');
+    .map(a => `<path class="x" data-label="sector ${a.sector} (area ${a.id}): outside the regions, runs entered it" d="${areaPath(map, byId, a, X, Y)}" fill="var(--muted)" fill-opacity="0.35" fill-rule="evenodd"><title>area ${a.id} (sector ${a.sector}): outside the regions</title></path>`).join('');
   for (const a of graph.areas) if (flagged.includes(a.id)) for (const id of a.lines) shown.add(id);
   const walls = map.lines.filter(l => shown.has(l.id)).map(l => {
     const a = map.vertices[l.v1], b = map.vertices[l.v2];
@@ -314,6 +317,7 @@ export function regionsHtml(map, graph, rm, { flagged = [] } = {}) {
   svg path.f { transition: opacity .12s; cursor: pointer; }
   svg.focus path.f { opacity: .14; }
   svg.focus path.f.on { opacity: 1; }
+  path.x { cursor: help; } path.x.on { fill-opacity: 0.7; }
   @media (prefers-reduced-motion: reduce) { svg path.f { transition: none; } }
   .bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 2; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
     background: var(--bg); padding-block: 10px; margin-top: 16px; }

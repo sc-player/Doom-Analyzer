@@ -203,6 +203,7 @@ describe('scripts/regions.mjs: playable areas (BL5 follow-up)', () => {
     const html = regionsHtml(f['map.json'], res.graph, res.out, { flagged: [4] });
     assert.match(html, /<path class="x" d="[^"]+" fill="var\(--muted\)" fill-opacity="0.35"[^>]*><title>area 4 \(sector 4\): outside the regions<\/title>/);
     assert.match(html, /Grey see-through areas/);
+    assert.match(html, /data-label="sector 4 \(area 4\): outside the regions, runs entered it"/);   // the hover line names it
   });
 
   test('reached (regions.json): sectors the runs showed are reachable count as playable', (t) => {
