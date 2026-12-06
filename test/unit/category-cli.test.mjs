@@ -149,6 +149,21 @@ describe('scripts/category.mjs add (BL11 AC16)', () => {
     assert.deepEqual(files(join(mapDir, 'index.csv')), [S002, A100, F189]);
   });
 
+  // user, 2026-12-06: fight data is generated when demos are processed, for each map with a fights.json (per category
+  // its routes are declared for)
+  test('add rebuilds the fight data of a map with a fights.json; without one nothing is built', (t) => {
+    const { sb, demo, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }), [`${DIR}/${A100}`]: demoBuf({ tics: 401 }) });
+    mkdirSync(mapDir, { recursive: true });
+    writeFileSync(join(mapDir, 'fights.json'), JSON.stringify({ fights: [{ id: 'all', name: 'all', from: 'start', to: 'exit' }],
+      routes: [{ id: 'r', cat: 'm', units: ['exit'], fights: ['all'] }] }));
+    const f = fake(sb, { [F189]: FINISH(), [A100]: ATTEMPT() });
+    const r = cli(sb, ['add', demo(`${DIR}/${F189}`), demo(`${DIR}/${A100}`)], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    const data = JSON.parse(readFileSync(join(mapDir, 'strg04m', 'analysis', 'fight-data.json'), 'utf8'));
+    assert.deepEqual([data.category, data.summary.runs, data.summary.attempts], ['m', 1, 1]);
+    assert.match(r.stdout, /fight data: wrote .*fight-data\.json/);
+  });
+
   test('add exits 1 when a replay fails, after recording the demos that worked', (t) => {
     const { sb, demo, mapDir } = setup(t, {
       [`${DIR}/${F189}`]: demoBuf({ tics: 400 }),

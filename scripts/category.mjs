@@ -5,10 +5,10 @@
 // A map is a folder under the demo dir: update reads the .lmp files directly in it (no subfolders) and refreshes
 // its views (e.g. after editing intent.csv).
 // One report line per demo on stdout; exit 1 when any demo failed (retried on the next run).
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { cpus } from 'node:os';
 import { parseArgs } from 'node:util';
 
@@ -84,7 +84,25 @@ async function main() {
   for (const o of result.outcomes) console.log(reportLine(o));
   // warnings (an invalid category.json, intent.csv lines) never change the exit code
   for (const w of result.warnings ?? []) console.error(`warning: ${w}`);
+  buildFightData(result.maps ?? []);
   process.exit(result.failed ? 1 : 0);
+}
+
+// Fight data (user, 2026-12-06): rebuilt after processing for every map written that has a fights.json, once per category
+// its routes are declared for (a route's cat, default m). A failure is a warning: the demos are processed either way.
+function buildFightData(maps) {
+  const QUERY = join(dirname(fileURLToPath(import.meta.url)), 'query.mjs');
+  for (const key of maps) {
+    const fj = join(getConfig().runsDir, ...key.split('/'), 'fights.json');
+    if (!existsSync(fj)) continue;
+    let doc;
+    try { doc = JSON.parse(readFileSync(fj, 'utf8')); } catch (e) { console.error(`warning: ${fj}: not valid JSON (${e.message}); fight data not built`); continue; }
+    for (const cat of [...new Set((doc.routes ?? []).map(r => r.cat ?? 'm'))]) {
+      const r = spawnSync(process.execPath, [QUERY, key, 'fights', '--build', '--cat', cat], { encoding: 'utf8' });
+      if (r.status === 0) console.log(`fight data: ${r.stdout.trim()}`);
+      else console.error(`warning: fight data for ${key} (${cat}) not built: ${(r.stderr || '').trim()}`);
+    }
+  }
 }
 
 main().catch(e => { console.error(e.stack || String(e)); process.exit(1); });

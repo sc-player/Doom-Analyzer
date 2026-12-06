@@ -4,7 +4,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -262,6 +262,30 @@ describe('attempts as runs: loading and runs', () => {
       [[['tag:3', 'tag:4', 'exit+line:12'], ['strg04m-00189', 'strg04m-00239'], ['strg04m-00001']]]);
     assert.deepEqual(r.none.sort(), ['strg04m-00002', 'strg04m-00005']);
     assert.match(cli(sb, ['strg/strg04', 'routes', '--cat', 'm']).stdout, /1 route: 1 finished \(2 finished runs\), 0 from attempts only; 3 attempts: 1 on a finished route, 0 on attempts-only routes, 2 early resets/);
+  });
+
+  // user, 2026-12-06: fight data is generated for analysis: fights.json routes keep their milestone units, and
+  // fights --build writes the view's analysis/fight-data.json from every run and attempt
+  test('fights --propose --write keeps the route units; fights --build writes the fight data with the attempts', (t) => {
+    const sb = setup(t);
+    const md = join(sb.paths.runs, 'strg', 'strg04');
+    writeFileSync(join(md, 'runs', '0002.86_strg04m-00189', 'trace.csv'), trace({ t3: 100, t4: 300, end: 500 }));
+    writeFileSync(join(md, 'runs', '0003.43_strg04m-00239', 'trace.csv'), trace({ t3: 120, t4: 340, end: 560 }));
+    writeFileSync(join(md, 'attempts.csv'), 'file,intended,endTic,endTime,cause\nstrg04m-00001.lmp,m,250,0:07.14,death\n' +
+      'strg04m-00002.lmp,m,15,0:00.43,reset\nstrg04m-00005.lmp,m,140,0:04.00,death\n');
+    writeFileSync(join(md, 'attempts', 'strg04m-00001.csv.gz'), gzipSync(trace({ t3: 110, t4: 999, end: 250, finished: false })));
+    writeFileSync(join(md, 'attempts', 'strg04m-00005.csv.gz'), gzipSync(trace({ t3: 110, t4: 999, end: 140, finished: false })));
+    const w = cli(sb, ['strg/strg04', 'fights', '--propose', '189', '--write', '--route', 'record', '--cat', 'm']);
+    assert.equal(w.code, 0, w.stderr);
+    const doc = JSON.parse(readFileSync(join(md, 'fights.json'), 'utf8'));
+    assert.deepEqual([doc.routes[0].cat, doc.routes[0].units], ['m', ['tag:3', 'tag:4', 'exit+line:12']]);
+    const b = cli(sb, ['strg/strg04', 'fights', '--build', '--cat', 'm']);
+    assert.equal(b.code, 0, b.stderr);
+    const data = JSON.parse(readFileSync(join(md, 'strg04m', 'analysis', 'fight-data.json'), 'utf8'));
+    assert.deepEqual(data.summary, { runs: 2, attempts: 3, onRoutes: 3, noRoute: 0, undecided: 0 });
+    assert.deepEqual(data.routes[0].runs.sort(), ['strg04m-00189', 'strg04m-00239']);
+    assert.equal(data.attempts.find(a => a.name === 'strg04m-00001').endedIn.cause, 'death');
+    assert.match(b.stdout, /fight-data\.json: 2 runs, 3 attempts \(3 on a route, 0 on none, 0 undecided\)/);
   });
 
   test('an attempt of another category, or without a kept trace, is no run of this one', (t) => {

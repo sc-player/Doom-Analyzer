@@ -100,3 +100,15 @@ describe('fightData', () => {
     assert.deepEqual(d.attempts[0].routes, ['r']);
   });
 });
+
+describe('stateFromTrace', () => {
+  test('the last row at or before a tic gives health, armor, weapon and ammo; weapons owned from the got: milestones', async () => {
+    const { stateFromTrace } = await load();
+    const text = ['tic,type,health,armor,weapon,ammo_clip,ammo_shell,ammo_misl,ammo_cell,detail',
+      '0,state,100,0,1,50,0,0,0,', '40,pickup,100,0,1,50,8,0,0,thing=SHOT', '60,state,80,25,2,50,8,0,0,'].join('\n');
+    const at = stateFromTrace(text, [{ id: 'got:shotgun', tic: 40 }]);
+    assert.deepEqual(at(10), { health: 100, armor: 0, weapon: 1, ammo: { clip: 50, shell: 0, misl: 0, cell: 0 }, weapons: ['fist', 'pistol'] });
+    assert.deepEqual(at(60), { health: 80, armor: 25, weapon: 2, ammo: { clip: 50, shell: 8, misl: 0, cell: 0 }, weapons: ['fist', 'pistol', 'shotgun'] });
+    assert.equal(stateFromTrace(text.split('\n')[0])(5), null);
+  });
+});

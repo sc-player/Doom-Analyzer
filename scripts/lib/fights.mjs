@@ -165,7 +165,7 @@ const sameBounds = (a, b) => a.from === b.from && a.to === b.to && (a.startAt ??
 // A new route from proposed fights (proposeFights): a proposed fight with the same boundaries as a catalogue fight is
 // that fight; the others join the catalogue (name and id made unique: '<name> 2', ...). A file without routes first
 // becomes its catalogue plus one route. -> the new doc (the input is not changed)
-export function addRoute(doc, { id, name, reference, units, fights }) {
+export function addRoute(doc, { id, name, reference, category, units, fights }) {
   const cat = [...(doc?.fights ?? [])];
   const routes = doc?.routes?.length ? [...doc.routes]
     : cat.length ? [{ id: 'route', reference: doc?.reference ?? null, fights: cat.map(f => f.id) }] : [];
@@ -195,7 +195,7 @@ export function addRoute(doc, { id, name, reference, units, fights }) {
     cat.push(add);
     ids.push(add.id);
   }
-  const route = { id, ...(name && name !== id ? { name } : {}), reference: reference ?? null, ...(units ? { units } : {}), fights: ids };
+  const route = { id, ...(name && name !== id ? { name } : {}), reference: reference ?? null, ...(category ? { cat: category } : {}), ...(units ? { units } : {}), fights: ids };
   const { reference: _r, ...rest } = doc ?? {};
   return { ...rest, fights: cat, routes: [...routes, route] };
 }

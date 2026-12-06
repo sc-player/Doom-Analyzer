@@ -7,6 +7,33 @@ import { attemptProgress } from './attempts.mjs';
 import { routesOf } from './fights.mjs';
 import { mergeUnits } from './routetree.mjs';
 
+// The player's state at any tic from a trace (event log or detail trace): the last row at or before the tic gives health,
+// armor, the weapon in hand (slot) and ammo; weapons owned: fist and pistol plus every got:<weapon> milestone before it.
+// text: trace CSV; ms: routeMilestones. -> tic => { health, armor, weapon, ammo: { clip, shell, misl, cell }, weapons } | null
+export function stateFromTrace(text, ms = []) {
+  const lines = String(text).split(/\r?\n/).filter(Boolean);
+  const head = (lines.shift() ?? '').split(',');
+  const col = k => head.indexOf(k);
+  const c = { tic: col('tic'), health: col('health'), armor: col('armor'), weapon: col('weapon'),
+    clip: col('ammo_clip'), shell: col('ammo_shell'), misl: col('ammo_misl'), cell: col('ammo_cell') };
+  const rows = [];
+  for (const l of lines) {
+    const f = l.split(',');
+    const num = i => (i < 0 || f[i] === '' || f[i] == null ? null : Number(f[i]));
+    if (num(c.health) == null) continue;
+    rows.push({ tic: num(c.tic), health: num(c.health), armor: num(c.armor), weapon: num(c.weapon),
+      ammo: { clip: num(c.clip), shell: num(c.shell), misl: num(c.misl), cell: num(c.cell) } });
+  }
+  const got = ms.filter(m => m.id.startsWith('got:')).map(m => ({ tic: m.tic, weapon: m.id.slice(4) }));
+  return tic => {
+    let lo = 0, hi = rows.length - 1, at = -1;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (rows[mid].tic <= tic) { at = mid; lo = mid + 1; } else hi = mid - 1; }
+    if (at < 0) return null;
+    const { tic: _t, ...s } = rows[at];
+    return { ...s, weapons: ['fist', 'pistol', ...got.filter(g => g.tic <= tic).map(g => g.weapon)] };
+  };
+}
+
 const median = xs => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
 const isFinished = route => route.units.at(-1)?.split('+').includes('exit') ?? false;
 
