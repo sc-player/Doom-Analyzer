@@ -258,12 +258,14 @@ function areaPath(map, byId, area, X, Y) {
 
 // The map filled by region (thin walls on top, walls hidden from the automap dashed, unreachable areas left out), with a
 // table of the regions below. No labels on the map: the table's swatches say which colour is which.
-// flagged: areas outside the regions to show anyway (greyed out, see-through), e.g. what --check-runs found
-export function regionsHtml(map, graph, rm, { flagged = [] } = {}) {
+// flagged: areas outside the regions to show anyway (greyed out, see-through), e.g. what --check-runs found.
+// marks: positions to draw as dots, one colour per run ([{ x, y, run }]); zooms: close-up views of the same drawing
+// ([{ title, box: { minX, minY, maxX, maxY } }] in map units), each listing the runs with dots in it and their tic counts.
+export function regionsHtml(map, graph, rm, { flagged = [], marks = [], zooms = [] } = {}) {
   const clipped = new Set(rm.clipped ?? []);
   const byId = new Map(map.lines.map(l => [l.id, l]));
   const pts = [];
-  for (const a of graph.areas) if (!clipped.has(a.id)) for (const id of a.lines) { const l = byId.get(id); pts.push(map.vertices[l.v1], map.vertices[l.v2]); }
+  for (const a of graph.areas) if (!clipped.has(a.id) || flagged.includes(a.id)) for (const id of a.lines) { const l = byId.get(id); pts.push(map.vertices[l.v1], map.vertices[l.v2]); }
   const src = pts.length ? pts : map.vertices;
   const minX = Math.min(...src.map(v => v.x)), maxX = Math.max(...src.map(v => v.x));
   const minY = Math.min(...src.map(v => v.y)), maxY = Math.max(...src.map(v => v.y));
@@ -283,7 +285,21 @@ export function regionsHtml(map, graph, rm, { flagged = [] } = {}) {
     const a = map.vertices[l.v1], b = map.vertices[l.v2];
     const w = l.backSector == null ? u * 0.35 : u * 0.12;
     const dash = l.flags & 0x80 ? ` stroke-dasharray="${(u * 1.2).toFixed(1)} ${(u * 0.8).toFixed(1)}"` : '';
-    return `<line x1="${X(a.x)}" y1="${Y(a.y)}" x2="${X(b.x)}" y2="${Y(b.y)}" stroke="var(--wall)" stroke-width="${w.toFixed(1)}"${dash}/>`;
+    const imp = l.backSector != null && l.flags & 1 ? ' class="imp"' : '';   // two-sided but impassable (a fence)
+    return `<line${imp} x1="${X(a.x)}" y1="${Y(a.y)}" x2="${X(b.x)}" y2="${Y(b.y)}" stroke="var(--wall)" stroke-width="${w.toFixed(1)}"${dash}/>`;
+  }).join('');
+  const runIds = [...new Set(marks.map(m => m.run))];
+  const runColour = new Map(runIds.map((r, i) => [r, `hsl(${(i * 137.5 + 15) % 360} 80% 40%)`]));
+  const dots = marks.map(m => `<circle cx="${X(m.x)}" cy="${Y(m.y)}" r="4" data-run="${esc(m.run)}" fill="${runColour.get(m.run)}" fill-opacity="0.8"/>`).join('');
+  const zoomHtml = zooms.map(z => {
+    const b = z.box, inBox = marks.filter(m => m.x >= b.minX && m.x <= b.maxX && m.y >= b.minY && m.y <= b.maxY);
+    const counts = new Map();
+    for (const m of inBox) counts.set(m.run, (counts.get(m.run) ?? 0) + 1);
+    const list = [...counts].map(([r, n]) => `<li><span class="sw" style="background:${runColour.get(r)}"></span><code>${esc(r)}</code> ${n} tic${n === 1 ? '' : 's'}</li>`).join('');
+    return `<h2>${esc(z.title)}</h2>
+<div class="map"><svg class="zoom" viewBox="${X(b.minX)} ${Y(b.maxY)} ${b.maxX - b.minX} ${b.maxY - b.minY}" role="img" aria-label="${esc(z.title)}, close up">${fills}${marked}${walls}${dots}</svg></div>
+<ul class="runs">${list}</ul>
+`;
   }).join('');
   const names = new Map(rm.regions.map(r => [r.id, r.name]));
   const rows = rm.regions.map((r, i) => `<tr data-r="${i}"><td><span class="sw" style="background:${colour.get(r.id)}"></span>` +
@@ -318,6 +334,10 @@ export function regionsHtml(map, graph, rm, { flagged = [] } = {}) {
   svg.focus path.f { opacity: .14; }
   svg.focus path.f.on { opacity: 1; }
   path.x { cursor: help; } path.x.on { fill-opacity: 0.7; }
+  h2 { font-size: 17px; margin: 24px 0 8px; }
+  svg.zoom { min-width: 0; } svg.zoom line { stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+  svg.zoom line.imp { stroke: #c4372b; stroke-width: 3px; }
+  .runs { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; }
   @media (prefers-reduced-motion: reduce) { svg path.f { transition: none; } }
   .bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 2; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
     background: var(--bg); padding-block: 10px; margin-top: 16px; }
@@ -335,7 +355,8 @@ lifts between levels and the cuts listed in regions.json. Thin lines are walls, 
 table below and press Save; Claude reads the saved names into <code>regions.json</code>.</p>
 ${flagged.length ? `<p>Grey see-through areas are outside the regions (the map says the player cannot reach them), but runs entered them (<code>regions.mjs --check-runs</code>). Hover one for its sector.</p>
 ` : ''}<div class="maphead" id="hint" aria-live="polite">Hover a region to see its name; click it to go to its name below.</div>
-<div class="map"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(rm.map)} filled by region">${fills}${marked}${walls}</svg></div>
+<div class="map"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(rm.map)} filled by region">${fills}${marked}${walls}${dots}</svg></div>
+${zoomHtml}
 <div class="bar"><button type="button" id="save" disabled>Save names</button><span id="status" role="status">Click a name to rename it; its region lights up on the map.</span></div>
 <div class="tbl"><table><thead><tr><th>Region</th><th>Id</th><th>Sectors</th><th>Monsters</th><th>Leads to</th></tr></thead>
 <tbody>

@@ -7,6 +7,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- The map page can draw positions as dots, one colour per run (`regionsHtml` `marks`), and close-ups of any spot
+  (`zooms`), where two-sided impassable lines (fences) show red; used for the STRG MAP04 --check-runs spots.
 - The map page can show flagged areas outside the regions, greyed out and see-through (`regionsHtml` `flagged`); used
   for the STRG MAP04 --check-runs areas (sectors 155, 217, 519, 520).
 - Regions come from the map alone (user, 2026-12-06): `regions.mjs` no longer adds areas runs entered (`--no-runs` is

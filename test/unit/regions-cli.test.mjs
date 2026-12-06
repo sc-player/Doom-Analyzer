@@ -206,6 +206,27 @@ describe('scripts/regions.mjs: playable areas (BL5 follow-up)', () => {
     assert.match(html, /data-label="sector 4 \(area 4\): outside the regions, runs entered it"/);   // the hover line names it
   });
 
+  test('the map page can mark positions as dots by run, with a zoomed view of each spot', async (t) => {
+    const { regionMap, regionsHtml } = await import('../../scripts/regions.mjs');
+    const f = mapFiles({ closet: true });
+    const res = regionMap(f['map.json'], f['lines.json'], f['things.json'], f['sectors.json'], null);
+    const marks = [{ x: 2200, y: 64, run: 'strg04m-00001' }, { x: 2210, y: 64, run: 'strg04m-00001' }, { x: 2300, y: 70, run: 'strg04m-00002' }];
+    const html = regionsHtml(f['map.json'], res.graph, res.out, { flagged: [4], marks,
+      zooms: [{ title: 'the closet', box: { minX: 2048, minY: 0, maxX: 2560, maxY: 128 } }] });
+    // the main map and the zoomed view both draw every dot; a run keeps one colour
+    assert.equal((html.match(/<circle /g) ?? []).length, 6);
+    const dots = [...html.matchAll(/<circle [^>]*data-run="([^"]+)"[^>]*fill="([^"]+)"/g)].map(m => [m[1], m[2]]);
+    assert.equal(new Set(dots.filter(d => d[0] === 'strg04m-00001').map(d => d[1])).size, 1);
+    assert.notEqual(dots.find(d => d[0] === 'strg04m-00001')[1], dots.find(d => d[0] === 'strg04m-00002')[1]);
+    // the zoomed view: its own viewBox around the box (y flipped like the map), a heading, and the runs with their tic counts
+    assert.match(html, /<h2>the closet<\/h2>/);
+    assert.match(html, /<svg class="zoom" viewBox="2112 64 512 128"/);   // map x + the 64 margin
+    assert.match(html, /strg04m-00001<\/code> 2 tics/);
+    assert.match(html, /strg04m-00002<\/code> 1 tic\b/);
+    // without marks: no dots, no zoomed views
+    assert.doesNotMatch(regionsHtml(f['map.json'], res.graph, res.out), /<circle |class="zoom"/);
+  });
+
   test('reached (regions.json): sectors the runs showed are reachable count as playable', (t) => {
     const { sb, md, rj } = setup(t, { closet: true });
     writeFileSync(rj, JSON.stringify({ seeds: [], reached: [4] }));
