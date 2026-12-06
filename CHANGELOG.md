@@ -7,6 +7,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- Every milestone difference is a route (user, 2026-12-06); an attempts-only branch of one milestone is no route, its
+  attempts are early resets. STRG MAP04 UV Max: 11 routes (2 finished, 9 from attempts).
 - Attempts on routes (user, 2026-12-06): an attempt counts on every finished route its completed milestone units match
   (the stretch it died in does not count against it), else on the attempts-only routes it matches; `shared` is replaced by
   `none` (no unit completed). STRG MAP04 UV Max: 852 attempts on a finished route (record 238, old 718), 71 on

@@ -11,7 +11,7 @@
 //        routes part that is several), else on the attempts-only routes it matches
 //      branches: [{ after: [key], reached, endedHere, sides: [{ key, reached, finished, endedHere, best, route }] }]
 //        every point where runs split (sides in the order first seen; route: some finished run went that way)
-//      none: [names] }   attempts that completed no unit
+//      none: [names] }   early resets: attempts that completed no unit, or only a first unit no route has
 export function routeTree(input) {
   // the same route split differently: consecutive units whose milestones together make a unit some finished run has are
   // merged into it (unit keys are milestone ids joined with '+'), so a run that reached two milestones a bit over 2 s
@@ -70,7 +70,8 @@ export function routeTree(input) {
   // attempts-only routes: every leaf no finished route reaches
   const leaves = (n, path) => {
     if (n.routes.size) { for (const [key, c] of n.children) leaves(c, [...path, key]); return; }
-    if (!n.children.size) { routeList.push({ units: path, finished: false, runs: [], best: null, furthest: n.best, attempts: [] }); return; }
+    // one that never got past its first milestone is no route (user, 2026-12-06): its attempts are early resets
+    if (!n.children.size) { if (path.length > 1) routeList.push({ units: path, finished: false, runs: [], best: null, furthest: n.best, attempts: [] }); return; }
     for (const [key, c] of n.children) leaves(c, [...path, key]);
   };
   leaves(root, []);
@@ -87,7 +88,9 @@ export function routeTree(input) {
     const keys = r.units.map(u => u.key);
     const matches = g => keys.length <= g.units.length && keys.every((k, i) => g.units[i] === k);
     const finishedOnes = routeList.filter(g => g.finished && matches(g));
-    for (const g of finishedOnes.length ? finishedOnes : routeList.filter(g => !g.finished && matches(g))) g.attempts.push(r.name);
+    const on = finishedOnes.length ? finishedOnes : routeList.filter(g => !g.finished && matches(g));
+    if (!on.length) none.push(r.name);
+    for (const g of on) g.attempts.push(r.name);
   }
   const branches = [];
   const walk = (n, after) => {

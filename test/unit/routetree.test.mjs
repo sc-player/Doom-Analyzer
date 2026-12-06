@@ -77,10 +77,10 @@ describe('routeTree', () => {
     const { routeTree } = await load();
     const t = routeTree([
       run('a', 'exit', [['x', 10], ['exit', 30]]),
-      run('p', 'death', [['q', 5]]),
-      run('w1', 'death', [['w', 5]]), run('w2', 'death', [['w', 6]]),
+      run('p', 'death', [['q', 5], ['r', 9]]),
+      run('w1', 'death', [['w', 5], ['v', 8]]), run('w2', 'death', [['w', 6], ['v', 9]]),
     ]);
-    assert.deepEqual(t.routes.map(r => r.units.join(' ')), ['x exit', 'w', 'q']);
+    assert.deepEqual(t.routes.map(r => r.units.join(' ')), ['x exit', 'w v', 'q r']);
   });
 
   test('a route that only splits a unit another finished run has merged is the same route (no new threshold)', async () => {
@@ -93,6 +93,20 @@ describe('routeTree', () => {
       run('o', 'death', [['y', 5], ['x', 9]]),                   // 'x+y' is no finished run's unit: not merged
     ]);
     assert.deepEqual(t.routes.map(r => [r.units, r.runs, r.attempts]), [[['x', 'w+y', 'exit'], ['a', 'b'], ['d']], [['y', 'x'], [], ['o']]]);
+  });
+
+  // user, 2026-12-06: an attempts-only "route" that never got past its first milestone (an instant reset after a different
+  // first pickup) is no route; its attempts are early resets, with those that completed no milestone
+  test('a candidate route of one milestone is no route: its attempts are early resets', async () => {
+    const { routeTree } = await load();
+    const t = routeTree([
+      run('a', 'exit', [['x', 10], ['exit', 20]]),
+      run('s1', 'reset', [['q', 1]]), run('s2', 'reset', [['q', 2]]),
+      run('w', 'death', [['x', 9], ['w', 15]]),        // two milestones, one off the route: a candidate route
+    ]);
+    assert.deepEqual(t.routes.map(r => r.units.join(' ')), ['x exit', 'x w']);
+    assert.deepEqual(t.none, ['s1', 's2']);
+    assert.ok(!t.branches.some(b => b.sides.some(sd => sd.key === 'q' && sd.route)));
   });
 
   test('a run with no units (reset at the start) reached no milestone: none, on no route', async () => {

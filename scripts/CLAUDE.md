@@ -130,7 +130,8 @@ Commands:
   user, 2026-12-06); a route that only splits another's unit is the same route. Attempts on each, and every branch point.
   An attempt is on a route when every milestone unit it completed matches it in order (the stretch it died in does not
   count against it): on every finished route it matches (before routes part, several), else on the attempts-only routes
-  it matches; one that completed no unit reached no milestone.
+  it matches. Early resets: attempts that completed no unit, or only a first unit no route has (an attempts-only branch
+  of one milestone is no route).
 - `outline <run> [--weapons]`: per fight time, kills, damage, attacks; `--weapons` compares, in trigger time (attack
   cycles x held cycle; the chaingun fires 2 bullets a cycle), what you did, the same kills with every attack hitting
   (efficiency) and every weapon owned used alone (game data by the run's complevel; rockets and the BFG per target),
@@ -151,7 +152,10 @@ Commands:
   `attemptProgress` and `fightFunnel` (entered / through / died / reset per fight).
 
 Route and fight rules:
-- A route is its milestone-unit order: milestones under 2 s apart are one unit (`milestoneUnits`) (2026-12-05). Routes
+- A route is its milestone-unit order: milestones under 2 s apart are one unit (`milestoneUnits`) (2026-12-05).
+  Any difference in milestones is a different route (2026-12-06), finished or attempts-only: all are kept, since each
+  can be compared (e.g. what adding the chainsaw at one point or another does). Two levels of granularity: the route
+  (the milestone order) and the fights (the mechanics of each stretch between milestones). Routes
   come from every run, attempts included (2026-12-06: attempts-only routes are routes too); which ones get declared in
   fights.json (their own fights) is decided with the user.
 - Every stretch between units is a fight; a stretch splits at kill pauses of 5 s+ at the first new region entered in

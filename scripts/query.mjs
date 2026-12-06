@@ -457,7 +457,7 @@ function main() {
       const nDone = tree.routes.filter(x => x.finished).length;
       out(tree, rrows, rcols,
         `${plural(tree.routes.length, 'route')}: ${nDone} finished (${plural(nFin, 'finished run')}), ${tree.routes.length - nDone} from attempts only; ` +
-        `${plural(nAtt, 'attempt')}: ${onFinished.size} on a finished route, ${onOthers.size} on attempts-only routes, ${tree.none.length} reached no milestone` +
+        `${plural(nAtt, 'attempt')}: ${onFinished.size} on a finished route, ${onOthers.size} on attempts-only routes, ${tree.none.length} early resets` +
         NL + '(an attempt counts on every route its milestones so far match)' + NL + table(rrows, rcols) +
         (brows.length ? NL + NL + 'where runs split (route: a finished run went that way; ended there: attempts that died or reset after reaching it)' +
           NL + table(brows, bcols) : ''));
