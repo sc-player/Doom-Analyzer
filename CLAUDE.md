@@ -85,19 +85,7 @@ below are per WAD too.
    then it decides: names, own seeds by sector (to name a section), `exclude`, sector pins, `cuts`. Writes `map/region-map.json`
    (+ trigger table) and `map/regions.html` (filled by region). Map pictures: filled sections, thin walls, hidden walls
    dashed, no labels.
-   Cut review rules (user, 2026-12-05/06; the judgement behind each map's `cuts`, checked with the user on STRG MAP04):
-   - A soft cut needs a change in how the player moves: walls, a doorway or a narrowing between two places. A texture
-     or material patch on open ground is no place (STRG's blue key "alcove" was a metal plate on the gorge floor; its
-     "walls" were the plate's 8-16 unit edges). Texture context is for naming, never for boundaries.
-   - A narrow passage or stair between two rooms is its own place (the blue key side stairs, the iron stairs to the
-     chaingunner loft, the stairways cut into the canyon wall); a stair down into a room it serves may stay with it.
-   - An antechamber is apart from the room it opens onto; two halls joined by a wide opening can still be two halls.
-   - Wide-open parts of one space stay one region (the west rock cave and the hell knight switch cave).
-   - A drop-only spot stands alone by the one-way rule, decorative ones too (a waterfall tier, pillar tops).
-   - Read each joined region's shape (floors, two-way neighbours, the `--describe` block), not only `--openings`:
-     passages inside loops never show there, so a place reached two ways needs both cut.
-   - Pieces of one sector cannot be cut apart: pin the sectors (`sectors` in regions.json) to one region; a seed in a
-     sector of pieces needs x,y in the right piece (or a sector the region owns whole).
+   The judgement in texture review, cuts and naming follows the Analysis rules below.
    Game data for a WAD with DEHACKED: `node sim/build-game-data.mjs <wad>` (after map prep wrote `data/runs/<wad>/wad.json`)
    applies its PWADs' DEHACKED lumps to the engine model (`patchEngine`: frames, actions via Pointer / BEX [CODEPTR], things,
    weapons, ammo caps, BFG cells) and writes `data/game/<wad>/` (tracked); a WAD without DEHACKED uses `data/game/doom2`.
@@ -164,6 +152,68 @@ below are per WAD too.
    cycles x held cycle; the chaingun fires 2 bullets a cycle), what you did, the same kills with every attack hitting
    (efficiency) and every weapon owned used alone (Doom II game data, vanilla/boom by complevel; rockets and the BFG per
    target), flagging feasible ones at least 1 s faster. Built on test data; first real map: Holyhell.
+
+## Analysis rules
+The judgement calls in processing and analysing a map, agreed with the user (dates are when each was settled). They
+are the project's rules: follow them for every WAD and map, and record a new one here when the user settles it.
+
+**Textures (per WAD, `data/runs/<wad>/textures.json`)**
+- Judge each texture from its picture on the contact sheets; the name is only a hint (2026-12-05: STRG's SLIME01 is
+  blue water, its PT* canyon walls say nothing by name). Where the look contradicts the name, the look wins (BRONZE2,
+  BRONZE3: wood panels).
+- Materials: rock, brick, stone, metal, tech, wood, trim, or liquid with its kind (water, slime, lava, blood).
+- Trim: lights, light panels and strips, hazard stripes, door tracks and stops, step edges.
+- A switch is labelled by the surface it is set in (stone, metal, tech), not as trim (2026-12-06).
+- Animated "SLIME" flats that are not liquid (SLIME13-16 metal plates) get what they show.
+
+**Region cuts (`cuts` in regions.json)** (2026-12-05/06, checked on STRG MAP04)
+- Hard cuts are automatic (see Regions above); everything else starts joined. A soft cut needs a change in how the
+  player moves: walls, a doorway or a narrowing between two places. A texture or material patch on open ground is no
+  place (STRG's blue key "alcove" was a metal plate on the gorge floor; its "walls" were the plate's 8-16 unit
+  edges). Texture context is for naming, never for boundaries.
+- A narrow passage or stair between two rooms is its own place (the blue key side stairs, the iron stairs to the
+  chaingunner loft, the stairways cut into the canyon wall); a stair down into a room it serves may stay with it.
+- An antechamber is apart from the room it opens onto; two halls joined by a wide opening can still be two halls.
+- Wide-open parts of one space stay one region (the west rock cave and the hell knight switch cave).
+- A drop-only spot stands alone by the one-way rule, decorative ones too (a waterfall tier, pillar tops).
+- Read each joined region's shape (floors, two-way neighbours, the `--describe` block), not only `--openings`:
+  passages inside loops never show there, so a place reached two ways needs both cut.
+- Pieces of one sector cannot be cut apart: pin the sectors (`sectors` in regions.json) to one region; a seed in a
+  sector of pieces needs x,y in the right piece (or a sector the region owns whole).
+- The user reviews the map page (hover, click) before routes and fights build on the regions.
+
+**Region names**
+- Named by Claude from `regions.mjs --describe` (landmarks, things, texture context, floors, edges, neighbours); never
+  from a fixed word list (2026-12-05). Lower case. A name says what the place is: its shape, material, role or
+  landmark ("canyon terraces", "iron stairs up to the chaingunner loft", "spectre cave before the exit").
+- Names are unique: two regions with the same name merge, so a shared name is only ever given on purpose (every seed
+  of one region carries that region's name). Drop-only spots are named for what they are ("gorge pillar 1",
+  "secret ledge above the central hall", "south canyon water pocket").
+
+**Weapons and ammo (`data/runs/<wad>/balance.json`, a WAD with DEHACKED)**
+- Names come from the WAD (DEHACKED pickup messages and renames); ammo worth reflects scarcity (the maximum carried and
+  how much the maps give); the user confirms both.
+- Weapon facts are checked against the engine source (p_pspr.c, info.c, m_random.c) with the user, one weapon at a
+  time; nothing is written from general knowledge.
+
+**Routes and fights**
+- A route is its milestone-unit order (milestones under 2 s apart are one unit; a route that only splits another's
+  unit is the same route). Routes come from the route tree over every run, attempts included; an attempts-only branch
+  becomes a declared route with the user.
+- Fights are drafted automatically (between milestone units, split at 5 s kill pauses) and named after the region they
+  start in; that name is a draft, renamed with the user to what happens there (e.g. "final fight").
+- No fight types: whether kills were incidental (travel, an area not cleared) is judged in analysis (2026-12-05).
+- The same fight on different routes is judged by place (the regions it covers) and cast (the monsters killed); the
+  user confirms uncertain matches.
+
+**Analysis principles**
+- UV Max is an exercise in priority and overlapping tasks: moving while killing, pressing switches or opening doors
+  while a weapon recovers. Time is saved by killing more while doing what the level forces anyway, so a fight is judged
+  by how much killing overlaps the required movement and actions, not by kill speed or travel speed alone (2026-12-05).
+- Attempts are runs that end at a death or reset; they count for what they completed.
+- Comparability is judged case by case (2026-12-05): no automatic fairness rule; every best shows the kills behind it,
+  and a best that did less work than the PB is read as such.
+- Each run is analysed at the complevel it was recorded at (2026-12-06), even when that complevel is invalid for the WAD.
 
 ## Trace build (submodule `dsda-doom/`)
 Submodule of the user's fork https://github.com/sc-player/dsda-doom-trace-analyzer, branch

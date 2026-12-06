@@ -125,6 +125,7 @@
         <tr><td class="n">36</td><td><span class="id">BD7</span> MBF actions with misc1/misc2</td><td>DEHACKED</td><td>M</td></tr>
         <tr><td class="n">37</td><td><span class="id">BD8</span> Misc player and infighting settings</td><td>DEHACKED</td><td>S</td></tr>
         <tr><td class="n">38</td><td><span class="id">BD10</span> Ammo labels from balance.json, not ammo.mjs</td><td>DEHACKED</td><td>S</td></tr>
+        <tr><td class="n">39</td><td><span class="id">BD11</span> DEHACKED ingest steps per WAD</td><td>DEHACKED</td><td>M</td></tr>
         <tr class="sub"><td class="n">–</td><td><span class="id">BB9 BR6 BR7 BR8 BB10 BR9 BD9</span> deferred</td><td></td><td></td></tr>
       </tbody>
     </table></div>
@@ -364,6 +365,15 @@
         labels from the WAD's balance.json (a name and an optional short label per ammo type), Doom II's as the default.
         Raised 2026-12-06 during the STRG rebuild.</span></div>
         <div class="chips"><span class="chip">Idea</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BD11</span><div class="body"><span class="title">DEHACKED ingest steps per WAD</span>
+        <span class="why">Today the WAD ingest has one automatic DEHACKED step (build-game-data); the rest happened by hand. Add, after
+        map prep: (1) a DEHACKED summary report of what the patch changes (weapons, ammo, monsters, frames, renames), flagging
+        what the engine model does not support yet (BD1-BD8), so we know how far to trust the game data; (2) a balance.json
+        draft from the patch (names from pickup messages, ammo maxima) for the user to correct (worth, use notes); (3)
+        optional per-WAD monster notes like data/game/doom2/behaviour.json; (4) after processing, a check of the game data
+        against weapons measured from the traces (STRG's cycles 32/5/51/35 were checked once by hand). Raised 2026-12-06
+        during the STRG rebuild.</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">M</span></div></li>
       <li><span class="id">BD9</span><div class="body"><span class="title">Bits2, Fast speed, Frame MBF21 Bits</span>
         <span class="why">dsda's extra flags, speeds with -fast, frames that run faster on Nightmare. Only matters for those modes.</span></div>
         <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>

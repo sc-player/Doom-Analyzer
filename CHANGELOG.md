@@ -7,6 +7,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- CLAUDE.md has an "Analysis rules" section (user: analysis rules are the project's and belong in source control;
+  development preferences stay personal): the judgement rules for textures, region cuts, region names, weapons and ammo,
+  routes and fights, and analysis principles (UV Max priority, case-by-case comparability, complevel per run). Backlog
+  BD11: the DEHACKED ingest steps per WAD.
 - STRG rebuilt from nothing through the workflow (user; backups in output/backups/): registered from its file, MAP04
   prepped and processed again (index.csv now with complevel), the 98 textures labelled again from the sheets (9 judged
   differently: PTBBIG and PTBBIGSK stone, BRONZE3 wood, the SW1 switches by what they are set in, ...), and a fresh cut
