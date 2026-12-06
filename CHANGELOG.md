@@ -7,6 +7,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- Attempts as runs, part 6: the `attempts` command reads the shared run set instead of loading attempt traces itself
+  (same results on STRG MAP04: record 261 attempts, old 606, 60 on neither).
 - A door cuts a region only when a use action opens it (user): pressed on the door (DR, D1, keyed) or a switch elsewhere
   (S1, SR), or a shot line (G1, GR; user). A door only a walk-over line opens (a monster closet's wall, a trap reveal) is part of the room. STRG MAP04:
   the switch cave closet, the green armor water cave and the catwalk above the chaingun room rejoin their rooms (57

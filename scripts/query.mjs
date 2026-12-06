@@ -679,20 +679,14 @@ function main() {
         const ms = routeMilestones(r.tl, lines), visits = visitsOf(r), kills = killTics(r.tl);
         return bestRoute(routes, route => attemptProgress(ms, route.fights, { visits, kills, end, cause }));
       };
+      // every run, attempts included (the shared run set); attempts of the category without a kept trace are listed
       const rows = existsSync(join(dir, 'attempts.csv')) ? parseCsv(readFileSync(join(dir, 'attempts.csv'), 'utf8')) : [];
-      const list = [], missing = [];
-      for (const a of rows.filter(x => !o.cat || x.intended === o.cat)) {
-        const tp = join(dir, 'attempts', `${stem(a.file).toLowerCase()}.csv.gz`);
-        if (!existsSync(tp)) { missing.push(a.file); continue; }
-        const text = gunzipSync(readFileSync(tp)).toString('utf8');
-        const r = { name: stem(a.file).toLowerCase(), tl: timeline(text) };
-        if (regions) r.regionByTic = ticPositions(text).map(p => regions.at(p));
-        const { route, progress } = fit(r, Number(a.endTic), a.cause);
-        list.push({ name: r.name, kind: 'attempt', cause: a.cause, endTic: Number(a.endTic), route: route.id, ...progress });
-      }
-      for (const r of runs) {
-        const { route, progress } = fit(r, r.timeTics, 'exit');
-        list.push({ name: r.name, kind: 'run', cause: 'exit', endTic: r.timeTics, route: route.id, ...progress });
+      const have = new Set(attempts().map(r => r.file.toLowerCase()));
+      const missing = o.finished ? [] : rows.filter(x => x.intended === o.cat && !have.has(x.file.toLowerCase())).map(x => x.file);
+      const list = [];
+      for (const r of [...attempts(), ...runs]) {
+        const { route, progress } = fit(r, r.endTic, r.end);
+        list.push({ name: r.name, kind: r.kind, cause: r.end, endTic: r.endTic, route: route.id, ...progress });
       }
       const nameOf = new Map((doc.fights ?? []).map(f => [f.id, f.name ?? f.id]));
       const perRoute = routes.map(route => {
