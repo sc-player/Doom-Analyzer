@@ -146,6 +146,18 @@ Commands:
   ammo and tics per attack, damage per attack capped at the target's health, dps, damage per ammo and per ammo worth) and
   the monsters killed with suited weapons. Names, ammo worth and pairings: `DOOM2_BALANCE` with
   `data/runs/<wad>/balance.json` over it. Uses the WAD's game data (`data/game/<wad>/`) when it exists.
+- `fights --describe` (`scripts/lib/fightdescribe.mjs`; user, 2026-12-06): what naming needs. Every milestone on the
+  category's routes with what the map says about it (a switch: where it is pressed, what it does, the sectors it moves
+  and what sits on them; a secret, key or weapon: where it is) and where runs were when it happened; then every fight's
+  profile over every run through it: the regions passed through in order with time and kills per run, what died, and
+  where most kills are (a kill counts for the region you were in). Milestone names live in fights.json `milestones`
+  ({ id: name }); the fight data carries them.
+  Naming rules (user, 2026-12-06): milestones are named first, by Claude from `--describe`, the user corrects (a switch by
+  where it is pressed and what it does, e.g. "hell knight switch" lowers the red key). A fight is named for where its
+  killing happens (the region with the most kills, or a short path when it is spread over two or three); when two would
+  share a name, the milestone that ends the fight tells them apart; a stretch with no real fight is named for the
+  movement; pieces of a split stretch take their own regions. Lower case, unique, reviewed by the user. A boundary in the
+  wrong place is fixed in the region map, not by the fight rule.
 - `fights --build` (`scripts/lib/fightdata.mjs`; user, 2026-12-06): generates the view's fight data,
   `<view>/analysis/fight-data.json` (not tracked: rebuilt from the traces, which are not tracked either), from every run and attempt of the category and the routes fights.json
   declares for it (a route's `cat`, default m). It is data for analysis, not analysis: `milestones` (reached, best,

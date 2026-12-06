@@ -142,7 +142,7 @@ export function fightData({ doc, runs }) {
     const best = list.reduce((b, x) => (!b || x.tic < b.tic ? x : b), null);
     return { reached: list.length, best: best?.tic ?? null, bestRun: best?.run ?? null, median: median(list.map(x => x.tic)) };
   };
-  const milestones = [...msTimes].map(([id, list]) => ({ id, ...msStats(list) }));
+  const milestones = [...msTimes].map(([id, list]) => ({ id, name: doc.milestones?.[id] ?? id, ...msStats(list) }));
 
   // routes: ordered milestone units and fights, each with the data of the runs on that route
   const routeData = routes.map(g => {
@@ -155,7 +155,7 @@ export function fightData({ doc, runs }) {
         const hit = run.ms.filter(m => ids.includes(m.id));
         return hit.length === ids.length ? [{ run: run.name, tic: Math.min(...hit.map(m => m.tic)) }] : [];
       });
-      items.push({ kind: 'milestone', id: key, ...msStats(times) });
+      items.push({ kind: 'milestone', id: key, name: key.split('+').map(id => doc.milestones?.[id] ?? id).join(' + '), ...msStats(times) });
     };
     const fightItem = f => {
       const entries = mine.flatMap(({ run, progress }) => {
@@ -198,6 +198,6 @@ export function fightData({ doc, runs }) {
     summary: { runs: records.length - attempts.length, attempts: attempts.length, onRoutes: attempts.filter(a => a.routes.length).length,
       noRoute: attempts.filter(a => !a.routes.length).length, undecided: attempts.filter(a => a.endedIn?.undecided).length,
       pastRoute: attempts.filter(a => a.endedIn?.pastRoute).length },
-    milestones, fights, routes: routeData, attempts,
+    milestones, fights, routes: routeData, attempts, runs: records.filter(r => r.kind === 'run'),
   };
 }

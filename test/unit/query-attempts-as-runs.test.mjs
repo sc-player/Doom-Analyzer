@@ -285,6 +285,14 @@ describe('attempts as runs: loading and runs', () => {
     assert.deepEqual(data.summary, { runs: 2, attempts: 3, onRoutes: 3, noRoute: 0, undecided: 0, pastRoute: 0 });
     assert.deepEqual(data.routes[0].runs.sort(), ['strg04m-00189', 'strg04m-00239']);
     assert.equal(data.attempts.find(a => a.name === 'strg04m-00001').endedIn.cause, 'death');
+    // fights --describe: every route milestone with what the map says, every fight's profile over the runs through it
+    const ds = cli(sb, ['strg/strg04', 'fights', '--describe', '--cat', 'm', '--json']);
+    assert.equal(ds.code, 0, ds.stderr);
+    const desc = JSON.parse(ds.stdout);
+    assert.deepEqual(desc.milestones.find(m => m.id === 'tag:3').kind, 'switch');
+    const first = desc.fights.find(f => f.from === 'start');
+    assert.deepEqual([first.runs, first.tics], [4, 110]);   // start > tag 3: 189 100, 239 120, attempts 00001 and 00005 110 each
+    assert.match(cli(sb, ['strg/strg04', 'fights', '--describe', '--cat', 'm']).stdout, /^milestones\n/);
     assert.match(b.stdout, /fight-data\.json: 2 runs, 3 attempts \(3 on a route, 0 on none, 0 undecided, 0 past their route\)/);
   });
 

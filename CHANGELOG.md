@@ -79,6 +79,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   drops stands alone. Real STRG MAP04 with no cuts: 26 regions (13 unnamed).
 
 ### Added
+- `query.mjs fights --describe` (user, 2026-12-06): milestones with what the map says about them and where runs were when
+  they happened, and each fight's profile over every run through it (regions in order with time and kills, what died,
+  where most kills are), for naming. Milestone names in fights.json `milestones`; the fight data carries them. Naming
+  rules in scripts/CLAUDE.md.
 - Fight data (user, 2026-12-06): `query.mjs fights --build` writes `<view>/analysis/fight-data.json` from every run and
   attempt: catalogue milestones and fights with totals (an attempt counts once), routes as ordered milestone and fight
   items with per-route instance data (died here, times, kills, the state going in), and every attempt's routes, fights

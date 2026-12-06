@@ -64,6 +64,7 @@ import { weaponStats, monsterHealth, readBalance } from './lib/balance.mjs';
 import { routeMilestones, milestoneUnits, proposeFights, fightSpans, fightStats, outline, routesOf, addRoute } from './lib/fights.mjs';
 import { routeTree } from './lib/routetree.mjs';
 import { fightData, stateFromTrace } from './lib/fightdata.mjs';
+import { describeMilestone, fightProfile } from './lib/fightdescribe.mjs';
 import { ownedWeapons, compareFightWeapons } from './lib/fightweapons.mjs';
 import { attemptProgress, fightFunnel, bestRoute } from './lib/attempts.mjs';
 
@@ -71,7 +72,7 @@ const USAGE = 'usage: node scripts/query.mjs <map path> <command> [args] [--cat 
   '  commands: runs | milestones <run> | compare <a> [b] | sections [--all] | routes | bursts [--n N]\n' +
   '            | pickups <run> [b] [--all] | sectors <a> [b] [--from M] [--to M] | regions | route <run>\n' +
   '            | routes --by regions | deaths | ammo <run> | herding <run> | herding --all [--things a,b]\n' +
-  '            | weapons [<run>] | fights [--propose [run]] [--write] [--route R] [--min-kills N] [--build] | outline <run> [--weapons] [--route R] | attempts\n' +
+  '            | weapons [<run>] | fights [--propose [run]] [--write] [--route R] [--min-kills N] [--build] [--describe] | outline <run> [--weapons] [--route R] | attempts\n' +
   '            (b defaults to the PB)';
 
 const fail = msg => { console.error(msg); process.exit(1); };
@@ -283,7 +284,7 @@ function main() {
     parsed = parseArgs({ allowPositionals: true, options: {
       cat: { type: 'string', default: '' }, json: { type: 'boolean' }, csv: { type: 'boolean' }, all: { type: 'boolean' },
       n: { type: 'string', default: '5' }, things: { type: 'string' }, from: { type: 'string', default: 'start' }, to: { type: 'string' },
-      by: { type: 'string', default: 'milestones' }, propose: { type: 'boolean' }, build: { type: 'boolean' }, write: { type: 'boolean' }, route: { type: 'string' },
+      by: { type: 'string', default: 'milestones' }, propose: { type: 'boolean' }, build: { type: 'boolean' }, describe: { type: 'boolean' }, write: { type: 'boolean' }, route: { type: 'string' },
       weapons: { type: 'boolean' }, 'min-kills': { type: 'string', default: '0' }, finished: { type: 'boolean' }, detail: { type: 'boolean' },
     } });
   } catch (e) { usage(e.message); }
@@ -680,7 +681,7 @@ function main() {
         out(doc, rows, ['id', 'name', 'from', 'to']);
         break;
       }
-      if (o.build) {
+      if (o.build || o.describe) {
         // the view's fight data (user, 2026-12-06): generated for analysis from every run and attempt of the category
         const all_ = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
         // the routes declared for this category (a route's cat, default m)
@@ -690,8 +691,52 @@ function main() {
           const ms = routeMilestones(r.tl, lines);
           return { name: r.name, kind: r.kind, end: r.end, endTic: r.endTic, ms, units: unitsOf(r), visits: visitsOf(r),
             kills: r.events.filter(e => e.type === 'kill').map(e => ({ tic: e.tic, id: e.detail?.id === '-' ? null : Number(e.detail?.id), thing: e.detail?.thing ?? null })),
-            stateAt: stateFromTrace(traceText(r), ms) };
+            stateAt: o.describe ? () => null : stateFromTrace(traceText(r), ms) };
         });
+        if (o.describe) {
+          // naming (user, 2026-12-06): every milestone of the routes with what the map says about it, then every fight's
+          // profile over every run through it
+          const fd = fightData({ doc, runs: input });
+          const byName = new Map(input.map(r => [r.name, r]));
+          const rm = existsSync(join(dir, 'map', 'region-map.json')) ? JSON.parse(readFileSync(join(dir, 'map', 'region-map.json'), 'utf8')) : null;
+          const rname = new Map((rm?.regions ?? []).map(g => [g.id, g.name]));
+          const regionOfSector = s => (rm?.sectorRegions?.[s] ?? []).map(id => rname.get(id) ?? id).join(' / ') || null;
+          const mname = id => doc.milestones?.[id] ?? null;
+          // where runs were when each milestone happened (the region at its tic), most runs first
+          const whereOf = id => {
+            const c = new Map();
+            for (const r of input) {
+              const m = r.ms.find(x => x.id === id);
+              if (!m) continue;
+              const g = r.visits.filter(v => v.enter <= m.tic).at(-1)?.region ?? '-';
+              c.set(g, (c.get(g) ?? 0) + 1);
+            }
+            return [...c].sort((a, b) => b[1] - a[1]).map(([region, runs]) => ({ region, runs }));
+          };
+          const milestonesOut = fd.milestones.map(m => ({ ...describeMilestone(m.id, { lines, things, regionOfSector }), name: mname(m.id), reached: m.reached, where: whereOf(m.id) }));
+          const spansOf = id => [...fd.runs, ...fd.attempts].flatMap(rec => rec.through.filter(c => c.fight === id)
+            .map(c => ({ run: byName.get(rec.name), start: c.start, end: c.end })));
+          const fightsOut = fd.fights.map(f => ({ id: f.id, name: f.name, from: f.from, to: f.to, startAt: f.startAt ?? null, endAt: f.endAt ?? null,
+            routes: f.routes, ...fightProfile(spansOf(f.id)) }));
+          const NL = String.fromCharCode(10);
+          const mtext = m => {
+            const head = `${m.id}${m.name ? ` "${m.name}"` : ''} (${m.kind}, reached by ${m.reached}; runs were in ${m.where.slice(0, 3).map(w => `${w.region} ${w.runs}`).join(', ')})`;
+            if (m.kind === 'switch') return head + m.switches.map(w => `${NL}    ${w.trigger} line ${w.line} pressed in ${w.pressedIn}: ${w.action}` +
+              w.moves.map(v => ` / sector ${v.sector} in ${v.region ?? '-'}${v.things.length ? ` (on it: ${v.things.join(', ')})` : ''}`).join('')).join('');
+            if (m.kind === 'secret') return head + `: sector ${m.sector} in ${m.region}${m.things.length ? ` (in it: ${m.things.join(', ')})` : ''}`;
+            if (m.kind === 'key' || m.kind === 'weapon') return head + ': ' + m.at.map(a => `${a.thing} in ${a.region}`).join('; ');
+            if (m.kind === 'exit') return head + ': ' + m.at.join(', ');
+            return head;
+          };
+          const label = id => (id === 'start' ? 'start' : mname(id) ?? id);
+          const ftext = f => `${f.id} "${f.name}": ${label(f.from)}${f.startAt ? ` (from entering ${f.startAt})` : ''} > ${label(f.to)}${f.endAt ? ` (until entering ${f.endAt})` : ''}` +
+            ` | routes ${f.routes.join(', ')} | ${f.runs} through, ${sec(f.tics)} s and ${f.kills} kills per run` +
+            NL + '    regions: ' + f.regions.map(g => `${g.region} ${sec(g.tics)} s ${g.kills} kills${g.runs < f.runs ? ` (${g.runs} runs)` : ''}`).join(' > ') +
+            NL + '    most kills: ' + (f.mostKills.join(', ') || '-') + ' | killed: ' + f.things.map(t => `${t.thing} ${t.perRun}`).join(', ');
+          out({ milestones: milestonesOut, fights: fightsOut }, fightsOut.map(f => ({ id: f.id, name: f.name })), ['id', 'name'],
+            'milestones' + NL + milestonesOut.map(m => '  ' + mtext(m)).join(NL) + NL + NL + 'fights' + NL + fightsOut.map(f => '  ' + ftext(f)).join(NL));
+          break;
+        }
         const data = { map: mapPath, category: o.cat, ...fightData({ doc, runs: input }) };   // no timestamp: unchanged data, unchanged file
         const outDir = join(dir, mapPath.split(/[\\/]+/).filter(Boolean).at(-1) + o.cat, 'analysis');
         mkdirSync(outDir, { recursive: true });
