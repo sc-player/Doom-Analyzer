@@ -331,6 +331,17 @@ describe('regions.json (BL5 AC5)', () => {
     ]);
   });
 
+  test('cuts are sector pairs; a pair naming a sector the map does not have, or not a pair, is warned and skipped', async () => {
+    const { resolveRegionsConfig } = await load();
+    const { m, g } = await graphMap();
+    const config = { seeds: [{ id: 'start', name: 'start' }], exclude: ['weapon:2', 'weapon:5', 's1:100'], sectors: {},
+      cuts: [[0, 1], [2, 99], [3], [3, 4]] };
+    const r = resolveRegionsConfig(config, AUTO, m, g);
+    assert.deepEqual(r.cuts, [[0, 1], [3, 4]]);
+    assert.deepEqual(r.warnings, ['cuts: no sector 99 in [2,99] (skipped)', 'cuts: [3] is not a pair of sectors (skipped)']);
+    assert.deepEqual(resolveRegionsConfig({ ...config, cuts: undefined }, AUTO, m, g).cuts, []);
+  });
+
   test('a regions.json that is not an object with a seeds list is an error', async () => {
     const { resolveRegionsConfig } = await load();
     const { m, g } = await graphMap();
@@ -431,15 +442,18 @@ describe('passabilitySections (BL5 rework)', () => {
     assert.equal(new Set(s).size, 1);
   });
 
-  test('an opening under 128 units cuts: two big rooms joined by a 64-unit gap stay apart', async () => {
+  test('every two-way opening joins, however narrow (user, 2026-12-05: start joined, cut down from there)', async () => {
     const s = await run(rects([BIG, { w: 128, h: 64 }, BIG]));
-    assert.notEqual(s[0], s[2]);
+    assert.equal(new Set(s).size, 1);
   });
 
-  test('an opening narrow compared with the spaces it joins cuts, though it is over 128', async () => {
-    // a 256-wide corridor between two big rooms: under 15% of a big room's outline
-    const s = await run(rects([BIG, { w: 256, h: 256 }, BIG]));
-    assert.notEqual(s[0], s[2]);
+  test('cuts (sector pairs from regions.json) split where the map alone would join', async () => {
+    const { sectorGraph, passabilitySections, reachable } = await load();
+    const m = rects([BIG, { w: 256, h: 256 }, BIG]);
+    const g = sectorGraph(m, []);
+    const s = passabilitySections(m, g, { playable: reachable(g, 0), cuts: [[1, 0]] });
+    assert.notEqual(s[0], s[1]);
+    assert.equal(s[1], s[2]);
   });
 
   test('a drop that cannot be climbed back cuts', async () => {
@@ -447,14 +461,24 @@ describe('passabilitySections (BL5 rework)', () => {
     assert.notEqual(s[0], s[1]);
   });
 
-  test('a plain door joins the rooms on either side; a keyed door cuts', async () => {
+  test('a door cuts, plain or keyed; the door sector joins a room on one side (user, 2026-12-05: either room)', async () => {
     const room = { w: 256, h: 256 }, door = { w: 16, h: 256, ceiling: 0 };
     const sp = (special, key = null) => [{ id: 100, special, tag: 0, trigger: 'DR', category: 'door', action: 'Door', key,
       monstersOnly: false, frontSector: 0, backSector: 1, secretLine: false, affects: [] }];
-    const plain = await run(rects([room, door, room], { 0: { special: 1 } }), sp(1));
-    assert.equal(new Set(plain).size, 1);
-    const keyed = await run(rects([room, door, room], { 0: { special: 26 } }), sp(26, 'blue'), new Set([0, 1, 2]));
-    assert.notEqual(keyed[0], keyed[2]);
+    for (const [special, key] of [[1, null], [26, 'blue']]) {
+      const s = await run(rects([room, door, room], { 0: { special } }), sp(special, key), new Set([0, 1, 2]));
+      assert.notEqual(s[0], s[2], `special ${special}`);
+      assert.ok(s[1] === s[0] || s[1] === s[2], `special ${special}: door sector in a room`);
+    }
+  });
+
+  test('a room between two doors stays its own section', async () => {
+    const room = { w: 256, h: 256 }, door = { w: 16, h: 256, ceiling: 0 };
+    const dr = (id, front, back) => ({ id, special: 1, tag: 0, trigger: 'DR', category: 'door', action: 'Door', key: null,
+      monstersOnly: false, frontSector: front, backSector: back, secretLine: false, affects: [] });
+    const s = await run(rects([room, door, room, door, room], { 0: { special: 1 }, 2: { special: 1, flags: 4 } }),
+      [dr(100, 0, 1), dr(102, 2, 3)], new Set([0, 1, 2, 3, 4]));
+    assert.equal(new Set([s[0], s[2], s[4]]).size, 3);
   });
 
   test('a lift joins only pieces within 24 of its floor (user, 2026-12-05: a bridge reached by lift is not the canyon)', async () => {
@@ -476,11 +500,17 @@ describe('passabilitySections (BL5 rework)', () => {
     assert.notEqual(ledge[0], ledge[2]);
   });
 
-  test('a small ledge reached only by drops joins the neighbour closest to its height', async () => {
+  test('a ledge with only drops out stands alone (user, 2026-12-05: any one-way pathway is a cut)', async () => {
     // room 0 (floor 0) | ledge 1 (floor 64) | room 2 (floor 32): the ledge drops to both
     const s = await run(rects([BIG, { w: 128, h: 128, floor: 64 }, { ...BIG, floor: 32 }]), [], new Set([0, 1, 2]));
+    assert.equal(new Set(s).size, 3);
+  });
+
+  test('a pit you drop into joins the room it has a two-way way out to', async () => {
+    // high room 0 (floor 64) drops into pit 1 (floor 0), which opens level into room 2 (floor 8)
+    const s = await run(rects([{ ...BIG, floor: 64 }, { w: 128, h: 128, floor: 0 }, { ...BIG, floor: 8 }]));
+    assert.notEqual(s[0], s[1]);
     assert.equal(s[1], s[2]);
-    assert.notEqual(s[0], s[2]);
   });
 
   test('a floor a trigger moves joins only when the height difference (at its end height) is 24 or less', async () => {

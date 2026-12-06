@@ -3,12 +3,12 @@
 // --describe prints each region's description (landmarks, textures, heights, edges by direction, neighbours) for naming.
 // Only playable areas get a region: those reachable from the player start on foot or by a jump across a lower sector,
 // plus areas the map's runs entered (runs/*/trace.csv; --no-runs leaves them out, as before any run).
-// Regions are passability sections (passabilitySections in lib/regions.mjs): cut at one-way passages, keyed doors and
-// narrow openings; plain doors, stairs and floor detail do not cut; small ledges join the neighbour nearest their height.
+// Regions are passability sections (passabilitySections in lib/regions.mjs): everything two-way starts joined; doors,
+// teleports, one-way passages and lifts or jumps between levels cut, and so do the cuts (sector pairs) listed in regions.json.
 // Landmark seeds (start, keys, weapons, big items, secrets, S1 switches, exit) name the section they are in.
 // Reads data/<map path>/map/{map,lines,things,sectors}.json (from prepare-map) and data/<map path>/regions.json.
 // regions.json is created from the auto seeds when missing; afterwards it decides (names, seed order, own seeds by sector
-// to name a section, exclude, sector pins to move a sector into a seed's region) and is only appended to (new auto
+// to name a section, exclude, sector pins to move a sector into a seed's region, cuts) and is only appended to (new auto
 // seeds). Writes map/region-map.json (regions, area and sector assignment, trigger table) and map/regions.html (the map
 // filled by region). Warnings go to stderr; an unreadable regions.json stops without writing anything.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -55,7 +55,7 @@ export function regionMap(map, lines, things, sectors, config, { runTraces = [],
   }
   const warnings = [...resolved.warnings];
   for (const s of resolved.seeds) if (!playable.has(s.area)) warnings.push(`seed ${s.id} (${s.label}) is where the player cannot reach (skipped)`);
-  const sectionOf = passabilitySections(map, graph, { playable });
+  const sectionOf = passabilitySections(map, graph, { playable, cuts: resolved.cuts });
   const { regions, areaRegion } = regionsFromSections(sectionOf, resolved.seeds, { pins: resolved.pins });
   const monsters = new Map();
   for (const t of placed) if (t.spawns && t.category === 'monster' && areaRegion[t.area] != null) {

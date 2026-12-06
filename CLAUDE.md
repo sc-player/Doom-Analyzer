@@ -68,11 +68,13 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    and height difference, overlooks, rank and side in its group, role, entrances, nearest other group, monster density).
    Regions (BL5): `node scripts/regions.mjs <map path> [--no-runs]` (`scripts/lib/regions.mjs`, pure). Graph nodes are
    areas (the disjoint pieces of a sector). Only playable areas count: reachable from the start on foot or by a jump across
-   a lower sector (gap links), plus areas runs entered. Regions are passability sections: cut at one-way passages, keyed
-   doors and narrow openings (< 128, or < 15% of the smaller side's outline), and lifts between levels (a lift joins only
-   within 24 units of height); stairs, plain doors and floor detail do not cut; small ledges join the neighbour nearest their height. Landmark seeds (start, keys, weapons, big items, secrets, S1
+   a lower sector (gap links), plus areas runs entered. Regions are passability sections: everything two-way starts
+   joined, and only hard facts cut: doors (plain or keyed; the door sector goes to a room on one side), teleports, one-way
+   drops and climbs, and lifts, moving floors and jumps between floors more than 24 apart. No size or width rules: an open
+   passage that should still divide two places is a `cuts` entry (sector pairs) in regions.json, decided per map. A piece
+   left only by drops stands alone. Landmark seeds (start, keys, weapons, big items, secrets, S1
    switches, exit) name the section they are in. `data/runs/<map path>/regions.json` (tracked) is created from the auto seeds,
-   then it decides: names, own seeds by sector (to name a section), `exclude`, sector pins. Writes `map/region-map.json`
+   then it decides: names, own seeds by sector (to name a section), `exclude`, sector pins, `cuts`. Writes `map/region-map.json`
    (+ trigger table) and `map/regions.html` (filled by region). Map pictures: filled sections, thin walls, hidden walls
    dashed, no labels.
    Game data for a WAD with DEHACKED: `node sim/build-game-data.mjs <wad>` (after map prep wrote `data/runs/<wad>/wad.json`)

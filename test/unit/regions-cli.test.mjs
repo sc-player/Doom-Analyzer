@@ -12,7 +12,7 @@ import { withSandbox } from '../helpers/sandbox.mjs';
 
 const CLI = fileURLToPath(new URL('../../scripts/regions.mjs', import.meta.url));
 
-// sectors 0..3 in a row (512 x 128 rooms, too big to count as small regions); start in 0, a shotgun in 3, an S1 switch on the wall 1|2 (front 1)
+// sectors 0..3 in a row (512 x 128 rooms, each 32 lower than the last: one-way drops divide them); start in 0, a shotgun in 3, an S1 switch on the wall 1|2 (front 1)
 function mapFiles({ closet = false } = {}) {
   const vertices = [], lines = [];
   const v = (x, y) => { const i = vertices.findIndex(p => p.x === x && p.y === y); if (i >= 0) return i; vertices.push({ x, y }); return vertices.length - 1; };
@@ -29,7 +29,7 @@ function mapFiles({ closet = false } = {}) {
     lines.push({ id: 100 + i, v1: v(512 * (i + 1), 0), v2: v(512 * (i + 1), 128), flags: i === 3 ? 1 : 4, special: i === 1 ? 103 : 0, tag: i === 1 ? 7 : 0,
       frontSector: i, backSector: i + 1 });
   }
-  const sectors = Array.from({ length: n }, (_, i) => ({ id: i, floor: 0, ceiling: 128, floorTex: 'F', ceilingTex: 'F', light: 160,
+  const sectors = Array.from({ length: n }, (_, i) => ({ id: i, floor: i < 4 ? -32 * i : 0, ceiling: 128, floorTex: 'F', ceilingTex: 'F', light: 160,
     special: 0, tag: 0, secret: false, damaging: false }));
   const special = [{ id: 101, special: 103, tag: 7, trigger: 'S1', category: 'door', action: 'Door open stay', key: null,
     monstersOnly: false, frontSector: 1, backSector: 2, secretLine: false, affects: [] }];
@@ -53,6 +53,8 @@ const cli = (sb, args) => {
   return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 };
 const readJson = p => JSON.parse(readFileSync(p, 'utf8'));
+// the fixture's rooms level, divided where they meet (regions.json cuts; the other auto seeds are appended by the CLI)
+const LEVEL_CUTS = { seeds: [], cuts: [[0, 1], [1, 2], [2, 3]] };
 
 describe('scripts/regions.mjs (BL5 AC6)', () => {
   test('creates regions.json from the auto seeds and writes region-map.json', (t) => {
@@ -65,7 +67,7 @@ describe('scripts/regions.mjs (BL5 AC6)', () => {
     assert.deepEqual(rm.regions.map(x => [x.id, x.name, x.sectors, x.monsters]),
       [['start', 'start', [0], 0], ['s1:101', 'S1 door open stay (tag 7)', [1], 1], ['section:2', 'unnamed 1', [2], 0],
         ['weapon:1', 'shotgun', [3], 0]]);
-    // each 512 x 128 room is its own section (a 128-wide opening is under 15% of a room's outline); sector 2 has no landmark
+    // each room is its own section (each one 32 below the last: drops cut); sector 2 has no landmark
     assert.deepEqual(rm.sectorRegions, { 0: ['start'], 1: ['s1:101'], 2: ['section:2'], 3: ['weapon:1'] });
     assert.deepEqual(rm.areaRegion, ['start', 's1:101', 'section:2', 'weapon:1']);
     assert.ok(Array.isArray(rm.triggers));
@@ -187,12 +189,14 @@ describe('scripts/regions.mjs: texture context (user, 2026-12-05)', () => {
 
 describe('scripts/regions.mjs --describe (user, 2026-12-05: Claude names regions from their description)', () => {
   test('each region in region-map.json has its edges by direction; --describe prints one block per region', (t) => {
-    const { sb, md } = setup(t);
+    const { sb, md, rj } = setup(t);
     // this fixture draws its lines with the front sector on the left; Doom puts the front side on the right of v1 -> v2
     const mp = join(md, 'map', 'map.json');
     const m = readJson(mp);
     for (const l of m.lines) [l.v1, l.v2] = [l.v2, l.v1];
+    for (const sec of m.sectors) sec.floor = 0;      // level rooms, divided by cuts in regions.json
     writeFileSync(mp, JSON.stringify(m));
+    writeFileSync(rj, JSON.stringify(LEVEL_CUTS));
     const r = cli(sb, ['strg/strg04', '--describe']);
     assert.equal(r.code, 0, r.stderr);
     const rm = readJson(join(md, 'map', 'region-map.json'));
@@ -221,12 +225,14 @@ describe('scripts/regions.mjs: things per region (user, 2026-12-05: thing data f
 
 describe('scripts/regions.mjs: regions compared with their neighbours (user, 2026-12-05)', () => {
   test('region-map.json has groups and per region relations; --describe prints them', (t) => {
-    const { sb, md } = setup(t);
+    const { sb, md, rj } = setup(t);
     const mp = join(md, 'map', 'map.json');
     const m = readJson(mp);
     for (const l of m.lines) [l.v1, l.v2] = [l.v2, l.v1];      // front side on the right, as in Doom
+    for (const sec of m.sectors) sec.floor = 0;      // level rooms, divided by cuts in regions.json
     m.sectors[3].floor = 16;
     writeFileSync(mp, JSON.stringify(m));
+    writeFileSync(rj, JSON.stringify(LEVEL_CUTS));
     const r = cli(sb, ['strg/strg04', '--describe']);
     assert.equal(r.code, 0, r.stderr);
     const rm = readJson(join(md, 'map', 'region-map.json'));

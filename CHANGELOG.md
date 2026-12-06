@@ -6,6 +6,14 @@ All notable changes to doom-run-analyzer. Newest first. Format based on
 Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are listed here too.
 
 ## [Unreleased]
+### Changed
+- Regions start joined and are cut down (user): every two-way passage joins, however narrow; only hard facts cut: doors
+  (plain doors too now; the door sector goes to a room on one side), teleports, one-way drops and climbs, lifts, moving
+  floors and jumps between floors more than 24 apart. The size and width rules are gone (openings under 128 or under 15%
+  of an outline, small pieces, ledges joining the nearest height): they decided by arbitrary numbers. An open passage that
+  should still divide two places is listed in regions.json `cuts` (sector pairs), decided per map. A ledge left only by
+  drops stands alone. Real STRG MAP04 with no cuts: 26 regions (13 unnamed).
+
 
 ### Added
 - Regions compared with their neighbours (user): `scripts/lib/relations.mjs` (`regionRelations`, `sectorCentroids`)
