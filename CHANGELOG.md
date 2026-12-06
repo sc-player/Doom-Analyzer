@@ -7,6 +7,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- `query.mjs attempts` reads the fight data (user, 2026-12-06): per route its fights' instances (an attempt counts on every
+  route it matches, no longer only the first one that fits), then every fight once per attempt; an ending carries when
+  it entered the fight, its time and kills there.
 - STRG MAP04 fights.json named (user, 2026-12-06): 17 milestone names (switches by where they are pressed and what they
   do, e.g. hell knight switch; the two rocket launcher secrets by place) and 37 fight names by where the killing happens,
   told apart by where they start; ids follow the names.

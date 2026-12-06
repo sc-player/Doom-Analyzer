@@ -172,8 +172,9 @@ Commands:
   `data/runs/<wad>/<map>/fights.json`: a catalogue of every fight (`fights`) + `routes` (id, `cat`, reference run, `units`:
   its milestone units in order, `fights`: fight ids in order); a stretch between two milestone units the catalogue already
   has keeps its fights when another route is added. Previously:
-  (entries may override boundaries; `routesOf`, `addRoute`). `attempts` fits each attempt to a route (`bestRoute`), then
-  `attemptProgress` and `fightFunnel` (entered / through / died / reset per fight).
+  (entries may override boundaries; `routesOf`, `addRoute`). `attempts` (user, 2026-12-06) shows the fight data's
+  view: per route its fights' instances (an attempt on every route it matches), then the catalogue (each attempt once
+  per fight, with the undecided), and attempts without a kept trace.
 
 Route and fight rules:
 - A route is its milestone-unit order: milestones under 2 s apart are one unit (`milestoneUnits`) (2026-12-05).

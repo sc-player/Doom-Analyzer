@@ -58,14 +58,21 @@ export function fightData({ doc, runs }) {
     return { run: r, on, progress };
   });
 
+  const endDetail = new Map();
   // per run: the fights it got through (by id, over its routes) and where it ended (one fight, or undecided between several)
   const records = matched.map(({ run, on, progress }) => {
     const through = new Map();
     for (const p of progress.values()) for (const c of p.completed) if (!through.has(c.id)) through.set(c.id, { fight: c.id, start: c.start, end: c.end });
     const ends = [...new Set([...progress.values()].map(p => p.endedIn?.id).filter(Boolean))].filter(id => !through.has(id));
+    // the fight it ended in: when it entered it, its time and kills there (from the route progress that ended there)
+    const detail = id => {
+      const e = [...progress.values()].map(p => p.endedIn).find(x => x?.id === id);
+      return e ? { start: e.start, tics: e.tics, kills: e.kills } : {};
+    };
+    endDetail.set(run.name, detail);
     let endedIn = null;
     if (run.kind === 'attempt' && on.length) {
-      endedIn = ends.length === 1 ? { fight: ends[0], tic: run.endTic, cause: run.end }
+      endedIn = ends.length === 1 ? { fight: ends[0], tic: run.endTic, cause: run.end, ...detail(ends[0]) }
         : ends.length ? { fight: null, undecided: ends, tic: run.endTic, cause: run.end }
           // every fight its routes know got through: it ended after the last milestone of an attempts-only route
           : { fight: null, pastRoute: true, tic: run.endTic, cause: run.end };
@@ -102,7 +109,8 @@ export function fightData({ doc, runs }) {
     const scores = sets.map(x => [...went].filter(g => telling(g) && x.has(g)).length);
     const top = Math.max(...scores);
     if (top > 0 && scores.filter(x => x === top).length === 1) {
-      rec.endedIn = { fight: cand[scores.indexOf(top)], tic: rec.endTic, cause: rec.endedIn.cause, decidedBy: 'regions' };
+      const fight = cand[scores.indexOf(top)];
+      rec.endedIn = { fight, tic: rec.endTic, cause: rec.endedIn.cause, ...endDetail.get(rec.name)(fight), decidedBy: 'regions' };
     }
   }
 

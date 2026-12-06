@@ -204,11 +204,13 @@ describe('query attempts', () => {
     assert.deepEqual(d.routes[0].fights.map(f => [f.id, f.entered, f.through, f.died, f.reset, f.best]),
       [['fight-1', 3, 2, 0, 1, 800], ['fight-2', 2, 1, 1, 0, 600]]);
     const a2 = d.attempts.find(a => a.name === 't01m-00002');
-    assert.deepEqual([a2.route, a2.through, a2.endedIn.id, a2.endedIn.tics, a2.endedIn.kills], ['route', ['fight-1'], 'fight-2', 350, 3]);
+    assert.deepEqual([a2.routes, a2.through.map(c => c.fight), a2.endedIn.fight, a2.endedIn.tics, a2.endedIn.kills], [['route'], ['fight-1'], 'fight-2', 350, 3]);
+    // the catalogue: every fight once over every run and attempt (the same as the one route here)
+    assert.deepEqual(d.fights.map(f => [f.id, f.entered, f.through, f.died, f.reset]), [['fight-1', 3, 2, 0, 1], ['fight-2', 2, 1, 1, 0]]);
     assert.deepEqual(d.noTrace, ['t01m-00004.lmp']);     // t01m-00005 is another category
     const text = q('attempts');
     assert.match(text.stdout, /route route \(t01m-00001\): 2 attempts, 1 finished runs/);
-    assert.match(text.stdout, /2 attempts and 1 finished runs; 0 fit no route/);
+    assert.match(text.stdout, /2 attempts and 1 finished runs; 2 on a route, 0 fit no route/);
     assert.match(text.stdout, /1 attempts without a kept trace/);
   });
 });
@@ -227,9 +229,9 @@ describe('query fights: routes', () => {
     assert.match(q('fights', '--propose', '--write', '--route', 'again').stderr, /route again already exists/);
     const list = JSON.parse(q('fights', '--json').stdout);
     assert.deepEqual(list.map(f => [f.route, f.id]), [['route', 'fight-1'], ['route', 'fight-2'], ['again', 'fight-1'], ['again', 'fight-2']]);
-    // the run fits both; the earlier route wins, and both list the same fights, so nothing is shared twice over
+    // user, 2026-12-06: a run counts on every route it matches; the catalogue counts it once per fight
     const d = JSON.parse(q('attempts', '--json').stdout);
-    assert.deepEqual(d.routes.map(x => [x.id, x.runs]), [['route', 1], ['again', 0]]);
-    assert.deepEqual(d.shared.map(f => [f.id, f.through]), [['fight-1', 1], ['fight-2', 1]]);
+    assert.deepEqual(d.routes.map(x => [x.id, x.runs]), [['route', 1], ['again', 1]]);
+    assert.deepEqual(d.fights.map(f => [f.id, f.through]), [['fight-1', 1], ['fight-2', 1]]);
   });
 });

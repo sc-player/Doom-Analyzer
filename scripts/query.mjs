@@ -66,7 +66,7 @@ import { routeTree } from './lib/routetree.mjs';
 import { fightData, stateFromTrace } from './lib/fightdata.mjs';
 import { describeMilestone, fightProfile } from './lib/fightdescribe.mjs';
 import { ownedWeapons, compareFightWeapons } from './lib/fightweapons.mjs';
-import { attemptProgress, fightFunnel, bestRoute } from './lib/attempts.mjs';
+import { attemptProgress, bestRoute } from './lib/attempts.mjs';
 
 const USAGE = 'usage: node scripts/query.mjs <map path> <command> [args] [--cat <code>] [--json | --csv]\n' +
   '  commands: runs | milestones <run> | compare <a> [b] | sections [--all] | routes | bursts [--n N]\n' +
@@ -755,45 +755,31 @@ function main() {
       break;
     }
     case 'attempts': {
-      const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
-      const routes = routesOf(doc);
-      const killTics = tl => tl.events.filter(e => e.type === 'kill').map(e => e.tic);
-      const fit = (r, end, cause) => {
-        const ms = routeMilestones(r.tl, lines), visits = visitsOf(r), kills = killTics(r.tl);
-        return bestRoute(routes, route => attemptProgress(ms, route.fights, { visits, kills, end, cause }));
-      };
-      // every run, attempts included (the shared run set); attempts of the category without a kept trace are listed
+      // the fight data's view of attempts (user, 2026-12-06): per route, its fights' instances (an attempt counts on every
+      // route its completed milestones match), then the catalogue (each attempt once per fight)
+      const all_ = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
+      const doc = { ...all_, routes: (all_.routes ?? []).filter(r => (r.cat ?? 'm') === o.cat) };
+      if (!doc.routes.length) fail(`fights.json has no routes for category ${o.cat}`);
+      const input = all().map(r => ({ name: r.name, kind: r.kind, end: r.end, endTic: r.endTic, ms: routeMilestones(r.tl, lines), units: unitsOf(r),
+        visits: visitsOf(r), kills: r.events.filter(e => e.type === 'kill').map(e => ({ tic: e.tic, id: e.detail?.id === '-' ? null : Number(e.detail?.id), thing: e.detail?.thing ?? null })),
+        stateAt: () => null }));
+      const fd = fightData({ doc, runs: input });
+      // attempts of the category without a kept trace are listed
       const rows = existsSync(join(dir, 'attempts.csv')) ? parseCsv(readFileSync(join(dir, 'attempts.csv'), 'utf8')) : [];
       const have = new Set(attempts().map(r => r.file.toLowerCase()));
       const missing = o.finished ? [] : rows.filter(x => x.intended === o.cat && !have.has(x.file.toLowerCase())).map(x => x.file);
-      const list = [];
-      for (const r of [...attempts(), ...runs]) {
-        const { route, progress } = fit(r, r.endTic, r.end);
-        list.push({ name: r.name, kind: r.kind, cause: r.end, endTic: r.endTic, route: route.id, ...progress });
-      }
-      const nameOf = new Map((doc.fights ?? []).map(f => [f.id, f.name ?? f.id]));
-      const perRoute = routes.map(route => {
-        const mine = list.filter(x => x.route === route.id);
-        return { id: route.id, reference: route.reference, attempts: mine.filter(x => x.kind === 'attempt' && !x.offRoute).length,
-          runs: mine.filter(x => x.kind === 'run' && !x.offRoute).length,
-          fights: fightFunnel(route.fights, mine).map(f => ({ ...f, name: nameOf.get(f.id) })) };
-      });
-      // fights in more than one route, over every attempt and run on any route
-      const count = new Map();
-      for (const route of routes) for (const id of new Set(route.fights.map(f => f.id))) count.set(id, (count.get(id) ?? 0) + 1);
-      const sharedIds = [...count].filter(([, n]) => n > 1).map(([id]) => id);
-      const shared = fightFunnel(sharedIds.map(id => ({ id })), list).map(f => ({ ...f, name: nameOf.get(f.id) }));
-      const offRoute = list.filter(x => x.offRoute).length;
-      const data = { routes: perRoute, shared, attempts: list.map(({ name, kind, cause, endTic, route, completed, endedIn, offRoute: off }) =>
-        ({ name, kind, cause, endTic, route, through: completed.map(c => c.id), endedIn, offRoute: off })), noTrace: missing };
+      const perRoute = fd.routes.map(r => ({ id: r.id, reference: r.reference, finished: r.finished, attempts: r.attempts.length, runs: r.runs.length,
+        fights: r.items.filter(i => i.kind === 'fight').map(({ kind, kills, stateIn, ...f }) => f) }));
+      const data = { routes: perRoute, fights: fd.fights.map(({ cast, kills, ...f }) => f), attempts: fd.attempts, summary: fd.summary, noTrace: missing };
       const cols = ['fight', 'entered', 'through', 'died', 'reset', 'best', 'median'];
-      const tableOf = fs => fs.map(f => ({ fight: f.name ?? f.id, entered: f.entered, through: f.through, died: f.died, reset: f.reset,
-        best: sec(f.best), median: sec(f.median) }));
+      const tableOf = fs => fs.map(f => ({ fight: f.name ?? f.id, entered: f.entered, through: f.through, died: f.died,
+        reset: f.reset, best: sec(f.best), median: sec(f.median) }));
       const NL = String.fromCharCode(10);
-      const parts = perRoute.map(pr => `route ${pr.id}${pr.reference ? ` (${pr.reference})` : ''}: ${pr.attempts} attempts, ${pr.runs} finished runs` + NL +
-        table(tableOf(pr.fights), cols));
-      if (shared.length) parts.push('fights in more than one route, all routes together' + NL + table(tableOf(shared), cols));
-      parts.push(`${list.filter(x => x.kind === 'attempt').length} attempts and ${runs.length} finished runs; ${offRoute} fit no route (not counted)` +
+      const parts = perRoute.map(pr => `route ${pr.id}${pr.reference ? ` (${pr.reference})` : ''}: ${pr.attempts} attempts, ${pr.runs} finished runs` + NL + table(tableOf(pr.fights), cols));
+      parts.push('every fight, each attempt once (undecided: died right after routes part, where the regions could not tell)' + NL +
+        table(fd.fights.map(f => ({ ...tableOf([f])[0], undecided: f.undecided })), [...cols, 'undecided']));
+      const sm = fd.summary;
+      parts.push(`${sm.attempts} attempts and ${sm.runs} finished runs; ${sm.onRoutes} on a route, ${sm.noRoute} fit no route, ${sm.undecided} undecided, ${sm.pastRoute} past their route` +
         (missing.length ? `; ${missing.length} attempts without a kept trace (short ones keep none; any processed before traces were kept need node scripts/category.mjs update ${mapPath} --retrace)` : ''));
       out(data, perRoute.flatMap(pr => tableOf(pr.fights).map(x => ({ route: pr.id, ...x }))), ['route', ...cols], parts.join(NL + NL));
       break;

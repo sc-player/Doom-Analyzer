@@ -83,7 +83,8 @@ describe('fightData', () => {
     const d = fightData({ doc, runs: runs() });
     const at = n => d.attempts.find(a => a.name === n);
     assert.deepEqual(at('d0').routes, ['rb', 'rc']);
-    assert.deepEqual(at('d0').endedIn, { fight: 'f0', tic: 60, cause: 'death' });
+    // where it ended: the fight, when it entered it, its time and kills there
+    assert.deepEqual(at('d0').endedIn, { fight: 'f0', tic: 60, cause: 'death', start: 0, tics: 60, kills: 0 });
     assert.deepEqual(at('d1').endedIn, { fight: null, undecided: ['fb', 'fc'], tic: 150, cause: 'death' });
     assert.deepEqual(at('d3').through.map(c => c.fight), ['f0', 'fc']);
     assert.deepEqual(at('x').routes, []);
@@ -101,7 +102,7 @@ describe('fightData', () => {
     v('d1', [['hall', 0], ['b-room', 130]]);                   // after a it went into b-room: on its way to b
     const d = fightData({ doc, runs: rs });
     const d1 = d.attempts.find(a => a.name === 'd1');
-    assert.deepEqual(d1.endedIn, { fight: 'fb', tic: 150, cause: 'death', decidedBy: 'regions' });
+    assert.deepEqual(d1.endedIn, { fight: 'fb', tic: 150, cause: 'death', start: 95, tics: 55, kills: 0, decidedBy: 'regions' });
     assert.deepEqual([d.fights.find(f => f.id === 'fb').died, d.fights.find(f => f.id === 'fb').undecided], [1, 0]);
     assert.equal(d.summary.undecided, 0);
   });
