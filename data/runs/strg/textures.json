@@ -94,5 +94,9 @@
   "CEIL1_2": "metal",
   "TLITE6_5": "trim",
   "FLATLITG": "trim",
-  "FLAT23": "metal"
+  "FLAT23": "metal",
+  "EXITDOOR": "tech",
+  "PTLGPIPE": "metal",
+  "BRONZE2": "wood",
+  "FLATBRKB": "brick"
 }

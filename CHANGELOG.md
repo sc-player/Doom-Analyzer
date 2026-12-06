@@ -19,6 +19,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   drops stands alone. Real STRG MAP04 with no cuts: 26 regions (13 unnamed).
 
 ### Added
+- STRG texture labels for EXITDOOR (tech), PTLGPIPE (metal), BRONZE2 (wood, not bronze) and FLATBRKB (brick): walls the
+  redone region outlines now show, judged from the contact sheets. Found in a from-scratch strg04m run in a sandbox (map
+  prep, processing 1,113 demos in 2 min, regions, fights, attempts); CLAUDE.md now has the texture review after a first
+  regions pass (the sheets need region-map.json).
 - regions.html (user): hovering a region on the map lights it up and shows its name; clicking it goes to its name in
   the table (selected, ready to rename); hovering a table row lights its region up.
 - STRG MAP04 regions redone under the start-joined rules (user: done with MAP04, old data need not carry over): 39 cuts

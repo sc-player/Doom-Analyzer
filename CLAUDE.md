@@ -55,7 +55,8 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 **Per map (once, before runs; cached in `data/runs/<wad>/<wad><map#>/map/`, redo only if the WAD changes):**
 0. Map prep (`node scripts/prepare-map.mjs`): parse geometry/things/line specials, resolve tag → sector
    effects, find teleport closets + their triggers, keys/secrets/exit; writes `map/` and `data/runs/<wad>/wad.json`.
-   Then: texture review (below), regions, naming (Claude names regions from `regions.mjs --describe`, the user corrects).
+   Then: a first regions pass (no cuts; the texture sheets list what the region outlines use), texture review (below),
+   regions again (cuts from `--openings`), naming (Claude names regions from `regions.mjs --describe`, the user corrects).
    Texture context (user, 2026-12-05: judge each texture from its picture, the name only a hint):
    `scripts/lib/textures.mjs` (pure) gives each region a `context` in region-map.json (outline wall materials by visible
    area, liquids and sky by floor area, height range, label). Per WAD, review once: `node scripts/textures.mjs <map>`
