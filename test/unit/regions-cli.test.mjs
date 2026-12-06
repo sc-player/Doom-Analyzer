@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 import { withSandbox } from '../helpers/sandbox.mjs';
@@ -153,20 +154,56 @@ describe('scripts/regions.mjs: playable areas (BL5 follow-up)', () => {
     assert.match(r.stdout, /1 area clipped/);
   });
 
-  test('an area a run entered is playable; --no-runs leaves the runs out', (t) => {
-    const { sb, md } = setup(t, { closet: true });
+  // user, 2026-12-06: regions come from the map alone; checking them against runs is a side command
+  const withRuns = md => {
     mkdirSync(join(md, 'runs', '0001.00_strg04m-00001'), { recursive: true });
     writeFileSync(join(md, 'runs', '0001.00_strg04m-00001', 'trace.csv'), trace([[0, 100, 0], [1, 2200, 4]]));
+    mkdirSync(join(md, 'attempts'), { recursive: true });
+    writeFileSync(join(md, 'attempts', 'strg04m-00002.csv.gz'), gzipSync(trace([[0, 100, 0], [7, 2300, 4], [8, 2300, 4]])));
+    writeFileSync(join(md, 'attempts', 'strg04m-00003.csv.gz'), gzipSync(trace([[0, 100, 0], [5, 600, 1]])));
+  };
+
+  test('regions come from the map alone: an area a run entered stays clipped', (t) => {
+    const { sb, md } = setup(t, { closet: true });
+    withRuns(md);
     const r = cli(sb, ['strg/strg04']);
     assert.equal(r.code, 0, r.stderr);
-    let rm = readJson(join(md, 'map', 'region-map.json'));
+    const rm = readJson(join(md, 'map', 'region-map.json'));
+    assert.equal(rm.areaRegion[4], null);
+    assert.equal(rm.fromRuns, undefined);
+    assert.doesNotMatch(r.stdout, /from runs/);
+  });
+
+  test('--check-runs lists the unreachable areas runs and attempts entered, and writes nothing', (t) => {
+    const { sb, md, rj } = setup(t, { closet: true });
+    assert.equal(cli(sb, ['strg/strg04']).code, 0);
+    withRuns(md);
+    const before = [rj, join(md, 'map', 'region-map.json')].map(p => readFileSync(p, 'utf8'));
+    const r = cli(sb, ['strg/strg04', '--check-runs']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual([rj, join(md, 'map', 'region-map.json')].map(p => readFileSync(p, 'utf8')), before);
+    assert.match(r.stdout, /3 runs checked \(1 finished, 2 attempts\)/);
+    assert.match(r.stdout, /area 4 \(sector 4\): 2 runs: strg04m-00001 at tic 1, strg04m-00002 at tic 7/);
+    assert.doesNotMatch(r.stdout, /strg04m-00003/);
+  });
+
+  test('--check-runs on a map the runs never leave: nothing outside the regions', (t) => {
+    const { sb } = setup(t);
+    const r = cli(sb, ['strg/strg04', '--check-runs']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stdout, /0 runs checked/);
+    assert.match(r.stdout, /no run entered an area outside the regions/);
+  });
+
+  test('reached (regions.json): sectors the runs showed are reachable count as playable', (t) => {
+    const { sb, md, rj } = setup(t, { closet: true });
+    writeFileSync(rj, JSON.stringify({ seeds: [], reached: [4] }));
+    const r = cli(sb, ['strg/strg04']);
+    assert.equal(r.code, 0, r.stderr);
+    const rm = readJson(join(md, 'map', 'region-map.json'));
     // the closet is its own section (behind an impassable wall): a region of its own, unnamed
     assert.equal(rm.areaRegion[4], 'section:4');
-    assert.deepEqual(rm.fromRuns, [4]);
-    assert.match(r.stdout, /1 area added from runs/);
-    assert.equal(cli(sb, ['strg/strg04', '--no-runs']).code, 0);
-    rm = readJson(join(md, 'map', 'region-map.json'));
-    assert.equal(rm.areaRegion[4], null);
+    assert.deepEqual(rm.clipped, []);
   });
 });
 

@@ -126,6 +126,7 @@
         <tr><td class="n">37</td><td><span class="id">BD8</span> Misc player and infighting settings</td><td>DEHACKED</td><td>S</td></tr>
         <tr><td class="n">38</td><td><span class="id">BD10</span> Ammo labels from balance.json, not ammo.mjs</td><td>DEHACKED</td><td>S</td></tr>
         <tr><td class="n">39</td><td><span class="id">BD11</span> DEHACKED ingest steps per WAD</td><td>DEHACKED</td><td>M</td></tr>
+        <tr><td class="n">40</td><td><span class="id">BD12</span> Textures at the WAD step; regions read them as their own step</td><td>DEHACKED</td><td>M</td></tr>
         <tr class="sub"><td class="n">–</td><td><span class="id">BB9 BR6 BR7 BR8 BB10 BR9 BD9</span> deferred</td><td></td><td></td></tr>
       </tbody>
     </table></div>
@@ -365,6 +366,15 @@
         labels from the WAD's balance.json (a name and an optional short label per ammo type), Doom II's as the default.
         Raised 2026-12-06 during the STRG rebuild.</span></div>
         <div class="chips"><span class="chip">Idea</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BD12</span><div class="body"><span class="title">Textures at the WAD step; regions read them as their own step</span>
+        <span class="why">User, 2026-12-06. Today texture review is per map: textures.mjs needs a first regions pass to know which
+        textures the region outlines use, then labels go to the per-WAD textures.json and regions run again. Move it to the WAD
+        setup: (1) a WAD import step that writes data/runs/&lt;wad&gt;/wad.json (the WAD stack, PWAD copies, DEHACKED list; today
+        prepare-map writes it, so game data also waits for the first map); (2) textures.mjs &lt;wad&gt; draws every wall texture
+        and flat the WAD's maps use (by area, sky left out), sheets for the unlabelled ones, and the labels are written once
+        per WAD; (3) per map, reading the textures into the regions (each region's context) becomes its own workflow step,
+        which reports any texture the map's regions use that has no label instead of drawing per-map sheets.</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">M</span></div></li>
       <li><span class="id">BD11</span><div class="body"><span class="title">DEHACKED ingest steps per WAD</span>
         <span class="why">Today the WAD ingest has one automatic DEHACKED step (build-game-data); the rest happened by hand. Add, after
         map prep: (1) a DEHACKED summary report of what the patch changes (weapons, ammo, monsters, frames, renames), flagging

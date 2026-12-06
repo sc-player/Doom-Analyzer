@@ -53,16 +53,17 @@ Rules:
 - Animated "SLIME" flats that are not liquid (SLIME13-16 metal plates) get what they show.
 
 ## regions.mjs: regions, cuts and names
-`node scripts/regions.mjs <map path> [--no-runs] [--describe] [--openings]` (`scripts/lib/regions.mjs`, pure; BL5).
+`node scripts/regions.mjs <map path> [--describe] [--openings] [--check-runs]` (`scripts/lib/regions.mjs`, pure; BL5).
 Graph nodes are areas (the disjoint pieces of a sector). Only playable areas count: reachable from the start on foot or
-by a jump across a lower sector (gap links), plus areas runs entered. Regions are passability sections: everything
+by a jump across a lower sector (gap links), plus the sectors regions.json lists as `reached`. Regions come from
+the map alone (2026-12-06): runs never change them. Regions are passability sections: everything
 two-way starts joined, and only hard facts cut: doors opened by a use action or a shot (on the door or a switch, keyed
 too; the door sector goes to a room on one side; walk-over-opened doors such as monster closets do not cut), teleports,
 one-way drops and climbs, and lifts, moving floors and jumps between floors more than 24 apart. No size or width rules.
 A piece left only by drops stands alone. Landmark seeds (start, keys, weapons, big items, secrets, S1 switches, exit)
 name the section they are in.
 `data/runs/<map path>/regions.json` (tracked) is created from the auto seeds, then it decides: names, own seeds by sector
-(to name a section), `exclude`, sector pins (`sectors`), `cuts` (sector pairs). Writes `map/region-map.json` (+ trigger
+(to name a section), `exclude`, sector pins (`sectors`), `cuts` (sector pairs), `reached` (sectors). Writes `map/region-map.json` (+ trigger
 table, `edges` by compass direction, `groups` and per region `relations` from `scripts/lib/relations.mjs`) and
 `map/regions.html` (filled by region; hover highlights, click jumps to the name). Map pictures: filled sections, thin
 walls, hidden walls dashed, no labels.
@@ -70,6 +71,10 @@ walls, hidden walls dashed, no labels.
 textures, floors, size, edges and neighbours per region (`describeRegion`) to cut and name from.
 Order on a new map: a first pass (no cuts) for the texture sheets, texture review, then cuts and names, then the user
 reviews the map page before routes and fights build on the regions.
+Side command `--check-runs` (2026-12-06; use it when needed, not every time): lists the areas the map's runs and
+attempts entered that the map calls unreachable (area, sector, which runs, first tic) and writes nothing. `query.mjs`
+prints a note pointing at it when a run spends time outside every region. A real one (a place players do reach) goes
+in `reached` after a look at how they got there; a glitch or a launch (an arch-vile throw, a corpse pushed) stays out.
 
 Cut rules (2026-12-05/06, checked on STRG MAP04):
 - A soft cut needs a change in how the player moves: walls, a doorway or a narrowing between two places. A texture or

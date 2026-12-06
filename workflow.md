@@ -20,7 +20,7 @@ Texture labels are per WAD too: written at the first map's step 6, added to by l
 | # | Step | Command | Who | Writes |
 |---|------|---------|-----|--------|
 | 4 | Map prep | `node scripts/prepare-map.mjs` | auto | `map/`, `data/runs/<wad>/wad.json` |
-| 5 | Regions, first pass | `node scripts/regions.mjs <map> --no-runs` | auto | `regions.json` (auto seeds), `map/region-map.json` |
+| 5 | Regions, first pass | `node scripts/regions.mjs <map>` | auto | `regions.json` (auto seeds), `map/region-map.json` |
 | 6 | Texture review | `node scripts/textures.mjs <map>`, then look at the sheets | Claude | `data/runs/<wad>/textures.json` |
 | 7 | Cuts and names | `regions.mjs <map> --describe --openings`, edit `regions.json`, rerun | Claude | `regions.json`, `map/regions.html` |
 | 8 | Region review | the map page (`map/regions.html`, published) | user | corrections back into step 7 |
@@ -30,16 +30,17 @@ Texture labels are per WAD too: written at the first map's step 6, added to by l
 |---|------|---------|-----|--------|
 | 9 | Triage | `node scripts/demo.mjs triage <folder>` | auto | report only (complevel flags) |
 | 10 | Process | `node scripts/category.mjs update <map path>` (or `add <demo...>`), in the background | auto | `index.csv`, `runs/`, `attempts.csv`, `attempts/`, category views |
-| 11 | Regions with runs | `node scripts/regions.mjs <map>` | auto | adds areas runs entered |
 
 New demos later: step 10 with `add`, then rerun the analysis steps that use them.
+Regions come from the map alone; `regions.mjs <map> --check-runs` is a side check, used when query notes time outside
+every region.
 
 ## Analysis (per category, UV Max first)
 | # | Step | Command | Who | Writes |
 |---|------|---------|-----|--------|
-| 12 | Routes | `node scripts/query.mjs <map> routes --cat <code>` | auto, user names and declares routes | report |
-| 13 | Fights | `query.mjs <map> fights --propose <PB> --write`, `--route <name>` for each other route | auto drafts, Claude and user rename and match | `fights.json` |
-| 14 | Attempts | `query.mjs <map> attempts` | auto | report (funnel per fight) |
-| 15 | Analysis | `query.mjs` commands (`sections`, `regions`, `compare`, `outline --weapons`, `herding`, `weapons`, `deaths`, `ammo`) | Claude, by the analysis principles | reports (HTML artifacts) |
+| 11 | Routes | `node scripts/query.mjs <map> routes --cat <code>` | auto, user names and declares routes | report |
+| 12 | Fights | `query.mjs <map> fights --propose <PB> --write`, `--route <name>` for each other route | auto drafts, Claude and user rename and match | `fights.json` |
+| 13 | Attempts | `query.mjs <map> attempts` | auto | report (funnel per fight) |
+| 14 | Analysis | `query.mjs` commands (`sections`, `regions`, `compare`, `outline --weapons`, `herding`, `weapons`, `deaths`, `ammo`) | Claude, by the analysis principles | reports (HTML artifacts) |
 
-Steps 12-15 change nothing on disk except `fights.json`; rerun them freely.
+Steps 11-14 change nothing on disk except `fights.json`; rerun them freely.

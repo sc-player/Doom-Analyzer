@@ -7,6 +7,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- Regions come from the map alone (user, 2026-12-06): `regions.mjs` no longer adds areas runs entered (`--no-runs` is
+  gone); `reached` (sectors) in regions.json adds a place on purpose. Side command `regions.mjs <map> --check-runs`
+  lists the unreachable areas finished runs and attempts entered, writing nothing; `query.mjs` notes when runs spend
+  time outside every region. STRG MAP04: regions unchanged; 4 areas flagged, all from attempts.
 - Rules sit next to their commands (user, 2026-12-06): `scripts/CLAUDE.md` and `sim/CLAUDE.md` have a section per
   command (options, output, and its rules: textures, region cuts and names, routes and fights, balance, analysis
   principles); the root CLAUDE.md says to read a command's section before using it, in the workflow or on its own, and

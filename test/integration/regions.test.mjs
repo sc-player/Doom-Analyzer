@@ -47,7 +47,7 @@ describe('BL5: regions of the real STRG MAP04', () => {
     assert.equal(rm.regions.filter(x => !x.seeds.length).length, 11);
     assert.equal(rm.clipped.length, 297);
     for (const s of [228, 233, 221, 222, 281, 519, 520, 521, 522, 523, 524, 525]) assert.equal(rm.sectorRegions[s], undefined, `sector ${s} should be unreachable`);
-    assert.deepEqual(rm.fromRuns, []);
+    assert.equal(rm.fromRuns, undefined);   // regions come from the map alone (2026-12-06)
     assert.ok(rm.sectorRegions[82]?.length, 'sector 82 (the gap run platform) has no region');
     for (const id of ['start', 'key:10', 'key:228', 'weapon:7', 'secret:591', 'exit:5874', 's1:5309']) {
       assert.ok(rm.regions.some(x => x.seeds.includes(id) && x.areas.length), `${id} has no region`);

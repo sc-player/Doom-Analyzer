@@ -1,10 +1,12 @@
 // Regions (BL5): split a prepared map into regions by passability, named by landmark seeds.
-//   node scripts/regions.mjs <map path> [--no-runs] [--describe] [--openings]   e.g. strg/strg04 (the map's folder under data/)
+//   node scripts/regions.mjs <map path> [--describe] [--openings] [--check-runs]   e.g. strg/strg04 (the map's folder under data/)
 // --openings lists the open passages that are the only way between two parts of a region (narrowest first): where a
 // regions.json cut would split it, with each side's size and landmarks.
 // --describe prints each region's description (landmarks, textures, heights, edges by direction, neighbours) for naming.
 // Only playable areas get a region: those reachable from the player start on foot or by a jump across a lower sector,
-// plus areas the map's runs entered (runs/*/trace.csv; --no-runs leaves them out, as before any run).
+// plus the sectors regions.json lists as `reached`. Regions come from the map alone (user, 2026-12-06): runs never change
+// them. --check-runs is a side command: it lists the areas the map's runs and attempts entered that the map calls
+// unreachable (runs/*/trace.csv, attempts/*.csv.gz) and writes nothing; one that is real goes in `reached`.
 // Regions are passability sections (passabilitySections in lib/regions.mjs): everything two-way starts joined; doors,
 // teleports, one-way passages and lifts or jumps between levels cut, and so do the cuts (sector pairs) listed in regions.json.
 // Landmark seeds (start, keys, weapons, big items, secrets, S1 switches, exit) name the section they are in.
@@ -14,6 +16,7 @@
 // seeds). Writes map/region-map.json (regions, area and sector assignment, trigger table) and map/regions.html (the map
 // filled by region). Warnings go to stderr; an unreadable regions.json stops without writing anything.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 
 import { getConfig } from './lib/config.mjs';
@@ -30,7 +33,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 // runTraces: trace CSV texts of runs on this map (their areas count as playable). textureNames: the WAD's own texture
 // names ({ NAME: material }, data/runs/<wad>/textures.json) for each region's texture context.
-export function regionMap(map, lines, things, sectors, config, { runTraces = [], textureNames = null } = {}) {
+export function regionMap(map, lines, things, sectors, config, { textureNames = null } = {}) {
   const graph = sectorGraph(map, lines);
   const placed = placeThings(map, graph, things);
   const start = placed.find(t => t.type === 1 && t.spawns);
@@ -39,17 +42,10 @@ export function regionMap(map, lines, things, sectors, config, { runTraces = [],
   const created = !config;
   const cfg = config ?? createRegionsConfig(auto);
   const resolved = resolveRegionsConfig(cfg, auto, map, graph);
-  // playable: reachable from the start (on foot or by a jump), plus every area a run entered
+  // playable: reachable from the start (on foot or by a jump), plus the sectors regions.json lists as reached
   const playable = reachable(graph, start?.area ?? 0);
   const walkable = reachable(graph, start?.area ?? 0, { jumps: false });
-  const fromRuns = new Set();
-  for (const text of runTraces) {
-    for (const p of ticPositions(text)) {
-      const a = areaAt(map, graph, p.sector, p.x, p.y);
-      if (a != null && !playable.has(a)) fromRuns.add(a);
-    }
-  }
-  for (const a of fromRuns) playable.add(a);
+  for (const s of Array.isArray(cfg.reached) ? cfg.reached : []) for (const a of graph.sectorAreas[s] ?? []) playable.add(a);
   // a switch (or exit switch) in an alcove the player never enters belongs where it is pressed from
   for (const s of resolved.seeds) {
     const m = /^(s1|exit):(\d+)$/.exec(s.id);
@@ -107,7 +103,6 @@ export function regionMap(map, lines, things, sectors, config, { runTraces = [],
     groups: [],
     areaRegion, sectorRegions,
     clipped: graph.areas.filter(a => !playable.has(a.id)).map(a => a.id),
-    fromRuns: [...fromRuns].sort((a, b) => a - b),
     triggers,
     openings: [],
   };
@@ -343,13 +338,31 @@ ${rows}
 `;
 }
 
+// The areas runs entered that the map calls unreachable (user, 2026-12-06: a side check, regions never change by it).
+// runs: [{ name, text }] -> [{ area, sector, runs: [{ name, tic }] }] by area, each run once (its first tic there).
+export function checkRuns(map, graph, clipped, runs) {
+  const out = new Set(clipped);
+  const byArea = new Map();
+  for (const r of runs) {
+    const seen = new Set();
+    for (const p of ticPositions(r.text)) {
+      const a = areaAt(map, graph, p.sector, p.x, p.y);
+      if (a == null || !out.has(a) || seen.has(a)) continue;
+      seen.add(a);
+      if (!byArea.has(a)) byArea.set(a, []);
+      byArea.get(a).push({ name: r.name, tic: p.tic });
+    }
+  }
+  return [...byArea].sort((x, y) => x[0] - y[0]).map(([area, rs]) => ({ area, sector: graph.areas[area].sector, runs: rs }));
+}
+
 function main() {
   const args = process.argv.slice(2);
-  const noRuns = args.includes('--no-runs');
+  const check = args.includes('--check-runs');
   const describe = args.includes('--describe');
   const openings = args.includes('--openings');
   const mapPath = args.find(a => !a.startsWith('--'));
-  if (!mapPath) fail('usage: node scripts/regions.mjs <map path> [--no-runs] [--describe] [--openings]   (e.g. strg/strg04)');
+  if (!mapPath) fail('usage: node scripts/regions.mjs <map path> [--describe] [--openings] [--check-runs]   (e.g. strg/strg04)');
   const dir = join(getConfig().runsDir, ...mapPath.split(/[\\/]+/).filter(Boolean));
   const md = join(dir, 'map');
   const files = ['map.json', 'lines.json', 'things.json', 'sectors.json'];
@@ -362,24 +375,36 @@ function main() {
     try { config = JSON.parse(readFileSync(rj, 'utf8')); } catch (e) { fail(`${rj}: not valid JSON (${e.message}); nothing written`); }
   }
   let res;
-  const runsDir = join(dir, 'runs');
-  const runTraces = noRuns || !existsSync(runsDir) ? [] : readdirSync(runsDir)
-    .map(r => join(runsDir, r, 'trace.csv')).filter(p => existsSync(p)).map(p => readFileSync(p, 'utf8'));
   const tj = join(getConfig().runsDir, mapPath.split(/[\\/]+/).filter(Boolean)[0], 'textures.json');
   let textureNames = null;
   if (existsSync(tj)) {
     try { textureNames = JSON.parse(readFileSync(tj, 'utf8')); } catch (e) { fail(`${tj}: not valid JSON (${e.message}); nothing written`); }
   }
-  try { res = regionMap(map, lines, things, sectors, config, { runTraces, textureNames }); } catch (e) { fail(`${rj}: ${e.message}`); }
+  try { res = regionMap(map, lines, things, sectors, config, { textureNames }); } catch (e) { fail(`${rj}: ${e.message}`); }
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  if (check) {
+    const runsDir = join(dir, 'runs'), attDir = join(dir, 'attempts');
+    const finished = !existsSync(runsDir) ? [] : readdirSync(runsDir).filter(r => existsSync(join(runsDir, r, 'trace.csv')))
+      .map(r => ({ name: r.replace(/^[^_]*_/, ''), text: readFileSync(join(runsDir, r, 'trace.csv'), 'utf8') }));
+    const attempts = !existsSync(attDir) ? [] : readdirSync(attDir).filter(f => /.csv.gz$/.test(f) && !/.detail.csv.gz$/.test(f))
+      .map(f => ({ name: f.replace(/.csv.gz$/, ''), text: gunzipSync(readFileSync(join(attDir, f))).toString('utf8') }));
+    const found = checkRuns(map, res.graph, res.out.clipped, [...finished, ...attempts]);
+    console.log(`${plural(finished.length + attempts.length, 'run')} checked (${finished.length} finished, ${plural(attempts.length, 'attempt')})`);
+    if (!found.length) console.log('no run entered an area outside the regions');
+    for (const f of found) {
+      const shown = f.runs.slice(0, 5).map(r => `${r.name} at tic ${r.tic}`).join(', ');
+      console.log(`area ${f.area} (sector ${f.sector}): ${plural(f.runs.length, 'run')}: ${shown}${f.runs.length > 5 ? ', ...' : ''}`);
+    }
+    if (found.length) console.log('a real one: add its sector to "reached" in regions.json and rerun regions.mjs');
+    return;
+  }
   if (res.changed) writeFileSync(rj, JSON.stringify(res.config, null, 2) + '\n');
   writeFileSync(join(md, 'region-map.json'), JSON.stringify(res.out, null, 1));
   writeFileSync(join(md, 'regions.html'), regionsHtml(map, res.graph, res.out));
   for (const w of res.warnings) console.error(`warning: ${w}`);
-  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  const clippedN = res.out.clipped.length, runsN = res.out.fromRuns.length;
+  const clippedN = res.out.clipped.length;
   const unnamed = res.out.regions.filter(r => !r.seeds.length).length;
-  console.log(`${plural(clippedN, 'area')} clipped (the player cannot reach them)` +
-    (runsN ? `; ${plural(runsN, 'area')} added from runs` : ''));
+  console.log(`${plural(clippedN, 'area')} clipped (the player cannot reach them)`);
   console.log(`${res.out.regions.length} regions (${unnamed} unnamed)` +
     `${res.created ? `; created ${rj}` : ''} -> ${join(md, 'region-map.json')}, ${join(md, 'regions.html')}`);
   if (describe) {

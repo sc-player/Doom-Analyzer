@@ -97,6 +97,7 @@ function load(mapPath, code, { detail = false } = {}) {
   const pbPath = join(dir, view, 'analysis', 'pb.json');
   const pbFile = existsSync(pbPath) ? JSON.parse(readFileSync(pbPath, 'utf8')).file : null;
   const regions = loadRegions(dir, lines);
+  const outside = new Set();
   // a run from its trace text: finished (end 'exit') or an attempt (end 'death' | 'reset' at endTic)
   const makeRun = (text, fields) => {
     const tl = timeline(text);
@@ -104,6 +105,10 @@ function load(mapPath, code, { detail = false } = {}) {
     if (regions) {
       const pos = ticPositions(text);
       run.regionByTic = pos.map(p => regions.at(p));
+      // time in no region (an area the map calls unreachable): point at the side check once, when the command ends
+      if (run.regionByTic.includes(null) && !outside.size) process.once('exit', () => console.error(
+        `note: ${outside.size} run${outside.size === 1 ? '' : 's'} entered areas outside every region (${[...outside].slice(0, 3).join(', ')}${outside.size > 3 ? ', ...' : ''}): node scripts/regions.mjs ${mapPath} --check-runs`));
+      if (run.regionByTic.includes(null)) outside.add(fields.name);
       run.regionAtTic = new Map(pos.map((p, i) => [p.tic, run.regionByTic[i]]));
     }
     return run;
