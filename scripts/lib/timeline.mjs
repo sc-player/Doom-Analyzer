@@ -15,24 +15,32 @@ export function parseDetail(text) {
   return out;
 }
 
+// Rows that track the player's state rather than an event: the event log's end-of-tic 'state' rows (written when the
+// sector, weapon, ammo, health, armor, kills, items or secrets changed), 'teleport' and the closing 'end' row.
+export const STATE_ROWS = new Set(['state', 'teleport', 'end']);
+
 // Trace CSV text -> { lastTic, visits: [{ sector, enter, leave }], firstEntry: { sector: tic }, events }.
-// visits come from 'tic' rows only (consecutive tics in one sector merge; leave = the last tic there); events are the
-// other rows in file order: { tic, type, sector, x, y, health, kills, items, secrets, detail }. Columns by header name.
+// visits come from the 'tic' rows of a detail trace (consecutive tics in one sector merge; leave = the last tic there),
+// or, in the event log (no tic rows), from the sector on its state and teleport rows (a visit lasts until the next
+// change; the last one until the last tic: the end row's, or the last row's). events are the other rows in file order:
+// { tic, type, sector, x, y, health, kills, items, secrets, detail } (state rows are not events). Columns by header name.
 export function timeline(traceText) {
   const lines = String(traceText ?? '').split(/\r?\n/).filter(l => l.trim() !== '');
   const out = { lastTic: null, visits: [], firstEntry: {}, events: [] };
   if (lines.length < 2) return out;
   const cols = lines[0].split(',');
   const at = c => cols.indexOf(c);
-  const iTic = at('tic'), iType = at('type'), iDetail = at('detail');
+  const iTic = at('tic'), iType = at('type'), iDetail = at('detail'), iSector = at('sector');
   const iNum = NUM_FIELDS.map(c => [c, at(c)]);
-  let cur = null;
+  let cur = null, change = null, lastRow = null;
+  const changes = [];
   for (let n = 1; n < lines.length; n++) {
     const f = lines[n].split(',');
     const tic = Number(f[iTic]);
     const type = f[iType];
+    lastRow = tic;
     if (type === 'tic') {
-      const sector = Number(f[at('sector')]);
+      const sector = Number(f[iSector]);
       if (cur && cur.sector === sector) cur.leave = tic;
       else {
         cur = { sector, enter: tic, leave: tic };
@@ -40,6 +48,14 @@ export function timeline(traceText) {
         if (!(sector in out.firstEntry)) out.firstEntry[sector] = tic;
       }
       out.lastTic = tic;
+    } else if (STATE_ROWS.has(type)) {
+      const sector = Number(f[iSector]);
+      if (type !== 'end' && (!change || change.sector !== sector)) {
+        if (change) change.leave = tic - 1;
+        change = { sector, enter: tic, leave: tic };
+        changes.push(change);
+      }
+      if (type === 'end') out.endTic = tic;
     } else {
       const e = { tic, type };
       for (const [c, i] of iNum) e[c] = i < 0 ? null : Number(f[i]);
@@ -47,6 +63,14 @@ export function timeline(traceText) {
       out.events.push(e);
     }
   }
+  // the event log: visits from the sector changes
+  if (!out.visits.length && changes.length) {
+    out.lastTic = out.endTic ?? lastRow;
+    changes.at(-1).leave = out.lastTic;
+    out.visits = changes.filter(v => v.leave >= v.enter);
+    for (const v of out.visits) if (!(v.sector in out.firstEntry)) out.firstEntry[v.sector] = v.enter;
+  }
+  delete out.endTic;
   return out;
 }
 
@@ -340,16 +364,31 @@ export function sectorDeltas(a, b, from = 'start', to) {
   return rows.sort((x, y) => x.a - y.a || x.sector - y.sector);
 }
 
-// The player's position on every 'tic' row: [{ tic, sector, x, y }] (columns by header name).
+// The player's position on every tic: [{ tic, sector, x, y }] (columns by header name). A detail trace has a 'tic' row
+// for each; in the event log every tic takes the sector and position of the last state or teleport row (where the
+// player entered that sector), through the last tic (the end row's, or the last row's).
 export function ticPositions(traceText) {
   const lines = String(traceText ?? '').split(/\r?\n/).filter(l => l.trim() !== '');
   if (lines.length < 2) return [];
   const cols = lines[0].split(',');
   const [it, ity, is, ix, iy] = ['tic', 'type', 'sector', 'x', 'y'].map(c => cols.indexOf(c));
-  const out = [];
+  const out = [], changes = [];
+  let last = null, endTic = null;
   for (let n = 1; n < lines.length; n++) {
     const f = lines[n].split(',');
-    if (f[ity] === 'tic') out.push({ tic: Number(f[it]), sector: Number(f[is]), x: Number(f[ix]), y: Number(f[iy]) });
+    const type = f[ity];
+    last = Number(f[it]);
+    if (type === 'tic') out.push({ tic: last, sector: Number(f[is]), x: Number(f[ix]), y: Number(f[iy]) });
+    else if (type === 'state' || type === 'teleport') changes.push({ tic: last, sector: Number(f[is]), x: Number(f[ix]), y: Number(f[iy]) });
+    else if (type === 'end') endTic = last;
+  }
+  if (out.length || !changes.length) return out;
+  const through = endTic ?? last;
+  for (let i = 0; i < changes.length; i++) {
+    const c = changes[i], next = changes[i + 1]?.tic ?? through + 1;
+    // a later change on the same tic (a teleport, then the end-of-tic state) takes over that tic
+    if (next === c.tic) continue;
+    for (let t = c.tic; t < next; t++) out.push({ tic: t, sector: c.sector, x: c.x, y: c.y });
   }
   return out;
 }

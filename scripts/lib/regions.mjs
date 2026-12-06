@@ -80,7 +80,8 @@ function sectorPieces(map) {
 // walls of each area, per graph (built on first use)
 const areaWalls = new WeakMap();
 
-// The area of a sector containing point (x, y): its only area, else the piece containing the point, else its first.
+// The area of a sector containing point (x, y): its only area, else the piece containing the point, else (a point on or
+// just past a wall, where the inside test can miss) the piece with the nearest wall.
 export function areaAt(map, graph, sector, x, y) {
   const list = graph.sectorAreas[sector] ?? [];
   if (list.length <= 1) return list[0] ?? null;
@@ -91,7 +92,18 @@ export function areaAt(map, graph, sector, x, y) {
     areaWalls.set(graph, walls);
   }
   for (const a of list) if (inside(map, { x, y }, walls[a])) return a;
-  return list[0];
+  const V = map.vertices;
+  const wallDist = l => {
+    const A = V[l.v1], B = V[l.v2], dx = B.x - A.x, dy = B.y - A.y, len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, ((x - A.x) * dx + (y - A.y) * dy) / len2)) : 0;
+    return Math.hypot(A.x + t * dx - x, A.y + t * dy - y);
+  };
+  let best = list[0], bestD = Infinity;
+  for (const a of list) {
+    const d = Math.min(...walls[a].map(wallDist));
+    if (d < bestD) { bestD = d; best = a; }
+  }
+  return best;
 }
 
 // Floor and ceiling heights each sector ends at once the triggers that move it have run, as Doom computes them from the

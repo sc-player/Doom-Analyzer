@@ -7,6 +7,15 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- The trace is an event log by default (user: keep movement and inputs, behind a switch): the fork (`run-trace` 757d9e2)
+  writes events plus `state` rows when the sector, weapon, ammo, health, armor, kills, items or secrets change, `teleport`
+  and `end` rows; `-trace_detail` (`demo.mjs trace --detail`) adds the per-tic rows. The readers rebuild visits, positions,
+  per-tic rows and attempt end states from it. STRG MAP04 retraced: traces 124 MB -> 54 MB, loading every UV Max run
+  14.7 s -> 7.6 s, all 22 query outputs identical to before.
+### Fixed
+- `areaAt`: a point on (or just past) a piece's wall went to the sector's first piece, however far away; now the piece
+  with the nearest wall (the event log puts the player where it entered a sector, 0.02 units from the wall in STRG
+  sector 131).
 - Attempts as runs, part 6: the `attempts` command reads the shared run set instead of loading attempt traces itself
   (same results on STRG MAP04: record 261 attempts, old 606, 60 on neither).
 - A door cuts a region only when a use action opens it (user): pressed on the door (DR, D1, keyed) or a switch elsewhere

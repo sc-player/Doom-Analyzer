@@ -40,6 +40,7 @@ describe('STRG MAP04: trace of strg04m-00189 and map prep', () => {
   const needed = need({ exe: traceExe, iwad: p.wad('DOOM2.WAD'), pwad: p.wad('STRG.wad'), demos: [p189] });
   let refused = null; // set when traceExe is the user's build (D7): T1-T6 skip instead of replaying
   let sb, tr, prep, snapBefore, snapAfter, repoWadJsonMtime, traceText = '', validation = null, lines = null;
+  let trDetail = null, detailText = '';
 
   const ready = (t) => {
     if (refused) { t.skip(refused); return false; }
@@ -58,6 +59,10 @@ describe('STRG MAP04: trace of strg04m-00189 and map prep', () => {
     snapAfter = snapshotUserDsda(dirs);
     try { traceText = readFileSync(csv, 'latin1'); } catch { traceText = ''; }
     if (!existsSync(csv)) return;
+    // the same demo with --detail: per-tic rows (movement and inputs) on top of the event log
+    const csvDetail = join(sb.root, 't189-detail.csv');
+    trDetail = cli(sb, DEMO_CLI, ['trace', p189, '--out', csvDetail, '--detail'], 120000);
+    try { detailText = readFileSync(csvDetail, 'latin1'); } catch { detailText = ''; }
     const out = join(sb.root, 'map');
     prep = cli(sb, PREPARE_MAP, ['--iwad', 'DOOM2.WAD', '--pwad', 'STRG.wad', '--map', 'MAP04', '--out', out, '--trace', csv], 60000);
     validation = readJson(join(out, 'validation.json'));
@@ -76,16 +81,31 @@ describe('STRG MAP04: trace of strg04m-00189 and map prep', () => {
     assert.ok(!out.some((l) => l.trimStart().startsWith('! ')), `problem line in: ${tr.stdout}`);
   });
 
-  test('trace of strg04m-00189 has one row per tic, 3,007 events (579 + 1,691 hit + 737 fire) and the exit on tic 12,955', (t) => {
+  test('trace --detail of strg04m-00189: a tic row for every tic 0..12,955; without them it is the event log', (t) => {
+    if (!ready(t)) return;
+    assert.ok(detailText, `no detail trace written: ${trDetail?.stdout}${trDetail?.stderr}`);
+    const lines = text => text.split(/\r?\n/).filter(Boolean);
+    const tics = lines(detailText).slice(1).filter((l) => l.split(',')[1] === 'tic').map((l) => +l.split(',')[0]);
+    assert.equal(tics.length, 12956);
+    assert.ok(tics.every((v, i) => v === i), 'tic rows are not exactly 0..12955');
+    assert.deepEqual(lines(detailText).filter((l) => l.split(',')[1] !== 'tic'), lines(traceText));
+  });
+
+  test('trace of strg04m-00189: the event log reads as one row per tic, 3,007 events (579 + 1,691 hit + 737 fire) and the exit on tic 12,955', (t) => {
     if (!ready(t)) return;
     assert.ok(traceText, `no trace CSV written; demo.mjs said: ${tr.stdout}${tr.stderr}`);
     const rows = traceText.split(/\r?\n/).filter(Boolean);
     assert.equal(rows[0], TRACE_HEADER);
-    const ticRows = rows.slice(1).map((r) => r.split(',')).filter((f) => f[1] === 'tic');
-    const ticVals = ticRows.map((f) => +f[0]).sort((a, b) => a - b);
+    // the event log (user, 2026-12-05): no per-tic rows in the file, state rows instead; the reader rebuilds a tic row
+    // for every tic from them
+    const raw = rows.slice(1).map((r) => r.split(','));
+    assert.equal(raw.filter((f) => f[1] === 'tic').length, 0, 'the event log has no tic rows (they come with --detail)');
+    assert.ok(raw.some((f) => f[1] === 'state'), 'state rows');
+    const ticRows = parseTrace(traceText).filter((e) => e.type === 'tic');
+    const ticVals = ticRows.map((r) => r.tic);
     assert.equal(ticRows.length, 12956, `tic rows: ${ticRows.length}`);
     assert.ok(ticVals.every((v, i) => v === i), 'tic rows are not exactly 0..12955 (gap or duplicate)');
-    assert.equal(+ticRows.at(-1)[0], 12955, 'last tic row');
+    assert.equal(ticRows.at(-1).tic, 12955, 'last tic row');
 
     const events = parseTrace(traceText).filter((e) => e.type !== 'tic');
     const counts = countBy(events);

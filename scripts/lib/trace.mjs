@@ -5,19 +5,42 @@ const AMMO = ['clip', 'shell', 'misl', 'cell'];
 // Trace CSV text → events [{ tic, type, sector, kills, items, secrets, weapon, ammo, detail: { key: string } }].
 // ammo = { clip, shell, misl, cell } from the ammo_* columns (BL16), null for traces written before them.
 // Columns are found by header name; LF or CRLF; blank lines skipped. Empty or header-only text → [].
+// A detail trace is returned row for row. The event log (no 'tic' rows) gets a 'tic' row for every tic, with the
+// end-of-tic state carried from its state rows, after that tic's events, as a detail trace has it; its state, teleport
+// and end rows are left out.
 export function parseTrace(text) {
   const rows = text.split(/\r?\n/).filter(r => r.trim());
   if (rows.length < 2) return [];
   const header = rows.shift().split(',');
   const col = Object.fromEntries(header.map((h, i) => [h, i]));
   const ammoCols = AMMO.every(a => `ammo_${a}` in col);
-  return rows.map(r => {
+  const parsed = rows.map(r => {
     const f = r.split(',');
     const detail = Object.fromEntries((f[col.detail] || '').split(';').filter(Boolean).map(kv => kv.split('=')));
     return { tic: +f[col.tic], type: f[col.type], sector: +f[col.sector], kills: +f[col.kills],
       items: +f[col.items], secrets: +f[col.secrets], weapon: +f[col.weapon],
       ammo: ammoCols ? Object.fromEntries(AMMO.map(a => [a, +f[col[`ammo_${a}`]]])) : null, detail };
   });
+  if (!parsed.some(r => r.type === 'state') || parsed.some(r => r.type === 'tic')) return parsed;
+  // the event log: rebuild the per-tic rows
+  const out = [];
+  let state = null, next = null;
+  const tick = t => ({ tic: t, type: 'tic', sector: state.sector, kills: state.kills, items: state.items, secrets: state.secrets,
+    weapon: state.weapon, ammo: state.ammo, detail: {} });
+  const until = t => { if (state) for (; next < t; next++) out.push(tick(next)); };
+  let through = parsed.at(-1).tic;
+  for (const r of parsed) {
+    until(r.tic);
+    if (r.type === 'end') { through = r.tic; continue; }
+    if (r.type === 'state' || r.type === 'teleport') {
+      if (r.type === 'state' || state) state = r.type === 'state' ? r : { ...state, sector: r.sector };
+      if (next === null) next = r.tic;
+      continue;
+    }
+    out.push(r);
+  }
+  until(through + 1);
+  return out;
 }
 
 // Checks a run's trace events against the map: stats (totalKills, totalSecrets), things (with id, spawns,

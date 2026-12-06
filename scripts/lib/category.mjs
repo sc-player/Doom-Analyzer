@@ -205,8 +205,9 @@ export const PROGRESS_COLUMNS = ['date', 'attempts', 'finishes', 'finishRate', '
 
 const SUMMARY_FIELDS = ['sector', 'health', 'kills', 'items', 'secrets'];
 
-// End state of an unfinished run from its fork -trace CSV: the last 'tic' row (other event rows are ignored, even
-// later ones). Columns are found by header name. endTime is the time at the end of that tic (tic + 1).
+// End state of an unfinished run from its fork -trace CSV: the last 'tic' row of a detail trace, or the event log's
+// 'end' row (the last state, written when the trace closed), or failing that its last 'state' row (other event rows
+// are ignored, even later ones). Columns are found by header name. endTime is the time at the end of that tic (tic + 1).
 // cause: 'death' when the trace has a 'death' event (BL1; its tic, killer, inflictor and damage are returned), else
 // health <= 0 on the last tic row (traces from builds before the death event), else 'reset'. Without a death event
 // deathTic/killer/inflictor/damage are null. endX/endY: position on the last tic row; deathX/deathY: on the death row
@@ -217,13 +218,16 @@ export function attemptSummary(traceText) {
   const at = Object.fromEntries(['tic', 'type', ...SUMMARY_FIELDS].map(c => [c, cols.indexOf(c)]));
   const detailAt = cols.indexOf('detail');
   const num = (row, c) => (cols.indexOf(c) < 0 ? null : Number(row[cols.indexOf(c)]));
-  let last = null, death = null;
+  let last = null, death = null, end = null, state = null;
   for (let i = 1; i < lines.length; i++) {
     const f = lines[i].split(',');
     if (f[at.type] === 'tic') last = f;
+    else if (f[at.type] === 'end') end = f;
+    else if (f[at.type] === 'state') state = f;
     else if (f[at.type] === 'death' && !death) death = f; // the first death (later rows: after a respawn)
   }
-  if (!last) return { error: 'trace has no tic rows' };
+  last ??= end ?? state;
+  if (!last) return { error: 'trace has no tic rows' };   // (nor an end or state row)
   const n = c => Number(last[at[c]]);
   const endTic = n('tic'), health = n('health');
   const d = death ? Object.fromEntries((death[detailAt] ?? '').split(';').filter(Boolean)

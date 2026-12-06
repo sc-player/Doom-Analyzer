@@ -150,7 +150,12 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
 Submodule of the user's fork https://github.com/sc-player/dsda-doom-trace-analyzer, branch
 `run-trace`; remote `upstream` = kraflab/dsda-doom. Exe: `dsda-doom\build\Release\dsda-doom.exe`
 (own build dir; the user's normal build in `repos\dsda-doom` is never touched).
-Adds `-trace <file.csv>`: one row per tic plus event rows
+Adds `-trace <file.csv>`: the event log (user, 2026-12-05): event rows plus end-of-tic `state` rows written when the
+sector, weapon, ammo, health, armor, kills, items or secrets changed (carried forward they give every tic's state, movement
+aside), `teleport` rows and a closing `end` row (the last state of an attempt, on its last tic). `-trace_detail` (demo.mjs
+`trace --detail`, `playDemo`/`replayArgs` `traceDetail`) adds a row per tic with movement and inputs. The readers
+(`timeline`, `ticPositions`, `parseTrace`, `attemptSummary`) rebuild per-tic visits, positions and rows from the event
+log, so every command answers the same either way (checked on all of STRG MAP04: 22 query outputs identical). Event rows
 (kill, pickup, line_cross/use/shoot, damage, hit, fire, death, secret, key, exit; `death` = the player's health reached 0,
 with killer, inflictor and damage). Columns: `tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,
 fwd,side,turn,buttons,ammo_clip,ammo_shell,ammo_misl,ammo_cell,detail` (parse by header name; `detail` stays last,

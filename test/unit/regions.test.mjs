@@ -206,7 +206,17 @@ describe('areas: disjoint pieces of one sector (BL5 AC1)', () => {
     assert.equal(areaAt(m, g, 0, 40, 40), 0);
     assert.equal(areaAt(m, g, 0, 450, 100), 1);
     assert.equal(areaAt(m, g, 2, 9999, 9999), 3);
-    assert.equal(areaAt(m, g, 0, 9999, 9999), 0); // outside every piece: the first piece
+    assert.equal(areaAt(m, g, 0, 9999, 9999), 1); // outside every piece: the piece with the nearest wall
+  });
+
+  test('regression: a point on a piece\'s wall went to the sector\'s first piece, however far away', async () => {
+    // STRG MAP04: the event log placed the player where it entered sector 131, 0.02 units from the wall of the piece it
+    // entered; the inside test missed it and the first piece (838 units away, no region) was taken
+    const { sectorGraph, areaAt } = await load();
+    const m = split();
+    const g = sectorGraph(m, []);
+    assert.equal(areaAt(m, g, 0, 384, 64), 1);        // on the wall of piece 1 (x 384..512)
+    assert.equal(areaAt(m, g, 0, 383.98, 64), 1);     // just outside it
   });
 
   test('a hole (pillar) inside a sector stays part of the same area', async () => {

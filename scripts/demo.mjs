@@ -3,13 +3,14 @@
 //
 //   node scripts/demo.mjs triage   <folder> [--filter 'strg04m-*.lmp'] [--csv out.csv]
 //   node scripts/demo.mjs playback <demo.lmp|folder>... [--filter ...] [--min-tics N] [--jobs 8] [--csv out.csv]
-//   node scripts/demo.mjs trace    <demo.lmp> --out <trace.csv>
+//   node scripts/demo.mjs trace    <demo.lmp> --out <trace.csv> [--detail]
 //
 // triage:   static header/tic-count parse (no playback). Tics include intermission, so they are
 //           an upper bound on level time.
 // playback: headless replay with the user's dsda-doom build → finished?, real level time, K/I/S,
 //           category. --min-tics skips demos too short to finish (triage first).
-// trace:    replay with the trace build (dsda-doom submodule) and write the per-tic trace CSV.
+// trace:    replay with the trace build (dsda-doom submodule) and write the trace CSV: the event log, or with --detail
+//           also a row per tic (movement and inputs).
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, mkdirSync } from 'node:fs';
 import { join, resolve, basename, dirname } from 'node:path';
 import { cpus } from 'node:os';
@@ -34,6 +35,7 @@ try {
       jobs: { type: 'string', default: String(Math.max(1, cpus().length - 1)) },
       out: { type: 'string' },
       quiet: { type: 'boolean', default: false },
+      detail: { type: 'boolean', default: false },
     },
   }));
 } catch (e) {
@@ -167,7 +169,7 @@ async function main() {
     const { traceExe } = getConfig();
     if (!existsSync(traceExe)) throw new Error(`trace build not found: ${traceExe}`);
     mkdirSync(dirname(resolve(opt.out)), { recursive: true });
-    const r = await playDemo(positionals[0], { exe: traceExe, wadDirs: wadDirs(), traceTo: resolve(opt.out) });
+    const r = await playDemo(positionals[0], { exe: traceExe, wadDirs: wadDirs(), traceTo: resolve(opt.out), traceDetail: opt.detail });
     console.log(`${r.file}: ${r.finished ? `finished ${r.time}  K ${r.kills}  I ${r.items}  S ${r.secrets}  ${r.category}` : 'did not finish'}`);
     if (r.trace) console.log(`  trace → ${r.trace}`);
     if (r.message) { console.log(`  ! ${r.message}`); process.exitCode = 1; }
