@@ -96,25 +96,44 @@ function load(mapPath, code) {
   const pbPath = join(dir, view, 'analysis', 'pb.json');
   const pbFile = existsSync(pbPath) ? JSON.parse(readFileSync(pbPath, 'utf8')).file : null;
   const regions = loadRegions(dir, lines);
+  // a run from its trace text: finished (end 'exit') or an attempt (end 'death' | 'reset' at endTic)
+  const makeRun = (text, fields) => {
+    const tl = timeline(text);
+    const run = { ...fields, tl, milestones: milestones(tl, lines), events: tl.events };
+    if (regions) {
+      const pos = ticPositions(text);
+      run.regionByTic = pos.map(p => regions.at(p));
+      run.regionAtTic = new Map(pos.map((p, i) => [p.tic, run.regionByTic[i]]));
+    }
+    return run;
+  };
   const runs = index
     .filter(r => r.time !== '' && countsFor(r, code))
     .map(r => {
       const tp = join(dir, 'runs', runFolderName(r.time, r.file), 'trace.csv');
       if (!existsSync(tp)) return null;
-      const text = readFileSync(tp, 'utf8');
-      const tl = timeline(text);
-      const run = { name: stem(r.file).toLowerCase(), file: r.file, wad: r.wad || parts[0], tracePath: tp, time: r.time, timeTics: Number(r.timeTics), tl,
-        milestones: milestones(tl, lines), events: tl.events, pb: !!pbFile && r.file.toLowerCase() === pbFile.toLowerCase() };
-      if (regions) {
-        const pos = ticPositions(text);
-        run.regionByTic = pos.map(p => regions.at(p));
-        run.regionAtTic = new Map(pos.map((p, i) => [p.tic, run.regionByTic[i]]));
-      }
-      return run;
+      return makeRun(readFileSync(tp, 'utf8'), { name: stem(r.file).toLowerCase(), file: r.file, wad: r.wad || parts[0], tracePath: tp,
+        kind: 'run', end: 'exit', time: r.time, timeTics: Number(r.timeTics), endTic: Number(r.timeTics),
+        pb: !!pbFile && r.file.toLowerCase() === pbFile.toLowerCase() });
     })
     .filter(Boolean)
     .sort((a, b) => a.timeTics - b.timeTics || a.name.localeCompare(b.name));
-  return { runs, things, pbRun: runs.find(r => r.pb) ?? null, regions, dir, lines, wad: parts[0] };
+  // attempts of the category with a kept trace (attempts/<stem>.csv.gz), as runs ending at endTic; loaded on first use
+  let attemptRuns = null;
+  const attempts = () => {
+    if (attemptRuns) return attemptRuns;
+    const rows = existsSync(join(dir, 'attempts.csv')) ? parseCsv(readFileSync(join(dir, 'attempts.csv'), 'utf8')) : [];
+    attemptRuns = rows.filter(a => a.intended === code).map(a => {
+      const tp = join(dir, 'attempts', `${stem(a.file).toLowerCase()}.csv.gz`);
+      if (!existsSync(tp)) return null;
+      const endTic = Number(a.endTic);
+      return makeRun(gunzipSync(readFileSync(tp)).toString('utf8'), { name: stem(a.file).toLowerCase(), file: a.file, wad: parts[0],
+        tracePath: tp, kind: 'attempt', end: a.cause || 'reset', time: a.endTime || formatTics(endTic), timeTics: endTic, endTic, pb: false,
+        attempt: a });
+    }).filter(Boolean).sort((x, y) => x.name.localeCompare(y.name));
+    return attemptRuns;
+  };
+  return { runs, attempts, things, pbRun: runs.find(r => r.pb) ?? null, regions, dir, lines, wad: parts[0] };
 }
 
 // The map's fights.json (next to index.csv): a catalogue of fights and the routes that use them; null when there is none
@@ -181,10 +200,13 @@ function loadRegions(dir, lines) {
   };
 }
 
+// a run's trace text: a finished run's trace.csv, or an attempt's kept attempts/<stem>.csv.gz
+const traceText = r => (r.tracePath.endsWith('.gz') ? gunzipSync(readFileSync(r.tracePath)).toString('utf8') : readFileSync(r.tracePath, 'utf8'));
+
 // a run's trace as parseTrace rows (ammo and weapon on every row), null when it has no ammo columns (traces before
 // BL16); read on demand (only the ammo views need them)
 function ammoRows(r) {
-  const rows = parseTrace(readFileSync(r.tracePath, 'utf8'));
+  const rows = parseTrace(traceText(r));
   return rows.length && rows[0].ammo ? rows : null;
 }
 function traceRows(r) {
@@ -210,7 +232,18 @@ function weaponList(s, max = Infinity) {
   }).join(', ');
 }
 
-function pick(runs, pbRun, name) {
+// a comparison as far as both runs got: with an attempt in it, the stretch after the last shared anchor (what it never
+// reached) is dropped and the totals are at that anchor
+function asFarAsBoth(c, a, b) {
+  if (a.kind !== 'attempt' && b.kind !== 'attempt') return c;
+  const segments = c.segments.filter(s => s.to !== 'end');
+  const last = segments.at(-1);
+  const ta = last ? last.a.end : 0, tb = last ? last.b.end : 0;
+  return { ...c, segments, total: { a: ta, b: tb, delta: tb - ta } };
+}
+
+// a run by name (pb, or a unique part of the name): finished runs first, then attempts (attempts: () => [...], optional)
+function pick(runs, pbRun, name, attempts = () => []) {
   if (name === undefined || name === 'pb') {
     if (!pbRun) fail('no PB for this category');
     return pbRun;
@@ -218,7 +251,13 @@ function pick(runs, pbRun, name) {
   const q = String(name).toLowerCase();
   const exact = runs.find(r => r.name === q);
   if (exact) return exact;
-  const hits = runs.filter(r => r.name.includes(q));
+  let hits = runs.filter(r => r.name.includes(q));
+  if (!hits.length) {
+    const more = attempts();
+    const ex = more.find(r => r.name === q);
+    if (ex) return ex;
+    hits = more.filter(r => r.name.includes(q));
+  }
   if (!hits.length) fail(`no run matching ${name}`);
   if (hits.length > 1) fail(`ambiguous run ${name}: ${hits.map(r => r.name).join(', ')}`);
   return hits[0];
@@ -231,7 +270,7 @@ function main() {
       cat: { type: 'string', default: '' }, json: { type: 'boolean' }, csv: { type: 'boolean' }, all: { type: 'boolean' },
       n: { type: 'string', default: '5' }, things: { type: 'string' }, from: { type: 'string', default: 'start' }, to: { type: 'string' },
       by: { type: 'string', default: 'milestones' }, propose: { type: 'boolean' }, write: { type: 'boolean' }, route: { type: 'string' },
-      weapons: { type: 'boolean' }, 'min-kills': { type: 'string', default: '0' },
+      weapons: { type: 'boolean' }, 'min-kills': { type: 'string', default: '0' }, finished: { type: 'boolean' },
     } });
   } catch (e) { usage(e.message); }
   const { values: o, positionals: [mapPath, command, ...args] } = parsed;
@@ -239,7 +278,11 @@ function main() {
   const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'deaths',
     'ammo', 'herding', 'weapons', 'fights', 'outline', 'attempts'];
   if (!COMMANDS.includes(command)) usage(`unknown command: ${command}`);
-  const { runs, things, pbRun, regions, dir, lines, wad } = load(mapPath, o.cat);
+  const { runs, attempts: loadAttempts, things, pbRun, regions, dir, lines, wad } = load(mapPath, o.cat);
+  // attempts as runs (user, 2026-12-05): a run that ends in a death or reset; none with --finished
+  const attempts = () => (o.finished ? [] : loadAttempts());
+  const all = () => [...runs, ...attempts()];
+  const pickAny = name => pick(runs, pbRun, name, attempts);
   const needRegions = () => { if (!regions) fail('no regions for this map: run node scripts/regions.mjs <map path> first'); };
   // the region name where run r is at tic (without regions the field is left out)
   const regionOf = (r, tic) => regions.name(r.regionAtTic.get(tic) ?? null);
@@ -258,25 +301,25 @@ function main() {
   };
   switch (command) {
     case 'runs': {
-      const data = runs.map(r => ({ name: r.name, time: r.time, timeTics: r.timeTics, milestones: r.milestones.length, pb: r.pb }));
-      out(data, data, ['name', 'time', 'timeTics', 'milestones', 'pb']);
+      const data = all().map(r => ({ name: r.name, time: r.time, timeTics: r.timeTics, end: r.end, milestones: r.milestones.length, pb: r.pb }));
+      out(data, data, ['name', 'time', 'timeTics', 'end', 'milestones', 'pb']);
       break;
     }
     case 'milestones': {
-      const r = pick(runs, pbRun, args[0]);
+      const r = pickAny(args[0]);
       const data = r.milestones.map(m => withRegion(m, r, m.tic));
       const rows = data.map(m => ({ ...m, time: formatTics(m.tic) }));
       out(data, rows, ['tic', 'time', 'id', ...rc, 'label']);
       break;
     }
     case 'compare': {
-      const a = pick(runs, pbRun, args[0]), b = pick(runs, pbRun, args[1]);
+      const a = pickAny(args[0]), b = pickAny(args[1]);
       if (o.by !== 'milestones' && o.by !== 'regions') fail(`--by must be regions or milestones (got ${o.by})`);
       if (o.by === 'regions') {
         needRegions();
         // both region routes (visits and items) lined up step by step
         const asRun = r => ({ name: r.name, milestones: routeIds(routeWithItems(r.regionByTic, r.events)) });
-        const cmp = compareRuns(asRun(a), asRun(b));
+        const cmp = asFarAsBoth(compareRuns(asRun(a), asRun(b)), a, b);
         // kills, damage taken and ammo spent in each stretch, for both runs
         const rowsOf = new Map([a, b].map(r => [r.name, ammoRows(r)]));
         const totals = (r, side) => {
@@ -302,7 +345,7 @@ function main() {
           String.fromCharCode(10) + table(rows, cols) + String.fromCharCode(10) + `end: ${a.name} ${a.time}, ${b.name} ${b.time}`);
         break;
       }
-      const c = compareRuns(a, b);
+      const c = asFarAsBoth(compareRuns(a, b), a, b);
       const rows = c.segments.map(s => ({ kind: s.kind, from: s.from, to: s.to, [a.name]: sec(s.a.tics), [b.name]: sec(s.b.tics),
         delta: sec(s.delta), cumulative: sec(s.cumulative), route: s.kind === 'route' ? `${s.a.ids.join(' ')} | ${s.b.ids.join(' ')}` : '' }));
       const cols = ['kind', 'from', 'to', a.name, b.name, 'delta', 'cumulative', 'route'];
@@ -365,7 +408,7 @@ function main() {
       break;
     }
     case 'pickups': {
-      const a = pick(runs, pbRun, args[0]), b = pick(runs, pbRun, args[1]);
+      const a = pickAny(args[0]), b = pickAny(args[1]);
       const placed = new Set(things.map(t => `${t.x},${t.y}`));
       const d = pickupDiff(a, b);
       const mark = list => list.map(i => ({ ...i, name: names.sprite(i.thing), placed: placed.has(`${i.tx},${i.ty}`) }))
@@ -377,7 +420,7 @@ function main() {
       break;
     }
     case 'sectors': {
-      const a = pick(runs, pbRun, args[0]), b = pick(runs, pbRun, args[1]);
+      const a = pickAny(args[0]), b = pickAny(args[1]);
       let rows;
       try { rows = sectorDeltas(a, b, o.from, o.to); } catch (e) { fail(e.message); }
       rows = rows.map(r => withRegion(r, a, a.tl.firstEntry[r.sector]));
@@ -388,7 +431,7 @@ function main() {
     }
     case 'route': {
       needRegions();
-      const r = pick(runs, pbRun, args[0]);
+      const r = pickAny(args[0]);
       // visits, plus weapons obtained and keys as their own steps
       const steps = routeWithItems(r.regionByTic, r.events);
       const data = steps.map(s => (s.kind === 'visit' ? { region: s.region, name: regions.name(s.region), enter: s.enter, tics: s.tics }
@@ -400,7 +443,7 @@ function main() {
     }
     case 'ammo': {
       needRegions();
-      const r = pick(runs, pbRun, args[0]);
+      const r = pickAny(args[0]);
       const labels = ammoLabels(r.wad).long;
       const a = ammoByVisit(traceRows(r), regionRoute(r.regionByTic));
       const data = { run: r.name, labels, visits: a.visits.map(v => ({ region: v.region, name: regions.name(v.region), ...v })),
@@ -430,9 +473,9 @@ function main() {
       break;
     }
     case 'weapons': {
-      const chosen = args[0] === undefined ? runs : [pick(runs, pbRun, args[0])];
+      const chosen = args[0] === undefined ? runs : [pickAny(args[0])];
       const bal = readBalance(getConfig().runsDir, chosen[0].wad);
-      const rowsList = chosen.map(r => parseTrace(readFileSync(r.tracePath, 'utf8')));
+      const rowsList = chosen.map(r => parseTrace(traceText(r)));
       const stats = weaponStats(rowsList);
       const health = monsterHealth(rowsList);
       const wname = w => bal.weapons[w]?.name ?? WEAPON_NAMES[w] ?? `weapon ${w}`;
@@ -494,7 +537,7 @@ function main() {
       const fightOut = f => ({ start: f.start, end: f.end, region: f.region, name: regions.name(f.region),
         regions: f.regions.map(regions.name), kills: f.kills.length, strays: f.strays.map(killOut) });
       if (!o.all) {
-        const r = pick(runs, pbRun, args[0]);
+        const r = pickAny(args[0]);
         const h = herding(r.events, ctx);
         const data = { run: r.name, time: r.time, params: h.params, summary: h.summary, fights: h.fights.map(fightOut) };
         const frows = data.fights.map((f, i) => ({ fight: i + 1, region: f.name ?? '-', start: formatTics(f.start),
@@ -549,7 +592,7 @@ function main() {
     case 'fights': {
       const fightsPath = join(dir, 'fights.json');
       if (o.propose) {
-        const r = pick(runs, pbRun, args[0]);
+        const r = pickAny(args[0]);
         const ms = routeMilestones(r.tl, lines);
         const fights = proposeFights(ms, r.events, { minKills: Number(o['min-kills']) || 0,
           regionAt: regions ? tic => regionOf(r, tic) : null, visits: regions ? visitsOf(r) : null });
@@ -569,7 +612,7 @@ function main() {
         break;
       }
       const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
-      const r = pick(runs, pbRun, args[0]);
+      const r = pickAny(args[0]);
       const ms = routeMilestones(r.tl, lines);
       const spans = routesOf(doc).flatMap(route => fightSpans(ms, route.fights, visitsOf(r)).map(f => ({ route: route.id, ...f })));
       out(spans, spans.map(s => ({ route: s.route, id: s.id, name: s.name, from: s.from, to: s.to, start: s.start == null ? '-' : formatTics(s.start),
@@ -628,7 +671,7 @@ function main() {
     }
     case 'outline': {
       const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
-      const r = pick(runs, pbRun, args[0]);
+      const r = pickAny(args[0]);
       const rows = traceRows(r);
       const ms = routeMilestones(r.tl, lines);
       // the route the run fits, or --route

@@ -1,0 +1,129 @@
+// Attempts as runs (user, 2026-12-05: "build attempts into the pipeline as full fledged runs, just with a termination at a
+// death event"): the query CLI loads attempts (attempts.csv + kept traces attempts/<stem>.csv.gz) as runs that end in a
+// death or reset; --finished keeps the finished runs only.
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+
+import { INDEX_COLUMNS } from '../../scripts/lib/category.mjs';
+import { toCsv } from '../../scripts/lib/demo.mjs';
+import { withSandbox } from '../helpers/sandbox.mjs';
+
+const CLI = fileURLToPath(new URL('../../scripts/query.mjs', import.meta.url));
+const HEADER = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,detail';
+const row = ({ tic, type = 'tic', sector = 0, kills = 0, detail = '' }) =>
+  `${tic},${type},0.00,0.00,0.00,90.00,0.000,${sector},100,0,1,${kills},0,0,0,0,0,0,${detail}`;
+const LINES = [
+  { id: 10, special: 38, tag: 3, trigger: 'S1', action: 'Floor lower to lowest adjacent' },
+  { id: 11, special: 103, tag: 4, trigger: 'S1', action: 'Door open stay' },
+  { id: 12, special: 11, tag: 0, trigger: 'S1', action: 'Exit level' },
+];
+
+// tag 3 at t3, tag 4 at t4 (left out when past the end), the exit at end when finished; sectors 1 -> 2 -> 3
+function trace({ t3, t4, end, finished = true }) {
+  const rows = [];
+  for (let t = 0; t <= end; t++) rows.push({ tic: t, sector: t < t3 ? 1 : t < t4 ? 2 : 3 });
+  if (t3 <= end) rows.push({ tic: t3, type: 'line_use', sector: 1, detail: 'line=10;special=38;tag=3' });
+  if (t4 <= end) rows.push({ tic: t4, type: 'line_use', sector: 2, detail: 'line=11;special=103;tag=4' });
+  if (finished) {
+    rows.push({ tic: end, type: 'line_use', sector: 3, detail: 'line=12;special=11;tag=0' });
+    rows.push({ tic: end, type: 'exit', sector: 3, detail: 'secret=0' });
+  }
+  return [HEADER, ...rows.sort((a, b) => a.tic - b.tic).map(row)].join('\n') + '\n';
+}
+
+const idx = (file, time, timeTics) => ({
+  ...Object.fromEntries(INDEX_COLUMNS.map(c => [c, ''])),
+  file, intended: 'm', source: `strg/strg04/${file}`, recorded: '2026-11-20T10:00:00.000Z', wad: 'strg', map: 'MAP04',
+  tics: String(timeTics + 10), finished: 'true', time, timeTics: String(timeTics), category: 'UV Max', satisfied: 'm',
+});
+
+// two finished UV Max runs (00189 the PB, 00239); attempts 00001 (died at 45, after tag 3), 00002 (reset at 15),
+// 00003 (no kept trace) and a NoMo attempt 00004
+function setup(t) {
+  const sb = withSandbox(t, {});
+  const md = join(sb.paths.runs, 'strg', 'strg04');
+  const put = (rel, data) => { const p = join(md, ...rel.split('/')); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, data); };
+  put('map/lines.json', JSON.stringify(LINES));
+  put('map/things.json', '[]');
+  put('index.csv', toCsv([idx('strg04m-00189.lmp', '0:02.86', 100), idx('strg04m-00239.lmp', '0:03.43', 120)], INDEX_COLUMNS));
+  put('runs/0002.86_strg04m-00189/trace.csv', trace({ t3: 20, t4: 60, end: 100 }));
+  put('runs/0003.43_strg04m-00239/trace.csv', trace({ t3: 30, t4: 70, end: 120 }));
+  put('strg04m/analysis/pb.json', JSON.stringify({ pb: 'runs/0002.86_strg04m-00189', file: 'strg04m-00189.lmp' }));
+  put('attempts.csv', 'file,intended,endTic,endTime,cause\n' +
+    'strg04m-00001.lmp,m,45,0:01.29,death\nstrg04m-00002.lmp,m,15,0:00.43,reset\n' +
+    'strg04m-00003.lmp,m,80,0:02.29,death\nstrg04o-00004.lmp,o,30,0:00.86,death\n');
+  put('attempts/strg04m-00001.csv.gz', gzipSync(trace({ t3: 25, t4: 999, end: 45, finished: false })));
+  put('attempts/strg04m-00002.csv.gz', gzipSync(trace({ t3: 999, t4: 999, end: 15, finished: false })));
+  put('attempts/strg04o-00004.csv.gz', gzipSync(trace({ t3: 999, t4: 999, end: 30, finished: false })));
+  return sb;
+}
+
+function cli(sb, args) {
+  const r = spawnSync(process.execPath, [CLI, ...args], { cwd: sb.root, env: { ...process.env, ...sb.env }, encoding: 'utf8', timeout: 30000 });
+  return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
+}
+const json = r => { assert.equal(r.code, 0, r.stderr); return JSON.parse(r.stdout); };
+
+describe('attempts as runs: loading and runs', () => {
+  test('runs lists finished runs (fastest first) then the category\'s attempts with a kept trace, each with how it ended', (t) => {
+    const sb = setup(t);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'runs', '--cat', 'm', '--json'])), [
+      { name: 'strg04m-00189', time: '0:02.86', timeTics: 100, end: 'exit', milestones: 4, pb: true },
+      { name: 'strg04m-00239', time: '0:03.43', timeTics: 120, end: 'exit', milestones: 4, pb: false },
+      { name: 'strg04m-00001', time: '0:01.29', timeTics: 45, end: 'death', milestones: 1, pb: false },
+      { name: 'strg04m-00002', time: '0:00.43', timeTics: 15, end: 'reset', milestones: 0, pb: false },
+    ]);
+  });
+
+  test('--finished keeps the finished runs only', (t) => {
+    const sb = setup(t);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'runs', '--cat', 'm', '--finished', '--json'])).map(r => r.name),
+      ['strg04m-00189', 'strg04m-00239']);
+  });
+
+  test('a run name may be an attempt: milestones <attempt> lists what it reached before it ended', (t) => {
+    const sb = setup(t);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'milestones', '00001', '--cat', 'm', '--json'])).map(m => [m.id, m.tic]), [['tag:3', 25]]);
+  });
+
+  test('compare <attempt> <run> compares as far as the attempt got (no trailing stretch for what it never reached)', (t) => {
+    const sb = setup(t);
+    const c = json(cli(sb, ['strg/strg04', 'compare', '00001', 'pb', '--cat', 'm', '--json']));
+    assert.deepEqual(c.segments.map(x => [x.from, x.to, x.a.tics, x.b.tics]), [['start', 'tag:3', 25, 20]]);
+    assert.deepEqual(c.total, { a: 25, b: 20, delta: -5 });
+  });
+
+  test('every command that takes a run takes an attempt: fights --propose <attempt> drafts its fights', (t) => {
+    const sb = setup(t);
+    const f = json(cli(sb, ['strg/strg04', 'fights', '--propose', '00001', '--cat', 'm', '--json']));
+    assert.equal(f.reference, 'strg04m-00001');
+  });
+
+  test('a kept attempt trace is read gzipped wherever a command reads the trace (weapons <attempt>)', (t) => {
+    const sb = setup(t);
+    // attempt 00001 again, with ammo columns and two pistol shots before it dies
+    const head = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,ammo_clip,ammo_shell,ammo_misl,ammo_cell,detail';
+    const rows = [];
+    let clip = 50;
+    for (let t = 0; t <= 45; t++) {
+      if (t === 10 || t === 20) { rows.push(`${t},fire,0,0,0,90,0,1,100,0,1,0,0,0,0,0,0,0,${clip},0,0,0,weapon=1;refire=0`); clip--; }
+      rows.push(`${t},tic,0,0,0,90,0,1,100,0,1,0,0,0,0,0,0,0,${clip},0,0,0,`);
+    }
+    writeFileSync(join(sb.paths.runs, 'strg', 'strg04', 'attempts', 'strg04m-00001.csv.gz'), gzipSync([head, ...rows].join('\n') + '\n'));
+    const w = json(cli(sb, ['strg/strg04', 'weapons', '00001', '--cat', 'm', '--json']));
+    assert.deepEqual(w.weapons.map(x => [x.weapon, x.attacks]), [[1, 2]]);
+  });
+
+  test('an attempt of another category, or without a kept trace, is no run of this one', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, ['strg/strg04', 'milestones', '00004', '--cat', 'm', '--json']);
+    assert.notEqual(r.code, 0);
+    assert.match(r.stderr, /no run matching 00004/);
+    assert.match(cli(sb, ['strg/strg04', 'milestones', '00003', '--cat', 'm']).stderr, /no run matching 00003/);
+  });
+});

@@ -132,6 +132,8 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    milestones). Bigger fights (Holyhell) will show whether more splitting is needed.
    fights.json = a catalogue of every fight on the map (`fights`) + `routes` listing fight ids in order (entries may
    override boundaries; `routesOf`, `addRoute`; `fights --propose <run> --route <name> --write` adds a route).
+   Attempts as runs (user, 2026-12-05): an attempt is a run that ends at a death or reset. The query tool loads attempts
+   with a kept trace next to the finished runs (lazily; `--finished` = finished runs only); any run name may be an attempt.
    Attempts (`scripts/lib/attempts.mjs`): processing keeps attempt traces in `attempts/<stem>.csv.gz`; `attempts` fits
    each attempt and run to a route (`bestRoute`), then `attemptProgress` (fights got through, the fight it ended in) and
    `fightFunnel` (entered / through / died / reset per fight).

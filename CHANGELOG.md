@@ -19,6 +19,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   drops stands alone. Real STRG MAP04 with no cuts: 26 regions (13 unnamed).
 
 ### Added
+- Attempts as runs, part 1 (user: attempts are full runs that end at a death): the query tool loads the category's
+  attempts with a kept trace as runs ending in a death or reset (loaded on first use); `runs` lists them after the finished
+  runs with an `end` column; every command that takes a run takes an attempt (`compare` stops where the attempt ended);
+  `--finished` keeps the finished runs only. Gzipped attempt traces are read wherever a command reads a trace.
 - STRG MAP04 data rebuilt from scratch (user): map prep, all 1,273 demos processed again (46 finished, 1,009 attempt
   traces, the same PBs; every tracked file came out identical) and a fresh fights.json on the new regions: routes record
   (01114, 16 fights) and old (00189, 17 fights) cover 867 of 927 UV Max attempts.
