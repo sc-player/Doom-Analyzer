@@ -100,7 +100,7 @@
         <tr><td class="n">11</td><td><span class="id">BM4</span> Hide non-playable areas</td><td>Maps and reports</td><td>M</td></tr>
         <tr><td class="n">12</td><td><span class="id">BM5</span> PNG renderer</td><td>Maps and reports</td><td>M</td></tr>
         <tr><td class="n">13</td><td><span class="id">BL9</span> Map briefing</td><td>Analysis loop</td><td>M</td></tr>
-        <tr><td class="n">14</td><td><span class="id">BL16</span> Ammo tracking and weapon efficiency</td><td>Analysis loop</td><td>L</td></tr>
+        <tr><td class="n">14</td><td><span class="id">BL16</span> Ammo tracking and weapon efficiency (finish: query weapons on game data, first real map)</td><td>Analysis loop</td><td>S</td></tr>
         <tr><td class="n">15</td><td><span class="id">BM6</span> Path styling and run comparison on the map</td><td>Maps and reports</td><td>M</td></tr>
         <tr><td class="n">16</td><td><span class="id">BM7</span> Per-run reports and comparisons</td><td>Maps and reports</td><td>M</td></tr>
         <tr><td class="n">17</td><td><span class="id">BM8</span> Interactive map viewer</td><td>Maps and reports</td><td>L</td></tr>
@@ -134,6 +134,10 @@
         <tr><td class="n">45</td><td><span class="id">BS4</span> Event tables from the traces</td><td>Data storage</td><td>M</td></tr>
         <tr><td class="n">46</td><td><span class="id">BS5</span> Query tool reads the database</td><td>Data storage</td><td>M</td></tr>
         <tr><td class="n">47</td><td><span class="id">BS6</span> What else moves, what stays files</td><td>Data storage</td><td>S</td></tr>
+        <tr><td class="n">48</td><td><span class="id">BE1</span> Hit chance by distance for the shotgun and SSG</td><td>Weapon simulator</td><td>M</td></tr>
+        <tr><td class="n">49</td><td><span class="id">BE2</span> Mixed rooms</td><td>Weapon simulator</td><td>M</td></tr>
+        <tr><td class="n">50</td><td><span class="id">BE3</span> Simulator: "ready again" next to "last kill"</td><td>Weapon simulator</td><td>S</td></tr>
+        <tr><td class="n">51</td><td><span class="id">BE4</span> Simulator: even-split variant for aimed multi-kill blasts</td><td>Weapon simulator</td><td>S</td></tr>
         <tr class="sub"><td class="n">–</td><td><span class="id">BB9 BR6 BR7 BR8 BB10 BR9 BD9</span> deferred</td><td></td><td></td></tr>
       </tbody>
     </table></div>
@@ -172,14 +176,36 @@
         built on test data (2026-12-04): fights as declared route sections (<code>fights.json</code>, <code>query fights --propose --write</code>)
         and <code>query outline &lt;run&gt; --weapons</code>, which compares per fight what you did, the same kills with every attack
         hitting (efficiency) and every weapon you owned, from the Doom II game data (<code>data/game/doom2</code>: every weapon including
-        rockets with splash and the BFG with tracers, checked against Billa's datadump). First real map: Holyhell, in a fresh session.
-        Next: wire <code>query weapons</code> to the game data instead of <code>DOOM2_BALANCE</code>; WAD game data from DEHACKED
-        (<code>data/game/strg</code>); hit chance by distance for the shotgun and SSG. Later: mixed rooms (e.g. 2 demons, 4 imps, 2 zombiemen:
-        grenade them all, or dual wield the weak ones and leave the demons for a later pass). Scenario simulator
-        (<code>node sim/run.mjs weapons</code>) follow-ups: report "ready again" (last attack start + full cycle; the SSG still
-        reloads 54 tics after a killing blast and weapons only switch on the ready frame) next to "last kill"; an even-split variant for
-        aimed multi-kill blasts.</span></div>
-        <div class="chips"><span class="chip">Idea</span><span class="chip size">L</span></div></li>
+        rockets with splash and the BFG with tracers, checked against Billa's datadump). <s>WAD game data from DEHACKED</s> done
+        (<code>data/game/strg</code>, used by <code>outline --weapons</code>). Left to close it (2026-12-06): wire <code>query weapons</code>
+        to the game data instead of <code>DOOM2_BALANCE</code>; run <code>outline --weapons</code> on a real map (STRG MAP04 now has declared
+        fights) and fix what real data shows. Moved to Weapon simulator (BE): hit chance by distance (BE1), mixed rooms (BE2), the
+        simulator follow-ups (BE3, BE4).</span></div>
+        <div class="chips"><span class="chip progress">In progress</span><span class="chip size">S</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Weapon simulator <span class="id">BE</span></h2>
+    <p>Engine modelling of weapons and fights beyond what BL16 measures from runs (split from BL16, user, 2026-12-06).</p>
+    <ol class="items">
+      <li><span class="id">BE1</span><div class="body"><span class="title">Hit chance by distance for the shotgun and SSG</span>
+        <span class="why">The engine model rolls pellet damage but not where pellets go: how many of the 7 (shotgun) or 20 (SSG) pellets hit
+        a target of a given size at a given distance, from the angle spread (P_Random - P_Random, shifted) in p_pspr.c. Then the weapon
+        comparisons can use a realistic hit rate instead of "every attack hits".</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BE2</span><div class="body"><span class="title">Mixed rooms</span>
+        <span class="why">Fights with several monster types, e.g. 2 demons, 4 imps and 2 zombiemen: grenade them all, or dual wield the weak
+        ones and leave the demons for a later pass. Compare whole-room plans, not one weapon per monster type.</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BE3</span><div class="body"><span class="title">Simulator: "ready again" next to "last kill"</span>
+        <span class="why">Report when the weapon is ready again (last attack start + full cycle; the SSG still reloads 54 tics after a killing
+        blast, and weapons only switch on the ready frame) next to the last kill (<code>node sim/run.mjs weapons</code>).</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BE4</span><div class="body"><span class="title">Simulator: even-split variant for aimed multi-kill blasts</span>
+        <span class="why">Today a blast that can kill several spreads its pellets at random over the next live monsters; add a variant where
+        an aimed blast splits them evenly.</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">S</span></div></li>
     </ol>
   </section>
 

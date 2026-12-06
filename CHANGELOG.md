@@ -7,6 +7,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- Backlog: BL16 trimmed to what closes it (query weapons on the game data, outline --weapons on a real map; the DEHACKED
+  game data was done); new section BE, weapon simulator (user, 2026-12-06): BE1 hit chance by distance, BE2 mixed rooms,
+  BE3 "ready again", BE4 even-split blasts.
 - `query.mjs attempts` reads the fight data (user, 2026-12-06): per route its fights' instances (an attempt counts on every
   route it matches, no longer only the first one that fits), then every fight once per attempt; an ending carries when
   it entered the fight, its time and kills there.
