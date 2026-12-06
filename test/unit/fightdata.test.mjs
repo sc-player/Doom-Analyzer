@@ -1,0 +1,102 @@
+// Fight data (user, 2026-12-06): generated data for analysis, not analysis. A route is an ordered list of milestones and
+// fights; each milestone and fight is a catalogue entry with totals over every run and attempt (an attempt counts once),
+// and each (route, item) instance has the data of the runs on that route (an attempt counts on every route its completed
+// milestones match). Pure: runs in, data out.
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+
+const load = () => import('../../scripts/lib/fightdata.mjs');
+
+// two routes from the start: a > b > exit and a > c > exit; fights: f0 start->a (shared), fb a->b, fb2 b->exit, fc a->c, fc2 c->exit
+const doc = {
+  fights: [
+    { id: 'f0', name: 'opening', from: 'start', to: 'a' },
+    { id: 'fb', name: 'to b', from: 'a', to: 'b' }, { id: 'fb2', name: 'b to exit', from: 'b', to: 'exit' },
+    { id: 'fc', name: 'to c', from: 'a', to: 'c' }, { id: 'fc2', name: 'c to exit', from: 'c', to: 'exit' },
+  ],
+  routes: [
+    { id: 'rb', reference: 'run1', units: ['a', 'b', 'exit'], fights: ['f0', 'fb', 'fb2'] },
+    { id: 'rc', reference: 'run2', units: ['a', 'c', 'exit'], fights: ['f0', 'fc', 'fc2'] },
+  ],
+};
+// a run: milestones [[id, tic]], how it ended, kills [[tic, id, thing]]; state: health = 100 - tic / 10
+const run = (name, kind, end, endTic, ms, kills = []) => ({
+  name, kind, end, endTic,
+  ms: ms.map(([id, tic]) => ({ id, tic })),
+  units: ms.map(([id, tic]) => ({ key: id, tic, end: tic })),
+  visits: [], kills: kills.map(([tic, id, thing]) => ({ tic, id, thing })),
+  stateAt: tic => ({ health: 100 - Math.floor(tic / 10), armor: 0, weapon: 2, ammo: { clip: 50, shell: 0, misl: 0, cell: 0 },
+    weapons: ['pistol'] }),
+});
+const runs = () => [
+  run('run1', 'run', 'exit', 300, [['a', 100], ['b', 200], ['exit', 300]], [[50, 1, 'POSS'], [150, 2, 'TROO']]),
+  run('run2', 'run', 'exit', 280, [['a', 90], ['c', 180], ['exit', 280]], [[40, 1, 'POSS'], [120, 3, 'SARG']]),
+  run('d0', 'attempt', 'death', 60, []),                                  // died in the opening (shared): on both routes
+  run('d1', 'attempt', 'death', 150, [['a', 95]]),                        // past a, before b or c: undecided between fb and fc
+  run('d2', 'attempt', 'reset', 250, [['a', 99], ['b', 210]]),           // on rb, reset in fb2
+  run('d3', 'attempt', 'death', 230, [['a', 92], ['c', 190]]),           // on rc, died in fc2
+  run('x', 'attempt', 'death', 40, [['q', 20]]),                          // matches no route
+];
+
+describe('fightData', () => {
+  test('the catalogue: every fight once, with totals over every run and attempt (an attempt counts once)', async () => {
+    const { fightData } = await load();
+    const d = fightData({ doc, runs: runs() });
+    const f = id => d.fights.find(x => x.id === id);
+    // f0: through by run1, run2, d1, d2, d3 (5); d0 died in it once, though it is on both routes
+    assert.deepEqual([f('f0').entered, f('f0').through, f('f0').died, f('f0').reset], [6, 5, 1, 0]);
+    assert.deepEqual([f('f0').best, f('f0').bestRun], [90, 'run2']);
+    // d1 died after a: fb on one route, fc on the other; counted as undecided on both, died on neither
+    assert.deepEqual([f('fb').died, f('fb').undecided, f('fc').died, f('fc').undecided], [0, 1, 0, 1]);
+    assert.deepEqual([f('fb2').reset, f('fc2').died], [1, 1]);
+    // cast: the things killed in the fight, with how many runs killed each there
+    assert.deepEqual(f('f0').cast, [{ id: 1, thing: 'POSS', runs: 2 }]);
+  });
+
+  test('milestones: reached by how many runs and attempts, best and median time', async () => {
+    const { fightData } = await load();
+    const d = fightData({ doc, runs: runs() });
+    const a = d.milestones.find(m => m.id === 'a');
+    assert.deepEqual([a.reached, a.best, a.bestRun], [5, 90, 'run2']);   // d0 died before it
+    assert.equal(d.milestones.find(m => m.id === 'q'), undefined);    // only milestones on a route
+  });
+
+  test('routes: ordered milestones and fights, each instance with the runs on that route (died here per route)', async () => {
+    const { fightData } = await load();
+    const d = fightData({ doc, runs: runs() });
+    const rb = d.routes.find(r => r.id === 'rb');
+    assert.deepEqual(rb.items.map(i => `${i.kind}:${i.id}`), ['milestone:start', 'fight:f0', 'milestone:a', 'fight:fb', 'milestone:b', 'fight:fb2', 'milestone:exit']);
+    assert.deepEqual([rb.finished, rb.runs, rb.attempts], [true, ['run1'], ['d0', 'd1', 'd2']]);
+    const it = id => rb.items.find(i => i.kind === 'fight' && i.id === id);
+    // on this route d0 died in f0 and d1 in fb (unambiguous per route); d2 reset in fb2
+    assert.deepEqual([it('f0').entered, it('f0').through, it('f0').died], [4, 3, 1]);
+    assert.deepEqual([it('fb').entered, it('fb').through, it('fb').died, it('fb').reset], [3, 2, 1, 0]);
+    assert.deepEqual([it('fb2').entered, it('fb2').through, it('fb2').reset], [2, 1, 1]);
+    // the state going in, from the fastest run through it and as medians over every run that entered
+    assert.deepEqual(it('fb').stateIn.best, { run: 'run1', health: 90, armor: 0, weapon: 2, ammo: { clip: 50, shell: 0, misl: 0, cell: 0 }, weapons: ['pistol'] });
+    assert.equal(it('fb').stateIn.median.health, 91);                 // entered at 100 (run1), 95 (d1), 99 (d2): 90, 91, 91
+    assert.deepEqual(rb.items.find(i => i.kind === 'milestone' && i.id === 'b').reached, 2);
+  });
+
+  test('attempts: the routes each matches, the fights it got through, and where it ended', async () => {
+    const { fightData } = await load();
+    const d = fightData({ doc, runs: runs() });
+    const at = n => d.attempts.find(a => a.name === n);
+    assert.deepEqual(at('d0').routes, ['rb', 'rc']);
+    assert.deepEqual(at('d0').endedIn, { fight: 'f0', tic: 60, cause: 'death' });
+    assert.deepEqual(at('d1').endedIn, { fight: null, undecided: ['fb', 'fc'], tic: 150, cause: 'death' });
+    assert.deepEqual(at('d3').through.map(c => c.fight), ['f0', 'fc']);
+    assert.deepEqual(at('x').routes, []);
+    assert.deepEqual(d.summary, { runs: 2, attempts: 5, onRoutes: 4, noRoute: 1, undecided: 1 });
+  });
+
+  test('a milestone unit of several milestones another route has as one counts as one (the same route)', async () => {
+    const { fightData } = await load();
+    const d2 = { fights: [{ id: 'g0', from: 'start', to: 'a' }, { id: 'g1', from: 'b', to: 'exit' }],
+      routes: [{ id: 'r', units: ['a+b', 'exit'], fights: ['g0', 'g1'] }] };
+    const r = run('y', 'attempt', 'death', 200, [['a', 10], ['b', 90]]);
+    r.units = [{ key: 'a', tic: 10, end: 10 }, { key: 'b', tic: 90, end: 90 }];
+    const d = fightData({ doc: d2, runs: [r] });
+    assert.deepEqual(d.attempts[0].routes, ['r']);
+  });
+});

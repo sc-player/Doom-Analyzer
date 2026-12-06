@@ -182,15 +182,28 @@ describe('routesOf / addRoute', () => {
   test('addRoute reuses catalogue fights with the same boundaries and adds the rest (names kept unique)', async () => {
     const { addRoute, routesOf } = await import('../../scripts/lib/fights.mjs');
     const doc = { fights: CAT, routes: [{ id: 'new', reference: 'r1', fights: ['a', 'b', 'c'] }] };
-    const proposed = [{ id: 'a', name: 'a', from: 'start', to: 'x' }, { id: 'b', name: 'b', from: 'x', to: 'z' },
-      { id: 'c', name: 'c', from: 'x', to: 'y', startAt: 'R' }];
+    // a route through x then z (not y): a is reused, x -> z is new and named apart from b
+    const proposed = [{ id: 'a', name: 'a', from: 'start', to: 'x' }, { id: 'b', name: 'b', from: 'x', to: 'z' }];
     const next = addRoute(doc, { id: 'old', reference: 'r2', fights: proposed });
     assert.deepEqual(next.fights.map(f => f.id), ['a', 'b', 'c', 'b-2']);
     assert.deepEqual(next.fights[3], { id: 'b-2', name: 'b 2', from: 'x', to: 'z' });
-    assert.deepEqual(next.routes.map(r => [r.id, r.fights]), [['new', ['a', 'b', 'c']], ['old', ['a', 'b-2', 'c']]]);
+    assert.deepEqual(next.routes.map(r => [r.id, r.fights]), [['new', ['a', 'b', 'c']], ['old', ['a', 'b-2']]]);
     assert.throws(() => addRoute(next, { id: 'old', reference: 'r3', fights: [] }), /route old already exists/);
     // a file without routes becomes the catalogue plus its one route
     const legacy = addRoute({ reference: 'r1', fights: CAT }, { id: 'old', reference: 'r2', fights: proposed.slice(0, 1) });
     assert.deepEqual(routesOf(legacy).map(r => [r.id, r.fights.map(f => f.id)]), [['route', ['a', 'b', 'c']], ['old', ['a']]]);
+  });
+
+  // user, 2026-12-06: the same start and end milestone is the same fight, so a stretch the catalogue already has keeps its
+  // fights (however the new route's reference run paused in it); a route keeps its milestone units
+  test('addRoute: a stretch the catalogue has keeps its fights, whatever the new run split it into; units are kept', async () => {
+    const { addRoute } = await import('../../scripts/lib/fights.mjs');
+    const doc = { fights: CAT, routes: [{ id: 'new', reference: 'r1', units: ['x', 'y'], fights: ['a', 'b', 'c'] }] };
+    // the new run cut x -> y in one piece (no pause): it is still fights b and c
+    const proposed = [{ id: 'a', name: 'a', from: 'start', to: 'x' }, { id: 'q', name: 'q', from: 'x', to: 'y' },
+      { id: 'w', name: 'w', from: 'y', to: 'exit' }];
+    const next = addRoute(doc, { id: 'old', reference: 'r2', units: ['x', 'y', 'exit'], fights: proposed });
+    assert.deepEqual(next.routes.at(-1), { id: 'old', reference: 'r2', units: ['x', 'y', 'exit'], fights: ['a', 'b', 'c', 'w'] });
+    assert.deepEqual(next.fights.map(f => f.id), ['a', 'b', 'c', 'w']);
   });
 });

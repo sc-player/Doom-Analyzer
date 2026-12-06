@@ -12,25 +12,28 @@
 //      branches: [{ after: [key], reached, endedHere, sides: [{ key, reached, finished, endedHere, best, route }] }]
 //        every point where runs split (sides in the order first seen; route: some finished run went that way)
 //      none: [names] }   early resets: attempts that completed no unit, or only a first unit no route has
+// Consecutive units whose milestones together make a known unit (a key with '+') are merged into it: the same route
+// split differently (two milestones a bit over 2 s apart in one run, under in another). units: [{ key, tic }]
+export function mergeUnits(units, known) {
+  const out = [];
+  for (let i = 0; i < units.length;) {
+    let j = i, key = units[i].key;
+    for (let k = i + 1; k < units.length; k++) {
+      const union = units.slice(i, k + 1).flatMap(u => u.key.split('+')).sort().join('+');
+      if (known.has(union)) { j = k; key = union; }
+    }
+    out.push({ ...units[i], key, end: units[j].end ?? units[j].tic });
+    i = j + 1;
+  }
+  return out;
+}
+
 export function routeTree(input) {
   // the same route split differently: consecutive units whose milestones together make a unit some finished run has are
   // merged into it (unit keys are milestone ids joined with '+'), so a run that reached two milestones a bit over 2 s
   // apart is on the route of a run that had them as one unit
   const known = new Set(input.filter(r => r.end === 'exit').flatMap(r => r.units.map(u => u.key)).filter(k => k.includes('+')));
-  const merge = units => {
-    const out = [];
-    for (let i = 0; i < units.length;) {
-      let j = i, key = units[i].key;
-      for (let k = i + 1; k < units.length; k++) {
-        const union = units.slice(i, k + 1).flatMap(u => u.key.split('+')).sort().join('+');
-        if (known.has(union)) { j = k; key = union; }
-      }
-      out.push({ key, tic: units[i].tic });
-      i = j + 1;
-    }
-    return out;
-  };
-  const runs = input.map(r => ({ ...r, units: merge(r.units) }));
+  const runs = input.map(r => ({ ...r, units: mergeUnits(r.units, known) }));
   const node = () => ({ children: new Map(), reached: 0, finished: 0, endedHere: 0, best: Infinity, routes: new Set() });
   const root = node();
   const finished = runs.filter(r => r.end === 'exit');

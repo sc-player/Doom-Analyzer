@@ -165,13 +165,27 @@ const sameBounds = (a, b) => a.from === b.from && a.to === b.to && (a.startAt ??
 // A new route from proposed fights (proposeFights): a proposed fight with the same boundaries as a catalogue fight is
 // that fight; the others join the catalogue (name and id made unique: '<name> 2', ...). A file without routes first
 // becomes its catalogue plus one route. -> the new doc (the input is not changed)
-export function addRoute(doc, { id, name, reference, fights }) {
+export function addRoute(doc, { id, name, reference, units, fights }) {
   const cat = [...(doc?.fights ?? [])];
   const routes = doc?.routes?.length ? [...doc.routes]
     : cat.length ? [{ id: 'route', reference: doc?.reference ?? null, fights: cat.map(f => f.id) }] : [];
   if (routes.some(r => r.id === id)) throw new Error(`fights.json: route ${id} already exists`);
   const ids = [];
+  // the same start and end milestone is the same fight (user, 2026-12-06): a stretch the catalogue already has keeps
+  // its fights, however this run split it
+  const stretch = x => `${x.from}>${x.to}`;
+  const known = new Map();
+  for (const r of routes) for (const fid of r.fights ?? []) {
+    const cf = cat.find(c => c.id === (typeof fid === 'string' ? fid : fid.fight));
+    if (!cf) continue;
+    const key = stretch(cf);
+    if (!known.has(key)) known.set(key, []);
+    if (!known.get(key).includes(cf.id)) known.get(key).push(cf.id);
+  }
+  const kept = new Set();
   for (const f of fights) {
+    const whole = cat.find(c => c.from === f.from && c.to === f.to && known.has(`${f.from}>${f.to}`) && known.get(`${f.from}>${f.to}`).includes(c.id));
+    if (whole) { if (!kept.has(stretch(f))) { kept.add(stretch(f)); ids.push(...known.get(stretch(f))); } continue; }
     const hit = cat.find(c => sameBounds(c, f));
     if (hit) { ids.push(hit.id); continue; }
     let nm = f.name, n = 1;
@@ -181,7 +195,7 @@ export function addRoute(doc, { id, name, reference, fights }) {
     cat.push(add);
     ids.push(add.id);
   }
-  const route = { id, ...(name && name !== id ? { name } : {}), reference: reference ?? null, fights: ids };
+  const route = { id, ...(name && name !== id ? { name } : {}), reference: reference ?? null, ...(units ? { units } : {}), fights: ids };
   const { reference: _r, ...rest } = doc ?? {};
   return { ...rest, fights: cat, routes: [...routes, route] };
 }

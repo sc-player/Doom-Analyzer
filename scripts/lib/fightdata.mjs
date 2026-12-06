@@ -1,0 +1,142 @@
+// Fight data (user, 2026-12-06): the data analysis reads, generated from the runs and the map's fights.json; not analysis
+// itself. A route is an ordered list of milestones and fights. Each milestone and fight is a catalogue entry with totals
+// over every run and attempt (an attempt counts once), and each (route, item) instance has the data of the runs on that
+// route: an attempt is on every route its completed milestone units match in order (the stretch it ended in does not
+// count against it), finished routes first. Pure: runs in, data out.
+import { attemptProgress } from './attempts.mjs';
+import { routesOf } from './fights.mjs';
+import { mergeUnits } from './routetree.mjs';
+
+const median = xs => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
+const isFinished = route => route.units.at(-1)?.split('+').includes('exit') ?? false;
+
+// runs: [{ name, kind: 'run' | 'attempt', end: 'exit' | 'death' | 'reset', endTic, ms: [{ id, tic }] (routeMilestones),
+//   units: [{ key, tic, end }] (milestone units; an attempt's possibly incomplete last unit already left out),
+//   visits: [{ region, enter }], kills: [{ tic, id, thing }], stateAt(tic) -> { health, armor, weapon, ammo, weapons } }]
+// doc: fights.json (routes with units: their milestone-unit keys in order)
+// -> { summary, milestones, fights, routes, attempts }
+export function fightData({ doc, runs }) {
+  const routes = routesOf(doc).map((r, i) => ({ ...r, units: doc.routes?.[i]?.units ?? [] }));
+  const known = new Set(routes.flatMap(r => r.units).filter(k => k.includes('+')));
+  // which routes each run is on
+  const matched = runs.map(r => {
+    const keys = mergeUnits(r.units, known).map(u => u.key);
+    const matches = route => (r.kind === 'run' ? keys.length === route.units.length : keys.length <= route.units.length)
+      && keys.every((k, i) => route.units[i] === k);
+    const fin = routes.filter(g => isFinished(g) && matches(g));
+    const on = fin.length ? fin : routes.filter(g => !isFinished(g) && matches(g));
+    const kills = r.kills.map(k => k.tic);
+    const progress = new Map(on.map(g => [g.id, attemptProgress(r.ms, g.fights, { visits: r.visits, kills, end: r.endTic,
+      cause: r.end === 'exit' ? null : r.end })]));
+    return { run: r, on, progress };
+  });
+
+  // per run: the fights it got through (by id, over its routes) and where it ended (one fight, or undecided between several)
+  const records = matched.map(({ run, on, progress }) => {
+    const through = new Map();
+    for (const p of progress.values()) for (const c of p.completed) if (!through.has(c.id)) through.set(c.id, { fight: c.id, start: c.start, end: c.end });
+    const ends = [...new Set([...progress.values()].map(p => p.endedIn?.id).filter(Boolean))].filter(id => !through.has(id));
+    let endedIn = null;
+    if (run.kind === 'attempt' && on.length) {
+      endedIn = ends.length === 1 ? { fight: ends[0], tic: run.endTic, cause: run.end }
+        : { fight: null, undecided: ends, tic: run.endTic, cause: run.end };
+    }
+    return { name: run.name, kind: run.kind, end: run.end, endTic: run.endTic, routes: on.map(g => g.id),
+      through: [...through.values()].sort((a, b) => a.start - b.start), endedIn };
+  });
+  const byName = new Map(runs.map(r => [r.name, r]));
+
+  // kills in a span, as [{ id, thing }]
+  const killsIn = (r, s, e) => r.kills.filter(k => k.tic >= s && k.tic < e);
+
+  // the catalogue: every fight once
+  const fights = (doc.fights ?? []).map(f => {
+    const spans = records.flatMap(rec => rec.through.filter(c => c.fight === f.id).map(c => ({ run: rec.name, tics: c.end - c.start, ...c })));
+    const ended = records.filter(rec => rec.endedIn?.fight === f.id);
+    const undecided = records.filter(rec => rec.endedIn?.undecided?.includes(f.id)).length;
+    const best = spans.reduce((b, x) => (!b || x.tics < b.tics ? x : b), null);
+    const cast = new Map();
+    for (const s of spans) for (const k of killsIn(byName.get(s.run), s.start, s.end)) {
+      const c = cast.get(k.id) ?? { id: k.id, thing: k.thing, runs: 0 };
+      c.runs++;
+      cast.set(k.id, c);
+    }
+    return { id: f.id, name: f.name ?? f.id, from: f.from, to: f.to, ...(f.startAt ? { startAt: f.startAt } : {}), ...(f.endAt ? { endAt: f.endAt } : {}),
+      routes: routes.filter(g => g.fights.some(x => x.id === f.id)).map(g => g.id),
+      entered: spans.length + ended.length, through: spans.length,
+      died: ended.filter(x => x.endedIn.cause === 'death').length, reset: ended.filter(x => x.endedIn.cause === 'reset').length, undecided,
+      best: best?.tics ?? null, bestRun: best?.run ?? null, median: median(spans.map(s => s.tics)),
+      kills: { median: median(spans.map(s => killsIn(byName.get(s.run), s.start, s.end).length)) },
+      cast: [...cast.values()].sort((a, b) => b.runs - a.runs || a.id - b.id) };
+  });
+
+  // milestones on any route: reached by how many runs and attempts, and when
+  const onRoute = new Set(routes.flatMap(g => g.units.flatMap(u => u.split('+'))));
+  const msTimes = new Map();
+  for (const r of runs) for (const m of r.ms) {
+    if (!onRoute.has(m.id)) continue;
+    if (!msTimes.has(m.id)) msTimes.set(m.id, []);
+    msTimes.get(m.id).push({ run: r.name, tic: m.tic });
+  }
+  const msStats = list => {
+    const best = list.reduce((b, x) => (!b || x.tic < b.tic ? x : b), null);
+    return { reached: list.length, best: best?.tic ?? null, bestRun: best?.run ?? null, median: median(list.map(x => x.tic)) };
+  };
+  const milestones = [...msTimes].map(([id, list]) => ({ id, ...msStats(list) }));
+
+  // routes: ordered milestone units and fights, each with the data of the runs on that route
+  const routeData = routes.map(g => {
+    const mine = matched.filter(m => m.on.includes(g));
+    const items = [];
+    const msItem = key => {
+      const ids = key === 'start' ? ['start'] : key.split('+');
+      const times = mine.flatMap(({ run }) => {
+        if (key === 'start') return [{ run: run.name, tic: 0 }];
+        const hit = run.ms.filter(m => ids.includes(m.id));
+        return hit.length === ids.length ? [{ run: run.name, tic: Math.min(...hit.map(m => m.tic)) }] : [];
+      });
+      items.push({ kind: 'milestone', id: key, ...msStats(times) });
+    };
+    const fightItem = f => {
+      const entries = mine.flatMap(({ run, progress }) => {
+        const p = progress.get(g.id);
+        const done = p.completed.find(c => c.id === f.id);
+        if (done) return [{ run, start: done.start, end: done.end, through: true }];
+        if (p.endedIn?.id === f.id) return [{ run, start: p.endedIn.start, end: null, through: false, cause: p.endedIn.cause }];
+        return [];
+      });
+      const through = entries.filter(e => e.through);
+      const best = through.reduce((b, x) => (!b || x.end - x.start < b.end - b.start ? x : b), null);
+      const states = entries.map(e => e.run.stateAt(e.start)).filter(Boolean);
+      const med = k => median(states.map(s => s[k]).filter(v => v != null));
+      const stateIn = {
+        best: best ? { run: best.run.name, ...best.run.stateAt(best.start) } : null,
+        median: states.length ? { health: med('health'), armor: med('armor'),
+          ammo: Object.fromEntries(['clip', 'shell', 'misl', 'cell'].map(a => [a, median(states.map(s => s.ammo?.[a]).filter(v => v != null))])) } : null,
+      };
+      items.push({ kind: 'fight', id: f.id, name: f.name ?? f.id, entered: entries.length, through: through.length,
+        died: entries.filter(e => e.cause === 'death').length, reset: entries.filter(e => e.cause === 'reset').length,
+        best: best ? best.end - best.start : null, bestRun: best?.run.name ?? null, median: median(through.map(e => e.end - e.start)),
+        kills: { best: best ? killsIn(best.run, best.start, best.end).map(k => ({ id: k.id, thing: k.thing })) : [],
+          median: median(through.map(e => killsIn(e.run, e.start, e.end).length)) },
+        stateIn });
+    };
+    // a fight follows the unit holding its 'from' milestone; fights of one stretch keep the route's order
+    const units = ['start', ...g.units];
+    const unitOf = id => units.findIndex(u => (u === 'start' ? id === 'start' : u.split('+').includes(id)));
+    units.forEach((u, i) => {
+      msItem(u);
+      for (const f of g.fights) if (unitOf(f.from) === i) fightItem(f);
+    });
+    return { id: g.id, name: g.name, reference: g.reference, finished: isFinished(g), units: g.units,
+      runs: mine.filter(m => m.run.kind === 'run').map(m => m.run.name), attempts: mine.filter(m => m.run.kind === 'attempt').map(m => m.run.name),
+      items };
+  });
+
+  const attempts = records.filter(r => r.kind === 'attempt');
+  return {
+    summary: { runs: records.length - attempts.length, attempts: attempts.length, onRoutes: attempts.filter(a => a.routes.length).length,
+      noRoute: attempts.filter(a => !a.routes.length).length, undecided: attempts.filter(a => a.endedIn?.undecided).length },
+    milestones, fights, routes: routeData, attempts,
+  };
+}
