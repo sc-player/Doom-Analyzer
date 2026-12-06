@@ -246,3 +246,22 @@ describe('scripts/regions.mjs: regions compared with their neighbours (user, 202
     assert.match(r.stdout, /neighbours: S1 door open stay \(tag 7\) \(open, E, level\)/);
   });
 });
+
+describe('scripts/regions.mjs --openings (user, 2026-12-05: start joined, Claude decides the cuts)', () => {
+  test('region-map.json lists the openings that would split a region; --openings prints them, narrowest first', (t) => {
+    const { sb, md } = setup(t);
+    const mp = join(md, 'map', 'map.json');
+    const m = readJson(mp);
+    for (const sec of m.sectors) sec.floor = 0;      // level rooms, no cuts: one region
+    writeFileSync(mp, JSON.stringify(m));
+    const r = cli(sb, ['strg/strg04', '--openings']);
+    assert.equal(r.code, 0, r.stderr);
+    const rm = readJson(join(md, 'map', 'region-map.json'));
+    assert.equal(rm.regions.length, 1);
+    assert.deepEqual(rm.openings.map(o => [o.sectors, o.width]), [[[0, 1], 128], [[1, 2], 128], [[2, 3], 128]]);
+    assert.deepEqual(rm.openings[0].sides, [{ sectors: [0], seeds: ['start'] },
+      { sectors: [1, 2, 3], seeds: ['shotgun', 'S1 door open stay (tag 7)'] }]);
+    assert.match(r.stdout, /^ *128 +sectors 0 \| 1 \(floors 0 \/ 0\)/m);
+    assert.match(r.stdout, /1 sector \(start\) \| 3 sectors \(shotgun, S1 door open stay \(tag 7\)\)/);
+  });
+});

@@ -1,5 +1,7 @@
 // Regions (BL5): split a prepared map into regions by passability, named by landmark seeds.
-//   node scripts/regions.mjs <map path> [--no-runs] [--describe]   e.g. strg/strg04 (the map's folder under data/)
+//   node scripts/regions.mjs <map path> [--no-runs] [--describe] [--openings]   e.g. strg/strg04 (the map's folder under data/)
+// --openings lists the open passages that are the only way between two parts of a region (narrowest first): where a
+// regions.json cut would split it, with each side's size and landmarks.
 // --describe prints each region's description (landmarks, textures, heights, edges by direction, neighbours) for naming.
 // Only playable areas get a region: those reachable from the player start on foot or by a jump across a lower sector,
 // plus areas the map's runs entered (runs/*/trace.csv; --no-runs leaves them out, as before any run).
@@ -17,7 +19,7 @@ import { join } from 'node:path';
 import { getConfig } from './lib/config.mjs';
 import {
   sectorGraph, placeThings, triggerTable, autoSeeds, createRegionsConfig, resolveRegionsConfig,
-  reachable, areaAt, pressArea, passabilitySections, regionsFromSections,
+  reachable, areaAt, pressArea, passabilitySections, regionsFromSections, regionOpenings,
 } from './lib/regions.mjs';
 import { ticPositions } from './lib/timeline.mjs';
 import { regionContext, sectorAreas, regionEdges, describeRegion } from './lib/textures.mjs';
@@ -107,7 +109,14 @@ export function regionMap(map, lines, things, sectors, config, { runTraces = [],
     clipped: graph.areas.filter(a => !playable.has(a.id)).map(a => a.id),
     fromRuns: [...fromRuns].sort((a, b) => a - b),
     triggers,
+    openings: [],
   };
+  // open passages that are the only way between two parts of a region: where a cut (regions.json) would split it
+  const nameOfId = new Map(regions.map(r => [r.id, r.name]));
+  out.openings = regionOpenings(map, graph, sectionOf).map(o => ({
+    region: nameOfId.get(areaRegion[o.sides[0].areas[0]]) ?? null, sectors: o.sectors, width: o.width, floors: o.floors, lines: o.lines,
+    sides: o.sides.map(sd => ({ sectors: sd.sectors, seeds: resolved.seeds.filter(x => sd.areas.includes(x.area)).map(x => x.label) })),
+  }));
   // regions compared with their neighbours: area-weighted centre and floor of each region, then regionRelations
   const cents = sectorCentroids(map);
   const rel = regionRelations(out.regions.map(r => {
@@ -309,8 +318,9 @@ function main() {
   const args = process.argv.slice(2);
   const noRuns = args.includes('--no-runs');
   const describe = args.includes('--describe');
+  const openings = args.includes('--openings');
   const mapPath = args.find(a => !a.startsWith('--'));
-  if (!mapPath) fail('usage: node scripts/regions.mjs <map path> [--no-runs] [--describe]   (e.g. strg/strg04)');
+  if (!mapPath) fail('usage: node scripts/regions.mjs <map path> [--no-runs] [--describe] [--openings]   (e.g. strg/strg04)');
   const dir = join(getConfig().runsDir, ...mapPath.split(/[\\/]+/).filter(Boolean));
   const md = join(dir, 'map');
   const files = ['map.json', 'lines.json', 'things.json', 'sectors.json'];
@@ -348,6 +358,13 @@ function main() {
     console.log('');
     const groupsById = new Map(res.out.groups.map(g => [g.id, g]));
     for (const r of res.out.regions) console.log(describeRegion(r, id => nameOf.get(id) ?? id, groupsById), String.fromCharCode(10));
+  }
+  if (openings) {
+    console.log('');
+    const side = sd => `${plural(sd.sectors.length, 'sector')}${sd.seeds.length ? ` (${sd.seeds.join(', ')})` : ''}`;
+    for (const o of res.out.openings) {
+      console.log(`${String(o.width).padStart(5)}  sectors ${o.sectors[0]} | ${o.sectors[1]} (floors ${o.floors[0]} / ${o.floors[1]})  in ${o.region}: ${side(o.sides[0])} | ${side(o.sides[1])}`);
+    }
   }
 }
 

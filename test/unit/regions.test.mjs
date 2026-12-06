@@ -527,6 +527,37 @@ describe('passabilitySections (BL5 rework)', () => {
   });
 });
 
+describe('regionOpenings (user, 2026-12-05: start joined, Claude decides the cuts)', () => {
+  test('lists each open passage that would split a section, narrowest first, with what lies on each side', async () => {
+    const { sectorGraph, passabilitySections, reachable, regionOpenings } = await load();
+    // BIG 0 | corridor 1 (256 long, 96 wide) | BIG 2 | room 3 (wall 1024 tall: as wide as BIG)
+    const m = rects([BIG, { w: 256, h: 96 }, BIG, { w: 512, h: 1024 }]);
+    const g = sectorGraph(m, []);
+    const playable = reachable(g, 0);
+    const sectionOf = passabilitySections(m, g, { playable });
+    assert.equal(new Set(sectionOf).size, 1);
+    const o = regionOpenings(m, g, sectionOf);
+    assert.deepEqual(o.map(x => [x.sectors, x.width, x.sides.map(s => s.sectors)]), [
+      [[0, 1], 96, [[0], [1, 2, 3]]],
+      [[1, 2], 96, [[0, 1], [2, 3]]],
+      [[2, 3], 1024, [[0, 1, 2], [3]]],
+    ]);
+    assert.equal(o[0].section, sectionOf[0]);
+    assert.deepEqual(o[0].floors, [0, 0]);
+  });
+
+  test('a passage that is not the only way between its two sides is not listed; nor are links between sections', async () => {
+    const { sectorGraph, passabilitySections, reachable, regionOpenings } = await load();
+    const room = { w: 256, h: 256 }, door = { w: 16, h: 256, ceiling: 0 };
+    const dr = [{ id: 100, special: 1, tag: 0, trigger: 'DR', category: 'door', action: 'Door', key: null,
+      monstersOnly: false, frontSector: 0, backSector: 1, secretLine: false, affects: [] }];
+    const m = rects([room, door, room], { 0: { special: 1 } });
+    const g = sectorGraph(m, dr);
+    const sectionOf = passabilitySections(m, g, { playable: new Set([0, 1, 2]) });
+    assert.deepEqual(regionOpenings(m, g, sectionOf), []);
+  });
+});
+
 describe('regionsFromSections (BL5 rework)', () => {
   test('seeds name their section; several seeds join names; sections without one are unnamed, numbered', async () => {
     const { regionsFromSections } = await load();

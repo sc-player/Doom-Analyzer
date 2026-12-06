@@ -14,8 +14,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   should still divide two places is listed in regions.json `cuts` (sector pairs), decided per map. A ledge left only by
   drops stands alone. Real STRG MAP04 with no cuts: 26 regions (13 unnamed).
 
-
 ### Added
+- Openings to review for cuts: `node scripts/regions.mjs <map> --openings` (and region-map.json `openings`) lists each open
+  passage that is the only way between two parts of a region, narrowest first, with its width, floors and each side's
+  sectors and landmarks (`regionOpenings`).
 - Regions compared with their neighbours (user): `scripts/lib/relations.mjs` (`regionRelations`, `sectorCentroids`)
   gives region-map.json `groups` (connected regions of the same openness) and per region `relations`: neighbours with
   direction and height difference, overlooks (64+ lower), rank in its group by floor height (upper / middle / lower),

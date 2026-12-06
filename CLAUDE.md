@@ -66,12 +66,12 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    prints landmarks, monsters, textures, floors, size, edges and neighbours per region (`describeRegion`) to name from.
    Relations (`scripts/lib/relations.mjs`): region-map.json `groups` and per region `relations` (neighbours with direction
    and height difference, overlooks, rank and side in its group, role, entrances, nearest other group, monster density).
-   Regions (BL5): `node scripts/regions.mjs <map path> [--no-runs]` (`scripts/lib/regions.mjs`, pure). Graph nodes are
+   Regions (BL5): `node scripts/regions.mjs <map path> [--no-runs] [--describe] [--openings]` (`scripts/lib/regions.mjs`, pure). Graph nodes are
    areas (the disjoint pieces of a sector). Only playable areas count: reachable from the start on foot or by a jump across
    a lower sector (gap links), plus areas runs entered. Regions are passability sections: everything two-way starts
    joined, and only hard facts cut: doors (plain or keyed; the door sector goes to a room on one side), teleports, one-way
    drops and climbs, and lifts, moving floors and jumps between floors more than 24 apart. No size or width rules: an open
-   passage that should still divide two places is a `cuts` entry (sector pairs) in regions.json, decided per map. A piece
+   passage that should still divide two places is a `cuts` entry (sector pairs) in regions.json, decided per map (`--openings` lists the passages a cut would split a region at, narrowest first). A piece
    left only by drops stands alone. Landmark seeds (start, keys, weapons, big items, secrets, S1
    switches, exit) name the section they are in. `data/runs/<map path>/regions.json` (tracked) is created from the auto seeds,
    then it decides: names, own seeds by sector (to name a section), `exclude`, sector pins, `cuts`. Writes `map/region-map.json`

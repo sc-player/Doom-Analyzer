@@ -517,6 +517,52 @@ export function passabilitySections(map, graph, opts = {}) {
   });
 }
 
+// Openings to review for cuts (user, 2026-12-05: start joined, cut down from there): each open passage (all the links
+// between one pair of sectors) that is the only way between two parts of its section, so a cut there would split it.
+// sectionOf: from passabilitySections. -> [{ section, sectors: [lo, hi], width, floors: [lo's, hi's], lines,
+// sides: [{ sectors, areas }] (lo's side first) }], narrowest first
+export function regionOpenings(map, graph, sectionOf) {
+  const V = map.vertices;
+  const byId = new Map(map.lines.map(l => [l.id, l]));
+  const len = l => Math.hypot(V[l.v1].x - V[l.v2].x, V[l.v2].y - V[l.v1].y);
+  const floors = graph.floors ?? map.sectors.map(s => s.floor);
+  const sec = a => graph.areas[a].sector;
+  const inside = graph.links.filter(l => l.kind !== 'teleport' && sectionOf[l.a] != null && sectionOf[l.a] === sectionOf[l.b]
+    && (PASSAGE_KINDS.has(l.kind) || l.kind === 'door' || l.kind === 'keyed-door') && l.ab && l.ba);
+  const groups = new Map();
+  for (const l of inside) {
+    if (!PASSAGE_KINDS.has(l.kind) || sec(l.a) === sec(l.b)) continue;
+    const k = [sec(l.a), sec(l.b)].sort((x, y) => x - y).join(',');
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(l);
+  }
+  const adj = new Map();
+  for (const l of inside) for (const [x, y] of [[l.a, l.b], [l.b, l.a]]) {
+    if (!adj.has(x)) adj.set(x, []);
+    adj.get(x).push([y, l]);
+  }
+  const out = [];
+  for (const [k, links] of groups) {
+    const [lo, hi] = k.split(',').map(Number);
+    const skip = new Set(links);
+    const start = links[0].a, seen = new Set([start]), stack = [start];
+    while (stack.length) {
+      const x = stack.pop();
+      for (const [y, l] of adj.get(x) ?? []) if (!skip.has(l) && !seen.has(y)) { seen.add(y); stack.push(y); }
+    }
+    if (links.some(l => seen.has(l.a) && seen.has(l.b))) continue;
+    const all = graph.areas.filter(a => sectionOf[a.id] === sectionOf[start]).map(a => a.id);
+    const one = all.filter(a => seen.has(a)), two = all.filter(a => !seen.has(a));
+    const side = areas => ({ sectors: [...new Set(areas.map(sec))].sort((x, y) => x - y), areas });
+    const loFirst = links.some(l => (seen.has(l.a) ? sec(l.a) : sec(l.b)) === lo);
+    const ids = [...new Set(links.flatMap(l => l.lines))].sort((x, y) => x - y);
+    const width = ids.filter(id => !(byId.get(id).flags & ML_BLOCKING)).reduce((s, id) => s + len(byId.get(id)), 0);
+    out.push({ section: sectionOf[start], sectors: [lo, hi], width: Math.round(width), floors: [floors[lo], floors[hi]], lines: ids,
+      sides: loFirst ? [side(one), side(two)] : [side(two), side(one)] });
+  }
+  return out.sort((x, y) => x.width - y.width || x.sectors[0] - y.sectors[0] || x.sectors[1] - y.sectors[1]);
+}
+
 // Regions from sections: a section takes its name from the seeds inside it (several: names joined, in seed order) and
 // the first seed's id; a section with none is 'unnamed N' (id section:<its lowest area>). opts.pins { area: seed id }
 // moves areas to that seed's region. Seeds in areas with no section are dropped. Regions with the same name (case and
