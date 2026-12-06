@@ -7,7 +7,6 @@
     "sunlust": { "files": ["sunlust.wad"] },
     "dv": { "files": ["dv.wad"] },
     "dv2": { "files": ["dvii-1i.wad"] },
-    "strg": { "files": ["strg.wad"] },
     "haste": { "files": ["haste.wad"] },
     "scythe": { "files": ["scythe.wad"] },
     "scythe2": { "files": ["scythe2.wad"] },
@@ -27,7 +26,8 @@
     "av": { "files": ["AV.wad"] },
     "20x6": { "files": ["stardate20x6.wad"] },
     "doom": { "files": [] },
-    "doom2": { "files": [] }
+    "doom2": { "files": [] },
+    "strg": { "files": ["STRG.wad"] }
   },
   "cosmetic": ["Evit2_demo.wad"]
 }

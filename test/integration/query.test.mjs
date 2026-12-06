@@ -161,7 +161,7 @@ describe('BL14: herding on the real strg04 runs', () => {
     const strays = h.fights.flatMap(f => f.strays.map(s => ({ ...s, fight: f.name })));
     const caco = id => strays.find(s => s.id === id);
     assert.deepEqual([caco(711).tic, caco(711).from, caco(711).fight, caco(711).blow.kind],
-      [6945, 'north-east water trench', 'upper canyon terraces, east', 'projectile']);
+      [6945, 'north-east water trench', 'north gorge', 'projectile']);
     assert.deepEqual([caco(710).tic, caco(710).from, caco(710).fight, caco(710).blow.inflictor], [11863, 'north-east water trench', 'final arena', 'MISL']);
     for (const s of strays) assert.ok(s.from && s.to && s.from !== s.to && s.moved >= 256 && s.share.direct < 0.5, JSON.stringify(s));
     assert.equal(h.summary.strays, strays.length);

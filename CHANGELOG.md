@@ -7,6 +7,12 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- STRG rebuilt from nothing through the workflow (user; backups in output/backups/): registered from its file, MAP04
+  prepped and processed again (index.csv now with complevel), the 98 textures labelled again from the sheets (9 judged
+  differently: PTBBIG and PTBBIGSK stone, BRONZE3 wood, the SW1 switches by what they are set in, ...), and a fresh cut
+  review: 34 cuts, 53 regions named from --describe (the blue key plate is part of the north gorge: a texture patch is no
+  place). CLAUDE.md lists the cut review rules. The old strg01-03 regions and MAP04 fights.json are gone until those
+  steps are redone. The real-data herding test follows the new region names.
 - The WAD registry holds identity only (user: complevel is per demo; a run at the wrong complevel can still be
   analysed): data/wads.json entries lost their complevel (one is now an error) and `wadComplevel` is gone. Triage flags a
   demo whose complevel differs from its WAD's COMPLVL lump (as dsda-doom reads it), else from the level most of that

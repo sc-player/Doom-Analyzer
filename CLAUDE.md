@@ -85,6 +85,19 @@ below are per WAD too.
    then it decides: names, own seeds by sector (to name a section), `exclude`, sector pins, `cuts`. Writes `map/region-map.json`
    (+ trigger table) and `map/regions.html` (filled by region). Map pictures: filled sections, thin walls, hidden walls
    dashed, no labels.
+   Cut review rules (user, 2026-12-05/06; the judgement behind each map's `cuts`, checked with the user on STRG MAP04):
+   - A soft cut needs a change in how the player moves: walls, a doorway or a narrowing between two places. A texture
+     or material patch on open ground is no place (STRG's blue key "alcove" was a metal plate on the gorge floor; its
+     "walls" were the plate's 8-16 unit edges). Texture context is for naming, never for boundaries.
+   - A narrow passage or stair between two rooms is its own place (the blue key side stairs, the iron stairs to the
+     chaingunner loft, the stairways cut into the canyon wall); a stair down into a room it serves may stay with it.
+   - An antechamber is apart from the room it opens onto; two halls joined by a wide opening can still be two halls.
+   - Wide-open parts of one space stay one region (the west rock cave and the hell knight switch cave).
+   - A drop-only spot stands alone by the one-way rule, decorative ones too (a waterfall tier, pillar tops).
+   - Read each joined region's shape (floors, two-way neighbours, the `--describe` block), not only `--openings`:
+     passages inside loops never show there, so a place reached two ways needs both cut.
+   - Pieces of one sector cannot be cut apart: pin the sectors (`sectors` in regions.json) to one region; a seed in a
+     sector of pieces needs x,y in the right piece (or a sector the region owns whole).
    Game data for a WAD with DEHACKED: `node sim/build-game-data.mjs <wad>` (after map prep wrote `data/runs/<wad>/wad.json`)
    applies its PWADs' DEHACKED lumps to the engine model (`patchEngine`: frames, actions via Pointer / BEX [CODEPTR], things,
    weapons, ammo caps, BFG cells) and writes `data/game/<wad>/` (tracked); a WAD without DEHACKED uses `data/game/doom2`.
