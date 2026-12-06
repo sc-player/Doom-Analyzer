@@ -7,6 +7,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- Rules sit next to their commands (user, 2026-12-06): `scripts/CLAUDE.md` and `sim/CLAUDE.md` have a section per
+  command (options, output, and its rules: textures, region cuts and names, routes and fights, balance, analysis
+  principles); the root CLAUDE.md says to read a command's section before using it, in the workflow or on its own, and
+  drops its Pipeline and Analysis rules sections. `workflow.md` is the order of steps (command, who decides, what it
+  writes). `docs/analysis-flow.html` is deleted.
 - CLAUDE.md has an "Analysis rules" section (user: analysis rules are the project's and belong in source control;
   development preferences stay personal): the judgement rules for textures, region cuts, region names, weapons and ammo,
   routes and fights, and analysis principles (UV Max priority, case-by-case comparability, complevel per run). Backlog

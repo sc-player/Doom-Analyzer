@@ -1,0 +1,45 @@
+# Workflow
+
+How a WAD, a map and its demos go from files to analysis. Each step names its command; before running it, read that
+command's section in the CLAUDE.md next to it (`scripts/CLAUDE.md`, `sim/CLAUDE.md`), which holds its options and the
+rules for the judgement it needs. Who: **auto** = the command decides; **Claude** = a judgement call by the rules;
+**user** = the user reviews or decides.
+
+Maps are processed one at a time (episode runs come later).
+
+## Per WAD (once)
+| # | Step | Command | Who | Writes |
+|---|------|---------|-----|--------|
+| 1 | Register | `node scripts/demo.mjs register <wad file>` | auto | `data/wads.json` entry (identity only) |
+| 2 | Game data (WAD with DEHACKED; after step 4 of the first map) | `node sim/build-game-data.mjs <wad>` | auto | `data/game/<wad>/` |
+| 3 | Balance (WAD with DEHACKED) | hand-written | Claude drafts, user confirms | `data/runs/<wad>/balance.json` |
+
+Texture labels are per WAD too: written at the first map's step 6, added to by later maps.
+
+## Per map (once, before analysis; redo only if the WAD changes)
+| # | Step | Command | Who | Writes |
+|---|------|---------|-----|--------|
+| 4 | Map prep | `node scripts/prepare-map.mjs` | auto | `map/`, `data/runs/<wad>/wad.json` |
+| 5 | Regions, first pass | `node scripts/regions.mjs <map> --no-runs` | auto | `regions.json` (auto seeds), `map/region-map.json` |
+| 6 | Texture review | `node scripts/textures.mjs <map>`, then look at the sheets | Claude | `data/runs/<wad>/textures.json` |
+| 7 | Cuts and names | `regions.mjs <map> --describe --openings`, edit `regions.json`, rerun | Claude | `regions.json`, `map/regions.html` |
+| 8 | Region review | the map page (`map/regions.html`, published) | user | corrections back into step 7 |
+
+## Per demo set
+| # | Step | Command | Who | Writes |
+|---|------|---------|-----|--------|
+| 9 | Triage | `node scripts/demo.mjs triage <folder>` | auto | report only (complevel flags) |
+| 10 | Process | `node scripts/category.mjs update <map path>` (or `add <demo...>`), in the background | auto | `index.csv`, `runs/`, `attempts.csv`, `attempts/`, category views |
+| 11 | Regions with runs | `node scripts/regions.mjs <map>` | auto | adds areas runs entered |
+
+New demos later: step 10 with `add`, then rerun the analysis steps that use them.
+
+## Analysis (per category, UV Max first)
+| # | Step | Command | Who | Writes |
+|---|------|---------|-----|--------|
+| 12 | Routes | `node scripts/query.mjs <map> routes --cat <code>` | auto, user names and declares routes | report |
+| 13 | Fights | `query.mjs <map> fights --propose <PB> --write`, `--route <name>` for each other route | auto drafts, Claude and user rename and match | `fights.json` |
+| 14 | Attempts | `query.mjs <map> attempts` | auto | report (funnel per fight) |
+| 15 | Analysis | `query.mjs` commands (`sections`, `regions`, `compare`, `outline --weapons`, `herding`, `weapons`, `deaths`, `ammo`) | Claude, by the analysis principles | reports (HTML artifacts) |
+
+Steps 12-15 change nothing on disk except `fights.json`; rerun them freely.

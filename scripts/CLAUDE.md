@@ -1,0 +1,165 @@
+# Commands in scripts/
+
+One section per command: what it does, its options, what it writes, and the rules for using it. Read a command's section
+before running it, inside the workflow (`workflow.md`) or on its own. Rules marked with a date were settled with the user;
+they are the project's rules for every WAD and map. When the user settles a new rule, add it under its command (with the
+date) in the same commit as the work.
+
+Shared code is in `scripts/lib/` (pure where possible: buffer/text in, data out; I/O stays in the commands).
+
+## General rules (every command)
+- Replays use the analyzer's fork only (submodule build); the user's exe only via `DRA_DSDA_EXE`. Each replay runs with
+  its own `-config`/`-data`/`-save` in a temp work folder: never write the user's dsda-doom folder (or next to any exe).
+- Lower-case names for everything the tools write (regions, fights, routes).
+- Comparability is judged case by case (2026-12-05): no automatic fairness rule; every best shows the kills behind it,
+  and a best that did less work than the PB is read as such.
+- Each run is analysed at the complevel it was recorded at (2026-12-06), even when that complevel is invalid for the WAD.
+
+## demo.mjs: register | triage | playback | trace
+- `register <wad file>`: adds a WAD to `data/wads.json` from its file alone (the WAD ingest's first step): an entry named
+  after the file, or the cosmetic list for a WAD without maps or gameplay lumps. The registry is identity only (user,
+  2026-12-06): footer `-file` set, aliases for renamed files, no complevel (an entry with one is an error); IWAD-only runs
+  are plain entries keyed by id (`"doom": {"files": []}`). Ids are returned as written; file names match
+  case-insensitively without extension.
+- `triage <folder> --filter ...`: static header + tic count; discards runs too short to finish. Its wadFlag notes
+  `complevel N (<id> COMPLVL: M)` when a demo differs from its WAD's COMPLVL lump, else `complevel N (most <id> demos: M)`
+  when it differs from the most common level of the set. The complevel is per demo: its Boom/MBF header level, else its
+  footer `-complevel`, else the vanilla level.
+- `playback <folder> --min-tics N [--jobs]`: headless replay: finished? real level time, K/I/S, category. Replays pass only
+  `-iwad`/`-file`/`-deh`: dsda-doom applies the footer's `-complevel`, `-set` and gameplay flags itself
+  (`dsda/exdemo.c`), so passing them would change nothing (B-02).
+- `trace <demo> --out <f> [--detail <f>]`: one traced replay (the event log, and the detail trace with `--detail`).
+- Renamed WADs (`sod.wad`, `MSCP.wad`, `mscp.wad`) are identified through aliases but stay out of analysis (BB4).
+
+## prepare-map.mjs: map prep
+`node scripts/prepare-map.mjs`: parses geometry, things and line specials, resolves tag → sector effects, finds teleport
+closets and their triggers, keys, secrets and the exit; writes `data/runs/<wad>/<wad><map#>/map/` and
+`data/runs/<wad>/wad.json`. Once per map; redo only if the WAD changes. A change to its output means regenerating
+`data/runs/strg/strg04/map` (the trace integration test compares it).
+
+## textures.mjs: texture review
+`node scripts/textures.mjs <map>` draws the textures the map's region outlines use as numbered contact sheets
+(`output/textures/<wad>/`) with a legend. Look at them and write the labels to `data/runs/<wad>/textures.json` (tracked;
+material or `{ material, liquid }`), then rerun `regions.mjs`. Once per WAD (new textures from later maps are added).
+`scripts/lib/textures.mjs` (pure) turns the labels into each region's `context` in region-map.json (outline wall
+materials by visible area, liquids and sky by floor area, height range, label).
+
+Rules:
+- Judge each texture from its picture; the name is only a hint (2026-12-05: STRG's SLIME01 is blue water, its PT* canyon
+  walls say nothing by name). Where the look contradicts the name, the look wins (BRONZE2, BRONZE3: wood panels).
+- Materials: rock, brick, stone, metal, tech, wood, trim, or liquid with its kind (water, slime, lava, blood).
+- Trim: lights, light panels and strips, hazard stripes, door tracks and stops, step edges.
+- A switch is labelled by the surface it is set in (stone, metal, tech), not as trim (2026-12-06).
+- Animated "SLIME" flats that are not liquid (SLIME13-16 metal plates) get what they show.
+
+## regions.mjs: regions, cuts and names
+`node scripts/regions.mjs <map path> [--no-runs] [--describe] [--openings]` (`scripts/lib/regions.mjs`, pure; BL5).
+Graph nodes are areas (the disjoint pieces of a sector). Only playable areas count: reachable from the start on foot or
+by a jump across a lower sector (gap links), plus areas runs entered. Regions are passability sections: everything
+two-way starts joined, and only hard facts cut: doors opened by a use action or a shot (on the door or a switch, keyed
+too; the door sector goes to a room on one side; walk-over-opened doors such as monster closets do not cut), teleports,
+one-way drops and climbs, and lifts, moving floors and jumps between floors more than 24 apart. No size or width rules.
+A piece left only by drops stands alone. Landmark seeds (start, keys, weapons, big items, secrets, S1 switches, exit)
+name the section they are in.
+`data/runs/<map path>/regions.json` (tracked) is created from the auto seeds, then it decides: names, own seeds by sector
+(to name a section), `exclude`, sector pins (`sectors`), `cuts` (sector pairs). Writes `map/region-map.json` (+ trigger
+table, `edges` by compass direction, `groups` and per region `relations` from `scripts/lib/relations.mjs`) and
+`map/regions.html` (filled by region; hover highlights, click jumps to the name). Map pictures: filled sections, thin
+walls, hidden walls dashed, no labels.
+`--openings` lists the passages a cut would split a region at, narrowest first; `--describe` prints landmarks, monsters,
+textures, floors, size, edges and neighbours per region (`describeRegion`) to cut and name from.
+Order on a new map: a first pass (no cuts) for the texture sheets, texture review, then cuts and names, then the user
+reviews the map page before routes and fights build on the regions.
+
+Cut rules (2026-12-05/06, checked on STRG MAP04):
+- A soft cut needs a change in how the player moves: walls, a doorway or a narrowing between two places. A texture or
+  material patch on open ground is no place (STRG's blue key "alcove" was a metal plate on the gorge floor; its "walls"
+  were the plate's 8-16 unit edges). Texture context is for naming, never for boundaries.
+- A narrow passage or stair between two rooms is its own place (the blue key side stairs, the iron stairs to the
+  chaingunner loft, the stairways cut into the canyon wall); a stair down into a room it serves may stay with it.
+- An antechamber is apart from the room it opens onto; two halls joined by a wide opening can still be two halls.
+- Wide-open parts of one space stay one region (the west rock cave and the hell knight switch cave).
+- A drop-only spot stands alone by the one-way rule, decorative ones too (a waterfall tier, pillar tops).
+- Read each joined region's shape (floors, two-way neighbours, the `--describe` block), not only `--openings`: passages
+  inside loops never show there, so a place reached two ways needs both cut.
+- Pieces of one sector cannot be cut apart: pin the sectors to one region; a seed in a sector of pieces needs x,y in the
+  right piece (or a sector the region owns whole).
+
+Naming rules:
+- Named by Claude from `--describe` (landmarks, things, texture context, floors, edges, neighbours); never from a fixed
+  word list (2026-12-05). A name says what the place is: its shape, material, role or landmark ("canyon terraces",
+  "iron stairs up to the chaingunner loft", "spectre cave before the exit").
+- Names are unique: two regions with the same name merge, so a shared name is only ever given on purpose (every seed of
+  one region carries that region's name). Drop-only spots are named for what they are ("gorge pillar 1", "secret ledge
+  above the central hall", "south canyon water pocket").
+
+## category.mjs: demo data
+`node scripts/category.mjs add <demo...>` / `update <path>` (B-15, BL11, BL12): one routine over a list of demos
+(`scripts/lib/category-run.mjs` `processDemos`; pure logic in `scripts/lib/category.mjs`). Each demo belongs to its folder
+(the folder is the map; outside the demo dir: by its recorded WAD/map), skipped if already in the map's `index.csv`
+(SHA1), still being recorded or incomplete, else replayed once with the trace build → map-level `index.csv` (intended
+code, complevel, every category it satisfies from dsda-doom's analysis flags), `runs/<m><ss.cc>_<file stem>/`
+(`trace.csv` + `trace-detail.csv.gz`), flat `attempts.csv` and `attempts/<stem>.csv.gz` + `<stem>.detail.csv.gz`; then
+every category view of the map (`<map><code>/`: category.json, analysis/pb.json, analysis/progress.csv) is recomputed.
+Codes are DSDA letters; UV Speed has none and is implied. The file name is the identifier; the intended code is the
+letters after the map number (`?` if none), fixable in `intent.csv`. `update strg/strg04` = the .lmp files directly in
+that folder. Long runs (the whole folder) go in the background.
+
+## query.mjs: analysis
+`node scripts/query.mjs <map path> <command> [--cat <code>] [--json|--csv] [--finished] [--detail]` answers questions
+over a map's runs from their traces (`scripts/lib/timeline.mjs`, pure). Computed on the fly; nothing stored except
+`fights --write`. With `map/region-map.json` the output names regions. Attempts are runs that end at a death or reset
+(user, 2026-12-05): loaded lazily next to the finished runs; any run name may be an attempt; `--finished` = finished
+runs only; `--detail` reads the detail traces (same answers, slower).
+
+Commands:
+- `milestones <run>`: keys, secrets, first activation of one-shot switches S1 and shoot-switches G1 keyed by tag, exit.
+  Walk-overs, repeatable switches and exit lines are not milestones ("a specific action you do").
+- `compare <a> [b] [--by regions]`, `sections` (PB/best/median, sum of best), `regions` (time per region), `route <run>`,
+  `routes [--by regions]` (named regions only unless `--all`), `bursts`, `pickups`, `sectors`, `deaths` (where attempts
+  end, per region), `outline <run> [--weapons]`, `attempts`.
+- `sections`, `regions`: attempts count for what they completed; deaths and resets per section and region; bests show
+  the PB's and the best run's kills.
+- `routes`: the route tree over every run (`scripts/lib/routetree.mjs`): routes = finished milestone-unit orders (a route
+  that only splits another's unit is the same route), attempts on each, and every branch point with attempts-only sides.
+- `outline <run> [--weapons]`: per fight time, kills, damage, attacks; `--weapons` compares, in trigger time (attack
+  cycles x held cycle; the chaingun fires 2 bullets a cycle), what you did, the same kills with every attack hitting
+  (efficiency) and every weapon owned used alone (game data by the run's complevel; rockets and the BFG per target),
+  flagging feasible ones at least 1 s faster.
+- `ammo <run>` (BL16; `scripts/lib/ammo.mjs`): per region visit ammo held at entry/exit, spent, picked up, time and
+  attacks per weapon; generic keys clip/shell/misl/cell, labelled per WAD in text.
+- `herding <run>` / `herding --all [--things 710,711]` (BL14, `scripts/lib/herding.mjs`): big fights (6+ kills, gaps
+  <= 3 s; lost souls and `id=-` kills ignored) and the herded strays each collected: killed away from a known spawn
+  region (closet monsters never count), moved 256+, killing blow not the player's direct fire and under 50% of its damage
+  direct. Thresholds: `HERDING_DEFAULTS`; decisions in `.tdd/bl14-herding/interview.md`.
+- `weapons [<run>]` (BL16 step 3, `scripts/lib/balance.mjs`): each weapon measured from the traces (attacks, ammo type,
+  ammo and tics per attack, damage per attack capped at the target's health, dps, damage per ammo and per ammo worth) and
+  the monsters killed with suited weapons. Names, ammo worth and pairings: `DOOM2_BALANCE` with
+  `data/runs/<wad>/balance.json` over it. Uses the WAD's game data (`data/game/<wad>/`) when it exists.
+- `fights --propose <run> [--route <name>] [--write]` (`scripts/lib/fights.mjs`, `fightweapons.mjs`): drafts the map's
+  `data/runs/<wad>/<map>/fights.json`: a catalogue of every fight (`fights`) + `routes` listing fight ids in order
+  (entries may override boundaries; `routesOf`, `addRoute`). `attempts` fits each attempt to a route (`bestRoute`), then
+  `attemptProgress` and `fightFunnel` (entered / through / died / reset per fight).
+
+Route and fight rules:
+- A route is its milestone-unit order: milestones under 2 s apart are one unit (`milestoneUnits`) (2026-12-05). Routes
+  come from the route tree over every run, attempts included; an attempts-only branch becomes a declared route with
+  the user.
+- Every stretch between units is a fight; a stretch splits at kill pauses of 5 s+ at the first new region entered in
+  the pause, pieces under 3 kills or 8 s merge back. A piece's region boundary is `startAt`/`endAt` in fights.json,
+  resolved per run by `fightSpans`.
+- Fights are named after the region they start in; that name is a draft, renamed with the user to what happens there
+  (e.g. "final fight").
+- No fight types: whether kills were incidental (travel, an area not cleared) is judged in analysis (2026-12-05).
+- The same fight on different routes is judged by place (the regions it covers) and cast (the monsters killed); the
+  user confirms uncertain matches.
+
+`balance.json` rules (per WAD with DEHACKED, hand-written, tracked):
+- Names come from the WAD (DEHACKED pickup messages and renames); ammo worth reflects scarcity (the maximum carried and
+  how much the maps give); the user confirms both.
+
+Analysis principles:
+- UV Max is an exercise in priority and overlapping tasks: moving while killing, pressing switches or opening doors while
+  a weapon recovers. Time is saved by killing more while doing what the level forces anyway, so a fight is judged by how
+  much killing overlaps the required movement and actions, not by kill speed or travel speed alone (2026-12-05).
+- Attempts count for what they completed; where and how they ended is part of the fight's record.
