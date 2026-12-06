@@ -192,7 +192,7 @@ export function sectorGraph(map, lines) {
       if (['DR', 'D1'].includes(l.trigger) && l.backSector != null) secs.push(l.backSector);
       for (const s of secs) {
         door.set(s, door.get(s) || !!l.key);
-        if (/^[DS]/.test(l.trigger)) useDoor.add(s);    // opened by a use action (on the door or a switch)
+        if (/^[DSG]/.test(l.trigger)) useDoor.add(s);   // opened by an action: used (on the door or a switch) or shot
       }
     } else if (l.category === 'lift') for (const s of l.affects ?? []) lift.add(s);
     else if (l.category !== 'teleport' && l.trigger !== '-' && !String(l.trigger).startsWith('D')) {
@@ -470,7 +470,7 @@ export function pressArea(map, graph, lineId, playable) {
 const PASSAGE_KINDS = new Set(['open', 'lift', 'moving', 'gap']);
 
 // Sections: everything you can move around in both directions starts joined, and only hard facts cut (user, 2026-12-05):
-// doors opened by a use action (on the door itself or a switch; keyed doors too), teleports, one-way drops and climbs, impassable walls, openings too low to fit, and lifts,
+// doors opened by a use action (on the door itself or a switch; keyed doors too) or a shot (G lines), teleports, one-way drops and climbs, impassable walls, openings too low to fit, and lifts,
 // moving floors and jumps between floors more than 24 apart (a lift links two levels). No opening is too narrow and no
 // piece too small: where an open passage should still divide two places, regions.json lists the cut (opts.cuts: sector
 // pairs whose links never join). A door sector belongs to a room on one side (the one with the widest wall to it, rooms
@@ -490,7 +490,7 @@ export function passabilitySections(map, graph, opts = {}) {
   const sec = a => graph.areas[a].sector;
   const cut = new Set(cuts.flatMap(([x, y]) => [`${x},${y}`, `${y},${x}`]));
   const isCut = l => cut.has(`${sec(l.a)},${sec(l.b)}`);
-  // a door cuts only when a use action opens it (user, 2026-12-05); one only a walk-over line opens (a monster closet's
+  // a door cuts only when a use action or a shot opens it (user, 2026-12-05); one only a walk-over line opens (a monster closet's
   // wall, a trap reveal) is part of the room
   const doors = new Set(graph.useDoorSectors ?? graph.doorSectors ?? []);
   const walkDoor = l => (l.kind === 'door' || l.kind === 'keyed-door') && !doors.has(sec(l.a)) && !doors.has(sec(l.b));

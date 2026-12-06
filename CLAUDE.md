@@ -69,7 +69,7 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
    Regions (BL5): `node scripts/regions.mjs <map path> [--no-runs] [--describe] [--openings]` (`scripts/lib/regions.mjs`, pure). Graph nodes are
    areas (the disjoint pieces of a sector). Only playable areas count: reachable from the start on foot or by a jump across
    a lower sector (gap links), plus areas runs entered. Regions are passability sections: everything two-way starts
-   joined, and only hard facts cut: doors opened by a use action (on the door or a switch, keyed too; the door sector goes
+   joined, and only hard facts cut: doors opened by a use action or a shot (on the door or a switch, keyed too; the door sector goes
    to a room on one side; walk-over-opened doors such as monster closets do not cut), teleports, one-way
    drops and climbs, and lifts, moving floors and jumps between floors more than 24 apart. No size or width rules: an open
    passage that should still divide two places is a `cuts` entry (sector pairs) in regions.json, decided per map (`--openings` lists the passages a cut would split a region at, narrowest first). A piece

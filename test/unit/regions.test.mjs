@@ -481,6 +481,9 @@ describe('passabilitySections (BL5 rework)', () => {
     assert.equal(new Set(walk).size, 1);
     const sw = await run(rects([room, { ...door, tag: 9 }, room]), opener('S1'), new Set([0, 1, 2]));
     assert.notEqual(sw[0], sw[2]);
+    // shooting a line to open it is an action too (user, 2026-12-05)
+    const shot = await run(rects([room, { ...door, tag: 9 }, room]), opener('G1'), new Set([0, 1, 2]));
+    assert.notEqual(shot[0], shot[2]);
   });
 
   test('a room between two doors stays its own section', async () => {
