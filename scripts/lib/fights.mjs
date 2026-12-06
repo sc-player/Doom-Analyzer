@@ -173,19 +173,22 @@ export function addRoute(doc, { id, name, reference, category, units, fights }) 
   const ids = [];
   // the same start and end milestone is the same fight (user, 2026-12-06): a stretch the catalogue already has keeps
   // its fights, however this run split it
-  const stretch = x => `${x.from}>${x.to}`;
+  // a stretch runs between milestone units: which milestone of a unit came first differs between runs, so ends are
+  // compared by the unit they are in (a route without units: by milestone)
+  const unitOf = (us, id) => (id === 'start' ? 'start' : (us ?? []).find(u => u.split('+').includes(id)) ?? id);
+  const stretch = (us, x) => `${unitOf(us, x.from)}>${unitOf(us, x.to)}`;
   const known = new Map();
   for (const r of routes) for (const fid of r.fights ?? []) {
     const cf = cat.find(c => c.id === (typeof fid === 'string' ? fid : fid.fight));
     if (!cf) continue;
-    const key = stretch(cf);
+    const key = stretch(r.units, cf);
     if (!known.has(key)) known.set(key, []);
     if (!known.get(key).includes(cf.id)) known.get(key).push(cf.id);
   }
   const kept = new Set();
   for (const f of fights) {
-    const whole = cat.find(c => c.from === f.from && c.to === f.to && known.has(`${f.from}>${f.to}`) && known.get(`${f.from}>${f.to}`).includes(c.id));
-    if (whole) { if (!kept.has(stretch(f))) { kept.add(stretch(f)); ids.push(...known.get(stretch(f))); } continue; }
+    const key = stretch(units, f);
+    if (known.has(key)) { if (!kept.has(key)) { kept.add(key); ids.push(...known.get(key)); } continue; }
     const hit = cat.find(c => sameBounds(c, f));
     if (hit) { ids.push(hit.id); continue; }
     let nm = f.name, n = 1;

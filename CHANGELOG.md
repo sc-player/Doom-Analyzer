@@ -79,6 +79,14 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   drops stands alone. Real STRG MAP04 with no cuts: 26 regions (13 unnamed).
 
 ### Added
+- Fight data (user, 2026-12-06): `query.mjs fights --build` writes `<view>/analysis/fight-data.json` from every run and
+  attempt: catalogue milestones and fights with totals (an attempt counts once), routes as ordered milestone and fight
+  items with per-route instance data (died here, times, kills, the state going in), and every attempt's routes, fights
+  got through and ending (decided by regions when it died right after routes part, else undecided; past an
+  attempts-only route's last milestone). `category.mjs add` / `update` rebuilds it for maps with a fights.json.
+  `routeTree` routes give `furthestRun`; `addRoute` keeps a stretch's catalogue fights and matches stretches by unit.
+  STRG MAP04 UV Max: 11 routes declared, 37 fights; 925 of 927 attempts on a route (903 in one fight, 12 undecided,
+  10 past their route).
 - `node scripts/demo.mjs register <wad file>` (user: the WAD ingest registers a WAD, from its file alone): adds the
   WAD to data/wads.json as an entry named after the file, or to the cosmetic list when it has no maps or gameplay lumps;
   already listed changes nothing; a file another entry owns is an error. `registerWad`, `formatRegistry` (the file's

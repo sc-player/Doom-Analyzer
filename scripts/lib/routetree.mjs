@@ -6,7 +6,7 @@
 // runs: [{ name, end: 'exit' | 'death' | 'reset', units: [{ key, tic }] }] (units in order; tic: when it was reached)
 // -> { routes: [{ units: [key], finished, runs: [names], best, furthest, attempts: [names] }]   finished routes fastest
 //        first (best: the exit tic), then attempts-only routes, most attempts first (best null; furthest: the fastest tic
-//        to their last unit). An attempt is on a route when every unit it completed matches that route in order (user,
+//        to their last unit, furthestRun: the attempt that got there). An attempt is on a route when every unit it completed matches that route in order (user,
 //        2026-12-06: the stretch it died in does not count against it): on every finished route it matches (before
 //        routes part that is several), else on the attempts-only routes it matches
 //      branches: [{ after: [key], reached, endedHere, sides: [{ key, reached, finished, endedHere, best, route }] }]
@@ -34,7 +34,7 @@ export function routeTree(input) {
   // apart is on the route of a run that had them as one unit
   const known = new Set(input.filter(r => r.end === 'exit').flatMap(r => r.units.map(u => u.key)).filter(k => k.includes('+')));
   const runs = input.map(r => ({ ...r, units: mergeUnits(r.units, known) }));
-  const node = () => ({ children: new Map(), reached: 0, finished: 0, endedHere: 0, best: Infinity, routes: new Set() });
+  const node = () => ({ children: new Map(), reached: 0, finished: 0, endedHere: 0, best: Infinity, bestRun: null, routes: new Set() });
   const root = node();
   const finished = runs.filter(r => r.end === 'exit');
   // routes: distinct finished orders
@@ -59,7 +59,7 @@ export function routeTree(input) {
       n = n.children.get(u.key);
       n.reached++;
       if (r.end === 'exit') n.finished++;
-      n.best = Math.min(n.best, u.tic);
+      if (u.tic < n.best) { n.best = u.tic; n.bestRun = r.name; }
     }
     if (r.end !== 'exit') n.endedHere++;
     deepest.set(r.name, n);
@@ -74,7 +74,7 @@ export function routeTree(input) {
   const leaves = (n, path) => {
     if (n.routes.size) { for (const [key, c] of n.children) leaves(c, [...path, key]); return; }
     // one that never got past its first milestone is no route (user, 2026-12-06): its attempts are early resets
-    if (!n.children.size) { if (path.length > 1) routeList.push({ units: path, finished: false, runs: [], best: null, furthest: n.best, attempts: [] }); return; }
+    if (!n.children.size) { if (path.length > 1) routeList.push({ units: path, finished: false, runs: [], best: null, furthest: n.best, furthestRun: n.bestRun, attempts: [] }); return; }
     for (const [key, c] of n.children) leaves(c, [...path, key]);
   };
   leaves(root, []);

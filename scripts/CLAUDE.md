@@ -146,8 +146,20 @@ Commands:
   ammo and tics per attack, damage per attack capped at the target's health, dps, damage per ammo and per ammo worth) and
   the monsters killed with suited weapons. Names, ammo worth and pairings: `DOOM2_BALANCE` with
   `data/runs/<wad>/balance.json` over it. Uses the WAD's game data (`data/game/<wad>/`) when it exists.
+- `fights --build` (`scripts/lib/fightdata.mjs`; user, 2026-12-06): generates the view's fight data,
+  `<view>/analysis/fight-data.json` (not tracked: rebuilt from the traces, which are not tracked either), from every run and attempt of the category and the routes fights.json
+  declares for it (a route's `cat`, default m). It is data for analysis, not analysis: `milestones` (reached, best,
+  median), `fights` (the catalogue, each counted once per attempt: entered, through, died, reset, undecided, best,
+  median, kills, cast), `routes` (ordered `items`: milestone, fight, milestone ... each instance with the runs on that
+  route: entered, through, died here, reset here, times, kills, the state going in), `attempts` (routes matched, fights
+  got through with start and end tic, where it ended). An attempt that died right after routes part is decided by the
+  regions it went through after its last milestone (`decidedBy: 'regions'`), else undecided; one that died after the
+  last milestone of an attempts-only route ended `pastRoute`. `category.mjs add` / `update` rebuilds it for every map
+  written that has a fights.json; rebuild by hand after editing fights.json.
 - `fights --propose <run> [--route <name>] [--write]` (`scripts/lib/fights.mjs`, `fightweapons.mjs`): drafts the map's
-  `data/runs/<wad>/<map>/fights.json`: a catalogue of every fight (`fights`) + `routes` listing fight ids in order
+  `data/runs/<wad>/<map>/fights.json`: a catalogue of every fight (`fights`) + `routes` (id, `cat`, reference run, `units`:
+  its milestone units in order, `fights`: fight ids in order); a stretch between two milestone units the catalogue already
+  has keeps its fights when another route is added. Previously:
   (entries may override boundaries; `routesOf`, `addRoute`). `attempts` fits each attempt to a route (`bestRoute`), then
   `attemptProgress` and `fightFunnel` (entered / through / died / reset per fight).
 

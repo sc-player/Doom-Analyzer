@@ -282,10 +282,10 @@ describe('attempts as runs: loading and runs', () => {
     const b = cli(sb, ['strg/strg04', 'fights', '--build', '--cat', 'm']);
     assert.equal(b.code, 0, b.stderr);
     const data = JSON.parse(readFileSync(join(md, 'strg04m', 'analysis', 'fight-data.json'), 'utf8'));
-    assert.deepEqual(data.summary, { runs: 2, attempts: 3, onRoutes: 3, noRoute: 0, undecided: 0 });
+    assert.deepEqual(data.summary, { runs: 2, attempts: 3, onRoutes: 3, noRoute: 0, undecided: 0, pastRoute: 0 });
     assert.deepEqual(data.routes[0].runs.sort(), ['strg04m-00189', 'strg04m-00239']);
     assert.equal(data.attempts.find(a => a.name === 'strg04m-00001').endedIn.cause, 'death');
-    assert.match(b.stdout, /fight-data\.json: 2 runs, 3 attempts \(3 on a route, 0 on none, 0 undecided\)/);
+    assert.match(b.stdout, /fight-data\.json: 2 runs, 3 attempts \(3 on a route, 0 on none, 0 undecided, 0 past their route\)/);
   });
 
   test('an attempt of another category, or without a kept trace, is no run of this one', (t) => {

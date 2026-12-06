@@ -196,6 +196,17 @@ describe('routesOf / addRoute', () => {
 
   // user, 2026-12-06: the same start and end milestone is the same fight, so a stretch the catalogue already has keeps its
   // fights (however the new route's reference run paused in it); a route keeps its milestone units
+  // a stretch is between milestone units: the first milestone of a unit differs between runs (the rocket launcher or the
+  // shotgun first), so start -> got:shotgun and start -> got:rocket-launcher in a unit of both are the same stretch
+  test('addRoute matches stretches by milestone unit, not by which milestone of the unit came first', async () => {
+    const { addRoute } = await import('../../scripts/lib/fights.mjs');
+    const doc = { fights: [{ id: 'o', name: 'opening', from: 'start', to: 'rl' }],
+      routes: [{ id: 'one', units: ['rl+sg', 'x'], fights: ['o'] }] };
+    const next = addRoute(doc, { id: 'two', units: ['rl+sg', 'y'], fights: [{ id: 'o2', name: 'opening 2', from: 'start', to: 'sg' }] });
+    assert.deepEqual(next.routes.at(-1).fights, ['o']);
+    assert.equal(next.fights.length, 1);
+  });
+
   test('addRoute: a stretch the catalogue has keeps its fights, whatever the new run split it into; units are kept', async () => {
     const { addRoute } = await import('../../scripts/lib/fights.mjs');
     const doc = { fights: CAT, routes: [{ id: 'new', reference: 'r1', units: ['x', 'y'], fights: ['a', 'b', 'c'] }] };

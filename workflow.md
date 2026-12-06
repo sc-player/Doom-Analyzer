@@ -39,8 +39,9 @@ every region.
 | # | Step | Command | Who | Writes |
 |---|------|---------|-----|--------|
 | 11 | Routes | `node scripts/query.mjs <map> routes --cat <code>` | auto, user names and declares routes | report |
-| 12 | Fights | `query.mjs <map> fights --propose <PB> --write`, `--route <name>` for each other route | auto drafts, Claude and user rename and match | `fights.json` |
+| 12 | Fights | `query.mjs <map> fights --propose <ref> --write --route <name> --cat <code>` for every route of step 11 (reference: a finished route's fastest run, an attempts-only route's furthest attempt) | auto drafts, Claude and user rename and match | `fights.json` |
+| 12b | Fight data | `query.mjs <map> fights --build --cat <code>` (also automatic after step 10 once fights.json exists) | auto | `<view>/analysis/fight-data.json` |
 | 13 | Attempts | `query.mjs <map> attempts` | auto | report (funnel per fight) |
 | 14 | Analysis | `query.mjs` commands (`sections`, `regions`, `compare`, `outline --weapons`, `herding`, `weapons`, `deaths`, `ammo`) | Claude, by the analysis principles | reports (HTML artifacts) |
 
-Steps 11-14 change nothing on disk except `fights.json`; rerun them freely.
+Steps 11-14 change nothing on disk except `fights.json` and the fight data; rerun them freely.

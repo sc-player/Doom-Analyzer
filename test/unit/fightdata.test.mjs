@@ -87,7 +87,32 @@ describe('fightData', () => {
     assert.deepEqual(at('d1').endedIn, { fight: null, undecided: ['fb', 'fc'], tic: 150, cause: 'death' });
     assert.deepEqual(at('d3').through.map(c => c.fight), ['f0', 'fc']);
     assert.deepEqual(at('x').routes, []);
-    assert.deepEqual(d.summary, { runs: 2, attempts: 5, onRoutes: 4, noRoute: 1, undecided: 1 });
+    assert.deepEqual(d.summary, { runs: 2, attempts: 5, onRoutes: 4, noRoute: 1, undecided: 1, pastRoute: 0 });
+  });
+
+  // an attempt that died right after routes part matches both: the regions it went through after its last milestone,
+  // against the regions each candidate fight covers in the runs through it, decide where it was going
+  test('an ending undecided by milestones is decided by the regions it went through, when they tell the fights apart', async () => {
+    const { fightData } = await load();
+    const rs = runs();
+    const v = (name, visits) => { rs.find(r => r.name === name).visits = visits.map(([region, enter]) => ({ region, enter })); };
+    v('run1', [['hall', 0], ['b-room', 120]]);
+    v('run2', [['hall', 0], ['c-room', 110]]);
+    v('d1', [['hall', 0], ['b-room', 130]]);                   // after a it went into b-room: on its way to b
+    const d = fightData({ doc, runs: rs });
+    const d1 = d.attempts.find(a => a.name === 'd1');
+    assert.deepEqual(d1.endedIn, { fight: 'fb', tic: 150, cause: 'death', decidedBy: 'regions' });
+    assert.deepEqual([d.fights.find(f => f.id === 'fb').died, d.fights.find(f => f.id === 'fb').undecided], [1, 0]);
+    assert.equal(d.summary.undecided, 0);
+  });
+
+  test('an attempt that died after the last milestone of an attempts-only route ended past the route', async () => {
+    const { fightData } = await load();
+    const d2 = { fights: [{ id: 'g0', from: 'start', to: 'a' }, { id: 'g1', from: 'a', to: 'z' }],
+      routes: [{ id: 'rz', units: ['a', 'z'], fights: ['g0', 'g1'] }] };
+    const d = fightData({ doc: d2, runs: [run('p', 'attempt', 'death', 300, [['a', 50], ['z', 200]])] });
+    assert.deepEqual(d.attempts[0].endedIn, { fight: null, pastRoute: true, tic: 300, cause: 'death' });
+    assert.deepEqual([d.summary.undecided, d.summary.pastRoute], [0, 1]);
   });
 
   test('a milestone unit of several milestones another route has as one counts as one (the same route)', async () => {

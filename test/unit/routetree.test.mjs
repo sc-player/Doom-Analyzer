@@ -70,6 +70,7 @@ describe('routeTree', () => {
       ['x w v', false, [], ['e1', 'e2', 'e3'], null, 18],
     ]);
     assert.deepEqual(t.branches[0].sides.map(s => [s.key, s.reached, s.route]), [['y', 1, true], ['w', 3, false]]);
+    assert.equal(t.routes[1].furthestRun, 'e3');           // the attempt that reached its last unit fastest (a reference)
     assert.equal(t.offRoute, undefined);
   });
 

@@ -66,12 +66,45 @@ export function fightData({ doc, runs }) {
     let endedIn = null;
     if (run.kind === 'attempt' && on.length) {
       endedIn = ends.length === 1 ? { fight: ends[0], tic: run.endTic, cause: run.end }
-        : { fight: null, undecided: ends, tic: run.endTic, cause: run.end };
+        : ends.length ? { fight: null, undecided: ends, tic: run.endTic, cause: run.end }
+          // every fight its routes know got through: it ended after the last milestone of an attempts-only route
+          : { fight: null, pastRoute: true, tic: run.endTic, cause: run.end };
     }
     return { name: run.name, kind: run.kind, end: run.end, endTic: run.endTic, routes: on.map(g => g.id),
       through: [...through.values()].sort((a, b) => a.start - b.start), endedIn };
   });
   const byName = new Map(runs.map(r => [r.name, r]));
+
+  // the regions a run was in over [s, e): the one it was in at s and every one entered before e
+  const regionsIn = (r, s, e) => {
+    const out = new Set();
+    const at = r.visits.filter(v => v.enter <= s).at(-1);
+    if (at) out.add(at.region);
+    for (const v of r.visits) if (v.enter > s && v.enter < e) out.add(v.region);
+    return out;
+  };
+  // an ending undecided by milestones (it died right after routes part): the regions it went through after its last
+  // milestone, against the regions each candidate fight covers in the runs through it; a region every candidate has
+  // tells nothing. The candidate with the most telling regions wins; a tie (or none) stays undecided
+  const fightRegions = new Map();
+  for (const rec of records) for (const c of rec.through) {
+    if (!fightRegions.has(c.fight)) fightRegions.set(c.fight, new Set());
+    for (const g of regionsIn(byName.get(rec.name), c.start, c.end)) fightRegions.get(c.fight).add(g);
+  }
+  for (const rec of records) {
+    const cand = rec.endedIn?.undecided;
+    if (!cand?.length) continue;
+    const r = byName.get(rec.name);
+    const from = Math.max(0, ...rec.through.map(c => c.end));
+    const went = regionsIn(r, from, rec.endTic + 1);
+    const sets = cand.map(id => fightRegions.get(id) ?? new Set());
+    const telling = g => sets.some(x => x.has(g)) && !sets.every(x => x.has(g));
+    const scores = sets.map(x => [...went].filter(g => telling(g) && x.has(g)).length);
+    const top = Math.max(...scores);
+    if (top > 0 && scores.filter(x => x === top).length === 1) {
+      rec.endedIn = { fight: cand[scores.indexOf(top)], tic: rec.endTic, cause: rec.endedIn.cause, decidedBy: 'regions' };
+    }
+  }
 
   // kills in a span, as [{ id, thing }]
   const killsIn = (r, s, e) => r.kills.filter(k => k.tic >= s && k.tic < e);
@@ -163,7 +196,8 @@ export function fightData({ doc, runs }) {
   const attempts = records.filter(r => r.kind === 'attempt');
   return {
     summary: { runs: records.length - attempts.length, attempts: attempts.length, onRoutes: attempts.filter(a => a.routes.length).length,
-      noRoute: attempts.filter(a => !a.routes.length).length, undecided: attempts.filter(a => a.endedIn?.undecided).length },
+      noRoute: attempts.filter(a => !a.routes.length).length, undecided: attempts.filter(a => a.endedIn?.undecided).length,
+      pastRoute: attempts.filter(a => a.endedIn?.pastRoute).length },
     milestones, fights, routes: routeData, attempts,
   };
 }

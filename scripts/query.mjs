@@ -692,13 +692,13 @@ function main() {
             kills: r.events.filter(e => e.type === 'kill').map(e => ({ tic: e.tic, id: e.detail?.id === '-' ? null : Number(e.detail?.id), thing: e.detail?.thing ?? null })),
             stateAt: stateFromTrace(traceText(r), ms) };
         });
-        const data = { map: mapPath, category: o.cat, built: new Date().toISOString(), ...fightData({ doc, runs: input }) };
+        const data = { map: mapPath, category: o.cat, ...fightData({ doc, runs: input }) };   // no timestamp: unchanged data, unchanged file
         const outDir = join(dir, mapPath.split(/[\\/]+/).filter(Boolean).at(-1) + o.cat, 'analysis');
         mkdirSync(outDir, { recursive: true });
         const outPath = join(outDir, 'fight-data.json');
         writeFileSync(outPath, JSON.stringify(data, null, 1) + '\n');
         const sm = data.summary;
-        console.log(`wrote ${outPath}: ${sm.runs} runs, ${sm.attempts} attempts (${sm.onRoutes} on a route, ${sm.noRoute} on none, ${sm.undecided} undecided)`);
+        console.log(`wrote ${outPath}: ${sm.runs} runs, ${sm.attempts} attempts (${sm.onRoutes} on a route, ${sm.noRoute} on none, ${sm.undecided} undecided, ${sm.pastRoute} past their route)`);
         break;
       }
       const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
