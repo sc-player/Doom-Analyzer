@@ -83,6 +83,16 @@ describe('scripts/regions.mjs (BL5 AC6)', () => {
     for (const name of ['start', 'shotgun', 'S1 door open stay (tag 7)']) assert.ok(html.includes(name), name);
   });
 
+  test('regions.html: hovering a region lights it up; clicking it goes to its name (user, 2026-12-05)', (t) => {
+    const { sb, md } = setup(t);
+    assert.equal(cli(sb, ['strg/strg04']).code, 0);
+    const html = readFileSync(join(md, 'map', 'regions.html'), 'utf8');
+    assert.ok(html.includes("svg.addEventListener('pointerover'"), 'hover handler on the map');
+    assert.ok(html.includes("svg.addEventListener('click'"), 'click handler on the map');
+    assert.ok(html.includes('scrollIntoView'), 'clicking scrolls to the name');
+    assert.match(html, /path\.f \{[^}]*cursor: pointer/);
+  });
+
   test('an edited regions.json is used and left as it is; names and pins show in region-map.json', (t) => {
     const { sb, md, rj } = setup(t);
     const mine = { seeds: [{ id: 's1:101', name: 'button' }, { id: 'start', name: 'yard' }, { id: 'weapon:1', name: 'shotgun' }],

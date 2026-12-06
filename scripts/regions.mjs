@@ -134,7 +134,8 @@ export function regionMap(map, lines, things, sectors, config, { runTraces = [],
   return { out, graph, created, config: resolved.config, changed: created || resolved.changed, warnings };
 }
 
-// Page script of regions.html: focusing a name highlights its region on the map; Save stores changed names in the
+// Page script of regions.html: focusing a name highlights its region on the map; hovering a region lights it up and
+// shows its name, clicking it goes to its name; Save stores changed names in the
 // artifact's db (collection 'names', one doc per region: { region, name }), where Claude reads them back into regions.json.
 // Opened as a plain file (no db), the fields and the highlight work and Save stays off.
 const NAMES_SCRIPT = `
@@ -158,11 +159,37 @@ const NAMES_SCRIPT = `
     for (const p of svg.querySelectorAll('path.f')) p.classList.toggle('on', p.dataset.r === String(r));
     for (const tr of document.querySelectorAll('tr[data-r]')) tr.classList.toggle('on', tr.dataset.r === String(r));
   };
+  let focused = null;
   for (const el of inputs) {
-    el.addEventListener('focus', () => light(el.dataset.r));
-    el.addEventListener('blur', () => light(null));
+    el.addEventListener('focus', () => { focused = el.dataset.r; light(focused); });
+    el.addEventListener('blur', () => { focused = null; light(null); });
     el.addEventListener('input', refresh);
     el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); });
+  }
+  // the map: hovering a region lights it up and shows its name; clicking it goes to its name in the table
+  const hint = document.getElementById('hint');
+  const hintText = hint.textContent;
+  const regionOf = e => e.target.closest && e.target.closest('path.f');
+  svg.addEventListener('pointerover', e => {
+    const p = regionOf(e);
+    if (!p) return;
+    light(p.dataset.r);
+    hint.textContent = inputs[Number(p.dataset.r)].value;
+  });
+  svg.addEventListener('pointerleave', () => { light(focused); hint.textContent = hintText; });
+  svg.addEventListener('click', e => {
+    const p = regionOf(e);
+    if (!p) return;
+    const el = inputs[Number(p.dataset.r)];
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.closest('tr').scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+    el.focus({ preventScroll: true });
+    el.select();
+  });
+  // the table: hovering a row lights its region up (unless a name is being edited)
+  for (const tr of document.querySelectorAll('tr[data-r]')) {
+    tr.addEventListener('pointerenter', () => { if (focused == null) light(tr.dataset.r); });
+    tr.addEventListener('pointerleave', () => { if (focused == null) light(null); });
   }
   save.addEventListener('click', async () => {
     const todo = changed();
@@ -285,7 +312,7 @@ export function regionsHtml(map, graph, rm) {
   .nm:focus { outline: none; border-color: var(--accent); background: var(--paper); }
   .nm.changed { font-style: italic; }
   tr.on td { background: var(--hl); }
-  svg path.f { transition: opacity .12s; }
+  svg path.f { transition: opacity .12s; cursor: pointer; }
   svg.focus path.f { opacity: .14; }
   svg.focus path.f.on { opacity: 1; }
   @media (prefers-reduced-motion: reduce) { svg path.f { transition: none; } }
@@ -296,12 +323,14 @@ export function regionsHtml(map, graph, rm) {
   .bar button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
   #status { color: var(--muted); font-size: 14px; }
   code { font-size: 12px; }
+  .maphead { font-weight: 600; min-height: 1.5em; margin-bottom: 6px; overflow-wrap: anywhere; }
 </style>
 <main>
 <h1>${esc(rm.map)}: ${rm.regions.length} regions</h1>
-<p>Each colour is a region you can move around in both directions; regions are cut at one-way passages, keyed doors and narrow
-openings. Thin lines are walls, dashed walls are hidden from the automap, unreachable areas are left out. Rename regions in the
+<p>Each colour is a region you can move around in both directions; regions are cut at doors, one-way passages, teleports,
+lifts between levels and the cuts listed in regions.json. Thin lines are walls, dashed walls are hidden from the automap, unreachable areas are left out. Rename regions in the
 table below and press Save; Claude reads the saved names into <code>regions.json</code>.</p>
+<div class="maphead" id="hint" aria-live="polite">Hover a region to see its name; click it to go to its name below.</div>
 <div class="map"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(rm.map)} filled by region">${fills}${walls}</svg></div>
 <div class="bar"><button type="button" id="save" disabled>Save names</button><span id="status" role="status">Click a name to rename it; its region lights up on the map.</span></div>
 <div class="tbl"><table><thead><tr><th>Region</th><th>Id</th><th>Sectors</th><th>Monsters</th><th>Leads to</th></tr></thead>
