@@ -15,6 +15,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   drops stands alone. Real STRG MAP04 with no cuts: 26 regions (13 unnamed).
 
 ### Added
+- STRG MAP04 regions redone under the start-joined rules (user: done with MAP04, old data need not carry over): 39 cuts
+  in regions.json taken from the reviewed layout with the user's corrections (arena antechamber apart from the final arena,
+  the blue key side stairs on their own, the main hall's two sectors back from the central hall); doors and one-way drops
+  split a few more places (the exit cave's spectre cave, the rock cave behind the switch cave, pillar tops). 60 regions,
+  named by Claude from --describe; the old names were replaced.
 - Openings to review for cuts: `node scripts/regions.mjs <map> --openings` (and region-map.json `openings`) lists each open
   passage that is the only way between two parts of a region, narrowest first, with its width, floors and each side's
   sectors and landmarks (`regionOpenings`).

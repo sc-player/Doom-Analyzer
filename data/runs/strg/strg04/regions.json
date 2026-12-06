@@ -2,296 +2,531 @@
   "seeds": [
     {
       "id": "start",
-      "name": "start"
+      "name": "start room (tech base)"
     },
     {
       "id": "key:10",
-      "name": "red keycard"
+      "name": "red key pool"
     },
     {
       "id": "key:228",
-      "name": "blue keycard"
+      "name": "blue key gorge"
     },
     {
       "id": "weapon:1",
-      "name": "start"
+      "name": "rocket launcher secret ledge"
     },
     {
       "id": "weapon:6",
-      "name": "center"
+      "name": "secret ledge above the central hall"
     },
     {
       "id": "weapon:7",
-      "name": "super shotgun"
+      "name": "SSG platform"
     },
     {
       "id": "weapon:13",
-      "name": "start"
+      "name": "start room (tech base)"
     },
     {
       "id": "weapon:41",
-      "name": "start"
+      "name": "start room (tech base)"
     },
     {
       "id": "weapon:229",
-      "name": "final fight"
+      "name": "final arena"
     },
     {
       "id": "weapon:251",
-      "name": "chaingun"
+      "name": "chaingun room"
     },
     {
       "id": "weapon:390",
-      "name": "blue bridge"
+      "name": "lower canyon river, under the bridge"
     },
     {
       "id": "weapon:516",
-      "name": "backpack secret path to ssg"
+      "name": "raised backpack loft"
     },
     {
       "id": "weapon:606",
-      "name": "end side hallway"
+      "name": "SSG overlook room and vile room"
     },
     {
       "id": "weapon:627",
-      "name": "red key lower switch"
+      "name": "west rock cave and hell knight switch cave"
     },
     {
       "id": "weapon:845",
-      "name": "eastern canyon trench"
+      "name": "north-east water trench"
     },
     {
       "id": "weapon:847",
-      "name": "red key trap"
+      "name": "flooded trap cave"
     },
     {
       "id": "item:320",
-      "name": "upper canyon red key side"
+      "name": "canyon backpack passage, red key side"
     },
     {
       "id": "item:455",
-      "name": "soulsphere"
+      "name": "soulsphere room"
     },
     {
       "id": "item:508",
-      "name": "backpack secret path to ssg"
+      "name": "raised backpack loft"
     },
     {
       "id": "item:671",
-      "name": "eastern canyon trench"
+      "name": "north-east water trench"
     },
     {
       "id": "secret:73",
-      "name": "start"
+      "name": "rocket launcher secret ledge"
     },
     {
       "id": "secret:103",
-      "name": "center"
+      "name": "secret ledge above the central hall"
     },
     {
       "id": "secret:591",
-      "name": "secret (sector 591)"
+      "name": "soulsphere room"
     },
     {
       "id": "s1:2155",
-      "name": "blue bridge"
+      "name": "covered bridge (switch)"
     },
     {
       "id": "s1:4175",
-      "name": "red key lower switch"
+      "name": "west rock cave and hell knight switch cave"
     },
     {
       "id": "s1:4618",
-      "name": "ssg lower switch"
+      "name": "switch cave ambush (tag 8)"
     },
     {
       "id": "s1:5309",
-      "name": "upper chaingun"
+      "name": "chaingunner loft"
     },
     {
       "id": "s1:5663",
-      "name": "final fight"
+      "name": "final arena"
     },
     {
       "id": "s1:6333",
-      "name": "S1 floor lower to 8 above highest adjacent (fast) (tag 46)"
+      "name": "soulsphere room"
     },
     {
       "id": "exit:5874",
-      "name": "exit"
+      "name": "exit cave"
     },
     {
-      "id": "upper-canyon-opposite-of-base",
-      "name": "upper canyon opposite of base",
-      "sector": 37
+      "id": "name:67",
+      "sector": 18,
+      "name": "main hall, canyon gate"
     },
     {
-      "id": "grenade-jump-and-health-pack",
-      "name": "grenade jump and health pack",
-      "sector": 82,
-      "x": -416,
-      "y": 1766
+      "id": "name:74",
+      "sector": 25,
+      "name": "upper canyon terraces, east"
     },
     {
-      "id": "dual-weild-enterance",
-      "name": "dual-weild enterance",
-      "sector": 89,
-      "x": -1272,
-      "y": 224
+      "id": "name:75",
+      "sector": 438,
+      "name": "upper canyon passage, base side"
     },
     {
-      "id": "bridge-to-ssg",
-      "name": "bridge to ssg",
-      "sector": 100,
-      "x": -674,
-      "y": -376
+      "id": "name:80",
+      "sector": 354,
+      "name": "canyon ledge path above the blue key"
     },
     {
-      "id": "red-key-main-hall-side-enterance",
-      "name": "red key main hall side enterance",
-      "sector": 131,
-      "x": -1208,
-      "y": 939
+      "id": "name:87",
+      "sector": 86,
+      "name": "lower canyon riverbed, red key side"
     },
     {
-      "id": "canyon-return-ledge",
-      "name": "canyon return ledge",
-      "sector": 192,
-      "x": -765,
-      "y": 2243
+      "id": "name:96",
+      "sector": 505,
+      "name": "south canyon ledges"
     },
     {
-      "id": "path-to-blue-key",
-      "name": "path to blue key",
-      "sector": 193,
-      "x": 881,
-      "y": 4013
+      "id": "name:97",
+      "sector": 41,
+      "name": "south canyon slope by the water"
     },
     {
-      "id": "northern-canyon-trench",
-      "name": "northern canyon trench",
-      "sector": 194
+      "id": "name:101",
+      "sector": 37,
+      "name": "upper canyon ledge, south-east"
     },
     {
-      "id": "final-fight-enterance",
-      "name": "final fight enterance",
-      "sector": 220,
-      "x": -912,
-      "y": 3292
-    },
-    {
-      "id": "trench-base-ledge",
-      "name": "trench base ledge",
-      "sector": 283,
-      "x": -416,
-      "y": 3245
-    },
-    {
-      "id": "upper-spiral-stairs",
-      "name": "upper spiral stairs",
-      "sector": 288,
-      "x": -1048,
-      "y": 3456
-    },
-    {
-      "id": "pinky-spiral-stairs",
-      "name": "pinky spiral stairs",
-      "sector": 293
-    },
-    {
-      "id": "imp-spiral-stairs",
-      "name": "imp spiral stairs",
-      "sector": 299
-    },
-    {
-      "id": "spiral-stair-enterance",
-      "name": "spiral stair enterance",
-      "sector": 307
-    },
-    {
-      "id": "spiral-stair-enterance-2",
-      "name": "spiral stair enterance",
-      "sector": 309
-    },
-    {
-      "id": "main-hall",
-      "name": "main hall",
-      "sector": 18
-    },
-    {
-      "id": "indoor-vile",
-      "name": "indoor vile",
-      "sector": 387,
-      "x": -1207,
-      "y": 2382
-    },
-    {
-      "id": "canyon-and-stairs",
-      "name": "canyon and stairs",
-      "sector": 25
-    },
-    {
-      "id": "upper-canyon-base-side",
-      "name": "upper canyon base side",
-      "sector": 26,
-      "x": -828,
-      "y": 544
-    },
-    {
-      "id": "upper-canyon-vile-side",
-      "name": "upper canyon vile side",
-      "sector": 26,
-      "x": -764,
-      "y": 4078
-    },
-    {
-      "id": "blue-bridge-other-side",
-      "name": "blue bridge",
-      "sector": 29,
-      "x": -960,
-      "y": 2007
-    },
-    {
-      "id": "lower-canyon-red-key-side",
-      "name": "lower canyon red key side",
-      "sector": 30,
-      "x": -1087,
-      "y": 1890
-    },
-    {
-      "id": "canyon-lowest-ledge",
-      "name": "canyon lowest ledge",
-      "sector": 33,
-      "x": -760,
-      "y": 1982
-    },
-    {
-      "id": "middle-canyon-with-waterfall",
-      "name": "middle canyon with waterfall",
-      "sector": 33,
-      "x": -764,
-      "y": 1430
-    },
-    {
-      "id": "start-room-canyon-ledge",
-      "name": "start room canyon ledge",
+      "id": "name:108",
       "sector": 44,
-      "x": -127,
-      "y": 376
+      "name": "brick balcony above the canyon"
     },
     {
-      "id": "canyon-side-stairs",
-      "name": "canyon side stairs",
-      "sector": 53,
-      "x": 436,
-      "y": 2472
+      "id": "name:120",
+      "sector": 266,
+      "name": "north clifftop"
     },
     {
-      "id": "canyon-side-stairs-2",
-      "name": "canyon side stairs",
-      "sector": 261
+      "id": "name:175",
+      "sector": 429,
+      "name": "south outcrop"
+    },
+    {
+      "id": "name:190",
+      "sector": 98,
+      "name": "brick junction room"
+    },
+    {
+      "id": "name:204",
+      "sector": 100,
+      "name": "metal catwalk to the SSG"
+    },
+    {
+      "id": "name:251",
+      "sector": 152,
+      "name": "canyon entrance to the main hall"
+    },
+    {
+      "id": "name:334",
+      "sector": 278,
+      "name": "north canyon gorge"
+    },
+    {
+      "id": "name:339",
+      "sector": 353,
+      "name": "north canyon floor"
+    },
+    {
+      "id": "name:341",
+      "sector": 194,
+      "name": "trench bottom"
+    },
+    {
+      "id": "name:378",
+      "sector": 220,
+      "name": "arena antechamber"
+    },
+    {
+      "id": "name:578",
+      "sector": 261,
+      "name": "east rock ledge"
+    },
+    {
+      "id": "name:601",
+      "sector": 284,
+      "name": "trench walkway"
+    },
+    {
+      "id": "name:608",
+      "sector": 289,
+      "name": "revenant landing and stairs"
+    },
+    {
+      "id": "name:614",
+      "sector": 293,
+      "name": "revenant landing and stairs"
+    },
+    {
+      "id": "name:622",
+      "sector": 299,
+      "name": "revenant landing and stairs"
+    },
+    {
+      "id": "name:632",
+      "sector": 307,
+      "name": "SSG overlook room and vile room"
+    },
+    {
+      "id": "name:634",
+      "sector": 309,
+      "name": "stone corridor to the exit"
+    },
+    {
+      "id": "name:641",
+      "sector": 495,
+      "name": "chaingunner lift bottom"
+    },
+    {
+      "id": "name:68",
+      "sector": 19,
+      "name": "main hall, canyon gate"
+    },
+    {
+      "id": "name:227",
+      "sector": 113,
+      "name": "start room (tech base)"
+    },
+    {
+      "id": "name:580",
+      "sector": 263,
+      "name": "east rock ledge"
+    },
+    {
+      "id": "name:702",
+      "sector": 364,
+      "name": "side stairs down to the blue key"
+    },
+    {
+      "id": "name:879",
+      "sector": 469,
+      "name": "chaingun room"
+    },
+    {
+      "id": "name:62",
+      "sector": 13,
+      "name": "central hall"
+    },
+    {
+      "id": "name:107",
+      "sector": 43,
+      "name": "south canyon water pocket"
+    },
+    {
+      "id": "name:152",
+      "sector": 71,
+      "name": "medikit pool above the east terraces"
+    },
+    {
+      "id": "name:174",
+      "sector": 82,
+      "name": "shotgun guy pillar above the terraces"
+    },
+    {
+      "id": "name:196",
+      "sector": 95,
+      "name": "revenant passage to the west rock cave"
+    },
+    {
+      "id": "name:252",
+      "sector": 132,
+      "name": "green armor water cave"
+    },
+    {
+      "id": "name:259",
+      "sector": 137,
+      "name": "canyon slope above the red key riverbed"
+    },
+    {
+      "id": "name:272",
+      "sector": 149,
+      "name": "brick-walled canyon passage"
+    },
+    {
+      "id": "name:699",
+      "sector": 361,
+      "name": "north canyon floor"
+    },
+    {
+      "id": "name:795",
+      "sector": 415,
+      "name": "rock cave behind the switch cave"
+    },
+    {
+      "id": "name:905",
+      "sector": 489,
+      "name": "tech ledge above the chaingunner loft"
+    },
+    {
+      "id": "name:1005",
+      "sector": 552,
+      "name": "cacodemon nook off the soulsphere room"
+    },
+    {
+      "id": "name:1010",
+      "sector": 556,
+      "name": "spectre cave before the exit"
+    },
+    {
+      "id": "name:210",
+      "sector": 104,
+      "x": -1632,
+      "y": -452,
+      "name": "catwalk above the chaingun room"
+    },
+    {
+      "id": "name:402",
+      "sector": 231,
+      "x": 772,
+      "y": 3920,
+      "name": "gorge pillar 1"
+    },
+    {
+      "id": "name:403",
+      "sector": 231,
+      "x": -124,
+      "y": 3900,
+      "name": "gorge pillar 2"
+    },
+    {
+      "id": "name:405",
+      "sector": 231,
+      "x": 772,
+      "y": 3000,
+      "name": "gorge pillar 3"
     }
   ],
   "exclude": [],
-  "sectors": {}
+  "sectors": {},
+  "cuts": [
+    [
+      12,
+      13
+    ],
+    [
+      17,
+      18
+    ],
+    [
+      24,
+      61
+    ],
+    [
+      41,
+      123
+    ],
+    [
+      40,
+      124
+    ],
+    [
+      54,
+      55
+    ],
+    [
+      59,
+      60
+    ],
+    [
+      69,
+      70
+    ],
+    [
+      40,
+      444
+    ],
+    [
+      98,
+      102
+    ],
+    [
+      141,
+      149
+    ],
+    [
+      119,
+      132
+    ],
+    [
+      141,
+      142
+    ],
+    [
+      144,
+      422
+    ],
+    [
+      131,
+      151
+    ],
+    [
+      53,
+      267
+    ],
+    [
+      193,
+      195
+    ],
+    [
+      113,
+      211
+    ],
+    [
+      256,
+      257
+    ],
+    [
+      260,
+      261
+    ],
+    [
+      265,
+      266
+    ],
+    [
+      193,
+      275
+    ],
+    [
+      277,
+      278
+    ],
+    [
+      285,
+      313
+    ],
+    [
+      332,
+      333
+    ],
+    [
+      94,
+      414
+    ],
+    [
+      335,
+      339
+    ],
+    [
+      95,
+      428
+    ],
+    [
+      354,
+      360
+    ],
+    [
+      193,
+      353
+    ],
+    [
+      193,
+      361
+    ],
+    [
+      363,
+      364
+    ],
+    [
+      306,
+      406
+    ],
+    [
+      300,
+      467
+    ],
+    [
+      475,
+      476
+    ],
+    [
+      549,
+      550
+    ],
+    [
+      309,
+      557
+    ],
+    [
+      65,
+      592
+    ],
+    [
+      39,
+      124
+    ]
+  ]
 }
