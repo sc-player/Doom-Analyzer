@@ -61,7 +61,8 @@ import { thingNamer } from './lib/names.mjs';
 import { parseTrace } from './lib/trace.mjs';
 import { AMMO_TYPES, WEAPON_NAMES, ammoByVisit, ammoLabels, ammoStretch } from './lib/ammo.mjs';
 import { weaponStats, monsterHealth, readBalance } from './lib/balance.mjs';
-import { routeMilestones, proposeFights, fightSpans, fightStats, outline, routesOf, addRoute } from './lib/fights.mjs';
+import { routeMilestones, milestoneUnits, proposeFights, fightSpans, fightStats, outline, routesOf, addRoute } from './lib/fights.mjs';
+import { routeTree } from './lib/routetree.mjs';
 import { ownedWeapons, compareFightWeapons } from './lib/fightweapons.mjs';
 import { attemptProgress, fightFunnel, bestRoute } from './lib/attempts.mjs';
 
@@ -387,11 +388,34 @@ function main() {
           (brows.length ? NL + NL + 'where routes differ (* = the PB)' + NL + table(brows, ['block', 'pb', 'best', 'median', 'runs', 'via']) : ''));
         break;
       }
-      const g = routeGroups(runs, pbRun.name);
-      const rows = g.blocks.flatMap(b => b.variants.map(v => ({ block: `${b.from} -> ${b.to}`, pb: v.pb ? '*' : '',
-        best: sec(v.best), median: sec(v.median), runs: v.runs.length, via: v.ids.join(' ') })));
-      const cols = ['block', 'pb', 'best', 'median', 'runs', 'via'];
-      out(g, rows, cols, `${table(rows, cols)}\n${g.routes.length} whole-run routes`);
+      // every run, attempts included, as its order of milestone units (weapons count; under 2 s apart = one unit). An
+      // attempt's last unit, reached less than 2 s before it ended, may be incomplete (the next milestone could have
+      // joined it): it is left out
+      const WITHIN = 70;
+      const unitsOf = r => {
+        const us = milestoneUnits(routeMilestones(r.tl, lines), { within: WITHIN })
+          .map(u => ({ key: [...u.ids].sort().join('+'), tic: u.start, end: u.end }));
+        if (r.kind === 'attempt' && us.length && r.endTic - us.at(-1).end < WITHIN) us.pop();
+        return us;
+      };
+      const list = all();
+      const tree = routeTree(list.map(r => ({ name: r.name, end: r.end, units: unitsOf(r) })));
+      const nAtt = list.filter(r => r.kind === 'attempt').length, nFin = list.length - nAtt;
+      const lbl = k => String(k).split('+').map(id => id.replace(/^got:/, 'got ').replace(/^key:/, 'key ').replace(/-card$/, '')).join(' + ');
+      const NL = String.fromCharCode(10);
+      const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+      const rcols = ['route', 'finished', 'attempts', 'best', 'fastest', 'units'];
+      const rrows = tree.routes.map((x, i) => ({ route: `route ${i + 1}`, finished: x.runs.length, attempts: x.attempts.length, best: sec(x.best),
+        fastest: x.runs[0], units: x.units.map(lbl).join(' > ') }));
+      const bcols = ['after', 'next', 'route', 'reached', 'finished', 'ended there', 'best'];
+      const brows = tree.branches.flatMap(b => b.sides.map((sd, i) => ({ after: i ? '' : (b.after.length ? lbl(b.after.at(-1)) : 'start'),
+        next: lbl(sd.key), route: sd.route ? 'yes' : '-', reached: sd.reached, finished: sd.finished, 'ended there': sd.endedHere, best: sec(sd.best) })));
+      const onRoute = tree.routes.reduce((t, x) => t + x.attempts.length, 0);
+      out(tree, rrows, rcols,
+        `${plural(tree.routes.length, 'route')} over ${plural(nFin, 'finished run')}; ${plural(nAtt, 'attempt')}: ${onRoute} on a route, ` +
+        `${tree.shared.length} ended before the routes part, ${tree.offRoute.length} off every route` + NL + table(rrows, rcols) +
+        (brows.length ? NL + NL + 'where runs split (route: a finished run went that way; ended there: attempts that died or reset after reaching it)' +
+          NL + table(brows, bcols) : ''));
       break;
     }
     case 'bursts': {

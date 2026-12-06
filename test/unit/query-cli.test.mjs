@@ -124,9 +124,10 @@ describe('scripts/query.mjs (BL6 AC7)', () => {
     const sb = setup(t);
     const s = json(cli(sb, ['strg/strg04', 'sections', '--cat', 'm', '--json']));
     assert.deepEqual(s.pbRoute, { pb: 100, sumOfBest: 100, loss: 0 });
+    // routes by milestone units: the two switches are under 2 s apart in every run, so the swapped order is the same route
     const r = json(cli(sb, ['strg/strg04', 'routes', '--cat', 'm', '--json']));
-    assert.equal(r.routes.length, 2);
-    assert.deepEqual(r.blocks.map(b => [b.from, b.to]), [['start', 'line:12']]);
+    assert.deepEqual(r.routes.map(x => x.runs), [['strg04m-00189', 'strg04m-00300', 'strg04m-00239']]);
+    assert.deepEqual(r.branches, []);
     const b = json(cli(sb, ['strg/strg04', 'bursts', '--cat', 'm', '--n', '3', '--json']));
     assert.deepEqual(b.map(x => [x.best.run, x.best.tics, x.pb.tics, x.gain]), [['strg04m-00239', 2, 4, 2]]);
   });

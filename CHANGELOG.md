@@ -19,6 +19,13 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   drops stands alone. Real STRG MAP04 with no cuts: 26 regions (13 unnamed).
 
 ### Added
+- Attempts as runs, part 2: `routes` is a route tree over every run, attempts included (`scripts/lib/routetree.mjs`):
+  each run as its order of milestone units (weapons count, under 2 s apart one unit; an attempt's last unit within 2 s
+  of its end is left out as maybe incomplete). Routes are the finished runs' orders, each with the attempts that got
+  past where it parts from the others; branch points list every split with how many reached each side, finished, ended
+  there and the best time to it, attempts-only sides included. A route that only splits a unit another finished run has
+  merged is the same route. STRG MAP04 UV Max: 2 routes (record 3 finished + 134 attempts, old 21 + 614), 71 attempts
+  off both (e.g. the chainsaw after the chaingun, 22).
 - Attempts as runs, part 1 (user: attempts are full runs that end at a death): the query tool loads the category's
   attempts with a kept trace as runs ending in a death or reset (loaded on first use); `runs` lists them after the finished
   runs with an `end` column; every command that takes a run takes an attempt (`compare` stops where the attempt ended);
