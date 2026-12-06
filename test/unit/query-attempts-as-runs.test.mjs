@@ -157,6 +157,22 @@ describe('attempts as runs: outline', () => {
   });
 });
 
+describe('attempts as runs: commands over every run', () => {
+  test('weapons without a run measures every run, attempts included; --finished the finished ones', (t) => {
+    const sb = setup(t);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'weapons', '--cat', 'm', '--json'])).runs,
+      ['strg04m-00189', 'strg04m-00239', 'strg04m-00001', 'strg04m-00002']);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'weapons', '--cat', 'm', '--finished', '--json'])).runs, ['strg04m-00189', 'strg04m-00239']);
+  });
+
+  test('herding --all has a row per run, attempts included', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'herding', '--all', '--cat', 'm', '--json'])).runs.map(r => r.name),
+      ['strg04m-00189', 'strg04m-00239', 'strg04m-00001', 'strg04m-00002']);
+  });
+});
+
 describe('attempts as runs: loading and runs', () => {
   test('runs lists finished runs (fastest first) then the category\'s attempts with a kept trace, each with how it ended', (t) => {
     const sb = setup(t);

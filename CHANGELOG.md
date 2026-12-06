@@ -19,6 +19,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   drops stands alone. Real STRG MAP04 with no cuts: 26 regions (13 unnamed).
 
 ### Added
+- Attempts as runs, part 5: `weapons` without a run and `herding --all` use every run, attempts included (`--finished`:
+  finished only); herding lists finished runs fastest first, then the attempts. Loading every STRG MAP04 UV Max run takes
+  about 15 s; the real-data herding test uses `--finished` to stay under its time limit.
 - Attempts as runs, part 4: `outline <attempt>` ends with the fight it ended in ("died after 36.40 s, 20 kills, 114
   damage taken"), and fits the route by how the attempt really ended.
 - Attempts as runs, part 3: `sections` and `regions` include attempts. A section counts once an attempt completed it;

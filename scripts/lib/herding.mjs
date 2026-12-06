@@ -116,12 +116,15 @@ export function herding(events, ctx, opts = {}) {
     inBigFights: fights.reduce((n, f) => n + f.kills.length, 0), strays: strays.length, byBlow } };
 }
 
-// Runs side by side (runs: { name, time, timeTics, herding: herding()'s result }), fastest first: strays per run and
-// per fight region. regions = regions where any run's big fight collected a stray, by total strays (most first).
+// Runs side by side (runs: { name, time, timeTics, end?, herding: herding()'s result }), finished runs fastest first, then
+// attempts (end 'death' | 'reset': their time is when they ended) in the order given: strays per run and per fight
+// region. regions = regions where any run's big fight collected a stray, by total strays (most first).
 // -> { regions, runs: [{ name, time, timeTics, strays, byRegion: { region: n } }] }
 export function herdingAcross(runs) {
   const total = new Map();
-  const rows = [...runs].sort((a, b) => a.timeTics - b.timeTics || a.name.localeCompare(b.name)).map(r => {
+  const fin = r => (r.end && r.end !== 'exit' ? 1 : 0);
+  const order = new Map(runs.map((r, i) => [r, i]));
+  const rows = [...runs].sort((a, b) => fin(a) - fin(b) || (fin(a) ? order.get(a) - order.get(b) : a.timeTics - b.timeTics || a.name.localeCompare(b.name))).map(r => {
     const by = new Map();
     for (const f of r.herding.fights) {
       if (!f.strays.length) continue;

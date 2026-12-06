@@ -525,7 +525,7 @@ function main() {
       break;
     }
     case 'weapons': {
-      const chosen = args[0] === undefined ? runs : [pickAny(args[0])];
+      const chosen = args[0] === undefined ? all() : [pickAny(args[0])];   // every run, attempts included
       const bal = readBalance(getConfig().runsDir, chosen[0].wad);
       const rowsList = chosen.map(r => parseTrace(traceText(r)));
       const stats = weaponStats(rowsList);
@@ -608,7 +608,7 @@ function main() {
             `(killing blow not a shot, direct fire under ${pct(p.maxDirectShare)}% of its damage)` + NL + table(srows, scols) : ''));
         break;
       }
-      const results = runs.map(r => ({ name: r.name, time: r.time, timeTics: r.timeTics, herding: herding(r.events, ctx) }));
+      const results = all().map(r => ({ name: r.name, time: r.time, timeTics: r.timeTics, end: r.end, herding: herding(r.events, ctx) }));
       const x = herdingAcross(results);
       const data = { regions: x.regions.map(id => ({ region: id, name: regions.name(id) })), runs: x.runs };
       // text: the 6 regions with the most strays, the rest summed as 'other' (--json has every region)
