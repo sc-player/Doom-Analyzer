@@ -69,6 +69,69 @@ function cli(sb, args) {
 }
 const json = r => { assert.equal(r.code, 0, r.stderr); return JSON.parse(r.stdout); };
 
+// sectors 0-1 'yard', 2 'hall', 3 'exit' in a row (the traces go 1 -> 2 at tag 3 -> 3 at tag 4)
+function withRegions(sb) {
+  const md = join(sb.paths.runs, 'strg', 'strg04', 'map');
+  const vertices = [], lines = [];
+  const v = (x, y) => { const i = vertices.findIndex(p => p.x === x && p.y === y); if (i >= 0) return i; vertices.push({ x, y }); return vertices.length - 1; };
+  let id = 0;
+  for (let i = 0; i < 4; i++) {
+    const x0 = 128 * i, x1 = x0 + 128;
+    lines.push({ id: id++, v1: v(x0, 0), v2: v(x1, 0), flags: 1, special: 0, tag: 0, frontSector: i, backSector: null });
+    lines.push({ id: id++, v1: v(x1, 128), v2: v(x0, 128), flags: 1, special: 0, tag: 0, frontSector: i, backSector: null });
+    if (i === 0) lines.push({ id: id++, v1: v(0, 128), v2: v(0, 0), flags: 1, special: 0, tag: 0, frontSector: 0, backSector: null });
+    if (i === 3) lines.push({ id: id++, v1: v(x1, 0), v2: v(x1, 128), flags: 1, special: 0, tag: 0, frontSector: 3, backSector: null });
+  }
+  for (let i = 0; i < 3; i++) lines.push({ id: 200 + i, v1: v(128 * (i + 1), 0), v2: v(128 * (i + 1), 128), flags: 4, special: 0, tag: 0, frontSector: i, backSector: i + 1 });
+  const sectors = [0, 1, 2, 3].map(i => ({ id: i, floor: 0, ceiling: 128, floorTex: 'F', ceilingTex: 'F', light: 160, special: 0, tag: 0 }));
+  writeFileSync(join(md, 'map.json'), JSON.stringify({ map: 'MAP04', vertices, lines, sectors }));
+  writeFileSync(join(md, 'region-map.json'), JSON.stringify({
+    map: 'MAP04', areaRegion: ['yard', 'yard', 'hall', 'exit'],
+    regions: [{ id: 'yard', name: 'yard' }, { id: 'hall', name: 'hall' }, { id: 'exit', name: 'exit room' }],
+  }));
+}
+
+describe('attempts as runs: sections and regions', () => {
+  test('sections count a stretch once an attempt completed it; the stretch it ended in counts its death or reset', (t) => {
+    const sb = setup(t);
+    const s = json(cli(sb, ['strg/strg04', 'sections', '--cat', 'm', '--json']));
+    const at = (from, to) => s.sections.find(x => x.from === from && x.to === to);
+    // start -> tag 3: 189 (20), 239 (30) and attempt 00001 (25); 00002 reset before it
+    assert.deepEqual([at('start', 'tag:3').runs, at('start', 'tag:3').best, at('start', 'tag:3').median], [3, 20, 25]);
+    assert.deepEqual([at('start', 'tag:3').deaths, at('start', 'tag:3').resets], [0, 1]);
+    assert.deepEqual([at('tag:3', 'tag:4').runs, at('tag:3', 'tag:4').deaths, at('tag:3', 'tag:4').resets], [2, 1, 0]);
+    assert.equal(json(cli(sb, ['strg/strg04', 'sections', '--cat', 'm', '--finished', '--json'])).sections[0].runs, 2);
+  });
+
+  test('a best comes with the kills behind it: the PB\'s and the best run\'s kills in that stretch (user: comparability is judged case by case)', (t) => {
+    const sb = setup(t);
+    const md = join(sb.paths.runs, 'strg', 'strg04');
+    // the PB kills twice before tag 3; attempt 00001 (25 tics, slower than the PB's 20) none; 239 (30) once
+    const kill = tic => `${tic},kill,0.00,0.00,0.00,90.00,0.000,1,100,0,1,1,0,0,0,0,0,0,thing=TROO;type=11;tx=0;ty=0`;
+    const withKills = (text, tics) => text.replace(/\n$/, '') + '\n' + tics.map(kill).join('\n') + '\n';
+    writeFileSync(join(md, 'runs', '0002.86_strg04m-00189', 'trace.csv'), withKills(trace({ t3: 20, t4: 60, end: 100 }), [5, 9]));
+    writeFileSync(join(md, 'runs', '0003.43_strg04m-00239', 'trace.csv'), withKills(trace({ t3: 30, t4: 70, end: 120 }), [12]));
+    // an attempt that rushed tag 3 in 10 tics, killing nothing: the best, but with no kills against the PB's 2
+    writeFileSync(join(md, 'attempts', 'strg04m-00001.csv.gz'), gzipSync(trace({ t3: 10, t4: 999, end: 45, finished: false })));
+    const s = json(cli(sb, ['strg/strg04', 'sections', '--cat', 'm', '--json']));
+    const first = s.sections.find(x => x.from === 'start' && x.to === 'tag:3');
+    assert.deepEqual([first.best, first.bestRun, first.bestKills, first.pbKills], [10, 'strg04m-00001', 0, 2]);
+  });
+
+  test('regions count an attempt once it was done with the region (it reached the PB\'s next milestone after the PB\'s last visit); deaths and resets per region', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const rows = json(cli(sb, ['strg/strg04', 'regions', '--cat', 'm', '--json']));
+    const r = id => rows.find(x => x.region === id);
+    // yard: 189 20, 239 30, attempt 00001 25 (it reached tag 3, the PB's milestone after the yard); 00002 did not
+    assert.deepEqual([r('yard').runs, r('yard').best, r('yard').median, r('yard').deaths, r('yard').resets], [3, 20, 25, 0, 1]);
+    // hall: 00001 died there before tag 4: no time, one death
+    assert.deepEqual([r('hall').runs, r('hall').deaths, r('hall').resets], [2, 1, 0]);
+    // the kills behind the times: none in these traces
+    assert.deepEqual([r('yard').pbKills, r('yard').bestKills], [0, 0]);
+  });
+});
+
 describe('attempts as runs: loading and runs', () => {
   test('runs lists finished runs (fastest first) then the category\'s attempts with a kept trace, each with how it ended', (t) => {
     const sb = setup(t);

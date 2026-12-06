@@ -357,8 +357,10 @@ export function ticPositions(traceText) {
 // Time spent per region (runs: { name, regionByTic: [region id | null per tic row] }; regions: [{ id, name }]): the PB's
 // tics in the region and its first tic there, the best and median over runs that enter it, loss = pb - best. Regions in
 // the order the PB first enters them; regions the PB never enters follow (pb, pbFirst, loss null).
+// opts.include(run, regionId): false leaves that run out of the region (an attempt that was not done with it yet).
 // -> [{ region, name, pbFirst, pb, best, bestRun, median, runs, loss }]
-export function regionTimes(runs, pbName, regions) {
+export function regionTimes(runs, pbName, regions, opts = {}) {
+  const { include = () => true } = opts;
   const pbRun = runs.find(r => r.name === pbName);
   if (!pbRun) throw new Error(`no run named ${pbName}`);
   const count = r => {
@@ -370,7 +372,7 @@ export function regionTimes(runs, pbName, regions) {
   const first = id => { const i = pbRun.regionByTic.indexOf(id); return i < 0 ? null : i; };
   const order = new Map(runs.map((r, i) => [r.name, i]));
   const rows = regions.map(g => {
-    const times = runs.map(r => ({ run: r.name, tics: counts.get(r.name).get(g.id) })).filter(x => x.tics != null);
+    const times = runs.filter(r => include(r, g.id)).map(r => ({ run: r.name, tics: counts.get(r.name).get(g.id) })).filter(x => x.tics != null);
     if (!times.length) return null;
     const best = times.reduce((b, x) => (x.tics < b.tics || (x.tics === b.tics && order.get(x.run) < order.get(b.run)) ? x : b));
     const pb = counts.get(pbName).get(g.id) ?? null;

@@ -19,6 +19,11 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   drops stands alone. Real STRG MAP04 with no cuts: 26 regions (13 unnamed).
 
 ### Added
+- Attempts as runs, part 3: `sections` and `regions` include attempts. A section counts once an attempt completed it;
+  a region once it was done with it (reached the PB's next milestone after the PB's last tic there: region time includes
+  revisits). Each attempt's end counts as a death or reset in the section and region it ended in. Every best shows the
+  kills behind it (PB / best run) because a best may do less work (user: comparability is judged case by case, no rule;
+  STRG: secret 73 -> tag 8 best 7.69 s with 7 kills against the PB's 41).
 - Attempts as runs, part 2: `routes` is a route tree over every run, attempts included (`scripts/lib/routetree.mjs`):
   each run as its order of milestone units (weapons count, under 2 s apart one unit; an attempt's last unit within 2 s
   of its end is left out as maybe incomplete). Routes are the finished runs' orders, each with the attempts that got

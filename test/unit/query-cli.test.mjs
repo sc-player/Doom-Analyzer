@@ -187,9 +187,9 @@ describe('scripts/query.mjs with regions (BL5 AC7)', () => {
     withRegions(sb);
     const rows = json(cli(sb, ['strg/strg04', 'regions', '--cat', 'm', '--json']));
     assert.deepEqual(rows, [
-      { region: 'yard', name: 'yard', pbFirst: 0, pb: 20, best: 20, bestRun: 'strg04m-00189', median: 25, runs: 3, loss: 0, context: null },
-      { region: 'hall', name: 'hall', pbFirst: 20, pb: 40, best: 25, bestRun: 'strg04m-00300', median: 40, runs: 3, loss: 15, context: null },
-      { region: 'exit', name: 'exit room', pbFirst: 60, pb: 41, best: 41, bestRun: 'strg04m-00189', median: 51, runs: 3, loss: 0, context: null },
+      { region: 'yard', name: 'yard', pbFirst: 0, pb: 20, best: 20, bestRun: 'strg04m-00189', pbKills: 3, bestKills: 3, median: 25, runs: 3, loss: 0, deaths: 0, resets: 0, context: null },
+      { region: 'hall', name: 'hall', pbFirst: 20, pb: 40, best: 25, bestRun: 'strg04m-00300', pbKills: 0, bestKills: 0, median: 40, runs: 3, loss: 15, deaths: 0, resets: 0, context: null },
+      { region: 'exit', name: 'exit room', pbFirst: 60, pb: 41, best: 41, bestRun: 'strg04m-00189', pbKills: 0, bestKills: 0, median: 51, runs: 3, loss: 0, deaths: 0, resets: 0, context: null },
     ]);
   });
 

@@ -356,12 +356,40 @@ function main() {
     }
     case 'sections': {
       if (!pbRun) fail('no PB for this category');
-      const t = sectionTable(runs, pbRun.name);
+      // every run, attempts included: an attempt has a time for each stretch it completed; the stretch it ended in (from its
+      // last milestone, on the PB's route when one is) counts its death or reset
+      const everyRun = all();
+      const t0 = sectionTable(everyRun, pbRun.name);
+      const endedIn = new Map();
+      for (const r of everyRun) {
+        if (r.kind !== 'attempt') continue;
+        const last = r.milestones.at(-1)?.id ?? 'start';
+        const cands = t0.sections.filter(s => s.from === last);
+        const s = cands.find(x => x.onPbRoute) ?? cands[0];
+        if (!s) continue;
+        const k = `${s.from}>${s.to}`;
+        const e = endedIn.get(k) ?? { deaths: 0, resets: 0 };
+        if (r.end === 'death') e.deaths++; else e.resets++;
+        endedIn.set(k, e);
+      }
+      // the kills behind a time (user, 2026-12-05: whether two stretches did the same work is judged case by case): kills
+      // between the two milestones, for the PB and the best run
+      const byName = new Map(everyRun.map(r => [r.name, r]));
+      const stretchKills = (r, from, to) => {
+        const m = [{ id: 'start', tic: 0 }, ...(r?.milestones ?? [])];
+        const i = m.findIndex(x => x.id === from);
+        if (i < 0 || m[i + 1]?.id !== to) return null;
+        return r.events.filter(e => e.type === 'kill' && e.tic >= m[i].tic && e.tic < m[i + 1].tic).length;
+      };
+      const t = { ...t0, sections: t0.sections.map(s => ({ ...s, ...(endedIn.get(`${s.from}>${s.to}`) ?? { deaths: 0, resets: 0 }),
+        pbKills: stretchKills(pbRun, s.from, s.to), bestKills: stretchKills(byName.get(s.bestRun), s.from, s.to) })) };
       const list = o.all ? t.sections : t.sections.filter(s => s.onPbRoute);
-      const rows = list.map(s => ({ ...s, pbS: sec(s.pb), bestS: sec(s.best), medianS: sec(s.median), lossS: sec(s.pbLoss) }));
-      const cols = ['from', 'to', 'runs', 'pbS', 'bestS', 'bestRun', 'medianS', 'lossS'];
+      const rows = list.map(s => ({ ...s, pbS: sec(s.pb), bestS: sec(s.best), medianS: sec(s.median), lossS: sec(s.pbLoss),
+        'kills pb/best': `${s.pbKills ?? '-'}/${s.bestKills ?? '-'}` }));
+      const cols = ['from', 'to', 'runs', 'pbS', 'bestS', 'bestRun', 'kills pb/best', 'medianS', 'lossS', 'deaths', 'resets'];
       out(t, rows, cols, `${table(rows, cols)}\nPB ${sec(t.pbRoute.pb)}  sum of best ${sec(t.pbRoute.sumOfBest)}  ` +
-        `loss ${sec(t.pbRoute.loss)}`);
+        `loss ${sec(t.pbRoute.loss)}` + String.fromCharCode(10) + 'runs include attempts (--finished: finished runs only); a best may do less ' +
+        'work than the PB (see the kills): judge comparability case by case');
       break;
     }
     case 'routes': {
@@ -735,12 +763,36 @@ function main() {
     case 'regions': {
       if (!regions) fail('no regions for this map: run node scripts/regions.mjs <map path> first');
       if (!pbRun) fail('no PB for this category');
-      const rows = regionTimes(runs, pbRun.name, regions.list).map(r => ({ ...r, context: regions.context(r.region) }));
+      // every run, attempts included. A region's time is all the run's time there, revisits too, so an attempt counts for
+      // a region only once it was done with it: it reached the PB's next milestone after the PB's last tic there.
+      // Where each attempt ended counts as a death or reset in that region
+      const everyRun = all();
+      const lastIn = new Map();
+      pbRun.regionByTic.forEach((id, tic) => { if (id != null) lastIn.set(id, tic); });
+      const doneBy = new Map([...lastIn].map(([id, tic]) => [id, pbRun.milestones.find(m => m.tic > tic)?.id ?? null]));
+      const include = (r, id) => r.kind !== 'attempt' || (doneBy.get(id) != null && r.milestones.some(m => m.id === doneBy.get(id)));
+      const ended = new Map();
+      for (const r of everyRun) {
+        if (r.kind !== 'attempt') continue;
+        const id = r.regionByTic.slice(0, r.endTic + 1).findLast(x => x != null);
+        if (id == null) continue;
+        const e = ended.get(id) ?? { deaths: 0, resets: 0 };
+        if (r.end === 'death') e.deaths++; else e.resets++;
+        ended.set(id, e);
+      }
+      // the kills behind a time (judged case by case): kills made in the region, by the PB and by the best run
+      const byName = new Map(everyRun.map(r => [r.name, r]));
+      const killsIn = (r, id) => (r ? r.events.filter(e => e.type === 'kill' && r.regionAtTic.get(e.tic) === id).length : null);
+      const rows = regionTimes(everyRun, pbRun.name, regions.list, { include })
+        .map(r => ({ ...r, pbKills: r.pb == null ? null : killsIn(pbRun, r.region), bestKills: killsIn(byName.get(r.bestRun), r.region),
+          ...(ended.get(r.region) ?? { deaths: 0, resets: 0 }), context: regions.context(r.region) }));
       const txt = rows.map(r => ({ ...r, pbFirstT: r.pbFirst == null ? '-' : formatTics(r.pbFirst), pbS: sec(r.pb), bestS: sec(r.best),
-        medianS: sec(r.median), lossS: sec(r.loss) }));
-      out(rows, rows, ['region', 'name', 'pbFirst', 'pb', 'best', 'bestRun', 'median', 'runs', 'loss', 'context'],
-        'time spent in each region (seconds), in the order the PB enters them; context: from its textures' + String.fromCharCode(10) +
-        table(txt, ['name', 'pbFirstT', 'pbS', 'bestS', 'bestRun', 'medianS', 'runs', 'lossS', 'context']));
+        medianS: sec(r.median), lossS: sec(r.loss), 'kills pb/best': `${r.pbKills ?? '-'}/${r.bestKills ?? '-'}` }));
+      out(rows, rows, ['region', 'name', 'pbFirst', 'pb', 'best', 'bestRun', 'pbKills', 'bestKills', 'median', 'runs', 'loss', 'deaths', 'resets', 'context'],
+        'time spent in each region (seconds), in the order the PB enters them; runs: finished runs and attempts that were done with the region; ' +
+        'kills pb/best: kills made there (a best may do less work: judge case by case); deaths, resets: attempts that ended there; ' +
+        'context: from its textures' + String.fromCharCode(10) +
+        table(txt, ['name', 'pbFirstT', 'pbS', 'bestS', 'bestRun', 'kills pb/best', 'medianS', 'runs', 'lossS', 'deaths', 'resets', 'context']));
       break;
     }
   }
