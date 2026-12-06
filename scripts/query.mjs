@@ -730,8 +730,14 @@ function main() {
       const routes = routesOf(doc);
       const kills = r.events.filter(e => e.type === 'kill').map(e => e.tic);
       const route = o.route ? routes.find(x => x.id === o.route) ?? fail(`no route ${o.route} in fights.json (routes: ${routes.map(x => x.id).join(', ')})`)
-        : bestRoute(routes, x => attemptProgress(ms, x.fights, { visits: visitsOf(r), kills, end: r.timeTics, cause: 'exit' })).route;
+        : bestRoute(routes, x => attemptProgress(ms, x.fights, { visits: visitsOf(r), kills, end: r.endTic, cause: r.end })).route;
       const steps = outline(ms, route.fights, visitsOf(r));
+      // an attempt ends with the fight it ended in (from its start there to the end of the attempt)
+      if (r.kind === 'attempt') {
+        const p = attemptProgress(ms, route.fights, { visits: visitsOf(r), kills, end: r.endTic, cause: r.end });
+        const f = p.endedIn && route.fights.find(x => x.id === p.endedIn.id);
+        if (f) steps.push({ kind: 'fight', ...f, tic: p.endedIn.start, start: p.endedIn.start, end: r.endTic, ended: r.end });
+      }
       const g = o.weapons ? loadGame(r.wad || wad) : null;
       for (const s of steps) {
         if (s.kind !== 'fight') continue;
@@ -748,7 +754,8 @@ function main() {
       for (const s of steps) {
         if (s.kind === 'milestone') { lineOut.push(`${formatTics(s.tic).padStart(8)}  ${s.id === 'start' ? 'start' : s.id}`); continue; }
         const st = s.stats;
-        lineOut.push(`${formatTics(s.start).padStart(8)}  [${s.name}]  ${sec(s.end - s.start)} s, ${st.kills.length} kills, ${st.damage} damage taken${atk(st.attacks) ? `, ${atk(st.attacks)}` : ''}`);
+        const span = s.ended ? `${s.ended === 'death' ? 'died' : 'reset'} after ${sec(s.end - s.start)} s` : `${sec(s.end - s.start)} s`;
+        lineOut.push(`${formatTics(s.start).padStart(8)}  [${s.name}]  ${span}, ${st.kills.length} kills, ${st.damage} damage taken${atk(st.attacks) ? `, ${atk(st.attacks)}` : ''}`);
         if (s.weapons) {
           const w = s.weapons;
           const eff = w.efficiency == null ? '' : `; with every attack hitting ${sec(w.model.tics)} s (efficiency ${Math.round(w.efficiency * 100)}%)`;

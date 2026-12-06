@@ -19,6 +19,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   drops stands alone. Real STRG MAP04 with no cuts: 26 regions (13 unnamed).
 
 ### Added
+- Attempts as runs, part 4: `outline <attempt>` ends with the fight it ended in ("died after 36.40 s, 20 kills, 114
+  damage taken"), and fits the route by how the attempt really ended.
 - Attempts as runs, part 3: `sections` and `regions` include attempts. A section counts once an attempt completed it;
   a region once it was done with it (reached the PB's next milestone after the PB's last tic there: region time includes
   revisits). Each attempt's end counts as a death or reset in the section and region it ended in. Every best shows the

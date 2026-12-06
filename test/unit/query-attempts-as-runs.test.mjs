@@ -132,6 +132,31 @@ describe('attempts as runs: sections and regions', () => {
   });
 });
 
+describe('attempts as runs: outline', () => {
+  test('outline <attempt> ends with the fight it ended in: how long it lasted there, kills, and how it ended', (t) => {
+    const sb = setup(t);
+    const md = join(sb.paths.runs, 'strg', 'strg04');
+    writeFileSync(join(md, 'fights.json'), JSON.stringify({
+      fights: [{ id: 'f1', name: 'yard fight', from: 'start', to: 'tag:3' }, { id: 'f2', name: 'hall fight', from: 'tag:3', to: 'tag:4' },
+        { id: 'f3', name: 'exit fight', from: 'tag:4', to: 'exit' }],
+      routes: [{ id: 'route', reference: 'strg04m-00189', fights: ['f1', 'f2', 'f3'] }],
+    }));
+    // attempt 00001 with ammo columns: tag 3 at 25, a kill at 30, dies at 45
+    const head = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,ammo_clip,ammo_shell,ammo_misl,ammo_cell,detail';
+    const rows = [];
+    for (let t = 0; t <= 45; t++) {
+      if (t === 25) rows.push(`${t},line_use,0,0,0,90,0,1,100,0,1,0,0,0,0,0,0,0,50,0,0,0,line=10;special=38;tag=3`);
+      if (t === 30) rows.push(`${t},kill,0,0,0,90,0,2,100,0,1,1,0,0,0,0,0,0,50,0,0,0,thing=TROO;type=11;tx=0;ty=0`);
+      rows.push(`${t},tic,0,0,0,90,0,${t < 25 ? 1 : 2},100,0,1,${t < 30 ? 0 : 1},0,0,0,0,0,0,50,0,0,0,`);
+    }
+    writeFileSync(join(md, 'attempts', 'strg04m-00001.csv.gz'), gzipSync([head, ...rows].join('\n') + '\n'));
+    const steps = json(cli(sb, ['strg/strg04', 'outline', '00001', '--cat', 'm', '--json']));
+    const last = steps.at(-1);
+    assert.deepEqual([last.kind, last.id, last.start, last.end, last.ended, last.stats.kills.length], ['fight', 'f2', 25, 45, 'death', 1]);
+    assert.match(cli(sb, ['strg/strg04', 'outline', '00001', '--cat', 'm']).stdout, /\[hall fight\]\s+died after 0\.57 s, 1 kills/);
+  });
+});
+
 describe('attempts as runs: loading and runs', () => {
   test('runs lists finished runs (fastest first) then the category\'s attempts with a kept trace, each with how it ended', (t) => {
     const sb = setup(t);
