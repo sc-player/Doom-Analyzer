@@ -201,7 +201,7 @@ describe('scripts/regions.mjs: playable areas (BL5 follow-up)', () => {
     const res = regionMap(f['map.json'], f['lines.json'], f['things.json'], f['sectors.json'], null);
     assert.doesNotMatch(regionsHtml(f['map.json'], res.graph, res.out), /class="x"/);
     const html = regionsHtml(f['map.json'], res.graph, res.out, { flagged: [4] });
-    assert.match(html, /<path class="x" d="[^"]+" fill="var\(--muted\)" fill-opacity="0.35"[^>]*><title>area 4 \(sector 4\): outside the regions<\/title>/);
+    assert.match(html, /<path class="x" [^>]*d="[^"]+" fill="var\(--muted\)" fill-opacity="0.35"[^>]*><title>area 4 \(sector 4\): outside the regions<\/title>/);
     assert.match(html, /Grey see-through areas/);
     assert.match(html, /data-label="sector 4 \(area 4\): outside the regions, runs entered it"/);   // the hover line names it
   });
