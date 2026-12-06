@@ -123,13 +123,14 @@ const FINISH = ({ time = '6:10.17', kills = '224/224', items = '43/114', secrets
     'levelstat.txt': `${map} - ${time} (${time.slice(0, -3)})  K: ${kills}  I: ${items}  S: ${secrets} \n`,
     'analysis.txt': analysisText(analysis),
     'trace.csv': FINISH_TRACE,
+    'trace-detail.csv': `detail of ${FINISH_TRACE}`,
   },
   ...(delayMs ? { delayMs } : {}),
 });
-const ATTEMPT = ({ health = 0, sector = 12, lastTic = 399 } = {}) => ({
-  exitCode: 0,
-  files: { 'trace.csv': trace([...START_LINES, traceLine({ tic: lastTic, sector, health, kills: 5, items: 2, secrets: 1 })]) },
-});
+const ATTEMPT = ({ health = 0, sector = 12, lastTic = 399 } = {}) => {
+  const text = trace([...START_LINES, traceLine({ tic: lastTic, sector, health, kills: 5, items: 2, secrets: 1 })]);
+  return { exitCode: 0, files: { 'trace.csv': text, 'trace-detail.csv': `detail of ${text}` } };
+};
 const NO_TIC_ROWS = { exitCode: 0, files: { 'trace.csv': TRACE_HEADER + '\n' } };
 const FAIL = { exitCode: 3, stderr: 'boom: bad wad\n' };
 
@@ -246,9 +247,10 @@ describe('processDemos: map level (BL11 AC13)', () => {
     await run(g, g.paths, { jobs: 2 });
     const viewFiles = VIEWS4.flatMap(v => [`${v}/category.json`, `${v}/analysis/pb.json`, `${v}/analysis/progress.csv`]);
     const runFiles = ['0610.17_strg04m-00189', '0700.00_strg04os-00007']
-      .flatMap(r => ['demo.lmp', 'run.json', 'trace.csv'].map(f => `runs/${r}/${f}`));
-    const expected = ['index.csv', 'attempts.csv', 'attempts/strg04m-00100.csv.gz', ...runFiles, ...viewFiles].map(f => `${MAP}/${f}`).sort();
-    assert.equal(expected.length, 21);
+      .flatMap(r => ['demo.lmp', 'run.json', 'trace.csv', 'trace-detail.csv.gz'].map(f => `runs/${r}/${f}`));
+    const expected = ['index.csv', 'attempts.csv', 'attempts/strg04m-00100.csv.gz', 'attempts/strg04m-00100.detail.csv.gz', ...runFiles,
+      ...viewFiles].map(f => `${MAP}/${f}`).sort();
+    assert.equal(expected.length, 24);
     assert.deepEqual(walk(g.sb.paths.runs).sort(), expected);
     const idx = join(mapDir(g.sb), 'index.csv');
     assert.equal(firstLine(idx), INDEX_COLUMNS.join(','));
@@ -320,11 +322,34 @@ describe('processDemos: map level (BL11 AC13)', () => {
       const kept = existsSync(attDir) ? readdirSync(attDir).sort() : [];
       const want = Object.entries(status).filter(([, st]) => st === 'attempt').map(([f]) => f.replace(/\.lmp$/, '.csv.gz')).sort();
       assert.ok(want.length >= 1, JSON.stringify(status));
-      assert.deepEqual(kept, want);
+      assert.deepEqual(kept.filter(f => !f.endsWith('.detail.csv.gz')), want);
       const text = gunzipSync(readFileSync(join(attDir, want[0]))).toString('utf8');
       const textLines = text.split(/\r?\n/);
       assert.match(textLines[0], /^tic,type,/);
       assert.ok(textLines.filter(Boolean).length > 1);
+    });
+
+  test('both traces are written by every replay and kept (user, 2026-12-06): the event log and the detail trace, gzipped',
+    async (t) => {
+      const { gunzipSync } = await import('node:zlib');
+      const g = givenMap(t);
+      const res = await run(g, g.paths, { jobs: 2 });
+      // every replay asked for the detail trace in its own file
+      for (const l of g.fake.launches()) {
+        const i = l.args.indexOf('-trace_detail');
+        assert.ok(i >= 0, JSON.stringify(l.args));
+        assert.equal(l.args[i + 1], 'trace-detail.csv');
+      }
+      // finished runs: trace-detail.csv.gz next to trace.csv
+      const f189 = join(mapDir(g.sb), 'runs', '0610.17_strg04m-00189');
+      assert.equal(gunzipSync(readFileSync(join(f189, 'trace-detail.csv.gz'))).toString('latin1'), `detail of ${FINISH_TRACE}`);
+      // attempts: attempts/<stem>.detail.csv.gz next to <stem>.csv.gz
+      const status = Object.fromEntries(res.outcomes.map(o => [o.file, o.status]));
+      const attDir = join(mapDir(g.sb), 'attempts');
+      const attempts = Object.entries(status).filter(([, st]) => st === 'attempt').map(([f]) => f.replace(/\.lmp$/, ''));
+      assert.deepEqual(readdirSync(attDir).filter(f => f.endsWith('.detail.csv.gz')).sort(), attempts.map(s => `${s}.detail.csv.gz`).sort());
+      const att = gunzipSync(readFileSync(join(attDir, `${attempts[0]}.detail.csv.gz`))).toString('latin1');
+      assert.match(att, /^detail of tic,type,/);
     });
 
   test("processDemos writes every view's category.json, pb.json and progress.csv", async (t) => {
@@ -505,7 +530,7 @@ describe('processDemos: views of a touched map (BL11 AC14)', () => {
     assert.deepEqual(progress(g.sb, 'strg04t'), [day('1', '1', '1.000', '6:05.00', '6:05.00')]);
     const keep = k => k.startsWith(`${MAP}/runs/0610.17_strg04m-00189/`) || k.startsWith(`${MAP}/runs/0700.00_strg04os-00007/`)
       || k === `${MAP}/attempts.csv` || VIEWS4.some(v => k === `${MAP}/${v}/category.json`);
-    assert.equal(only(before, keep).size, 11, 'snapshot covers both old runs, attempts.csv and four category.json');
+    assert.equal(only(before, keep).size, 13, 'snapshot covers both old runs (four files each), attempts.csv and four category.json');
     sameFiles(only(before, keep), only(snapshot(g.sb.paths.runs), keep), 'unchanged files');
     assert.deepEqual(res.maps, [MAP]);
   });

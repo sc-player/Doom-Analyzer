@@ -30,15 +30,16 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(tmp, { recursive: true, force: true }));
 
-describe('replayArgs: trace detail (user, 2026-12-05: the event log by default, per-tic movement on a switch)', () => {
-  test('-trace writes the event log; traceDetail adds -trace_detail (and only with a trace)', async () => {
+describe('replayArgs: trace detail (user, 2026-12-06: both traces written always; which one is read is the choice)', () => {
+  test('-trace writes the event log to trace.csv; traceDetail adds -trace_detail trace-detail.csv in the same replay', async () => {
     const { replayArgs } = await loadDsda();
     const base = { demo: join(tmp, 'run.lmp'), iwad: wads['doom2.wad'], workDir: join(tmp, 'work') };
     const plain = replayArgs({ ...base, trace: true });
     assert.equal(valueAfter(plain, '-trace'), 'trace.csv');
     assert.equal(plain.includes('-trace_detail'), false);
-    assert.ok(replayArgs({ ...base, trace: true, traceDetail: true }).includes('-trace_detail'));
-    assert.equal(replayArgs({ ...base, trace: false, traceDetail: true }).includes('-trace_detail'), false);
+    const both = replayArgs({ ...base, trace: true, traceDetail: true });
+    assert.equal(valueAfter(both, '-trace'), 'trace.csv');
+    assert.equal(valueAfter(both, '-trace_detail'), 'trace-detail.csv');
   });
 });
 

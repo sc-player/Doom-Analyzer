@@ -173,6 +173,29 @@ describe('attempts as runs: commands over every run', () => {
   });
 });
 
+describe('which trace is read (user, 2026-12-06: both are always written; the event log is read unless --detail)', () => {
+  test('--detail reads the detail traces: trace-detail.csv.gz of a run, <stem>.detail.csv.gz of an attempt', (t) => {
+    const sb = setup(t);
+    const md = join(sb.paths.runs, 'strg', 'strg04');
+    // detail traces that differ from the event logs (tag 3 later), so the test can tell which one was read
+    writeFileSync(join(md, 'runs', '0002.86_strg04m-00189', 'trace-detail.csv.gz'), gzipSync(trace({ t3: 33, t4: 60, end: 100 })));
+    writeFileSync(join(md, 'runs', '0003.43_strg04m-00239', 'trace-detail.csv.gz'), gzipSync(trace({ t3: 30, t4: 70, end: 120 })));
+    writeFileSync(join(md, 'attempts', 'strg04m-00001.detail.csv.gz'), gzipSync(trace({ t3: 40, t4: 999, end: 45, finished: false })));
+    const tag3 = args => json(cli(sb, ['strg/strg04', 'milestones', ...args, '--cat', 'm', '--json'])).find(m => m.id === 'tag:3').tic;
+    assert.equal(tag3(['pb']), 20);
+    assert.equal(tag3(['pb', '--detail']), 33);
+    assert.equal(tag3(['00001']), 25);
+    assert.equal(tag3(['00001', '--detail']), 40);
+  });
+
+  test('--detail without a detail trace for a run is an error that says how to make one', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, ['strg/strg04', 'milestones', 'pb', '--cat', 'm', '--detail']);
+    assert.notEqual(r.code, 0);
+    assert.match(r.stderr, /no detail trace .*--retrace/);
+  });
+});
+
 describe('attempts as runs: loading and runs', () => {
   test('runs lists finished runs (fastest first) then the category\'s attempts with a kept trace, each with how it ended', (t) => {
     const sb = setup(t);

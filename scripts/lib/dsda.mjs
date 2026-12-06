@@ -68,7 +68,8 @@ function run(exe, args, cwd, timeoutMs) {
 // dsda-doom arguments for one headless replay (iwad/pwads/deh already resolved to paths).
 // Config, data and save all live in the replay's work folder, so a replay never writes next to
 // the exe and parallel replays never share files.
-// trace: the event log (-trace); traceDetail adds the per-tic snapshot with movement and inputs (-trace_detail).
+// trace: the event log (-trace trace.csv); traceDetail: the detail trace, a row per tic with movement and inputs too
+// (-trace_detail trace-detail.csv), written by the same replay (user, 2026-12-06: both always; which is read is the choice).
 export function replayArgs({ demo, iwad, pwads = [], deh = [], workDir, trace = false, traceDetail = false }) {
   const args = ['-iwad', iwad];
   if (pwads?.length) args.push('-file', ...pwads);
@@ -77,11 +78,11 @@ export function replayArgs({ demo, iwad, pwads = [], deh = [], workDir, trace = 
     '-save', join(workDir, 'save'));
   args.push('-fastdemo', demo, '-nodraw', '-nosound', '-nomusic', '-levelstat', '-analysis');
   if (trace) args.push('-trace', 'trace.csv');
-  if (trace && traceDetail) args.push('-trace_detail');
+  if (traceDetail) args.push('-trace_detail', 'trace-detail.csv');
   return args;
 }
 
-// Replays one demo. opts: { exe, wadDirs, iwad, pwads, traceTo, traceDetail, timeoutMs, keepWorkDir }
+// Replays one demo. opts: { exe, wadDirs, iwad, pwads, traceTo, traceDetailTo, timeoutMs, keepWorkDir }
 // Returns { file, finished, map, time, timeTics, kills, items, secrets, category, message, trace? }
 export async function playDemo(demoPath, opts = {}) {
   const cfg = getConfig();
@@ -105,7 +106,7 @@ export async function playDemo(demoPath, opts = {}) {
       deh: (deh || []).map(w => resolveWad(w, wadDirs)),
       workDir: work,
       trace: !!opts.traceTo,
-      traceDetail: !!opts.traceDetail,
+      traceDetail: !!opts.traceDetailTo,
     });
     mkdirSync(join(work, 'data'), { recursive: true });
     mkdirSync(join(work, 'save'), { recursive: true });
@@ -127,6 +128,10 @@ export async function playDemo(demoPath, opts = {}) {
       if (existsSync(tr)) { copyFileSync(tr, opts.traceTo); r.trace = opts.traceTo; }
       // after a non-zero exit, the exit message (below) says more than 'no trace written'
       else if (res.code === 0) r.message ||= 'no trace written (is this the trace build?)';
+    }
+    if (opts.traceDetailTo) {
+      const td = join(work, 'trace-detail.csv');
+      if (existsSync(td)) { copyFileSync(td, opts.traceDetailTo); r.traceDetail = opts.traceDetailTo; }
     }
     if (res.code !== 0 && !r.message) r.message = `exit ${res.code}: ${res.stderr.trim().slice(0, 300)}`;
   } catch (e) {

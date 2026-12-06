@@ -54,15 +54,14 @@ describe('STRG MAP04: trace of strg04m-00189 and map prep', () => {
     snapBefore = snapshotUserDsda(dirs);
     repoWadJsonMtime = mtimeOrNull(REPO_WAD_JSON);
     sb = makeSandbox(realSandboxSpec());
-    const csv = join(sb.root, 't189.csv');
-    tr = cli(sb, DEMO_CLI, ['trace', p189, '--out', csv], 120000);
+    // both traces from one replay (user, 2026-12-06): the event log and the detail trace (per-tic rows too)
+    const csv = join(sb.root, 't189.csv'), csvDetail = join(sb.root, 't189-detail.csv');
+    tr = cli(sb, DEMO_CLI, ['trace', p189, '--out', csv, '--detail', csvDetail], 120000);
+    trDetail = tr;
     snapAfter = snapshotUserDsda(dirs);
     try { traceText = readFileSync(csv, 'latin1'); } catch { traceText = ''; }
-    if (!existsSync(csv)) return;
-    // the same demo with --detail: per-tic rows (movement and inputs) on top of the event log
-    const csvDetail = join(sb.root, 't189-detail.csv');
-    trDetail = cli(sb, DEMO_CLI, ['trace', p189, '--out', csvDetail, '--detail'], 120000);
     try { detailText = readFileSync(csvDetail, 'latin1'); } catch { detailText = ''; }
+    if (!existsSync(csv)) return;
     const out = join(sb.root, 'map');
     prep = cli(sb, PREPARE_MAP, ['--iwad', 'DOOM2.WAD', '--pwad', 'STRG.wad', '--map', 'MAP04', '--out', out, '--trace', csv], 60000);
     validation = readJson(join(out, 'validation.json'));

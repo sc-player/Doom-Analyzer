@@ -7,6 +7,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- Both traces always (user: which trace is read is the choice): every replay writes the event log and the detail
+  trace (fork `run-trace` 218cc5e: `-trace_detail <file>`); processing keeps `trace-detail.csv.gz` per run and
+  `<stem>.detail.csv.gz` per attempt; `query ... --detail` reads them. STRG MAP04 retraced: all 22 query outputs the same
+  from either trace (the detail ones about twice as slow); run and attempt traces 54 MB -> 142 MB.
 - The trace is an event log by default (user: keep movement and inputs, behind a switch): the fork (`run-trace` 757d9e2)
   writes events plus `state` rows when the sector, weapon, ammo, health, armor, kills, items or secrets change, `teleport`
   and `end` rows; `-trace_detail` (`demo.mjs trace --detail`) adds the per-tic rows. The readers rebuild visits, positions,

@@ -119,7 +119,8 @@ function loadView(dir, g, code, warnings) {
   return { view: obj, path, exists: true };
 }
 
-// The run folder of a finished replay: demo.lmp, run.json (user keys and tags kept), trace.csv.
+// The run folder of a finished replay: demo.lmp, run.json (user keys and tags kept), trace.csv (the event log) and
+// trace-detail.csv.gz (the detail trace, gzipped; user, 2026-12-06: both always kept).
 function writeRun(dir, job, traceBuild) {
   const { row, play, item } = job;
   const folder = join(dir, 'runs', runFolderName(play.time, row.file));
@@ -130,6 +131,9 @@ function writeRun(dir, job, traceBuild) {
   writeFile(join(folder, 'demo.lmp'), item.buf);
   writeFile(rjPath, json(runJson(row, play, { traceBuild, port: parseDemo(item.buf).port, existing })));
   writeFile(join(folder, 'trace.csv'), job.traceText);
+  const detail = join(folder, 'trace-detail.csv.gz');
+  if (job.detailText) writeFile(detail, gzipSync(job.detailText));
+  else if (existsSync(detail)) rmSync(detail, RM_OPTS);
 }
 
 // Retraced demos (a new row this batch): remove their run folders other than the one the new row names (none when it
@@ -172,17 +176,21 @@ function writeMap(g, cfg, { traceBuild, timeZone }) {
   mkdirSync(dir, { recursive: true });
   for (const job of g.finished) writeRun(dir, job, traceBuild);
   removeStaleRuns(dir, g);
-  // attempt traces, gzipped (attempts/<stem>.csv.gz): kept for every attempt so attempts can be analysed like runs;
-  // a demo that is short now or has finished (retraced) loses its file
+  // attempt traces, gzipped (attempts/<stem>.csv.gz, the event log, and <stem>.detail.csv.gz, the detail trace): kept for
+  // every attempt so attempts can be analysed like runs; a demo that is short now or has finished (retraced) loses them
   const attDir = join(dir, 'attempts');
-  const attTrace = file => join(attDir, `${basename(file).replace(/.lmp$/i, '').toLowerCase()}.csv.gz`);
+  const stemOf = file => basename(file).replace(/.lmp$/i, '').toLowerCase();
+  const attTrace = file => join(attDir, `${stemOf(file)}.csv.gz`);
+  const attDetail = file => join(attDir, `${stemOf(file)}.detail.csv.gz`);
   for (const job of g.unfinished) {
     if (!job.keepTrace) continue;
     mkdirSync(attDir, { recursive: true });
     writeFile(attTrace(job.row.file), gzipSync(job.traceText));
+    if (job.detailText) writeFile(attDetail(job.row.file), gzipSync(job.detailText));
+    else if (existsSync(attDetail(job.row.file))) rmSync(attDetail(job.row.file), RM_OPTS);
   }
   for (const job of [...g.finished, ...g.unfinished.filter(j => !j.keepTrace)]) {
-    if (existsSync(attTrace(job.row.file))) rmSync(attTrace(job.row.file), RM_OPTS);
+    for (const f of [attTrace(job.row.file), attDetail(job.row.file)]) if (existsSync(f)) rmSync(f, RM_OPTS);
   }
   syncRunIntents(dir, g.merged);
 
@@ -281,9 +289,11 @@ export async function processDemos(paths, opts = {}) {
     const work = mkdtempSync(join(tmpDir, 'dra-cat-'));
     try {
       await mapPool(replays, jobs, async (job, n) => {
-        const traceTo = join(work, `${n}.csv`);
-        job.play = await playDemo(job.item.abs, { exe: cfg.traceExe, traceTo });
+        // both traces from one replay: the event log (read by default) and the detail trace (movement, inputs)
+        const traceTo = join(work, `${n}.csv`), traceDetailTo = join(work, `${n}.detail.csv`);
+        job.play = await playDemo(job.item.abs, { exe: cfg.traceExe, traceTo, traceDetailTo });
         job.traceText = existsSync(traceTo) ? readFileSync(traceTo, 'utf8') : '';
+        job.detailText = existsSync(traceDetailTo) ? readFileSync(traceDetailTo, 'utf8') : '';
       });
     } finally {
       rmSync(work, RM_OPTS);

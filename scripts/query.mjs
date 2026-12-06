@@ -84,7 +84,7 @@ function table(rows, cols) {
   return [line(Object.fromEntries(cols.map(c => [c, c]))), ...rows.map(line)].join('\n');
 }
 
-function load(mapPath, code) {
+function load(mapPath, code, { detail = false } = {}) {
   const { runsDir } = getConfig();
   const parts = mapPath.split(/[\\/]+/).filter(Boolean);
   const dir = join(runsDir, ...parts);
@@ -108,27 +108,32 @@ function load(mapPath, code) {
     }
     return run;
   };
+  // which trace is read (user, 2026-12-06: both are always written): the event log, or with --detail the detail trace
+  const readText = p => (p.endsWith('.gz') ? gunzipSync(readFileSync(p)).toString('utf8') : readFileSync(p, 'utf8'));
   const runs = index
     .filter(r => r.time !== '' && countsFor(r, code))
     .map(r => {
-      const tp = join(dir, 'runs', runFolderName(r.time, r.file), 'trace.csv');
-      if (!existsSync(tp)) return null;
-      return makeRun(readFileSync(tp, 'utf8'), { name: stem(r.file).toLowerCase(), file: r.file, wad: r.wad || parts[0], tracePath: tp,
+      const folder = join(dir, 'runs', runFolderName(r.time, r.file));
+      if (!existsSync(join(folder, 'trace.csv'))) return null;
+      const tp = join(folder, detail ? 'trace-detail.csv.gz' : 'trace.csv');
+      if (!existsSync(tp)) fail(`no detail trace for ${stem(r.file)} (${tp}): node scripts/category.mjs update ${mapPath} --retrace`);
+      return makeRun(readText(tp), { name: stem(r.file).toLowerCase(), file: r.file, wad: r.wad || parts[0], tracePath: tp,
         kind: 'run', end: 'exit', time: r.time, timeTics: Number(r.timeTics), endTic: Number(r.timeTics),
         pb: !!pbFile && r.file.toLowerCase() === pbFile.toLowerCase() });
     })
     .filter(Boolean)
     .sort((a, b) => a.timeTics - b.timeTics || a.name.localeCompare(b.name));
-  // attempts of the category with a kept trace (attempts/<stem>.csv.gz), as runs ending at endTic; loaded on first use
+  // attempts of the category with a kept trace (attempts/<stem>.csv.gz, or <stem>.detail.csv.gz with --detail), as runs
+  // ending at endTic; loaded on first use
   let attemptRuns = null;
   const attempts = () => {
     if (attemptRuns) return attemptRuns;
     const rows = existsSync(join(dir, 'attempts.csv')) ? parseCsv(readFileSync(join(dir, 'attempts.csv'), 'utf8')) : [];
     attemptRuns = rows.filter(a => a.intended === code).map(a => {
-      const tp = join(dir, 'attempts', `${stem(a.file).toLowerCase()}.csv.gz`);
+      const tp = join(dir, 'attempts', `${stem(a.file).toLowerCase()}${detail ? '.detail' : ''}.csv.gz`);
       if (!existsSync(tp)) return null;
       const endTic = Number(a.endTic);
-      return makeRun(gunzipSync(readFileSync(tp)).toString('utf8'), { name: stem(a.file).toLowerCase(), file: a.file, wad: parts[0],
+      return makeRun(readText(tp), { name: stem(a.file).toLowerCase(), file: a.file, wad: parts[0],
         tracePath: tp, kind: 'attempt', end: a.cause || 'reset', time: a.endTime || formatTics(endTic), timeTics: endTic, endTic, pb: false,
         attempt: a });
     }).filter(Boolean).sort((x, y) => x.name.localeCompare(y.name));
@@ -271,7 +276,7 @@ function main() {
       cat: { type: 'string', default: '' }, json: { type: 'boolean' }, csv: { type: 'boolean' }, all: { type: 'boolean' },
       n: { type: 'string', default: '5' }, things: { type: 'string' }, from: { type: 'string', default: 'start' }, to: { type: 'string' },
       by: { type: 'string', default: 'milestones' }, propose: { type: 'boolean' }, write: { type: 'boolean' }, route: { type: 'string' },
-      weapons: { type: 'boolean' }, 'min-kills': { type: 'string', default: '0' }, finished: { type: 'boolean' },
+      weapons: { type: 'boolean' }, 'min-kills': { type: 'string', default: '0' }, finished: { type: 'boolean' }, detail: { type: 'boolean' },
     } });
   } catch (e) { usage(e.message); }
   const { values: o, positionals: [mapPath, command, ...args] } = parsed;
@@ -279,7 +284,7 @@ function main() {
   const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'deaths',
     'ammo', 'herding', 'weapons', 'fights', 'outline', 'attempts'];
   if (!COMMANDS.includes(command)) usage(`unknown command: ${command}`);
-  const { runs, attempts: loadAttempts, things, pbRun, regions, dir, lines, wad } = load(mapPath, o.cat);
+  const { runs, attempts: loadAttempts, things, pbRun, regions, dir, lines, wad } = load(mapPath, o.cat, { detail: o.detail });
   // attempts as runs (user, 2026-12-05): a run that ends in a death or reset; none with --finished
   const attempts = () => (o.finished ? [] : loadAttempts());
   const all = () => [...runs, ...attempts()];

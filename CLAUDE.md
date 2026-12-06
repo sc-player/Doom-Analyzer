@@ -152,8 +152,11 @@ Submodule of the user's fork https://github.com/sc-player/dsda-doom-trace-analyz
 (own build dir; the user's normal build in `repos\dsda-doom` is never touched).
 Adds `-trace <file.csv>`: the event log (user, 2026-12-05): event rows plus end-of-tic `state` rows written when the
 sector, weapon, ammo, health, armor, kills, items or secrets changed (carried forward they give every tic's state, movement
-aside), `teleport` rows and a closing `end` row (the last state of an attempt, on its last tic). `-trace_detail` (demo.mjs
-`trace --detail`, `playDemo`/`replayArgs` `traceDetail`) adds a row per tic with movement and inputs. The readers
+aside), `teleport` rows and a closing `end` row (the last state of an attempt, on its last tic). `-trace_detail <file>`
+writes the detail trace (the same rows plus a row per tic with movement and inputs) from the same replay. Both are always
+written and kept (user, 2026-12-06): `runs/<run>/trace.csv` + `trace-detail.csv.gz`, `attempts/<stem>.csv.gz` +
+`<stem>.detail.csv.gz` (`demo.mjs trace --out <f> --detail <f>`, `playDemo` `traceDetailTo`). The query tool reads the
+event log; `--detail` reads the detail traces (same answers, about twice as slow). The readers
 (`timeline`, `ticPositions`, `parseTrace`, `attemptSummary`) rebuild per-tic visits, positions and rows from the event
 log, so every command answers the same either way (checked on all of STRG MAP04: 22 query outputs identical). Event rows
 (kill, pickup, line_cross/use/shoot, damage, hit, fire, death, secret, key, exit; `death` = the player's health reached 0,
