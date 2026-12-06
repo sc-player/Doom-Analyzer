@@ -59,16 +59,17 @@ function runTrace() {
   return [HEADER, ...rows].join('\n') + '\n';
 }
 
-function setup(t, { dehacked = false } = {}) {
+// complevel: the run's recorded complevel in index.csv (user, 2026-12-06: the registry holds no complevel)
+function setup(t, { dehacked = false, complevel = '2' } = {}) {
   const sb = withSandbox(t, {});
   const md = join(sb.paths.runs, 'test', 't01');
   const put = (p, text) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, text); };
-  put(join(sb.paths.data, 'wads.json'), JSON.stringify({ wads: { test: { files: ['test.wad'], complevel: 2 } } }));
+  put(join(sb.paths.data, 'wads.json'), JSON.stringify({ wads: { test: { files: ['test.wad'] } } }));
   if (dehacked) put(join(sb.paths.runs, 'test', 'wad.json'), JSON.stringify({ wad: 'test', dehacked: ['test.wad:DEHACKED'] }));
   put(join(md, 'map', 'lines.json'), JSON.stringify(LINES));
   put(join(md, 'map', 'things.json'), '[]');
   const row = { ...Object.fromEntries(INDEX_COLUMNS.map(c => [c, ''])), file: 't01m-00001.lmp', intended: 'm', source: 'test/t01/t01m-00001.lmp',
-    recorded: '2026-12-04T10:00:00.000Z', wad: 'test', map: 'MAP01', tics: '2010', finished: 'true', time: '0:57.14', timeTics: '2000',
+    recorded: '2026-12-04T10:00:00.000Z', wad: 'test', map: 'MAP01', complevel, tics: '2010', finished: 'true', time: '0:57.14', timeTics: '2000',
     category: 'UV Max', satisfied: 'm' };
   put(join(md, 'index.csv'), toCsv([row], INDEX_COLUMNS));
   put(join(md, 'runs', '0057.14_t01m-00001', 'trace.csv'), runTrace());
@@ -129,6 +130,15 @@ describe('query outline', () => {
     assert.deepEqual(steps.find(s => s.name === 'fight 1').stats.attacks, { 1: 18 });
     const text = q('outline', 'pb').stdout;
     assert.match(text, /fight 2/);
+  });
+
+  test('--weapons: the RNG model follows the run\'s own recorded complevel (a run at the wrong complevel is analysed as it played)', (t) => {
+    const { q } = setup(t, { complevel: '9' });
+    q('fights', '--propose', '--write', '--min-kills', '3');
+    const r = q('outline', 'pb', '--weapons', '--json');
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.deepEqual([out.model, out.complevel], ['boom', 9]);
   });
 
   test('--weapons: per fight what you did, the model of it, efficiency, alternatives and flags (vanilla by complevel)', (t) => {

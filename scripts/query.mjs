@@ -110,6 +110,9 @@ function load(mapPath, code, { detail = false } = {}) {
   };
   // which trace is read (user, 2026-12-06: both are always written): the event log, or with --detail the detail trace
   const readText = p => (p.endsWith('.gz') ? gunzipSync(readFileSync(p)).toString('utf8') : readFileSync(p, 'utf8'));
+  // the complevel a demo was recorded at, from its index.csv row (null when unknown)
+  const indexByFile = new Map(index.map(r => [r.file.toLowerCase(), r]));
+  const complevelOf = file => { const v = indexByFile.get(file.toLowerCase())?.complevel; return v === '' || v == null ? null : Number(v); };
   const runs = index
     .filter(r => r.time !== '' && countsFor(r, code))
     .map(r => {
@@ -118,7 +121,7 @@ function load(mapPath, code, { detail = false } = {}) {
       const tp = join(folder, detail ? 'trace-detail.csv.gz' : 'trace.csv');
       if (!existsSync(tp)) fail(`no detail trace for ${stem(r.file)} (${tp}): node scripts/category.mjs update ${mapPath} --retrace`);
       return makeRun(readText(tp), { name: stem(r.file).toLowerCase(), file: r.file, wad: r.wad || parts[0], tracePath: tp,
-        kind: 'run', end: 'exit', time: r.time, timeTics: Number(r.timeTics), endTic: Number(r.timeTics),
+        kind: 'run', end: 'exit', complevel: r.complevel === '' || r.complevel == null ? null : Number(r.complevel), time: r.time, timeTics: Number(r.timeTics), endTic: Number(r.timeTics),
         pb: !!pbFile && r.file.toLowerCase() === pbFile.toLowerCase() });
     })
     .filter(Boolean)
@@ -134,7 +137,7 @@ function load(mapPath, code, { detail = false } = {}) {
       if (!existsSync(tp)) return null;
       const endTic = Number(a.endTic);
       return makeRun(readText(tp), { name: stem(a.file).toLowerCase(), file: a.file, wad: parts[0],
-        tracePath: tp, kind: 'attempt', end: a.cause || 'reset', time: a.endTime || formatTics(endTic), timeTics: endTic, endTic, pb: false,
+        tracePath: tp, kind: 'attempt', end: a.cause || 'reset', complevel: complevelOf(a.file), time: a.endTime || formatTics(endTic), timeTics: endTic, endTic, pb: false,
         attempt: a });
     }).filter(Boolean).sort((x, y) => x.name.localeCompare(y.name));
     return attemptRuns;
@@ -150,15 +153,14 @@ function readFights(dir) {
 
 // Game data for the weapon comparison: the WAD's own (data/game/<wad>, built from its DEHACKED by sim/build-game-data.mjs)
 // when it exists, else Doom II's (data/game/doom2), with a warning if the WAD has DEHACKED (data/runs/<wad>/wad.json).
-// Vanilla or boom numbers by the WAD's complevel (data/wads.json; below 7 is vanilla).
-function loadGame(wad) {
+// Vanilla or boom numbers by the run's recorded complevel (its index.csv row; below 7 is vanilla; user, 2026-12-06: per demo).
+function loadGame(wad, complevel = null) {
   const { dataDir, gameDir, runsDir } = getConfig();
   const own = existsSync(join(gameDir, wad, 'weapons.json'));
   const source = own ? wad : 'doom2';
   const dir = join(gameDir, source);
   const need = f => { const p = join(dir, f); if (!existsSync(p)) fail(`no game data (${p}): run node sim/build-game-data.mjs`); return JSON.parse(readFileSync(p, 'utf8')); };
-  const reg = existsSync(join(dataDir, 'wads.json')) ? JSON.parse(readFileSync(join(dataDir, 'wads.json'), 'utf8')).wads?.[wad] : null;
-  const complevel = reg?.complevel ?? null;
+
   const model = complevel != null && complevel >= 7 ? 'boom' : 'vanilla';
   const wadJson = join(runsDir, wad, 'wad.json');
   if (!own && existsSync(wadJson) && (JSON.parse(readFileSync(wadJson, 'utf8')).dehacked ?? []).length)
@@ -737,7 +739,7 @@ function main() {
         const f = p.endedIn && route.fights.find(x => x.id === p.endedIn.id);
         if (f) steps.push({ kind: 'fight', ...f, tic: p.endedIn.start, start: p.endedIn.start, end: r.endTic, ended: r.end });
       }
-      const g = o.weapons ? loadGame(r.wad || wad) : null;
+      const g = o.weapons ? loadGame(r.wad || wad, r.complevel) : null;
       for (const s of steps) {
         if (s.kind !== 'fight') continue;
         s.stats = fightStats(rows, s);

@@ -256,15 +256,15 @@ describe('processDemos: map level (BL11 AC13)', () => {
     assert.equal(firstLine(idx), INDEX_COLUMNS.join(','));
     const sha = f => sha1hex(g.bufs[f]);
     assert.deepEqual(readCsv(idx), [
-      idxRow({ file: S002, intended: 'm', source: src(S002), sha1: sha(S002), recorded: REC, wad: 'strg', map: 'MAP04',
+      idxRow({ file: S002, intended: 'm', source: src(S002), sha1: sha(S002), recorded: REC, wad: 'strg', map: 'MAP04', complevel: '2',
         tics: '100', finished: 'false' }),
-      idxRow({ file: A100, intended: 'm', source: src(A100), sha1: sha(A100), recorded: REC, wad: 'strg', map: 'MAP04',
+      idxRow({ file: A100, intended: 'm', source: src(A100), sha1: sha(A100), recorded: REC, wad: 'strg', map: 'MAP04', complevel: '2',
         tics: '401', finished: 'false' }),
       { file: F189, intended: 'm', source: 'strg/strg04/strg04m-00189.lmp', sha1: sha(F189),
-        recorded: '2026-11-20T11:00:00.000Z', wad: 'strg', map: 'MAP04', tics: '400', finished: 'true', time: '6:10.17',
+        recorded: '2026-11-20T11:00:00.000Z', wad: 'strg', map: 'MAP04', complevel: '2', tics: '400', finished: 'true', time: '6:10.17',
         timeTics: '12956', kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max', satisfied: 'm',
         error: '' },
-      { file: O007, intended: 'os', source: src(O007), sha1: sha(O007), recorded: REC, wad: 'strg', map: 'MAP04',
+      { file: O007, intended: 'os', source: src(O007), sha1: sha(O007), recorded: REC, wad: 'strg', map: 'MAP04', complevel: '2',
         tics: '402', finished: 'true', time: '7:00.00', timeTics: '14700', kills: '0/0', items: '43/114', secrets: '3/3',
         category: 'NoMo 100S', satisfied: 'o;os', error: '' },
     ]);

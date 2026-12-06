@@ -41,7 +41,7 @@ const STRG04M_VIEW = {
   source: 'strg/strg04', attemptMinTics: null,
 };
 
-const COLUMNS = ['file', 'intended', 'source', 'sha1', 'recorded', 'wad', 'map', 'tics', 'finished', 'time', 'timeTics',
+const COLUMNS = ['file', 'intended', 'source', 'sha1', 'recorded', 'wad', 'map', 'complevel', 'tics', 'finished', 'time', 'timeTics',
   'kills', 'items', 'secrets', 'category', 'satisfied', 'error'];
 const KEYS = ['name', 'wad', 'mapFolder', 'map', 'category', 'categoryName', 'skill', 'source', 'attemptMinTics'];
 
@@ -383,9 +383,17 @@ describe('indexRow / withReplay / mergeIndex (BL11 AC7)', () => {
     const r = indexRow({ path: P, buf: B, mtime });
     assert.deepEqual(r, row({
       file: 'strg04m-00189.lmp', intended: 'm', source: P, sha1: sha1hex(B),
-      recorded: '2026-11-23T23:37:24.656Z', tics: '400',
+      recorded: '2026-11-23T23:37:24.656Z', complevel: '2', tics: '400',
     }));
     assert.deepEqual(Object.keys(r), INDEX_COLUMNS);
+  });
+
+  test('indexRow records the complevel the demo was recorded at (user, 2026-12-06: per demo, not per WAD)', async () => {
+    const { parseDemo } = await import('../../scripts/lib/demo.mjs');
+    const r = indexRow({ path: P, buf: B, mtime });
+    const cl = parseDemo(B).complevel;
+    assert.notEqual(cl, null, 'the fixture demo records a complevel');
+    assert.equal(r.complevel, String(cl));
   });
 
   // BL12 AC10

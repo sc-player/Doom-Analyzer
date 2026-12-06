@@ -7,6 +7,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- Complevel per demo, not per WAD (user: a run at the wrong complevel may still be worth analysing): index.csv has a
+  `complevel` column (the level the demo was recorded at); the weapon comparison picks vanilla or Boom numbers from the
+  run's own complevel instead of data/wads.json.
 - Both traces always (user: which trace is read is the choice): every replay writes the event log and the detail
   trace (fork `run-trace` 218cc5e: `-trace_detail <file>`); processing keeps `trace-detail.csv.gz` per run and
   `<stem>.detail.csv.gz` per attempt; `query ... --detail` reads them. STRG MAP04 retraced: all 22 query outputs the same

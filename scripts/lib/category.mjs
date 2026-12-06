@@ -13,7 +13,7 @@ export const CATEGORIES = {
   os: { name: 'NoMo 100S', skill: 4 }, str: { name: 'Stroller', skill: 4 },
 };
 
-export const INDEX_COLUMNS = ['file', 'intended', 'source', 'sha1', 'recorded', 'wad', 'map', 'tics', 'finished', 'time',
+export const INDEX_COLUMNS = ['file', 'intended', 'source', 'sha1', 'recorded', 'wad', 'map', 'complevel', 'tics', 'finished', 'time',
   'timeTics', 'kills', 'items', 'secrets', 'category', 'satisfied', 'error'];
 
 // view category.json keys, in the order they are written
@@ -104,14 +104,15 @@ const str = v => v == null ? '' : String(v);
 
 // index.csv row for a demo file, before replay. Every value is a string so rows survive a CSV round trip.
 // file keeps the name as written; intended is the code from the file name ('?' when unknown); wad/map are the WAD id
-// and map recorded in the demo, as given ('' when they could not be read).
+// and map recorded in the demo, as given ('' when they could not be read); complevel is the level the demo was recorded at
+// (a Boom/MBF header's, else the footer -complevel, else the vanilla level; '' when unknown; per demo, user 2026-12-06).
 export function indexRow({ path, buf, mtime, wad = '', map = '' }) {
   const file = baseName(path);
   const d = parseDemo(buf);
   const row = Object.fromEntries(INDEX_COLUMNS.map(c => [c, '']));
   return Object.assign(row, {
     file, intended: intendedCode(file) ?? '?', source: path, sha1: createHash('sha1').update(buf).digest('hex'),
-    recorded: mtime.toISOString(), wad: str(wad), map: str(map), tics: str(d.tics), error: d.error || '',
+    recorded: mtime.toISOString(), wad: str(wad), map: str(map), complevel: str(d.complevel), tics: str(d.tics), error: d.error || '',
   });
 }
 
