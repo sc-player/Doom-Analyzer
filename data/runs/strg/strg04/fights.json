@@ -2,166 +2,166 @@
   "map": "strg/strg04",
   "fights": [
     {
-      "id": "start-fight",
-      "name": "start fight",
+      "id": "start-room-tech-base-fight",
+      "name": "start room (tech base) fight",
       "from": "start",
       "to": "got:rocket launcher"
     },
     {
-      "id": "center-fight",
-      "name": "center fight",
+      "id": "central-hall-fight",
+      "name": "central hall fight",
       "from": "got:shotgun",
       "to": "got:chaingun"
     },
     {
-      "id": "upper-canyon-opposite-of-base-fight",
-      "name": "upper canyon opposite of base fight",
+      "id": "upper-canyon-ledge-south-east-fight",
+      "name": "upper canyon ledge, south-east fight",
       "from": "got:chaingun",
       "to": "tag:8"
     },
     {
-      "id": "red-key-lower-switch-fight",
-      "name": "red key lower switch fight",
+      "id": "west-rock-cave-and-hell-knight-switch-cave-fight",
+      "name": "west rock cave and hell knight switch cave fight",
       "from": "tag:8",
       "to": "tag:7"
     },
     {
-      "id": "upper-chaingun-fight",
-      "name": "upper chaingun fight",
+      "id": "chaingunner-loft-fight",
+      "name": "chaingunner loft fight",
       "from": "tag:7",
       "to": "tag:16"
     },
     {
-      "id": "backpack-secret-path-to-ssg-fight",
-      "name": "backpack secret path to ssg fight",
+      "id": "raised-backpack-loft-fight",
+      "name": "raised backpack loft fight",
       "from": "tag:16",
       "to": "secret:103"
     },
     {
-      "id": "center-fight-2",
-      "name": "center fight 2",
+      "id": "secret-ledge-above-the-central-hall-fight",
+      "name": "secret ledge above the central hall fight",
       "from": "secret:103",
       "to": "got:super shotgun"
     },
     {
-      "id": "bridge-to-ssg-fight",
-      "name": "bridge to ssg fight",
+      "id": "metal-catwalk-to-the-ssg-fight",
+      "name": "metal catwalk to the SSG fight",
       "from": "got:super shotgun",
       "to": "key:blue-card",
-      "endAt": "main hall"
+      "endAt": "main hall, canyon gate"
     },
     {
-      "id": "middle-canyon-with-waterfall-fight",
-      "name": "middle canyon with waterfall fight",
+      "id": "south-canyon-ledges-fight",
+      "name": "south canyon ledges fight",
       "from": "got:super shotgun",
       "to": "key:blue-card",
-      "startAt": "main hall",
-      "endAt": "grenade jump and health pack"
+      "startAt": "main hall, canyon gate",
+      "endAt": "south outcrop"
     },
     {
-      "id": "upper-canyon-vile-side-fight",
-      "name": "upper canyon vile side fight",
+      "id": "canyon-ledge-path-above-the-blue-key-fight",
+      "name": "canyon ledge path above the blue key fight",
       "from": "got:super shotgun",
       "to": "key:blue-card",
-      "startAt": "grenade jump and health pack"
+      "startAt": "south outcrop"
     },
     {
-      "id": "blue-keycard-fight",
-      "name": "blue keycard fight",
+      "id": "blue-key-gorge-fight",
+      "name": "blue key gorge fight",
       "from": "key:blue-card",
       "to": "key:red-card",
-      "endAt": "canyon and stairs"
+      "endAt": "upper canyon terraces, east"
     },
     {
-      "id": "lower-canyon-red-key-side-fight",
-      "name": "lower canyon red key side fight",
+      "id": "lower-canyon-riverbed-red-key-side-fight",
+      "name": "lower canyon riverbed, red key side fight",
       "from": "key:blue-card",
       "to": "key:red-card",
-      "startAt": "canyon and stairs"
+      "startAt": "upper canyon terraces, east"
     },
     {
-      "id": "red-keycard-fight",
-      "name": "red keycard fight",
+      "id": "red-key-pool-fight",
+      "name": "red key pool fight",
       "from": "key:red-card",
       "to": "tag:2"
     },
     {
-      "id": "spiral-stair-enterance-fight",
-      "name": "spiral stair enterance fight",
+      "id": "chaingunner-lift-bottom-fight",
+      "name": "chaingunner lift bottom fight",
       "from": "tag:2",
       "to": "tag:46"
     },
     {
-      "id": "pinky-spiral-stairs-fight",
-      "name": "pinky spiral stairs fight",
+      "id": "revenant-landing-and-stairs-fight",
+      "name": "revenant landing and stairs fight",
       "from": "secret:591",
       "to": "tag:30"
     },
     {
-      "id": "final-fight-enterance-fight",
-      "name": "final fight enterance fight",
+      "id": "arena-antechamber-fight",
+      "name": "arena antechamber fight",
       "from": "tag:30",
       "to": "exit"
     },
     {
-      "id": "start-fight-2",
-      "name": "start fight 2",
+      "id": "start-room-tech-base-fight-2",
+      "name": "start room (tech base) fight 2",
       "from": "start",
       "to": "got:shotgun"
     },
     {
-      "id": "ssg-lower-switch-fight",
-      "name": "ssg lower switch fight",
+      "id": "switch-cave-ambush-tag-8-fight",
+      "name": "switch cave ambush (tag 8) fight",
       "from": "secret:73",
       "to": "tag:8"
     },
     {
-      "id": "center-fight-3",
-      "name": "center fight 3",
+      "id": "central-hall-fight-2",
+      "name": "central hall fight 2",
       "from": "tag:8",
       "to": "got:super shotgun"
     },
     {
-      "id": "dual-weild-enterance-fight",
-      "name": "dual-weild enterance fight",
+      "id": "brick-junction-room-fight",
+      "name": "brick junction room fight",
       "from": "got:super shotgun",
       "to": "got:chaingun"
     },
     {
-      "id": "red-key-lower-switch-fight-2",
-      "name": "red key lower switch fight 2",
+      "id": "west-rock-cave-and-hell-knight-switch-cave-fight-2",
+      "name": "west rock cave and hell knight switch cave fight 2",
       "from": "got:chaingun",
       "to": "tag:7"
     },
     {
-      "id": "upper-canyon-opposite-of-base-fight-2",
-      "name": "upper canyon opposite of base fight 2",
+      "id": "upper-canyon-ledge-south-east-fight-2",
+      "name": "upper canyon ledge, south-east fight 2",
       "from": "secret:103",
       "to": "key:blue-card",
-      "endAt": "middle canyon with waterfall"
+      "endAt": "south canyon ledges"
     },
     {
-      "id": "canyon-and-stairs-fight",
-      "name": "canyon and stairs fight",
+      "id": "upper-canyon-terraces-east-fight",
+      "name": "upper canyon terraces, east fight",
       "from": "secret:103",
       "to": "key:blue-card",
-      "startAt": "middle canyon with waterfall",
-      "endAt": "canyon lowest ledge"
+      "startAt": "south canyon ledges",
+      "endAt": "south outcrop"
     },
     {
-      "id": "upper-canyon-vile-side-fight-2",
-      "name": "upper canyon vile side fight 2",
+      "id": "canyon-ledge-path-above-the-blue-key-fight-2",
+      "name": "canyon ledge path above the blue key fight 2",
       "from": "secret:103",
       "to": "key:blue-card",
-      "startAt": "canyon lowest ledge",
-      "endAt": "blue keycard"
+      "startAt": "south outcrop",
+      "endAt": "blue key gorge"
     },
     {
-      "id": "blue-keycard-fight-2",
-      "name": "blue keycard fight 2",
+      "id": "blue-key-gorge-fight-2",
+      "name": "blue key gorge fight 2",
       "from": "secret:103",
       "to": "key:blue-card",
-      "startAt": "blue keycard"
+      "startAt": "blue key gorge"
     }
   ],
   "routes": [
@@ -169,45 +169,46 @@
       "id": "record",
       "reference": "strg04m-01114",
       "fights": [
-        "start-fight",
-        "center-fight",
-        "upper-canyon-opposite-of-base-fight",
-        "red-key-lower-switch-fight",
-        "upper-chaingun-fight",
-        "backpack-secret-path-to-ssg-fight",
-        "center-fight-2",
-        "bridge-to-ssg-fight",
-        "middle-canyon-with-waterfall-fight",
-        "upper-canyon-vile-side-fight",
-        "blue-keycard-fight",
-        "lower-canyon-red-key-side-fight",
-        "red-keycard-fight",
-        "spiral-stair-enterance-fight",
-        "pinky-spiral-stairs-fight",
-        "final-fight-enterance-fight"
-      ]
+        "start-room-tech-base-fight",
+        "central-hall-fight",
+        "upper-canyon-ledge-south-east-fight",
+        "west-rock-cave-and-hell-knight-switch-cave-fight",
+        "chaingunner-loft-fight",
+        "raised-backpack-loft-fight",
+        "secret-ledge-above-the-central-hall-fight",
+        "metal-catwalk-to-the-ssg-fight",
+        "south-canyon-ledges-fight",
+        "canyon-ledge-path-above-the-blue-key-fight",
+        "blue-key-gorge-fight",
+        "lower-canyon-riverbed-red-key-side-fight",
+        "red-key-pool-fight",
+        "chaingunner-lift-bottom-fight",
+        "revenant-landing-and-stairs-fight",
+        "arena-antechamber-fight"
+      ],
+      "name": "record"
     },
     {
       "id": "old",
       "reference": "strg04m-00189",
       "fights": [
-        "start-fight-2",
-        "ssg-lower-switch-fight",
-        "center-fight-3",
-        "dual-weild-enterance-fight",
-        "red-key-lower-switch-fight-2",
-        "upper-chaingun-fight",
-        "backpack-secret-path-to-ssg-fight",
-        "upper-canyon-opposite-of-base-fight-2",
-        "canyon-and-stairs-fight",
-        "upper-canyon-vile-side-fight-2",
-        "blue-keycard-fight-2",
-        "blue-keycard-fight",
-        "lower-canyon-red-key-side-fight",
-        "red-keycard-fight",
-        "spiral-stair-enterance-fight",
-        "pinky-spiral-stairs-fight",
-        "final-fight-enterance-fight"
+        "start-room-tech-base-fight-2",
+        "switch-cave-ambush-tag-8-fight",
+        "central-hall-fight-2",
+        "brick-junction-room-fight",
+        "west-rock-cave-and-hell-knight-switch-cave-fight-2",
+        "chaingunner-loft-fight",
+        "raised-backpack-loft-fight",
+        "upper-canyon-ledge-south-east-fight-2",
+        "upper-canyon-terraces-east-fight",
+        "canyon-ledge-path-above-the-blue-key-fight-2",
+        "blue-key-gorge-fight-2",
+        "blue-key-gorge-fight",
+        "lower-canyon-riverbed-red-key-side-fight",
+        "red-key-pool-fight",
+        "chaingunner-lift-bottom-fight",
+        "revenant-landing-and-stairs-fight",
+        "arena-antechamber-fight"
       ]
     }
   ]

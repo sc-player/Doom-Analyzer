@@ -19,6 +19,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   drops stands alone. Real STRG MAP04 with no cuts: 26 regions (13 unnamed).
 
 ### Added
+- STRG MAP04 data rebuilt from scratch (user): map prep, all 1,273 demos processed again (46 finished, 1,009 attempt
+  traces, the same PBs; every tracked file came out identical) and a fresh fights.json on the new regions: routes record
+  (01114, 16 fights) and old (00189, 17 fights) cover 867 of 927 UV Max attempts.
 - STRG texture labels for EXITDOOR (tech), PTLGPIPE (metal), BRONZE2 (wood, not bronze) and FLATBRKB (brick): walls the
   redone region outlines now show, judged from the contact sheets. Found in a from-scratch strg04m run in a sandbox (map
   prep, processing 1,113 demos in 2 min, regions, fights, attempts); CLAUDE.md now has the texture review after a first
