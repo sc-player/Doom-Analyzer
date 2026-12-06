@@ -127,6 +127,7 @@
         <tr><td class="n">38</td><td><span class="id">BD10</span> Ammo labels from balance.json, not ammo.mjs</td><td>DEHACKED</td><td>S</td></tr>
         <tr><td class="n">39</td><td><span class="id">BD11</span> DEHACKED ingest steps per WAD</td><td>DEHACKED</td><td>M</td></tr>
         <tr><td class="n">40</td><td><span class="id">BD12</span> Textures at the WAD step; regions read them as their own step</td><td>DEHACKED</td><td>M</td></tr>
+        <tr><td class="n">41</td><td><span class="id">BL17</span> Region links that match what the player can pass</td><td>Analysis loop</td><td>S</td></tr>
         <tr class="sub"><td class="n">–</td><td><span class="id">BB9 BR6 BR7 BR8 BB10 BR9 BD9</span> deferred</td><td></td><td></td></tr>
       </tbody>
     </table></div>
@@ -143,6 +144,16 @@
       <li><span class="id">BL9</span><div class="body"><span class="title">Phase 5: map briefing</span>
         <span class="why"><code>summary.html</code> for you, <code>summary.json</code> as Claude's context before analysing runs.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BL17</span><div class="body"><span class="title">Region links that match what the player can pass</span>
+        <span class="why">User, 2026-12-06 (STRG MAP04, asking whether the soulsphere secret is reachable without the red key). The region
+        graph's links answered "yes" twice, wrongly: (1) every door link is two-way, but a manual door opens only from the side
+        its use line faces (the side stairs door, sector 373, opens from the stairs only: line 4117 D1, nothing on the gorge
+        face), and a tagged door opens from wherever its switch is; (2) the barred doorway between the vile room and the
+        arena antechamber is an "open" link, but its gaps are 16 wide and the player is 32 (the bars are red key D1 doors,
+        sector 220). Make door links directional by which side can open them (and keyed doors say which key), and count a
+        passage only when the player fits through it. Regions themselves are unaffected; reachability questions (routes,
+        skips, "is X reachable without Y") use the links.</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">S</span></div></li>
       <li><span class="id">BL16</span><div class="body"><span class="title">Ammo tracking and weapon efficiency</span>
         <span class="why">The next big piece of context for understanding a run (user, 2026-11-30). Rockets and cells are worth more than shells and
         bullets; on STRG (DEHACKED weapons) 40mm grenades and .223 take those slots, 40mm is worth more than shells, and the arsenal is better

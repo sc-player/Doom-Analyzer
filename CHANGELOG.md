@@ -7,6 +7,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- Backlog BL17: region links that match what the player can pass (one-way manual doors, keyed doors, gaps narrower than
+  the player).
 - Routes come from attempts too (user, 2026-12-06): `routeTree` adds an attempts-only route for every place attempts went
   that no other run continued past (`finished: false`, `furthest`: the fastest time to its last unit), after the finished
   routes, most attempts first; `offRoute` is gone (every attempt is on a route or before routes part). STRG MAP04 UV
