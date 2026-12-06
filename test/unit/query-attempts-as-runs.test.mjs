@@ -260,8 +260,8 @@ describe('attempts as runs: loading and runs', () => {
     const r = json(cli(sb, ['strg/strg04', 'routes', '--cat', 'm', '--json']));
     assert.deepEqual(r.routes.map(x => [x.units, x.runs, x.attempts]),
       [[['tag:3', 'tag:4', 'exit+line:12'], ['strg04m-00189', 'strg04m-00239'], ['strg04m-00001']]]);
-    assert.deepEqual(r.shared.sort(), ['strg04m-00002', 'strg04m-00005']);
-    assert.match(cli(sb, ['strg/strg04', 'routes', '--cat', 'm']).stdout, /1 route: 1 finished \(2 finished runs\), 0 from attempts only; 3 attempts: 1 on a route, 2 ended before the routes part/);
+    assert.deepEqual(r.none.sort(), ['strg04m-00002', 'strg04m-00005']);
+    assert.match(cli(sb, ['strg/strg04', 'routes', '--cat', 'm']).stdout, /1 route: 1 finished \(2 finished runs\), 0 from attempts only; 3 attempts: 1 on a finished route, 0 on attempts-only routes, 2 reached no milestone/);
   });
 
   test('an attempt of another category, or without a kept trace, is no run of this one', (t) => {

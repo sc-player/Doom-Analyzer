@@ -22,17 +22,19 @@ describe('routeTree', () => {
     ]);
   });
 
-  test('an attempt counts on a route once it got past where that route parts from the others; before that it is shared', async () => {
+  // user, 2026-12-06: an attempt is on a route when every milestone it completed matches it (the stretch it died in
+  // does not count against it); before routes part it matches, and counts on, each of them
+  test('an attempt counts on every finished route its completed milestones match', async () => {
     const { routeTree } = await load();
     const t = routeTree([
       run('a', 'exit', [['x', 10], ['y', 20], ['exit', 30]]),
       run('b', 'exit', [['x', 12], ['z', 18], ['exit', 25]]),
-      run('d1', 'death', [['x', 10], ['y', 21]]),     // on route x y
-      run('d2', 'death', [['x', 11]]),                // died before the routes part: shared
-      run('d3', 'reset', [['x', 9], ['z', 15]]),      // on route x z
+      run('d1', 'death', [['x', 10], ['y', 21]]),     // x y so far: route x y
+      run('d2', 'death', [['x', 11]]),                // died before the routes part: on both
+      run('d3', 'reset', [['x', 9], ['z', 15]]),      // route x z
     ]);
-    assert.deepEqual(t.routes.map(r => [r.units.join(' '), r.attempts]), [['x z exit', ['d3']], ['x y exit', ['d1']]]);
-    assert.deepEqual(t.shared, ['d2']);
+    assert.deepEqual(t.routes.map(r => [r.units.join(' '), r.attempts]), [['x z exit', ['d2', 'd3']], ['x y exit', ['d1', 'd2']]]);
+    assert.deepEqual(t.none, []);
   });
 
   test('branch points: where runs split, per side how many reached it, finished, ended there, and the best time to it', async () => {
@@ -60,10 +62,11 @@ describe('routeTree', () => {
       run('e1', 'death', [['x', 10], ['w', 14]]),
       run('e2', 'death', [['x', 10], ['w', 15], ['v', 19]]),
       run('e3', 'reset', [['x', 10], ['w', 13], ['v', 18]]),
+      run('d', 'death', [['x', 11]]),                 // matches the finished route, so it does not count on x w v
     ]);
     // e1 stopped at w, which only the x w v route passes: it is on it
     assert.deepEqual(t.routes.map(r => [r.units.join(' '), r.finished, r.runs, r.attempts, r.best, r.furthest]), [
-      ['x y exit', true, ['a'], [], 30, 30],
+      ['x y exit', true, ['a'], ['d'], 30, 30],
       ['x w v', false, [], ['e1', 'e2', 'e3'], null, 18],
     ]);
     assert.deepEqual(t.branches[0].sides.map(s => [s.key, s.reached, s.route]), [['y', 1, true], ['w', 3, false]]);
@@ -92,10 +95,11 @@ describe('routeTree', () => {
     assert.deepEqual(t.routes.map(r => [r.units, r.runs, r.attempts]), [[['x', 'w+y', 'exit'], ['a', 'b'], ['d']], [['y', 'x'], [], ['o']]]);
   });
 
-  test('a run with no units (reset at the start) reaches nothing: shared', async () => {
+  test('a run with no units (reset at the start) reached no milestone: none, on no route', async () => {
     const { routeTree } = await load();
     const t = routeTree([run('a', 'exit', [['x', 10], ['exit', 20]]), run('r', 'reset', [])]);
-    assert.deepEqual(t.shared, ['r']);
+    assert.deepEqual(t.none, ['r']);
+    assert.deepEqual(t.routes[0].attempts, []);
     assert.deepEqual(t.branches, []);
   });
 });

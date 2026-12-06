@@ -6,10 +6,12 @@
 // runs: [{ name, end: 'exit' | 'death' | 'reset', units: [{ key, tic }] }] (units in order; tic: when it was reached)
 // -> { routes: [{ units: [key], finished, runs: [names], best, furthest, attempts: [names] }]   finished routes fastest
 //        first (best: the exit tic), then attempts-only routes, most attempts first (best null; furthest: the fastest tic
-//        to their last unit); an attempt is on a route when the furthest unit it reached lies on that route and no other
+//        to their last unit). An attempt is on a route when every unit it completed matches that route in order (user,
+//        2026-12-06: the stretch it died in does not count against it): on every finished route it matches (before
+//        routes part that is several), else on the attempts-only routes it matches
 //      branches: [{ after: [key], reached, endedHere, sides: [{ key, reached, finished, endedHere, best, route }] }]
 //        every point where runs split (sides in the order first seen; route: some finished run went that way)
-//      shared: [names] }   attempts that ended before the routes part (or reached nothing)
+//      none: [names] }   attempts that completed no unit
 export function routeTree(input) {
   // the same route split differently: consecutive units whose milestones together make a unit some finished run has are
   // merged into it (unit keys are milestone ids joined with '+'), so a run that reached two milestones a bit over 2 s
@@ -78,12 +80,14 @@ export function routeTree(input) {
     n.routes.add(i);
     for (const k of g.units) { n = n.children.get(k); n.routes.add(i); }
   });
-  const shared = [];
+  const none = [];
   for (const r of runs) {
     if (r.end === 'exit') continue;
-    const n = deepest.get(r.name);
-    if (n === root || n.routes.size > 1) shared.push(r.name);
-    else routeList[[...n.routes][0]].attempts.push(r.name);
+    if (!r.units.length) { none.push(r.name); continue; }
+    const keys = r.units.map(u => u.key);
+    const matches = g => keys.length <= g.units.length && keys.every((k, i) => g.units[i] === k);
+    const finishedOnes = routeList.filter(g => g.finished && matches(g));
+    for (const g of finishedOnes.length ? finishedOnes : routeList.filter(g => !g.finished && matches(g))) g.attempts.push(r.name);
   }
   const branches = [];
   const walk = (n, after) => {
@@ -97,5 +101,5 @@ export function routeTree(input) {
   walk(root, []);
   const order = (a, b) => (a.finished !== b.finished ? (a.finished ? -1 : 1)
     : a.finished ? a.best - b.best : b.attempts.length - a.attempts.length || b.units.length - a.units.length);
-  return { routes: routeList.sort(order), branches, shared };
+  return { routes: routeList.sort(order), branches, none };
 }

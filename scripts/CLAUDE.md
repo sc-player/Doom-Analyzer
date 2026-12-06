@@ -128,6 +128,9 @@ Commands:
 - `routes`: the route tree over every run (`scripts/lib/routetree.mjs`): routes = every finished milestone-unit order plus
   every place attempts went that no other run continued past (attempts-only routes, with how far and how fast they got;
   user, 2026-12-06); a route that only splits another's unit is the same route. Attempts on each, and every branch point.
+  An attempt is on a route when every milestone unit it completed matches it in order (the stretch it died in does not
+  count against it): on every finished route it matches (before routes part, several), else on the attempts-only routes
+  it matches; one that completed no unit reached no milestone.
 - `outline <run> [--weapons]`: per fight time, kills, damage, attacks; `--weapons` compares, in trigger time (attack
   cycles x held cycle; the chaingun fires 2 bullets a cycle), what you did, the same kills with every attack hitting
   (efficiency) and every weapon owned used alone (game data by the run's complevel; rockets and the BFG per target),

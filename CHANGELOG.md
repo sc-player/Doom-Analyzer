@@ -7,6 +7,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- Attempts on routes (user, 2026-12-06): an attempt counts on every finished route its completed milestone units match
+  (the stretch it died in does not count against it), else on the attempts-only routes it matches; `shared` is replaced by
+  `none` (no unit completed). STRG MAP04 UV Max: 852 attempts on a finished route (record 238, old 718), 71 on
+  attempts-only routes, 4 reached no milestone.
 - Backlog BL17: region links that match what the player can pass (one-way manual doors, keyed doors, gaps narrower than
   the player).
 - Routes come from attempts too (user, 2026-12-06): `routeTree` adds an attempts-only route for every place attempts went

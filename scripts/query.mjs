@@ -451,11 +451,14 @@ function main() {
       const bcols = ['after', 'next', 'route', 'reached', 'finished', 'ended there', 'best'];
       const brows = tree.branches.flatMap(b => b.sides.map((sd, i) => ({ after: i ? '' : (b.after.length ? lbl(b.after.at(-1)) : 'start'),
         next: lbl(sd.key), route: sd.route ? 'yes' : '-', reached: sd.reached, finished: sd.finished, 'ended there': sd.endedHere, best: sec(sd.best) })));
-      const onRoute = tree.routes.reduce((t, x) => t + x.attempts.length, 0);
+      // an attempt counts on every route its completed units match, so the per-route counts can add up to more than the total
+      const onFinished = new Set(tree.routes.filter(x => x.finished).flatMap(x => x.attempts));
+      const onOthers = new Set(tree.routes.filter(x => !x.finished).flatMap(x => x.attempts));
       const nDone = tree.routes.filter(x => x.finished).length;
       out(tree, rrows, rcols,
         `${plural(tree.routes.length, 'route')}: ${nDone} finished (${plural(nFin, 'finished run')}), ${tree.routes.length - nDone} from attempts only; ` +
-        `${plural(nAtt, 'attempt')}: ${onRoute} on a route, ${tree.shared.length} ended before the routes part` + NL + table(rrows, rcols) +
+        `${plural(nAtt, 'attempt')}: ${onFinished.size} on a finished route, ${onOthers.size} on attempts-only routes, ${tree.none.length} reached no milestone` +
+        NL + '(an attempt counts on every route its milestones so far match)' + NL + table(rrows, rcols) +
         (brows.length ? NL + NL + 'where runs split (route: a finished run went that way; ended there: attempts that died or reset after reaching it)' +
           NL + table(brows, bcols) : ''));
       break;
