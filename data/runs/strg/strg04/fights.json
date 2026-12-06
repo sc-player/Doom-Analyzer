@@ -1,237 +1,256 @@
 {
   "map": "strg/strg04",
+  "milestones": {
+    "got:rocket launcher": "rocket launcher",
+    "secret:73": "start area rocket launcher secret",
+    "got:shotgun": "shotgun",
+    "got:chaingun": "chaingun",
+    "tag:8": "SSG platform switch",
+    "tag:7": "hell knight switch",
+    "tag:16": "backpack nook switch",
+    "secret:103": "central hall rocket launcher secret",
+    "got:super shotgun": "SSG",
+    "key:blue-card": "blue key",
+    "key:red-card": "red key",
+    "tag:2": "covered bridge switch",
+    "tag:46": "soulsphere switch",
+    "secret:591": "soulsphere secret",
+    "tag:30": "final switch",
+    "exit": "exit",
+    "got:chainsaw": "chainsaw"
+  },
   "fights": [
     {
-      "id": "start-room-tech-base-fight",
-      "name": "start room (tech base) fight",
+      "id": "opening-grab",
+      "name": "opening grab",
       "from": "start",
       "to": "got:rocket launcher"
     },
     {
-      "id": "central-hall-fight",
-      "name": "central hall fight",
+      "id": "central-hall-to-the-chaingun",
+      "name": "central hall, to the chaingun",
       "from": "got:shotgun",
       "to": "got:chaingun"
     },
     {
-      "id": "high-south-east-ledge-fight",
-      "name": "high south-east ledge fight",
+      "id": "switch-cave-from-the-chaingun",
+      "name": "switch cave, from the chaingun",
       "from": "got:chaingun",
       "to": "tag:8"
     },
     {
-      "id": "west-rock-cave-and-hell-knight-switch-cave-fight",
-      "name": "west rock cave and hell knight switch cave fight",
+      "id": "hell-knight-switch-cave-from-the-ssg-platform-switch",
+      "name": "hell knight switch cave, from the SSG platform switch",
       "from": "tag:8",
       "to": "tag:7"
     },
     {
-      "id": "chaingunner-loft-fight",
-      "name": "chaingunner loft fight",
+      "id": "chaingunner-loft",
+      "name": "chaingunner loft",
       "from": "tag:7",
       "to": "tag:16"
     },
     {
-      "id": "raised-shotgun-loft-fight",
-      "name": "raised shotgun loft fight",
+      "id": "raised-shotgun-loft-to-the-central-hall-secret",
+      "name": "raised shotgun loft to the central hall secret",
       "from": "tag:16",
       "to": "secret:103"
     },
     {
-      "id": "secret-ledge-above-the-central-hall-fight",
-      "name": "secret ledge above the central hall fight",
+      "id": "drop-to-the-ssg",
+      "name": "drop to the SSG",
       "from": "secret:103",
       "to": "got:super shotgun"
     },
     {
-      "id": "metal-catwalk-to-the-ssg-fight",
-      "name": "metal catwalk to the SSG fight",
+      "id": "ssg-platform-and-catwalk",
+      "name": "SSG platform and catwalk",
       "from": "got:super shotgun",
       "to": "key:blue-card",
       "endAt": "main hall"
     },
     {
-      "id": "south-canyon-river-fight",
-      "name": "south canyon river fight",
+      "id": "south-canyon-river-after-the-ssg",
+      "name": "south canyon river, after the SSG",
       "from": "got:super shotgun",
       "to": "key:blue-card",
       "startAt": "main hall",
       "endAt": "rock outcrop above the south canyon"
     },
     {
-      "id": "ledge-above-the-north-gorge-fight",
-      "name": "ledge above the north gorge fight",
+      "id": "terraces-and-north-gorge-ledge-after-the-ssg",
+      "name": "terraces and north gorge ledge, after the SSG",
       "from": "got:super shotgun",
       "to": "key:blue-card",
       "startAt": "rock outcrop above the south canyon"
     },
     {
-      "id": "north-gorge-fight",
-      "name": "north gorge fight",
+      "id": "north-gorge-and-trench",
+      "name": "north gorge and trench",
       "from": "key:blue-card",
       "to": "key:red-card",
       "endAt": "canyon terraces"
     },
     {
-      "id": "riverbed-below-the-covered-bridge-fight",
-      "name": "riverbed below the covered bridge fight",
+      "id": "riverbed-to-the-red-key",
+      "name": "riverbed, to the red key",
       "from": "key:blue-card",
       "to": "key:red-card",
       "startAt": "canyon terraces"
     },
     {
-      "id": "red-key-pool-fight",
-      "name": "red key pool fight",
+      "id": "red-key-pool",
+      "name": "red key pool",
       "from": "key:red-card",
       "to": "tag:2"
     },
     {
-      "id": "stone-corridor-from-the-chaingunner-lift-fight",
-      "name": "stone corridor from the chaingunner lift fight",
+      "id": "vile-room-and-stone-corridor",
+      "name": "vile room and stone corridor",
       "from": "tag:2",
       "to": "tag:46"
     },
     {
-      "id": "revenant-landing-and-spiral-stairs-fight",
-      "name": "revenant landing and spiral stairs fight",
+      "id": "soulsphere-room-and-spiral-stairs",
+      "name": "soulsphere room and spiral stairs",
       "from": "secret:591",
       "to": "tag:30"
     },
     {
-      "id": "final-arena-fight",
-      "name": "final arena fight",
+      "id": "final-fight",
+      "name": "final fight",
       "from": "tag:30",
       "to": "exit"
     },
     {
-      "id": "iron-stairs-and-switch-cave-fight",
-      "name": "iron stairs and switch cave fight",
+      "id": "switch-cave-from-the-start",
+      "name": "switch cave, from the start",
       "from": "secret:73",
       "to": "tag:8"
     },
     {
-      "id": "central-hall-fight-2",
-      "name": "central hall fight 2",
+      "id": "switch-cave-and-central-hall-to-the-ssg",
+      "name": "switch cave and central hall, to the SSG",
       "from": "tag:8",
       "to": "got:super shotgun"
     },
     {
-      "id": "brick-junction-room-fight",
-      "name": "brick junction room fight",
+      "id": "brick-junction-room-to-the-chaingun",
+      "name": "brick junction room, to the chaingun",
       "from": "got:super shotgun",
       "to": "got:chaingun"
     },
     {
-      "id": "west-rock-cave-and-hell-knight-switch-cave-fight-2",
-      "name": "west rock cave and hell knight switch cave fight 2",
+      "id": "hell-knight-switch-cave-from-the-chaingun",
+      "name": "hell knight switch cave, from the chaingun",
       "from": "got:chaingun",
       "to": "tag:7"
     },
     {
-      "id": "high-south-east-ledge-fight-2",
-      "name": "high south-east ledge fight 2",
+      "id": "high-south-east-ledge-and-terraces",
+      "name": "high south-east ledge and terraces",
       "from": "secret:103",
       "to": "key:blue-card",
       "endAt": "south canyon river"
     },
     {
-      "id": "canyon-terraces-fight",
-      "name": "canyon terraces fight",
+      "id": "south-canyon-river-after-the-secret",
+      "name": "south canyon river, after the secret",
       "from": "secret:103",
       "to": "key:blue-card",
       "startAt": "south canyon river",
       "endAt": "rock outcrop above the south canyon"
     },
     {
-      "id": "north-gorge-fight-2",
-      "name": "north gorge fight 2",
+      "id": "terraces-and-north-gorge-after-the-secret",
+      "name": "terraces and north gorge, after the secret",
       "from": "secret:103",
       "to": "key:blue-card",
       "startAt": "rock outcrop above the south canyon"
     },
     {
-      "id": "upper-brick-floor-with-the-chainsaw-fight",
-      "name": "upper brick floor with the chainsaw fight",
+      "id": "switch-cave-and-central-hall-to-the-chaingun",
+      "name": "switch cave and central hall, to the chaingun",
       "from": "tag:8",
       "to": "got:chaingun"
     },
     {
-      "id": "upper-brick-floor-with-the-chainsaw-fight-2",
-      "name": "upper brick floor with the chainsaw fight 2",
+      "id": "central-hall-loop-to-the-chainsaw",
+      "name": "central hall loop to the chainsaw",
       "from": "got:chaingun",
       "to": "got:chainsaw"
     },
     {
-      "id": "iron-stairs-and-switch-cave-fight-2",
-      "name": "iron stairs and switch cave fight 2",
+      "id": "switch-cave-from-the-chainsaw",
+      "name": "switch cave, from the chainsaw",
       "from": "got:chainsaw",
       "to": "tag:8"
     },
     {
-      "id": "central-hall-fight-3",
-      "name": "central hall fight 3",
+      "id": "central-hall-to-the-ssg",
+      "name": "central hall, to the SSG",
       "from": "got:chaingun",
       "to": "got:super shotgun"
     },
     {
-      "id": "west-rock-cave-and-hell-knight-switch-cave-fight-3",
-      "name": "west rock cave and hell knight switch cave fight 3",
+      "id": "hell-knight-switch-cave-from-the-ssg",
+      "name": "hell knight switch cave, from the SSG",
       "from": "got:super shotgun",
       "to": "tag:7"
     },
     {
-      "id": "central-hall-fight-2-2",
-      "name": "central hall fight 2 2",
+      "id": "switch-cave-from-the-hell-knight-switch",
+      "name": "switch cave, from the hell knight switch",
       "from": "tag:7",
       "to": "tag:8"
     },
     {
-      "id": "chaingun-room-fight",
-      "name": "chaingun room fight",
+      "id": "chaingunner-loft-from-the-ssg",
+      "name": "chaingunner loft, from the SSG",
       "from": "got:super shotgun",
       "to": "tag:16"
     },
     {
-      "id": "brick-junction-room-fight-2",
-      "name": "brick junction room fight 2",
+      "id": "switch-cave-to-the-chaingunner-loft",
+      "name": "switch cave to the chaingunner loft",
       "from": "tag:8",
       "to": "tag:16"
     },
     {
-      "id": "start-room-tech-base-fight-2",
-      "name": "start room (tech base) fight 2",
+      "id": "opening-grab-no-secret",
+      "name": "opening grab, no secret",
       "from": "start",
       "to": "got:shotgun"
     },
     {
-      "id": "iron-stairs-and-switch-cave-fight-3",
-      "name": "iron stairs and switch cave fight 3",
+      "id": "switch-cave-no-secret",
+      "name": "switch cave, no secret",
       "from": "got:rocket launcher",
       "to": "tag:8"
     },
     {
-      "id": "central-hall-fight-4",
-      "name": "central hall fight 4",
+      "id": "ssg-platform-and-central-hall-to-the-red-key",
+      "name": "SSG platform and central hall, to the red key",
       "from": "got:super shotgun",
       "to": "key:red-card",
       "endAt": "main hall"
     },
     {
-      "id": "riverbed-below-the-covered-bridge-fight-2",
-      "name": "riverbed below the covered bridge fight 2",
+      "id": "riverbed-red-key-first",
+      "name": "riverbed, red key first",
       "from": "got:super shotgun",
       "to": "key:red-card",
       "startAt": "main hall"
     },
     {
-      "id": "iron-stairs-and-switch-cave-fight-4",
-      "name": "iron stairs and switch cave fight 4",
+      "id": "switch-cave-to-the-chainsaw",
+      "name": "switch cave to the chainsaw",
       "from": "tag:8",
       "to": "got:chainsaw"
     },
     {
-      "id": "west-rock-cave-and-hell-knight-switch-cave-fight-4",
-      "name": "west rock cave and hell knight switch cave fight 4",
+      "id": "hell-knight-switch-cave-from-the-chainsaw",
+      "name": "hell knight switch cave, from the chainsaw",
       "from": "got:chainsaw",
       "to": "tag:7"
     }
@@ -257,22 +276,22 @@
         "exit"
       ],
       "fights": [
-        "start-room-tech-base-fight",
-        "central-hall-fight",
-        "high-south-east-ledge-fight",
-        "west-rock-cave-and-hell-knight-switch-cave-fight",
-        "chaingunner-loft-fight",
-        "raised-shotgun-loft-fight",
-        "secret-ledge-above-the-central-hall-fight",
-        "metal-catwalk-to-the-ssg-fight",
-        "south-canyon-river-fight",
-        "ledge-above-the-north-gorge-fight",
-        "north-gorge-fight",
-        "riverbed-below-the-covered-bridge-fight",
-        "red-key-pool-fight",
-        "stone-corridor-from-the-chaingunner-lift-fight",
-        "revenant-landing-and-spiral-stairs-fight",
-        "final-arena-fight"
+        "opening-grab",
+        "central-hall-to-the-chaingun",
+        "switch-cave-from-the-chaingun",
+        "hell-knight-switch-cave-from-the-ssg-platform-switch",
+        "chaingunner-loft",
+        "raised-shotgun-loft-to-the-central-hall-secret",
+        "drop-to-the-ssg",
+        "ssg-platform-and-catwalk",
+        "south-canyon-river-after-the-ssg",
+        "terraces-and-north-gorge-ledge-after-the-ssg",
+        "north-gorge-and-trench",
+        "riverbed-to-the-red-key",
+        "red-key-pool",
+        "vile-room-and-stone-corridor",
+        "soulsphere-room-and-spiral-stairs",
+        "final-fight"
       ]
     },
     {
@@ -295,22 +314,22 @@
         "exit"
       ],
       "fights": [
-        "start-room-tech-base-fight",
-        "iron-stairs-and-switch-cave-fight",
-        "central-hall-fight-2",
-        "brick-junction-room-fight",
-        "west-rock-cave-and-hell-knight-switch-cave-fight-2",
-        "chaingunner-loft-fight",
-        "raised-shotgun-loft-fight",
-        "high-south-east-ledge-fight-2",
-        "canyon-terraces-fight",
-        "north-gorge-fight-2",
-        "north-gorge-fight",
-        "riverbed-below-the-covered-bridge-fight",
-        "red-key-pool-fight",
-        "stone-corridor-from-the-chaingunner-lift-fight",
-        "revenant-landing-and-spiral-stairs-fight",
-        "final-arena-fight"
+        "opening-grab",
+        "switch-cave-from-the-start",
+        "switch-cave-and-central-hall-to-the-ssg",
+        "brick-junction-room-to-the-chaingun",
+        "hell-knight-switch-cave-from-the-chaingun",
+        "chaingunner-loft",
+        "raised-shotgun-loft-to-the-central-hall-secret",
+        "high-south-east-ledge-and-terraces",
+        "south-canyon-river-after-the-secret",
+        "terraces-and-north-gorge-after-the-secret",
+        "north-gorge-and-trench",
+        "riverbed-to-the-red-key",
+        "red-key-pool",
+        "vile-room-and-stone-corridor",
+        "soulsphere-room-and-spiral-stairs",
+        "final-fight"
       ]
     },
     {
@@ -332,21 +351,21 @@
         "tag:30"
       ],
       "fights": [
-        "start-room-tech-base-fight",
-        "iron-stairs-and-switch-cave-fight",
-        "upper-brick-floor-with-the-chainsaw-fight",
-        "west-rock-cave-and-hell-knight-switch-cave-fight-2",
-        "chaingunner-loft-fight",
-        "raised-shotgun-loft-fight",
-        "secret-ledge-above-the-central-hall-fight",
-        "metal-catwalk-to-the-ssg-fight",
-        "south-canyon-river-fight",
-        "ledge-above-the-north-gorge-fight",
-        "north-gorge-fight",
-        "riverbed-below-the-covered-bridge-fight",
-        "red-key-pool-fight",
-        "stone-corridor-from-the-chaingunner-lift-fight",
-        "revenant-landing-and-spiral-stairs-fight"
+        "opening-grab",
+        "switch-cave-from-the-start",
+        "switch-cave-and-central-hall-to-the-chaingun",
+        "hell-knight-switch-cave-from-the-chaingun",
+        "chaingunner-loft",
+        "raised-shotgun-loft-to-the-central-hall-secret",
+        "drop-to-the-ssg",
+        "ssg-platform-and-catwalk",
+        "south-canyon-river-after-the-ssg",
+        "terraces-and-north-gorge-ledge-after-the-ssg",
+        "north-gorge-and-trench",
+        "riverbed-to-the-red-key",
+        "red-key-pool",
+        "vile-room-and-stone-corridor",
+        "soulsphere-room-and-spiral-stairs"
       ]
     },
     {
@@ -369,22 +388,22 @@
         "tag:30"
       ],
       "fights": [
-        "start-room-tech-base-fight",
-        "central-hall-fight",
-        "upper-brick-floor-with-the-chainsaw-fight-2",
-        "iron-stairs-and-switch-cave-fight-2",
-        "west-rock-cave-and-hell-knight-switch-cave-fight",
-        "chaingunner-loft-fight",
-        "raised-shotgun-loft-fight",
-        "secret-ledge-above-the-central-hall-fight",
-        "metal-catwalk-to-the-ssg-fight",
-        "south-canyon-river-fight",
-        "ledge-above-the-north-gorge-fight",
-        "north-gorge-fight",
-        "riverbed-below-the-covered-bridge-fight",
-        "red-key-pool-fight",
-        "stone-corridor-from-the-chaingunner-lift-fight",
-        "revenant-landing-and-spiral-stairs-fight"
+        "opening-grab",
+        "central-hall-to-the-chaingun",
+        "central-hall-loop-to-the-chainsaw",
+        "switch-cave-from-the-chainsaw",
+        "hell-knight-switch-cave-from-the-ssg-platform-switch",
+        "chaingunner-loft",
+        "raised-shotgun-loft-to-the-central-hall-secret",
+        "drop-to-the-ssg",
+        "ssg-platform-and-catwalk",
+        "south-canyon-river-after-the-ssg",
+        "terraces-and-north-gorge-ledge-after-the-ssg",
+        "north-gorge-and-trench",
+        "riverbed-to-the-red-key",
+        "red-key-pool",
+        "vile-room-and-stone-corridor",
+        "soulsphere-room-and-spiral-stairs"
       ]
     },
     {
@@ -402,16 +421,16 @@
         "key:blue-card"
       ],
       "fights": [
-        "start-room-tech-base-fight",
-        "iron-stairs-and-switch-cave-fight",
-        "upper-brick-floor-with-the-chainsaw-fight",
-        "central-hall-fight-3",
-        "west-rock-cave-and-hell-knight-switch-cave-fight-3",
-        "chaingunner-loft-fight",
-        "raised-shotgun-loft-fight",
-        "high-south-east-ledge-fight-2",
-        "canyon-terraces-fight",
-        "north-gorge-fight-2"
+        "opening-grab",
+        "switch-cave-from-the-start",
+        "switch-cave-and-central-hall-to-the-chaingun",
+        "central-hall-to-the-ssg",
+        "hell-knight-switch-cave-from-the-ssg",
+        "chaingunner-loft",
+        "raised-shotgun-loft-to-the-central-hall-secret",
+        "high-south-east-ledge-and-terraces",
+        "south-canyon-river-after-the-secret",
+        "terraces-and-north-gorge-after-the-secret"
       ]
     },
     {
@@ -428,13 +447,13 @@
         "secret:103"
       ],
       "fights": [
-        "start-room-tech-base-fight",
-        "central-hall-fight",
-        "west-rock-cave-and-hell-knight-switch-cave-fight-2",
-        "central-hall-fight-2-2",
-        "central-hall-fight-2",
-        "chaingun-room-fight",
-        "raised-shotgun-loft-fight"
+        "opening-grab",
+        "central-hall-to-the-chaingun",
+        "hell-knight-switch-cave-from-the-chaingun",
+        "switch-cave-from-the-hell-knight-switch",
+        "switch-cave-and-central-hall-to-the-ssg",
+        "chaingunner-loft-from-the-ssg",
+        "raised-shotgun-loft-to-the-central-hall-secret"
       ]
     },
     {
@@ -451,13 +470,13 @@
         "got:super shotgun"
       ],
       "fights": [
-        "start-room-tech-base-fight",
-        "central-hall-fight",
-        "west-rock-cave-and-hell-knight-switch-cave-fight-2",
-        "central-hall-fight-2-2",
-        "brick-junction-room-fight-2",
-        "raised-shotgun-loft-fight",
-        "secret-ledge-above-the-central-hall-fight"
+        "opening-grab",
+        "central-hall-to-the-chaingun",
+        "hell-knight-switch-cave-from-the-chaingun",
+        "switch-cave-from-the-hell-knight-switch",
+        "switch-cave-to-the-chaingunner-loft",
+        "raised-shotgun-loft-to-the-central-hall-secret",
+        "drop-to-the-ssg"
       ]
     },
     {
@@ -474,13 +493,13 @@
         "secret:103"
       ],
       "fights": [
-        "start-room-tech-base-fight-2",
-        "iron-stairs-and-switch-cave-fight-3",
-        "central-hall-fight-2",
-        "brick-junction-room-fight",
-        "west-rock-cave-and-hell-knight-switch-cave-fight-2",
-        "chaingunner-loft-fight",
-        "raised-shotgun-loft-fight"
+        "opening-grab-no-secret",
+        "switch-cave-no-secret",
+        "switch-cave-and-central-hall-to-the-ssg",
+        "brick-junction-room-to-the-chaingun",
+        "hell-knight-switch-cave-from-the-chaingun",
+        "chaingunner-loft",
+        "raised-shotgun-loft-to-the-central-hall-secret"
       ]
     },
     {
@@ -495,11 +514,11 @@
         "secret:103"
       ],
       "fights": [
-        "start-room-tech-base-fight",
-        "central-hall-fight",
-        "west-rock-cave-and-hell-knight-switch-cave-fight-2",
-        "chaingunner-loft-fight",
-        "raised-shotgun-loft-fight"
+        "opening-grab",
+        "central-hall-to-the-chaingun",
+        "hell-knight-switch-cave-from-the-chaingun",
+        "chaingunner-loft",
+        "raised-shotgun-loft-to-the-central-hall-secret"
       ]
     },
     {
@@ -517,15 +536,15 @@
         "key:red-card"
       ],
       "fights": [
-        "start-room-tech-base-fight",
-        "central-hall-fight",
-        "high-south-east-ledge-fight",
-        "west-rock-cave-and-hell-knight-switch-cave-fight",
-        "chaingunner-loft-fight",
-        "raised-shotgun-loft-fight",
-        "secret-ledge-above-the-central-hall-fight",
-        "central-hall-fight-4",
-        "riverbed-below-the-covered-bridge-fight-2"
+        "opening-grab",
+        "central-hall-to-the-chaingun",
+        "switch-cave-from-the-chaingun",
+        "hell-knight-switch-cave-from-the-ssg-platform-switch",
+        "chaingunner-loft",
+        "raised-shotgun-loft-to-the-central-hall-secret",
+        "drop-to-the-ssg",
+        "ssg-platform-and-central-hall-to-the-red-key",
+        "riverbed-red-key-first"
       ]
     },
     {
@@ -543,14 +562,14 @@
         "got:super shotgun"
       ],
       "fights": [
-        "start-room-tech-base-fight",
-        "central-hall-fight",
-        "high-south-east-ledge-fight",
-        "iron-stairs-and-switch-cave-fight-4",
-        "west-rock-cave-and-hell-knight-switch-cave-fight-4",
-        "chaingunner-loft-fight",
-        "raised-shotgun-loft-fight",
-        "secret-ledge-above-the-central-hall-fight"
+        "opening-grab",
+        "central-hall-to-the-chaingun",
+        "switch-cave-from-the-chaingun",
+        "switch-cave-to-the-chainsaw",
+        "hell-knight-switch-cave-from-the-chainsaw",
+        "chaingunner-loft",
+        "raised-shotgun-loft-to-the-central-hall-secret",
+        "drop-to-the-ssg"
       ]
     }
   ]

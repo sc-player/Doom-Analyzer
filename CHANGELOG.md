@@ -7,6 +7,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- STRG MAP04 fights.json named (user, 2026-12-06): 17 milestone names (switches by where they are pressed and what they
+  do, e.g. hell knight switch; the two rocket launcher secrets by place) and 37 fight names by where the killing happens,
+  told apart by where they start; ids follow the names.
 - Backlog section BS, data storage (user, 2026-12-06): generated data into one SQLite database per map (BS1 schema and
   builder, BS2 fight data tables, BS3 build hooks, BS4 event tables, BS5 the query tool on the database, BS6 what stays
   files); definitions stay tracked JSON.
