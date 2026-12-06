@@ -444,16 +444,18 @@ function main() {
       const lbl = k => String(k).split('+').map(id => id.replace(/^got:/, 'got ').replace(/^key:/, 'key ').replace(/-card$/, '')).join(' + ');
       const NL = String.fromCharCode(10);
       const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-      const rcols = ['route', 'finished', 'attempts', 'best', 'fastest', 'units'];
+      // furthest: a finished route's best; an attempts-only route's fastest time to its last unit (and its share of the units)
+      const rcols = ['route', 'finished', 'attempts', 'best', 'furthest', 'fastest', 'units'];
       const rrows = tree.routes.map((x, i) => ({ route: `route ${i + 1}`, finished: x.runs.length, attempts: x.attempts.length, best: sec(x.best),
-        fastest: x.runs[0], units: x.units.map(lbl).join(' > ') }));
+        furthest: x.finished ? 'exit' : `${sec(x.furthest)} (${x.units.length} units)`, fastest: x.runs[0] ?? '-', units: x.units.map(lbl).join(' > ') }));
       const bcols = ['after', 'next', 'route', 'reached', 'finished', 'ended there', 'best'];
       const brows = tree.branches.flatMap(b => b.sides.map((sd, i) => ({ after: i ? '' : (b.after.length ? lbl(b.after.at(-1)) : 'start'),
         next: lbl(sd.key), route: sd.route ? 'yes' : '-', reached: sd.reached, finished: sd.finished, 'ended there': sd.endedHere, best: sec(sd.best) })));
       const onRoute = tree.routes.reduce((t, x) => t + x.attempts.length, 0);
+      const nDone = tree.routes.filter(x => x.finished).length;
       out(tree, rrows, rcols,
-        `${plural(tree.routes.length, 'route')} over ${plural(nFin, 'finished run')}; ${plural(nAtt, 'attempt')}: ${onRoute} on a route, ` +
-        `${tree.shared.length} ended before the routes part, ${tree.offRoute.length} off every route` + NL + table(rrows, rcols) +
+        `${plural(tree.routes.length, 'route')}: ${nDone} finished (${plural(nFin, 'finished run')}), ${tree.routes.length - nDone} from attempts only; ` +
+        `${plural(nAtt, 'attempt')}: ${onRoute} on a route, ${tree.shared.length} ended before the routes part` + NL + table(rrows, rcols) +
         (brows.length ? NL + NL + 'where runs split (route: a finished run went that way; ended there: attempts that died or reset after reaching it)' +
           NL + table(brows, bcols) : ''));
       break;

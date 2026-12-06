@@ -7,6 +7,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- Routes come from attempts too (user, 2026-12-06): `routeTree` adds an attempts-only route for every place attempts went
+  that no other run continued past (`finished: false`, `furthest`: the fastest time to its last unit), after the finished
+  routes, most attempts first; `offRoute` is gone (every attempt is on a route or before routes part). STRG MAP04 UV
+  Max: 12 routes, 2 finished, 10 from attempts only.
 - The map page can draw positions as dots, one colour per run (`regionsHtml` `marks`), and close-ups of any spot
   (`zooms`), where two-sided impassable lines (fences) show red; used for the STRG MAP04 --check-runs spots.
 - The map page can show flagged areas outside the regions, greyed out and see-through (`regionsHtml` `flagged`); used

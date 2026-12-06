@@ -125,8 +125,9 @@ Commands:
   end, per region), `outline <run> [--weapons]`, `attempts`.
 - `sections`, `regions`: attempts count for what they completed; deaths and resets per section and region; bests show
   the PB's and the best run's kills.
-- `routes`: the route tree over every run (`scripts/lib/routetree.mjs`): routes = finished milestone-unit orders (a route
-  that only splits another's unit is the same route), attempts on each, and every branch point with attempts-only sides.
+- `routes`: the route tree over every run (`scripts/lib/routetree.mjs`): routes = every finished milestone-unit order plus
+  every place attempts went that no other run continued past (attempts-only routes, with how far and how fast they got;
+  user, 2026-12-06); a route that only splits another's unit is the same route. Attempts on each, and every branch point.
 - `outline <run> [--weapons]`: per fight time, kills, damage, attacks; `--weapons` compares, in trigger time (attack
   cycles x held cycle; the chaingun fires 2 bullets a cycle), what you did, the same kills with every attack hitting
   (efficiency) and every weapon owned used alone (game data by the run's complevel; rockets and the BFG per target),
@@ -148,8 +149,8 @@ Commands:
 
 Route and fight rules:
 - A route is its milestone-unit order: milestones under 2 s apart are one unit (`milestoneUnits`) (2026-12-05). Routes
-  come from the route tree over every run, attempts included; an attempts-only branch becomes a declared route with
-  the user.
+  come from every run, attempts included (2026-12-06: attempts-only routes are routes too); which ones get declared in
+  fights.json (their own fights) is decided with the user.
 - Every stretch between units is a fight; a stretch splits at kill pauses of 5 s+ at the first new region entered in
   the pause, pieces under 3 kills or 8 s merge back. A piece's region boundary is `startAt`/`endAt` in fights.json,
   resolved per run by `fightSpans`.
