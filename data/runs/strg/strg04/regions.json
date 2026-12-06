@@ -301,11 +301,6 @@
       "name": "revenant passage to the west rock cave"
     },
     {
-      "id": "name:252",
-      "sector": 132,
-      "name": "green armor water cave"
-    },
-    {
       "id": "name:259",
       "sector": 137,
       "name": "canyon slope above the red key riverbed"
@@ -321,11 +316,6 @@
       "name": "north canyon floor"
     },
     {
-      "id": "name:795",
-      "sector": 415,
-      "name": "rock cave behind the switch cave"
-    },
-    {
       "id": "name:905",
       "sector": 489,
       "name": "tech ledge above the chaingunner loft"
@@ -339,13 +329,6 @@
       "id": "name:1010",
       "sector": 556,
       "name": "spectre cave before the exit"
-    },
-    {
-      "id": "name:210",
-      "sector": 104,
-      "x": -1632,
-      "y": -452,
-      "name": "catwalk above the chaingun room"
     },
     {
       "id": "name:402",

@@ -185,12 +185,15 @@ export function sectorGraph(map, lines) {
   });
   const ends = endHeights(map, lines);
   const S2 = S.map((s, i) => ({ ...s, floor: ends.floors[i], ceiling: ends.ceilings[i] }));
-  const door = new Map(), lift = new Set(), moving = new Set();
+  const door = new Map(), useDoor = new Set(), lift = new Set(), moving = new Set();
   for (const l of lines) {
     if (l.category === 'door') {
       const secs = [...(l.affects ?? [])];
       if (['DR', 'D1'].includes(l.trigger) && l.backSector != null) secs.push(l.backSector);
-      for (const s of secs) door.set(s, door.get(s) || !!l.key);
+      for (const s of secs) {
+        door.set(s, door.get(s) || !!l.key);
+        if (/^[DS]/.test(l.trigger)) useDoor.add(s);    // opened by a use action (on the door or a switch)
+      }
     } else if (l.category === 'lift') for (const s of l.affects ?? []) lift.add(s);
     else if (l.category !== 'teleport' && l.trigger !== '-' && !String(l.trigger).startsWith('D')) {
       // a mover whose end height is known is linked at that height; the rest (stairs builders, generalized) pass
@@ -229,7 +232,7 @@ export function sectorGraph(map, lines) {
   const graph = {
     areas: pieces.areas.map(({ id, sector, lines: ls }) => ({ id, sector, lines: ls })),
     sectorAreas: pieces.sectorAreas, centroids: cent, links, edges: null,
-    floors: ends.floors, ceilings: ends.ceilings, doorSectors: [...door.keys()],
+    floors: ends.floors, ceilings: ends.ceilings, doorSectors: [...door.keys()], useDoorSectors: [...useDoor],
   };
   const lineIdx = new Map(map.lines.map((l, i) => [l.id, i]));
   for (const l of lines) {
@@ -467,7 +470,7 @@ export function pressArea(map, graph, lineId, playable) {
 const PASSAGE_KINDS = new Set(['open', 'lift', 'moving', 'gap']);
 
 // Sections: everything you can move around in both directions starts joined, and only hard facts cut (user, 2026-12-05):
-// doors and keyed doors, teleports, one-way drops and climbs, impassable walls, openings too low to fit, and lifts,
+// doors opened by a use action (on the door itself or a switch; keyed doors too), teleports, one-way drops and climbs, impassable walls, openings too low to fit, and lifts,
 // moving floors and jumps between floors more than 24 apart (a lift links two levels). No opening is too narrow and no
 // piece too small: where an open passage should still divide two places, regions.json lists the cut (opts.cuts: sector
 // pairs whose links never join). A door sector belongs to a room on one side (the one with the widest wall to it, rooms
@@ -487,12 +490,15 @@ export function passabilitySections(map, graph, opts = {}) {
   const sec = a => graph.areas[a].sector;
   const cut = new Set(cuts.flatMap(([x, y]) => [`${x},${y}`, `${y},${x}`]));
   const isCut = l => cut.has(`${sec(l.a)},${sec(l.b)}`);
-  const passage = l => PASSAGE_KINDS.has(l.kind) && l.ab && l.ba && both(l) && !isCut(l)
-    && (l.kind === 'open' || Math.abs(floor(l.a) - floor(l.b)) <= MAX_STEP);
+  // a door cuts only when a use action opens it (user, 2026-12-05); one only a walk-over line opens (a monster closet's
+  // wall, a trap reveal) is part of the room
+  const doors = new Set(graph.useDoorSectors ?? graph.doorSectors ?? []);
+  const walkDoor = l => (l.kind === 'door' || l.kind === 'keyed-door') && !doors.has(sec(l.a)) && !doors.has(sec(l.b));
+  const passage = l => (PASSAGE_KINDS.has(l.kind) || walkDoor(l)) && l.ab && l.ba && both(l) && !isCut(l)
+    && (l.kind !== 'lift' && l.kind !== 'moving' && l.kind !== 'gap' || Math.abs(floor(l.a) - floor(l.b)) <= MAX_STEP);
   for (const l of graph.links) if (passage(l)) join(l.a, l.b);
 
-  // door sectors: each joins a room on one side
-  const doors = new Set(graph.doorSectors ?? []);
+  // door sectors opened by a use action: each joins a room on one side
   const isDoor = r => graph.areas.every(a => find(a.id) !== r || doors.has(a.sector));
   for (let pass = 0; pass < 2; pass++) {
     const best = new Map();

@@ -146,7 +146,8 @@ describe('BL16: ammo on the real strg04 runs', () => {
   });
 });
 
-// BL14: herding on the real strg04 runs. The two cacodemons that start in the eastern canyon trench (things 710, 711):
+// BL14: herding on the real strg04 runs (region names from the 2026-12-05 redo). The two cacodemons that start in the
+// north-east water trench (things 710, 711):
 // 189 (the PB) rockets 711 on the way to the blue key (3:18.43) and herds 710 into the final fight (5:38.94); 239
 // kills both in the trench about a second apart (3:09.63, 3:10.69), so neither is a stray there.
 describe('BL14: herding on the real strg04 runs', () => {
@@ -160,8 +161,8 @@ describe('BL14: herding on the real strg04 runs', () => {
     const strays = h.fights.flatMap(f => f.strays.map(s => ({ ...s, fight: f.name })));
     const caco = id => strays.find(s => s.id === id);
     assert.deepEqual([caco(711).tic, caco(711).from, caco(711).fight, caco(711).blow.kind],
-      [6945, 'eastern canyon trench', 'path to blue key', 'projectile']);
-    assert.deepEqual([caco(710).tic, caco(710).from, caco(710).fight, caco(710).blow.inflictor], [11863, 'eastern canyon trench', 'final fight', 'MISL']);
+      [6945, 'north-east water trench', 'upper canyon terraces, east', 'projectile']);
+    assert.deepEqual([caco(710).tic, caco(710).from, caco(710).fight, caco(710).blow.inflictor], [11863, 'north-east water trench', 'final arena', 'MISL']);
     for (const s of strays) assert.ok(s.from && s.to && s.from !== s.to && s.moved >= 256 && s.share.direct < 0.5, JSON.stringify(s));
     assert.equal(h.summary.strays, strays.length);
   });
@@ -170,7 +171,7 @@ describe('BL14: herding on the real strg04 runs', () => {
     if (!ready(t)) return;
     const x = q(['herding', '--all', '--things', '710,711', '--cat', 'm']);
     const r239 = x.things.filter(k => k.run === 'strg04m-00239');
-    assert.deepEqual(r239.map(k => [k.id, k.to, k.stray]), [[710, 'eastern canyon trench', false], [711, 'eastern canyon trench', false]]);
+    assert.deepEqual(r239.map(k => [k.id, k.to, k.stray]), [[710, 'north-east water trench', false], [711, 'north-east water trench', false]]);
     assert.ok(Math.abs(r239[0].tic - r239[1].tic) <= 70);
     assert.equal(x.runs[0].name, 'strg04m-01114');   // fastest first: the record since 2026-12-01
     const r = spawnSync(process.execPath, [CLI, 'strg/strg04', 'herding', '--all', '--cat', 'm'], { env, encoding: 'utf8', timeout: 60000 });

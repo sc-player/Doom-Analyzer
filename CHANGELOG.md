@@ -7,6 +7,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- A door cuts a region only when a use action opens it (user): pressed on the door (DR, D1, keyed) or a switch elsewhere
+  (S1, SR). A door only a walk-over line opens (a monster closet's wall, a trap reveal) is part of the room. STRG MAP04:
+  the switch cave closet, the green armor water cave and the catwalk above the chaingun room rejoin their rooms (57
+  regions).
 - Regions start joined and are cut down (user): every two-way passage joins, however narrow; only hard facts cut: doors
   (plain doors too now; the door sector goes to a room on one side), teleports, one-way drops and climbs, lifts, moving
   floors and jumps between floors more than 24 apart. The size and width rules are gone (openings under 128 or under 15%

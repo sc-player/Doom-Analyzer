@@ -472,6 +472,17 @@ describe('passabilitySections (BL5 rework)', () => {
     }
   });
 
+  test('a door opened only by a walk-over line does not cut (user, 2026-12-05: a door is one you open with a use action)', async () => {
+    // a monster closet: its wall (sector 1) is a door a W1 line elsewhere opens; a switch-opened door (S1) still cuts
+    const room = { w: 256, h: 256 }, door = { w: 16, h: 256, ceiling: 0 };
+    const opener = trigger => [{ id: 7, special: trigger === 'W1' ? 109 : 103, tag: 9, trigger, category: 'door', action: 'Door open stay',
+      key: null, monstersOnly: false, frontSector: 0, backSector: null, secretLine: false, affects: [1] }];
+    const walk = await run(rects([room, { ...door, tag: 9 }, room]), opener('W1'), new Set([0, 1, 2]));
+    assert.equal(new Set(walk).size, 1);
+    const sw = await run(rects([room, { ...door, tag: 9 }, room]), opener('S1'), new Set([0, 1, 2]));
+    assert.notEqual(sw[0], sw[2]);
+  });
+
   test('a room between two doors stays its own section', async () => {
     const room = { w: 256, h: 256 }, door = { w: 16, h: 256, ceiling: 0 };
     const dr = (id, front, back) => ({ id, special: 1, tag: 0, trigger: 'DR', category: 'door', action: 'Door', key: null,

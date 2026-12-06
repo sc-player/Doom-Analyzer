@@ -11,9 +11,9 @@ import { makeSandbox } from '../helpers/sandbox.mjs';
 // sandbox data dir so the repo's data/ is never written). Known answers (2026-11-29), with no runs (as before any run):
 // 1,080 areas, 297 clipped (unreachable on foot or by a jump across a lower sector landing at most 24 above takeoff,
 // with moved floors at their end heights; sector 82, reached by a gap run, is playable), 30 auto seeds. With no cuts in
-// regions.json (everything two-way starts joined; user, 2026-12-05): 26 regions (13 unnamed). The rock ledges and pillars the user flagged as impassable (sectors 228, 233, 221/222, 281 and 519-525) are
-// clipped. Checked with the user: the stairs and the room below them (switch
-// sector 412) are one region, the second room is behind a door (a door cuts; user, 2026-12-05); the backpack ledge (106) is apart from the secret rocket launcher floor (103); the drop from
+// regions.json (everything two-way starts joined; user, 2026-12-05): 23 regions (11 unnamed). The rock ledges and pillars the user flagged as impassable (sectors 228, 233, 221/222, 281 and 519-525) are
+// clipped. Checked with the user: the stairs and both rooms below them (switch
+// sector 412) are one region (the second room's wall is a door only a walk-over line opens: no cut); the backpack ledge (106) is apart from the secret rocket launcher floor (103); the drop from
 // sector 554 to 553 is a border. Line 5666 (W1, tag 22) releases 47 monsters through monster-only teleports.
 const CLI = fileURLToPath(new URL('../../scripts/regions.mjs', import.meta.url));
 const SRC = fileURLToPath(new URL('../../data/runs/strg/strg04/map', import.meta.url));
@@ -38,13 +38,13 @@ describe('BL5: regions of the real STRG MAP04', () => {
   });
   after(() => sb?.cleanup());
 
-  test('before any run: 297 areas clipped, 30 auto seeds, 26 regions (13 unnamed) with no cuts', (t) => {
+  test('before any run: 297 areas clipped, 30 auto seeds, 23 regions (11 unnamed) with no cuts', (t) => {
     if (!ready(t)) return;
     assert.equal(r.code, 0, r.stderr);
     assert.equal(cfg.seeds.length, 30);
     assert.equal(rm.areaRegion.length, 1080);
-    assert.equal(rm.regions.length, 26);
-    assert.equal(rm.regions.filter(x => !x.seeds.length).length, 13);
+    assert.equal(rm.regions.length, 23);
+    assert.equal(rm.regions.filter(x => !x.seeds.length).length, 11);
     assert.equal(rm.clipped.length, 297);
     for (const s of [228, 233, 221, 222, 281, 519, 520, 521, 522, 523, 524, 525]) assert.equal(rm.sectorRegions[s], undefined, `sector ${s} should be unreachable`);
     assert.deepEqual(rm.fromRuns, []);
@@ -54,11 +54,11 @@ describe('BL5: regions of the real STRG MAP04', () => {
     }
   });
 
-  test('the cuts checked with the user: stairs and the room below are one region; door, ledge and drop are borders', (t) => {
+  test('the cuts checked with the user: stairs and both rooms below are one region; ledge and drop are borders', (t) => {
     if (!ready(t)) return;
     const reg = s => rm.sectorRegions[s][0];
     assert.equal(reg(203), reg(412)); // the stairs and the switch room
-    assert.notEqual(reg(416), reg(412)); // the second room, behind a plain door
+    assert.equal(reg(416), reg(412)); // the second room, behind a monster-closet door a walk-over line opens
     assert.notEqual(reg(106), reg(103)); // the backpack ledge above the secret rocket launcher
     assert.notEqual(reg(554), reg(553)); // the drop near the top-left medikit
     const ssg = rm.regions.find(x => x.seeds.includes('weapon:7'));
