@@ -27,9 +27,11 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
   - `data/wads.json` — tracked WAD registry: id -> footer -file set (+ aliases for renamed files),
     plus cosmetic PWADs. Add an entry when a new WAD shows up flagged in triage's wadFlag column.
     Ids are returned as written; file names match case-insensitively without extension.
-    Each entry may carry the WAD's `complevel`; IWAD-only runs are plain entries keyed by id
-    (`"doom": {"files": [], "complevel": 3}`). A demo's recorded complevel is its Boom/MBF header level,
-    else its footer `-complevel`; triage's wadFlag notes `complevel N (<id>: M)` when it differs.
+    Identity only (user, 2026-12-06): no complevel (an entry with one is an error); IWAD-only runs are plain
+    entries keyed by id (`"doom": {"files": []}`). The complevel is per demo: its Boom/MBF header level, else its
+    footer `-complevel`, else the vanilla level; index.csv keeps it (`complevel` column) and the weapon comparison
+    uses the run's own. Triage's wadFlag notes `complevel N (<id> COMPLVL: M)` when a demo differs from its WAD's
+    COMPLVL lump, else `complevel N (most <id> demos: M)` when it differs from the most common level of the set.
 - `output/` — scratch output (not source)
 - `docs/` — HTML docs, also published as private artifacts:
   - `docs/data-layout.html` — https://claude.ai/artifact/VnLRz1nCH8B8YCafSzq5sf

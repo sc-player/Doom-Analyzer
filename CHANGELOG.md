@@ -7,6 +7,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Changed
+- The WAD registry holds identity only (user: complevel is per demo; a run at the wrong complevel can still be
+  analysed): data/wads.json entries lost their complevel (one is now an error) and `wadComplevel` is gone. Triage flags a
+  demo whose complevel differs from its WAD's COMPLVL lump (as dsda-doom reads it), else from the level most of that
+  WAD's demos use (no flag on a tie or a single demo).
 - Complevel per demo, not per WAD (user: a run at the wrong complevel may still be worth analysing): index.csv has a
   `complevel` column (the level the demo was recorded at); the weapon comparison picks vanilla or Boom numbers from the
   run's own complevel instead of data/wads.json.

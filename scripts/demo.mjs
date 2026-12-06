@@ -19,7 +19,7 @@ import { parseArgs } from 'node:util';
 import { parseDemo, parseCmdline, demoNumber, demoCategory, toCsv } from './lib/demo.mjs';
 import { playDemo, mapPool, resolveWad } from './lib/dsda.mjs';
 import { readWad } from './lib/wad/wad.mjs';
-import { readRegistryFile, identifyWad, wadComplevel } from './lib/wads-registry.mjs';
+import { readRegistryFile, identifyWad } from './lib/wads-registry.mjs';
 import { getConfig } from './lib/config.mjs';
 
 const [command, ...rest] = process.argv.slice(2);
@@ -66,14 +66,12 @@ function triageOne(path, ctx) {
   const d = parseDemo(readFileSync(path));
   let ident = {};
   if (ctx) {
-    const w = identifyWad({ iwad: parseCmdline(d.cmdline).iwad, pwads: d.pwads }, ctx.registry, { inspect: ctx.inspect });
-    const notes = [wadFlag(w)];
-    // compare only against the entry this demo belongs to: a known set, or an unknown set whose fallback name is a
-    // file of that entry (strg.wad + an extra PWAD); not a PWAD that merely shares an id's name (a custom doom2.wad)
+    const iwad = parseCmdline(d.cmdline).iwad;
+    const w = identifyWad({ iwad, pwads: d.pwads }, ctx.registry, { inspect: ctx.inspect });
+    // the complevel check (flagComplevels) groups only demos of the entry they belong to: a known set, or an unknown set
+    // whose fallback name is a file of that entry (strg.wad + an extra PWAD); not a PWAD that merely shares an id's name
     const owned = w.known || ctx.registry.owner.get(w.id) === w.id;
-    const wadCl = owned ? wadComplevel(ctx.registry, w.id) : null;
-    if (d.complevel !== null && wadCl !== null && d.complevel !== wadCl) notes.push(`complevel ${d.complevel} (${w.id}: ${wadCl})`);
-    ident = { wad: w.id, wadFlag: notes.filter(Boolean).join('; '), complevelMismatch: notes.length > 1 };
+    ident = { wad: w.id, wadFlag: wadFlag(w), complevelMismatch: false, owned, lumpComplevel: lumpComplevel(d.pwads, iwad, ctx.inspect) };
   }
   return {
     file: basename(path), number: demoNumber(basename(path)), bytes: st.size,
@@ -96,6 +94,46 @@ function wadInspector(dirs) {
     }
     return cache.get(key);
   };
+}
+
+// The complevel a WAD asks for in its COMPLVL lump, as dsda-doom reads it (dsda/settings.c): vanilla = 2 for Doom II,
+// 4 for TNT and Plutonia, 3 for Doom; boom 9, mbf 11, mbf21 21. The last PWAD with the lump wins; null without one.
+function lumpComplevel(pwads, iwad, inspect) {
+  let level = null;
+  for (const f of pwads ?? []) {
+    const w = inspect(f);
+    const lump = w?.find('COMPLVL');
+    if (!lump) continue;
+    const v = w.text(lump).trim().toLowerCase();
+    const iw = String(iwad ?? '').split(/[\\/]/).pop().toLowerCase().replace(/\.wad$/, '');
+    level = v === 'vanilla' ? (iw === 'tnt' || iw === 'plutonia' ? 4 : iw.startsWith('doom2') || iw === 'freedoom2' ? 2 : 3)
+      : { boom: 9, mbf: 11, mbf21: 21 }[v] ?? level;
+  }
+  return level;
+}
+
+// The complevel check (user, 2026-12-06: complevel per demo; the registry holds none): per WAD, the expected complevel is
+// its COMPLVL lump's, else the one most of its demos were recorded at (none on a tie, or with a single demo). A demo
+// recorded at another complevel gets a note in wadFlag and counts as a mismatch.
+function flagComplevels(rows) {
+  const groups = new Map();
+  for (const r of rows) if (r.owned && r.complevel !== null) (groups.get(r.wad) ?? groups.set(r.wad, []).get(r.wad)).push(r);
+  for (const [id, list] of groups) {
+    let expected = list.find(r => r.lumpComplevel != null)?.lumpComplevel ?? null, by = `${id} COMPLVL`;
+    if (expected === null && list.length > 1) {
+      const n = new Map();
+      for (const r of list) n.set(r.complevel, (n.get(r.complevel) ?? 0) + 1);
+      const top = [...n].sort((a, b) => b[1] - a[1]);
+      if (top.length === 1 || top[0][1] > top[1][1]) { expected = top[0][0]; by = `most ${id} demos`; }
+    }
+    if (expected === null) continue;
+    for (const r of list) {
+      if (r.complevel === expected) continue;
+      r.wadFlag = [r.wadFlag, `complevel ${r.complevel} (${by}: ${expected})`].filter(Boolean).join('; ');
+      r.complevelMismatch = true;
+    }
+  }
+  return rows;
 }
 
 // '' for a registered set; otherwise 'unknown', naming PWADs that could not be found or read.
@@ -130,7 +168,7 @@ async function main() {
   if (command === 'triage') {
     if (!positionals.length) throw new Error('usage: triage <folder>');
     const ctx = { registry: readRegistryFile(getConfig().dataDir), inspect: wadInspector(wadDirs()) };
-    const rows = demoPaths(positionals).map(p => triageOne(p, ctx));
+    const rows = flagComplevels(demoPaths(positionals).map(p => triageOne(p, ctx)));
     writeCsv(rows, TRIAGE_COLS);
     const errors = rows.filter(r => r.error).length;
     console.log(`${rows.length} demos, ${errors} errors`);

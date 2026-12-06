@@ -45,14 +45,11 @@ export function loadRegistry(input) {
         throw new Error(`wads registry: ${name} is listed in both '${owner.get(b)}' and '${id}'`);
       owner.set(b, id);
     }
-    // optional complevel (a non-negative integer); an IWAD-only run is a plain entry with files: []
-    let complevel = null;
-    if (e && Object.hasOwn(e, 'complevel')) {
-      if (!Number.isInteger(e.complevel) || e.complevel < 0)
-        throw new Error(`wads registry: '${id}' has an invalid complevel ${JSON.stringify(e.complevel)} (expected an integer >= 0)`);
-      complevel = e.complevel;
-    }
-    entries.push({ id, files: new Set(files.map(base)), aliases: new Set(aliases.map(base)), complevel });
+    // identity only (user, 2026-12-06): the complevel is per demo (index.csv), not per WAD; an IWAD-only run is a plain
+    // entry with files: []
+    if (e && Object.hasOwn(e, 'complevel'))
+      throw new Error(`wads registry: '${id}' has a complevel; the registry holds identity only (complevel is per demo, in index.csv): remove it`);
+    entries.push({ id, files: new Set(files.map(base)), aliases: new Set(aliases.map(base)) });
   }
   const cosmetic = new Set();
   for (const c of raw?.cosmetic ?? []) {
@@ -60,11 +57,6 @@ export function loadRegistry(input) {
     cosmetic.add(base(c));
   }
   return { entries, owner, cosmetic };
-}
-
-// The complevel of the registry entry with exactly this id, or null (no complevel, unknown or missing id).
-export function wadComplevel(registry, id) {
-  return registry.entries.find(e => e.id === id)?.complevel ?? null;
 }
 
 // { iwad, pwads } (footer, as written) → { id, known, cosmetic, unknownFiles }.
