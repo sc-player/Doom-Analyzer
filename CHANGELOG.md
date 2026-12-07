@@ -22,6 +22,12 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   `sim/` (pure functions for case-by-case engine questions; base data stays in `data/game/`). `killDistribution` goes
   through it; `test/unit/boundary.test.mjs` enforces the boundary. Rule in CLAUDE.md and `sim/CLAUDE.md`.
 
+- Splash weapons count blasts in the fight model (user, 2026-12-06): `fightStats` returns the fight's `blasts` from the
+  explosion reader, and `compareFightWeapons` charges rocket/grenade kills the blasts that touched them (`model.blasts`;
+  `outline` prints "grenade launcher: 21 blasts for 28 kills"). STRG MAP04 PB final fight: model 43.4 s against 45.9 s
+  real (was 56 s, each splash kill charged its own grenade). The explosion reader moved from `sim/lib/` to
+  `scripts/lib/explosions.mjs` (trace reading; engine API rule), tests to `test/unit/`; `node sim/explosions.mjs` unchanged.
+
 ### Fixed
 - `outline --weapons` on real data (STRG MAP04 PB): kills counted every monster at full health, so damage carried in from
   an earlier fight made fights look over 100% efficient (chaingunner loft 123%: a hell knight at 270, a demon and a

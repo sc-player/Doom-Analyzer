@@ -141,7 +141,10 @@ Commands:
   landed (overkill included, projectile hits for the last projectile weapon fired) / attacks x shots x the mean damage
   per hit; over 100% means splash on several monsters or above-average rolls (a short fight can be lucky), under it
   misses or damage on monsters that die later. "faster" compares weapons with every attack hitting from the same start
-  health (the choice of weapon, not aim). Fights with no attacks get no weapon lines.
+  health (the choice of weapon, not aim). Fights with no attacks get no weapon lines. Splash weapons count blasts, not
+  kills (2026-12-06): the fight's blasts come from the explosion reader (`stats.blasts`, `scripts/lib/explosions.mjs`),
+  and the model charges the rocket/grenade kills the blasts that touched them, each landing (a blast that killed two is
+  one attack; `model.blasts`). The alternatives still count rockets per target.
 - `ammo <run>` (BL16; `scripts/lib/ammo.mjs`): per region visit ammo held at entry/exit, spent, picked up, time and
   attacks per weapon; generic keys clip/shell/misl/cell, labelled per WAD in text.
 - `herding <run>` / `herding --all [--things 710,711]` (BL14, `scripts/lib/herding.mjs`): big fights (6+ kills, gaps

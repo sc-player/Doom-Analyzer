@@ -5,7 +5,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { readExplosions, summarizeExplosions } from '../lib/explosions.mjs';
+import { readExplosions, summarizeExplosions } from '../../scripts/lib/explosions.mjs';
 
 const RADIUS = { TROO: 20, SARG: 30, HEAD: 31, BAR1: 10 };
 const hit = (tic, target, id, amount, health, extra = {}) =>
@@ -79,7 +79,7 @@ describe('sim/explosions.mjs', () => {
         row(100, 'hit', 'target=SARG;id=1;amount=117;source=player;inflictor=MISL;target_health=70'),
         row(100, 'hit', 'target=TROO;id=2;amount=60;source=player;inflictor=MISL;target_health=60'),
         row(100, 'kill', 'thing=SARG;type=8;tx=0;ty=0;id=1'), row(100, 'kill', 'thing=TROO;type=11;tx=0;ty=0;id=2')].join('\n') + '\n');
-      const cli = fileURLToPath(new URL('../explosions.mjs', import.meta.url));
+      const cli = fileURLToPath(new URL('../../sim/explosions.mjs', import.meta.url));
       const r = spawnSync(process.execPath, [cli, join(dir, 'a.csv'), '--json'], { encoding: 'utf8' });
       assert.equal(r.status, 0, r.stderr);
       const s = JSON.parse(r.stdout);
@@ -135,7 +135,7 @@ describe('readExplosions with explode rows', () => {
 // BFG sprays (fork: explode kind=spray, hits part=tracer; the ball's contact part=direct 12-15 tics earlier)
 describe('readSprays', () => {
   test('per spray: the ball hit, tracers per target, kills, damage past dead; distance from you for things killed', async () => {
-    const { readSprays, summarizeSprays } = await import('../lib/explosions.mjs');
+    const { readSprays, summarizeSprays } = await import('../../scripts/lib/explosions.mjs');
     const t = (tic, target, id, amount, health) => ({ tic, type: 'hit', target, id: String(id), amount, targetHealth: health,
       source: 'player', inflictor: 'player', blast: '5', part: 'tracer' });
     const rows = [

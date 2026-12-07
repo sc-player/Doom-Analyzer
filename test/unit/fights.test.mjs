@@ -147,6 +147,27 @@ describe('fightStats: initial state and damage landed', () => {
   });
 });
 
+// Splash weapons count blasts, not kills (user, 2026-12-06): the fight's blasts from the explosion reader
+// (scripts/lib/explosions.mjs), each with the monsters it touched (direct hit and splash) and how many it killed.
+describe('fightStats: blasts', () => {
+  const r = (tic, type, detail) => ({ tic, type, weapon: 4, ammo: null, detail });
+  const rows = [
+    r(100, 'explode', { blast: '5', spot: 'MISL', source: 'player', kind: 'radius', bx: '0', by: '0' }),
+    r(100, 'hit', { target: 'TROO', id: '1', amount: '60', source: 'player', inflictor: 'MISL', target_health: '60', blast: '5', part: 'direct' }),
+    r(100, 'hit', { target: 'TROO', id: '2', amount: '80', source: 'player', inflictor: 'MISL', target_health: '60', blast: '5', part: 'splash' }),
+    r(100, 'kill', { thing: 'TROO', id: '1' }),
+    r(100, 'kill', { thing: 'TROO', id: '2' }),
+    r(140, 'explode', { blast: '6', spot: 'MISL', source: 'player', kind: 'radius', bx: '0', by: '0' }),
+    r(140, 'hit', { target: 'SARG', id: '3', amount: '40', source: 'player', inflictor: 'MISL', target_health: '150', blast: '6', part: 'splash' }),
+    r(150, 'explode', { blast: '7', spot: 'BAR1', source: 'player', kind: 'radius', bx: '0', by: '0' }),   // a barrel: not yours
+  ];
+
+  test('one entry per blast of yours: the monsters it touched and how many it killed', () => {
+    const s = fightStats(rows, { start: 50, end: 200 });
+    assert.deepEqual(s.blasts, [{ tic: 100, ids: ['1', '2'], kills: 2 }, { tic: 140, ids: ['3'], kills: 0 }]);
+  });
+});
+
 // Route model (user, 2026-12-05): cut at milestones; milestones under 2 s apart are one unit; inside a stretch, a pause
 // in killing of 5 s or more cuts at the first region entered for the first time in the stretch; pieces with fewer than
 // 3 kills or under 8 s merge into a neighbour.

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { readExplosions, summarizeExplosions, readSprays, summarizeSprays } from './lib/explosions.mjs';
+import { readExplosions, summarizeExplosions, readSprays, summarizeSprays } from '../scripts/lib/explosions.mjs';
 
 const monsters = JSON.parse(readFileSync(fileURLToPath(new URL('../data/game/doom2/monsters.json', import.meta.url)), 'utf8')).monsters;
 const RADIUS = { BAR1: 10, ...Object.fromEntries(Object.values(monsters).filter(m => m.sprite).map(m => [m.sprite, m.radius])) };

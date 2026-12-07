@@ -4,6 +4,7 @@
 // milestones in that run) whatever it killed there. UV Max first. Pure: timeline / parseTrace data in, data out.
 import { milestones, WEAPON_SPRITES } from './timeline.mjs';
 import { ammoStretch } from './ammo.mjs';
+import { readExplosions } from './explosions.mjs';
 
 // The timeline's milestones (keys, secrets, line triggers, exit) plus the first pickup of each weapon (got:<weapon>,
 // as in routeIds), in tic order (file order on ties). -> [{ id, tic, kind, label }]
@@ -153,11 +154,16 @@ export function fightStats(rows, { start, end }) {
     } else if (r.type === 'damage') damage += Number(r.detail?.amount) || 0;
   }
   const a = ammoStretch(rows, start, end);
+  // your blasts in the span (rockets / STRG's grenades; the explosion reader): the monsters each touched and its kills
+  const span = (rows ?? []).filter(x => x.tic >= start && x.tic < end && ['hit', 'kill', 'damage', 'explode'].includes(x.type))
+    .map(x => ({ tic: x.tic, type: x.type, ...x.detail, target: x.detail?.target ?? x.detail?.thing, targetHealth: x.detail?.target_health }));
+  const blasts = readExplosions(span, () => null).map(b => ({ tic: b.tic,
+    ids: [...new Set([...(b.contact ? [b.contact.id] : []), ...b.caught.map(c => c.id)])], kills: b.kills }));
   const stateIn = {
     player: { health: before?.health ?? null, armor: before?.armor ?? null, weapon: before?.weapon ?? null },
     monsters: [...monsters.values()].map(({ hit, ...m }) => m),
   };
-  return { tics: end - start, kills, killsByType, damage, attacks: a.fires, weaponTics: a.weaponTics, landed, stateIn,
+  return { tics: end - start, kills, killsByType, damage, attacks: a.fires, weaponTics: a.weaponTics, landed, stateIn, blasts,
     ammo: { entry: a.entry, exit: a.exit, spent: a.spent, pickedUp: a.pickedUp } };
 }
 

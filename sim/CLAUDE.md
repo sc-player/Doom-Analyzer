@@ -36,4 +36,5 @@ from the traces (`query.mjs weapons`; STRG's cycles 32/5/51/35 match).
 
 ## explosions.mjs: rockets in traces
 `node sim/explosions.mjs <trace.csv...> [--json]`: what the player's rockets did (rocket layer 3, Doom II defaults; things
-sized from data/game/doom2/monsters.json plus barrels).
+sized from data/game/doom2/monsters.json plus barrels). The reader itself is trace analysis, so it lives in
+`scripts/lib/explosions.mjs` (moved 2026-12-06 under the engine API rule); `outline --weapons` uses it per fight.

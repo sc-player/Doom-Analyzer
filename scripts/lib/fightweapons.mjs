@@ -100,12 +100,24 @@ export function compareFightWeapons(fight, game, { minSaving = 35 } = {}) {
     const w = game.weapons[id], hits = hitsToKill(id, m, h);
     return w && hits != null ? hits / perCycle(w) * w.heldCycle : null;
   };
-  let modelTics = 0, modelled = 0;
+  // splash weapons count blasts, not kills (user, 2026-12-06): with the fight's blasts known, the rocket kills cost the
+  // blasts that touched them, each landing (a blast that killed two is one attack); every other kill stays per kill
+  const ROCKET_SLOT = 4;
+  const rocketKills = new Set((fight.kills ?? []).filter(k => k.weapon === ROCKET_SLOT && k.id != null).map(k => String(k.id)));
+  const byBlasts = fight.blasts != null && rocketKills.size > 0 && game.weapons.rocket;
+  let modelTics = 0, modelled = 0, blastsUsed = null;
+  if (byBlasts) {
+    blastsUsed = fight.blasts.filter(b => b.ids.some(id => rocketKills.has(String(id)))).length;
+    const w = game.weapons.rocket;
+    modelTics += blastsUsed / perCycle(w) * w.heldCycle;
+    modelled += rocketKills.size;
+  }
   for (const k of fight.kills ?? []) {
+    if (byBlasts && rocketKills.has(String(k.id))) continue;
     const m = game.sprites[k.thing], t = m && k.weapon != null ? timeFor(idOf(k.weapon), m, healthOf(k)) : null;
     if (t != null) { modelTics += t; modelled++; }
   }
-  const model = { tics: modelTics, kills: modelled };
+  const model = { tics: modelTics, kills: modelled, ...(byBlasts ? { blasts: { used: blastsUsed, kills: rocketKills.size } } : {}) };
   const measured = byWeapon.filter(w => w.possible != null);
   const possible = measured.reduce((a, w) => a + w.possible, 0);
   const efficiency = measured.length && possible > 0 ? measured.reduce((a, w) => a + w.landed, 0) / possible

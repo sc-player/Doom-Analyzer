@@ -160,6 +160,22 @@ describe('compareFightWeapons', () => {
     });
   });
 
+  // Splash weapons count blasts, not kills (user, 2026-12-06): the model's rocket attacks are the blasts that touched a
+  // rocket kill, each landing (a blast that killed two is one attack); the other kills stay per kill
+  test('model: rocket kills by the blasts that went into them; other kills per kill', () => {
+    const f = {
+      kills: [{ id: '1', thing: 'TROO', weapon: 4 }, { id: '2', thing: 'TROO', weapon: 4 }, { id: '3', thing: 'SARG', weapon: 4 },
+        { id: '4', thing: 'TROO', weapon: 1 }],
+      blasts: [{ tic: 10, ids: ['1', '2'], kills: 2 }, { tic: 30, ids: ['3'], kills: 1 }, { tic: 50, ids: ['9'], kills: 0 }],
+      attacks: { 4: 4, 1: 7 },
+      ammo: { entry: { clip: 50, shell: 0, misl: 10, cell: 0 }, pickedUp: { clip: 0, shell: 0, misl: 0, cell: 0 } },
+      owned: { slots: [1, 4], berserk: false }, weaponAtStart: 4,
+    };
+    const r = compareFightWeapons(f, GAME);
+    assert.ok(Math.abs(r.model.tics - (2 * 20 + 6.13 * 14)) < 1e-9);
+    assert.deepEqual(r.model.blasts, { used: 2, kills: 3 });
+  });
+
   test('slot numbers map to game data ids', () => {
     assert.deepEqual(SLOT_TO_ID, { 0: 'fist', 1: 'pistol', 2: 'shotgun', 3: 'chaingun', 4: 'rocket', 5: 'plasma', 6: 'bfg', 7: 'chainsaw', 8: 'ssg' });
   });

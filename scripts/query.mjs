@@ -834,7 +834,7 @@ function main() {
           const before = rows.filter(x => x.type === 'tic' && x.tic <= s.start).at(-1);
           s.weapons = compareFightWeapons({ kills: s.stats.kills, attacks: s.stats.attacks, ammo: s.stats.ammo,
             owned: ownedWeapons(r.events, s.start), weaponAtStart: before?.weapon ?? null,
-            monsters: s.stats.stateIn.monsters, landed: s.stats.landed }, g.game);
+            monsters: s.stats.stateIn.monsters, landed: s.stats.landed, blasts: s.stats.blasts }, g.game);
         }
       }
       if (o.json) { console.log(JSON.stringify(g ? { gameData: g.source, model: g.model, complevel: g.complevel, steps } : steps, null, 2)); break; }
@@ -855,6 +855,7 @@ function main() {
           const w = s.weapons;
           const eff = w.efficiency == null ? '' : `; with every attack hitting ${sec(w.model.tics)} s (efficiency ${Math.round(w.efficiency * 100)}%)`;
           lineOut.push(`            you: ${sec(w.actual.tics)} s of trigger time${eff}`);
+          if (w.model.blasts) lineOut.push(`            ${slotName(4)}: ${w.model.blasts.used} blast${w.model.blasts.used === 1 ? '' : 's'} for ${w.model.blasts.kills} kill${w.model.blasts.kills === 1 ? '' : 's'} (counted per blast)`);
           for (const f of w.flags) lineOut.push(`            faster: ${idName(f.weapon)} alone ${sec(f.tics)} s (${sec(f.saving)} s faster${f.ammo ? `, ${Math.ceil(f.ammoNeeded)} of ${f.ammoAvailable} ${ammoName(f.ammo)}` : ''})${f.singleTarget ? ' [per target; better in a group]' : ''}`);
           if (w.unknown.length) lineOut.push(`            not counted: ${w.unknown.join(', ')}`);
         }
