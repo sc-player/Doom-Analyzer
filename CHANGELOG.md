@@ -21,6 +21,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   MAP05 herding case, from BD1); later work stays unphased. BB6 becomes outcome-based (every valid demo readable, corrupt ones
   reported; version 255 read as MBF21). BB2 becomes a new group, Episode runs (BP1-BP5, sizes TBD). BL9 loses its old
   "Phase 5" label. CLAUDE.md lists the BP prefix.
+- Backlog: new BL19, other players' demos for comparison (user, 2026-12-06): in `<map folder>/others/<player>/`, processed
+  like yours, never counted as yours, comparable by name; Phase 1, after BL9.
 
 ### Added
 - `docs/strg04-route-analysis.html` (https://claude.ai/artifact/SsNMDTRdhR8b7VUMPwmjL5): STRG MAP04 UV Max route analysis (workflow
