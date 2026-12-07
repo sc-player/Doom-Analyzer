@@ -25,6 +25,7 @@ import {
   reachable, areaAt, pressArea, passabilitySections, regionsFromSections, regionOpenings,
 } from './lib/regions.mjs';
 import { ticPositions } from './lib/timeline.mjs';
+import { accessGraph, reachableWith } from './lib/access.mjs';
 import { regionContext, sectorAreas, regionEdges, describeRegion } from './lib/textures.mjs';
 import { regionRelations, sectorCentroids } from './lib/relations.mjs';
 
@@ -392,7 +393,7 @@ function main() {
   const describe = args.includes('--describe');
   const openings = args.includes('--openings');
   const mapPath = args.find(a => !a.startsWith('--'));
-  if (!mapPath) fail('usage: node scripts/regions.mjs <map path> [--describe] [--openings] [--check-runs]   (e.g. strg/strg04)');
+  if (!mapPath) fail('usage: node scripts/regions.mjs <map path> [--describe] [--openings] [--check-runs] [--reach <region> [--from <region>] [--without key:red,line:N]]   (e.g. strg/strg04)');
   const dir = join(getConfig().runsDir, ...mapPath.split(/[\\/]+/).filter(Boolean));
   const md = join(dir, 'map');
   const files = ['map.json', 'lines.json', 'things.json', 'sectors.json'];
@@ -412,6 +413,24 @@ function main() {
   }
   try { res = regionMap(map, lines, things, sectors, config, { textureNames }); } catch (e) { fail(`${rj}: ${e.message}`); }
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  // BL17: is a region reachable (from the start, or --from a region), with keys and triggers picked up on the way and
+  // the ones --without names never used. Doors open from the side they can be opened from; openings must fit the player.
+  const opt = f => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : null; };
+  if (opt('--reach') != null) {
+    const regionNamed = n => res.out.regions.find(r => r.name === n) ?? fail(`no region named "${n}" (regions: ${res.out.regions.map(r => r.name).join(', ')})`);
+    const target = regionNamed(opt('--reach'));
+    const startThing = things.find(t => t.type === 1);
+    const fromRegion = opt('--from') != null ? regionNamed(opt('--from'))
+      : res.out.regions.find(r => r.sectors.includes(startThing?.sector)) ?? fail('no player start on the map: pass --from <region>');
+    const without = (opt('--without') ?? '').split(',').map(s => s.trim()).filter(Boolean);
+    const acc = accessGraph(map, lines, things, res.graph);
+    const got = reachableWith(acc, fromRegion.areas[0], { without });
+    const yes = target.areas.some(a => got.has(a));
+    const used = [...got.keys].map(k => `key:${k}`).concat([...got.triggered].map(id => `line:${id}`));
+    console.log(`${target.name}: ${yes ? 'reachable' : 'not reachable'} from ${fromRegion.name}` +
+      (without.length ? ` (without ${without.join(', ')})` : '') + (yes && used.length ? `; picked up on the way: ${used.join(', ')}` : ''));
+    return;
+  }
   if (check) {
     const runsDir = join(dir, 'runs'), attDir = join(dir, 'attempts');
     const finished = !existsSync(runsDir) ? [] : readdirSync(runsDir).filter(r => existsSync(join(runsDir, r, 'trace.csv')))

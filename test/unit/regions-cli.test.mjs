@@ -187,6 +187,26 @@ describe('scripts/regions.mjs: playable areas (BL5 follow-up)', () => {
     assert.doesNotMatch(r.stdout, /strg04m-00003/);
   });
 
+  // BL17 (user, 2026-12-06): reachability questions use the access layer (doors from the side they open, keys, triggers,
+  // openings the player fits through); the fixture's rooms step down 32 each, so they can be dropped into but not climbed
+  test('--reach <region> [--from <region>] [--without ...] answers whether the player can get there, and writes nothing', (t) => {
+    const { sb, md, rj } = setup(t);
+    assert.equal(cli(sb, ['strg/strg04']).code, 0);
+    const rm = readJson(join(md, 'map', 'region-map.json'));
+    const name = s => rm.regions.find(r => r.sectors.includes(s)).name;
+    const before = [rj, join(md, 'map', 'region-map.json')].map(p => readFileSync(p, 'utf8'));
+    const down = cli(sb, ['strg/strg04', '--reach', name(3)]);
+    assert.equal(down.code, 0, down.stderr);
+    assert.match(down.stdout, new RegExp(`${name(3)}: reachable from ${name(0)}`));
+    const up = cli(sb, ['strg/strg04', '--reach', name(0), '--from', name(3), '--without', 'key:red']);
+    assert.equal(up.code, 0, up.stderr);
+    assert.match(up.stdout, new RegExp(`${name(0)}: not reachable from ${name(3)} \\(without key:red\\)`));
+    assert.deepEqual([rj, join(md, 'map', 'region-map.json')].map(p => readFileSync(p, 'utf8')), before);
+    const bad = cli(sb, ['strg/strg04', '--reach', 'no such place']);
+    assert.notEqual(bad.code, 0);
+    assert.match(bad.stderr, /no region named "no such place"/);
+  });
+
   test('--check-runs on a map the runs never leave: nothing outside the regions', (t) => {
     const { sb } = setup(t);
     const r = cli(sb, ['strg/strg04', '--check-runs']);

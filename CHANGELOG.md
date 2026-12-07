@@ -7,6 +7,15 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Done
+- **BL17 Region links that match what the player can pass** done (user, 2026-12-06): `scripts/lib/access.mjs` (`accessGraph`,
+  `reachableWith`), a layer over the sector graph that leaves the regions unchanged, and `regions.mjs <map> --reach <region>
+  [--from <region>] [--without key:red,line:N]`. Manual doors open only from the piece of floor their use lines face (STRG
+  MAP04's side stairs door: sector 372 lies on both sides of it); doors opened by another line open once that line is
+  reached and stay open; keyed doors need their key; openings under 32 are not passable (exactly 32 is: squeeze glide);
+  closed door posts inside an area split it where the gaps are under 32 (the bars: sector 406 with red key posts 220,
+  16-wide gaps), joined once the posts can be opened. On STRG MAP04: the exit is reachable with everything allowed, no
+  region lost; without the red key the soulsphere room, final arena and exit are not reachable; the side stairs are not
+  reachable from the gorge side. 9 tests (`test/unit/access.test.mjs`, regions-cli). Removed BL17 from the backlog.
 - **BL16 Ammo tracking and weapon efficiency** done (user, 2026-12-06): per-tic ammo and fire events, ammo per region and
   fight, weapon/monster data with WAD game data from DEHACKED, `query weapons` and `outline --weapons` on the game data,
   checked on STRG MAP04 (fight initial state, efficiency by damage, grenades per blast). STRG's own monster-weapon advice

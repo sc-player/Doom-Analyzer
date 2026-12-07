@@ -54,6 +54,15 @@ Rules:
 
 ## regions.mjs: regions, cuts and names
 `node scripts/regions.mjs <map path> [--describe] [--openings] [--check-runs]` (`scripts/lib/regions.mjs`, pure; BL5).
+`--reach <region> [--from <region>] [--without key:red,line:N]` (BL17, `scripts/lib/access.mjs`; writes nothing): can the
+player get there. Reachability questions ("is X reachable without Y", skips, routes) use this, never the region links,
+which stay two-way for sectioning. Rules (user, 2026-12-06): a use line works only from its front side, so a manual door
+opens only from the piece of floor its use lines face (a sector can lie on both sides of a door); a door opened by another
+line (switch, walk-over, shot) is open once that line's front side is reached, and stays open (a map that needs it to
+close again would not be finishable); a keyed door needs its key, picked up where the key thing is; an opening narrower
+than the player (32) is not passable, exactly 32 is (a squeeze glide gets in); closed door posts or pillars inside an
+area split it where the gaps between them are under 32, and the pieces join once the posts can be opened (STRG MAP04's
+bars: red key). Check after building a map's regions: the exit is reachable with everything allowed.
 Graph nodes are areas (the disjoint pieces of a sector). Only playable areas count: reachable from the start on foot or
 by a jump across a lower sector (gap links), plus the sectors regions.json lists as `reached`. Regions come from
 the map alone (2026-12-06): runs never change them. Regions are passability sections: everything

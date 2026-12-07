@@ -87,8 +87,7 @@
     <div class="frame"><table>
       <thead><tr><th class="n">#</th><th>Phase and items</th><th>Goal</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL17</span> region links the player can pass<br>
-          <span class="id">BL18</span> verify each demo against its folder<br><span class="id">BL20</span> region groups<br>
+        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL18</span> verify each demo against its folder<br><span class="id">BL20</span> region groups<br>
           <span class="id">BL9</span> map briefing<br><span class="id">BL19</span> other players' demos for comparison</td>
           <td>Finish the core analysis loop so it gives useful, trustworthy results on a real map: Phase 1 finishes every open BL item,
           and BL items found along the way join it (user, 2026-12-06). BL20 comes before BL9, which uses the groups. BL16 (ammo and
@@ -155,16 +154,6 @@
       <li><span class="id">BL9</span><div class="body"><span class="title">Map briefing</span>
         <span class="why"><code>summary.html</code> for you, <code>summary.json</code> as Claude's context before analysing runs.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
-      <li><span class="id">BL17</span><div class="body"><span class="title">Region links that match what the player can pass</span>
-        <span class="why">User, 2026-12-06 (STRG MAP04, asking whether the soulsphere secret is reachable without the red key). The region
-        graph's links answered "yes" twice, wrongly: (1) every door link is two-way, but a manual door opens only from the side
-        its use line faces (the side stairs door, sector 373, opens from the stairs only: line 4117 D1, nothing on the gorge
-        face), and a tagged door opens from wherever its switch is; (2) the barred doorway between the vile room and the
-        arena antechamber is an "open" link, but its gaps are 16 wide and the player is 32 (the bars are red key D1 doors,
-        sector 220). Make door links directional by which side can open them (and keyed doors say which key), and count a
-        passage only when the player fits through it. Regions themselves are unaffected; reachability questions (routes,
-        skips, "is X reachable without Y") use the links.</span></div>
-        <div class="chips"><span class="chip">Idea</span><span class="chip size">S</span></div></li>
     </ol>
   </section>
 
