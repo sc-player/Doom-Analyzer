@@ -32,6 +32,10 @@ NoMo findings, decisions and open questions (the map's notes are in `../notes.md
   with river and riverbed on both sides; the switch (tag 2) raises it 104 to -112, level with both ends, at 1 unit a tic,
   so about 3 s of each run's 4.3 s on the bridge is the deck rising. With the red door shut it is the only way into the
   upper base (user, 2026-12-06). (map.json sectors 77/79/80 and lines 2155, 718-731; `query route 00089 --cat o`)
+- The covered bridge switch (line 2155) can't be pressed from below the way the final switch is: it is a wall switch
+  facing east into a 16-wide alcove off the walkway (x -1136, y 1408-1472), and the low floors nearest it (backpack slope,
+  riverbed sectors 504/526, 20-24 units) are behind its wall; the nearest low floor on its front side (sector 30) is 66
+  units from the line, past the 64-unit use range before the player's 16 radius. (ad hoc: use-trace check over map.json)
 
 ## Open questions
 - Superseded (by the line below): ~~the direct step from the canyon terraces into the main hall entrance (three 96-wide
@@ -41,6 +45,4 @@ NoMo findings, decisions and open questions (the map's notes are in `../notes.md
   and climbed back out of (user, 2026-12-06), so the riverbed loop is the way. The model's two "jumps" there were not
   crossings: one is a corner between terrace sectors 360 and 40, the other hops a small inlet (sector 69) between two
   pieces of the same east-side terraces (straight-line trace over the map; see BL21 for why the model suggested them).
-- Can the covered bridge switch (line 2155) be pressed before reaching the bridge end, the way the final switch is pressed
-  from the trench? About 3 s of the bridge is waiting for the deck to rise.
 - What makes the press slow or fast, and what went wrong in 00064's 37.9 s in the trench?
