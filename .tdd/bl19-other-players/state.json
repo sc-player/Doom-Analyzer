@@ -3,7 +3,7 @@
   "slug": "bl19-other-players",
   "status": "building",
   "created": "2026-12-07T20:08:22Z",
-  "updated": "2026-12-07T21:09:25Z",
+  "updated": "2026-12-07T21:09:29Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -58,7 +58,7 @@
         "scripts/lib/category.mjs",
         "test/unit/category.test.mjs"
       ],
-      "status": "refactored",
+      "status": "done",
       "testFiles": [
         "test/unit/category.test.mjs",
         "test/unit/category-run.test.mjs"
@@ -405,6 +405,11 @@
     {
       "at": "2026-12-07T21:09:25Z",
       "event": "AC2 refactored"
+    },
+    {
+      "at": "2026-12-07T21:09:29Z",
+      "event": "AC2 done",
+      "detail": "commit 74c00b4"
     }
   ],
   "interviewConfirmed": "2026-12-07T20:29:55Z",
