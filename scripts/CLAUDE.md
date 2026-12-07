@@ -145,7 +145,13 @@ Commands:
 - `weapons [<run>]` (BL16 step 3, `scripts/lib/balance.mjs`): each weapon measured from the traces (attacks, ammo type,
   ammo and tics per attack, damage per attack capped at the target's health, dps, damage per ammo and per ammo worth) and
   the monsters killed with suited weapons. Names, ammo worth and pairings: `DOOM2_BALANCE` with
-  `data/runs/<wad>/balance.json` over it. Uses the WAD's game data (`data/game/<wad>/`) when it exists.
+  `data/runs/<wad>/balance.json` over it. Ammo caps, spawn health (when no hit measured it) and each weapon's engine
+  numbers per attack (`engine ammo`, `engine tics`: one weapon cycle with every shot in it) come from the game data: the
+  WAD's own (`data/game/<wad>/`), else Doom II's with a warning when the WAD has DEHACKED, else none (measured only).
+  Measured and engine columns should agree; a gap means the trace or the game data is wrong. A WAD with its own game data
+  whose balance has no advice for a monster shows the Doom II advice marked `[Doom II advice]` (`advice: 'doom2'` in
+  JSON): its reasons talk about Doom II weapons and numbers, so weigh them, and draft the WAD's own for the user.
+  `outline` names weapons and ammo the same way (the WAD's balance).
 - `fights --describe` (`scripts/lib/fightdescribe.mjs`; user, 2026-12-06): what naming needs. Every milestone on the
   category's routes with what the map says about it (a switch: where it is pressed, what it does, the sectors it moves
   and what sits on them; a secret, key or weapon: where it is) and where runs were when it happened; then every fight's

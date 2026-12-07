@@ -5,7 +5,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -183,6 +183,79 @@ describe('query outline --weapons: the WAD\'s own game data', () => {
     assert.equal(r.status, 0, r.stderr);
     assert.doesNotMatch(r.stderr, /DEHACKED/);
     assert.equal(JSON.parse(r.stdout).gameData, 'test');
+  });
+});
+
+// BL16 (2026-12-06): query weapons reads the game data (the WAD's own from its DEHACKED, else Doom II's) for ammo caps,
+// each weapon's ammo type and the engine's numbers per attack next to the measured ones; names stay the WAD's (balance.json);
+// the advice per monster says whether it is the WAD's own or the Doom II defaults. outline names weapons the WAD's way too.
+const STRG_GAME = fileURLToPath(new URL('../../data/game/strg/', import.meta.url));
+const ownGame = sb => {
+  mkdirSync(join(sb.paths.data, 'game', 'test'), { recursive: true });
+  for (const f of ['weapons.json', 'kills.json', 'monsters.json']) copyFileSync(join(STRG_GAME, f), join(sb.paths.data, 'game', 'test', f));
+};
+const balance = (sb, b) => writeFileSync(join(sb.paths.runs, 'test', 'balance.json'), JSON.stringify(b));
+
+describe('query weapons on the game data (BL16)', () => {
+  test('the WAD\'s own game data: ammo caps, ammo type and the engine\'s numbers per attack (a chaingun-slot attack is its 2 shots)', (t) => {
+    const { sb, q } = setup(t, { dehacked: true });
+    ownGame(sb);
+    const r = q('weapons', 'pb', '--json');
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stderr, /DEHACKED/);
+    const w = JSON.parse(r.stdout);
+    assert.equal(w.gameData, 'test');
+    assert.deepEqual([w.ammo.clip.max, w.ammo.misl.max], [180, 18]);
+    const cg = w.weapons.find(x => x.weapon === 3), pistol = w.weapons.find(x => x.weapon === 1);
+    assert.deepEqual(cg.engine, { ammo: 'clip', shots: 2, ammoPerAttack: 2, pellets: 1, ticsPerAttack: 5 });
+    assert.deepEqual(pistol.engine, { ammo: 'clip', shots: 2, ammoPerAttack: 2, pellets: 1, ticsPerAttack: 13 });
+    const txt = q('weapons', 'pb');
+    assert.equal(txt.status, 0, txt.stderr);
+    assert.match(txt.stdout, /^weapon\s+ammo\s+attacks\s+ammo\/att\s+engine ammo\s+tics\/att\s+engine tics\s/m);
+    assert.match(txt.stdout, /test game data/);
+  });
+
+  test('without its own game data: Doom II\'s, with the DEHACKED warning; without any game data the measured numbers alone', (t) => {
+    const { sb, q } = setup(t, { dehacked: true });
+    const r = q('weapons', 'pb', '--json');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /DEHACKED/);
+    const w = JSON.parse(r.stdout);
+    assert.equal(w.gameData, 'doom2');
+    assert.equal(w.ammo.clip.max, 200);
+    assert.deepEqual(w.weapons.find(x => x.weapon === 3).engine, { ammo: 'clip', shots: 2, ammoPerAttack: 2, pellets: 1, ticsPerAttack: 8 });
+    rmSync(join(sb.paths.data, 'game'), { recursive: true, force: true });
+    const bare = q('weapons', 'pb', '--json');
+    assert.equal(bare.status, 0, bare.stderr);
+    const b = JSON.parse(bare.stdout);
+    assert.equal(b.gameData, null);
+    assert.equal(b.weapons.find(x => x.weapon === 3).engine, null);
+  });
+
+  test('names from the WAD\'s balance; each monster\'s advice says whether it is the WAD\'s own or the Doom II defaults', (t) => {
+    const { sb, q } = setup(t, { dehacked: true });
+    ownGame(sb);
+    balance(sb, { weapons: { 3: { name: 'dual-wield' } },
+      monsters: { TROO: { use: [{ weapon: 3, why: 'two 9mm guns drop an imp in a few cycles' }] } } });
+    const w = JSON.parse(q('weapons', 'pb', '--json').stdout);
+    assert.equal(w.weapons.find(x => x.weapon === 3).name, 'dual-wield');
+    const imp = w.monsters.find(m => m.sprite === 'TROO'), demon = w.monsters.find(m => m.sprite === 'SARG');
+    assert.equal(imp.advice, 'wad');
+    assert.equal(demon.advice, 'doom2');
+    const txt = q('weapons', 'pb').stdout;
+    assert.match(txt, /^demon\s.*\[Doom II advice\]/m);
+    assert.doesNotMatch(txt, /^imp\s.*\[Doom II advice\]/m);
+  });
+
+  test('outline names weapons the WAD\'s way (attacks and the faster weapon)', (t) => {
+    const { sb, q } = setup(t);
+    balance(sb, { weapons: { 1: { name: '9mm pistol' }, 2: { name: 'boomstick' }, 3: { name: 'dual-wield' } } });
+    q('fights', '--propose', '--write', '--min-kills', '3');
+    const r = q('outline', 'pb', '--weapons');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /9mm pistol 18/);
+    assert.match(r.stdout, /dual-wield 60/);
+    assert.match(r.stdout, /faster: boomstick/);
   });
 });
 

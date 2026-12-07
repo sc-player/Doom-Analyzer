@@ -169,8 +169,13 @@ export function mergeBalance(base, over = {}) {
   return out;
 }
 
+// A WAD's own balance (<runsDir>/<wad>/balance.json), {} when it has none: what the WAD says, without the Doom II defaults.
+export function readWadBalance(runsDir, wad) {
+  const p = join(runsDir, String(wad ?? '').toLowerCase(), 'balance.json');
+  return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : {};
+}
+
 // The balance for a WAD: Doom II defaults with <runsDir>/<wad>/balance.json over them when it exists.
 export function readBalance(runsDir, wad) {
-  const p = join(runsDir, String(wad ?? '').toLowerCase(), 'balance.json');
-  return existsSync(p) ? mergeBalance(DOOM2_BALANCE, JSON.parse(readFileSync(p, 'utf8'))) : mergeBalance(DOOM2_BALANCE);
+  return mergeBalance(DOOM2_BALANCE, readWadBalance(runsDir, wad));
 }

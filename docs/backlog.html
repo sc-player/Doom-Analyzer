@@ -191,9 +191,10 @@
         and <code>query outline &lt;run&gt; --weapons</code>, which compares per fight what you did, the same kills with every attack
         hitting (efficiency) and every weapon you owned, from the Doom II game data (<code>data/game/doom2</code>: every weapon including
         rockets with splash and the BFG with tracers, checked against Billa's datadump). <s>WAD game data from DEHACKED</s> done
-        (<code>data/game/strg</code>, used by <code>outline --weapons</code>). Left to close it (2026-12-06): wire <code>query weapons</code>
-        to the game data instead of <code>DOOM2_BALANCE</code>; run <code>outline --weapons</code> on a real map (STRG MAP04 now has declared
-        fights) and fix what real data shows. Moved to Weapon simulator (BE): hit chance by distance (BE1), mixed rooms (BE2), the
+        (<code>data/game/strg</code>, used by <code>outline --weapons</code>). <s><code>query weapons</code> on the game data</s> done
+        (2026-12-06: ammo caps, health and engine numbers per attack from it, measured next to engine; on STRG MAP04's 24 finished
+        runs all five weapons fired agree, dual-wield 2 bullets every 5 tics; Doom II advice marked). Left to close it: run
+        <code>outline --weapons</code> on a real map (STRG MAP04 now has declared fights) and fix what real data shows. Moved to Weapon simulator (BE): hit chance by distance (BE1), mixed rooms (BE2), the
         simulator follow-ups (BE3, BE4).</span></div>
         <div class="chips"><span class="chip progress">In progress</span><span class="chip size">S</span></div></li>
     </ol>

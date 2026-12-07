@@ -60,12 +60,12 @@ import { herding, herdingAcross } from './lib/herding.mjs';
 import { thingNamer } from './lib/names.mjs';
 import { parseTrace } from './lib/trace.mjs';
 import { AMMO_TYPES, WEAPON_NAMES, ammoByVisit, ammoLabels, ammoStretch } from './lib/ammo.mjs';
-import { weaponStats, monsterHealth, readBalance } from './lib/balance.mjs';
+import { weaponStats, monsterHealth, readBalance, readWadBalance } from './lib/balance.mjs';
 import { routeMilestones, milestoneUnits, proposeFights, fightSpans, fightStats, outline, routesOf, addRoute } from './lib/fights.mjs';
 import { routeTree } from './lib/routetree.mjs';
 import { fightData, stateFromTrace } from './lib/fightdata.mjs';
 import { describeMilestone, fightProfile } from './lib/fightdescribe.mjs';
-import { ownedWeapons, compareFightWeapons } from './lib/fightweapons.mjs';
+import { ownedWeapons, compareFightWeapons, SLOT_TO_ID } from './lib/fightweapons.mjs';
 import { attemptProgress, bestRoute } from './lib/attempts.mjs';
 
 const USAGE = 'usage: node scripts/query.mjs <map path> <command> [args] [--cat <code>] [--json | --csv]\n' +
@@ -161,11 +161,14 @@ function readFights(dir) {
 // Game data for the weapon comparison: the WAD's own (data/game/<wad>, built from its DEHACKED by sim/build-game-data.mjs)
 // when it exists, else Doom II's (data/game/doom2), with a warning if the WAD has DEHACKED (data/runs/<wad>/wad.json).
 // Vanilla or boom numbers by the run's recorded complevel (its index.csv row; below 7 is vanilla; user, 2026-12-06: per demo).
-function loadGame(wad, complevel = null) {
+// optional: null instead of failing when there is no game data at all (query weapons then shows the measured numbers alone).
+// -> { model, complevel, source, ammo (caps), health (sprite -> spawn health), game }
+function loadGame(wad, complevel = null, { optional = false } = {}) {
   const { dataDir, gameDir, runsDir } = getConfig();
   const own = existsSync(join(gameDir, wad, 'weapons.json'));
   const source = own ? wad : 'doom2';
   const dir = join(gameDir, source);
+  if (optional && !existsSync(join(dir, 'weapons.json'))) return null;
   const need = f => { const p = join(dir, f); if (!existsSync(p)) fail(`no game data (${p}): run node sim/build-game-data.mjs`); return JSON.parse(readFileSync(p, 'utf8')); };
 
   const model = complevel != null && complevel >= 7 ? 'boom' : 'vanilla';
@@ -173,9 +176,9 @@ function loadGame(wad, complevel = null) {
   if (!own && existsSync(wadJson) && (JSON.parse(readFileSync(wadJson, 'utf8')).dehacked ?? []).length)
     console.error(`warning: ${wad} changes things by DEHACKED; the weapon numbers are Doom II defaults (build its own: node sim/build-game-data.mjs ${wad})`);
   const weapons = need('weapons.json'), kills = need('kills.json'), monsters = need('monsters.json').monsters;
-  const sprites = {};
-  for (const [name, m] of Object.entries(monsters)) if (m.sprite && !(m.sprite in sprites)) sprites[m.sprite] = name;
-  return { model, complevel, source, game: { switchTics: weapons.switch?.total ?? 32, weapons: weapons.weapons, kills: kills[model], sprites } };
+  const sprites = {}, health = {};
+  for (const [name, m] of Object.entries(monsters)) if (m.sprite && !(m.sprite in sprites)) { sprites[m.sprite] = name; health[m.sprite] = m.health; }
+  return { model, complevel, source, ammo: weapons.ammo ?? {}, health, game: { switchTics: weapons.switch?.total ?? 32, weapons: weapons.weapons, kills: kills[model], sprites } };
 }
 
 // map/region-map.json (scripts/regions.mjs) + map/map.json: { list: [{ id, name }], name(id), at({ sector, x, y }) ->
@@ -544,15 +547,27 @@ function main() {
     }
     case 'weapons': {
       const chosen = args[0] === undefined ? all() : [pickAny(args[0])];   // every run, attempts included
-      const bal = readBalance(getConfig().runsDir, chosen[0].wad);
+      // names, ammo worth and advice from the balance (the WAD's over Doom II's); ammo caps, spawn health and each weapon's
+      // engine numbers from the game data (the WAD's own from its DEHACKED, else Doom II's; none: measured numbers alone)
+      const { runsDir } = getConfig();
+      const bal = readBalance(runsDir, chosen[0].wad), wadBal = readWadBalance(runsDir, chosen[0].wad);
+      const g = loadGame(chosen[0].wad, chosen[0].complevel === '' || chosen[0].complevel == null ? null : Number(chosen[0].complevel), { optional: true });
+      if (g) for (const [k, a] of Object.entries(g.ammo)) if (bal.ammo[k] && a.max != null) bal.ammo[k].max = a.max;
       const rowsList = chosen.map(r => parseTrace(traceText(r)));
       const stats = weaponStats(rowsList);
       const health = monsterHealth(rowsList);
       const wname = w => bal.weapons[w]?.name ?? WEAPON_NAMES[w] ?? `weapon ${w}`;
+      // one engine attack = one weapon cycle (a fire row), with every shot in it (the chaingun slot fires 2 a cycle)
+      const engineOf = slot => {
+        const e = g?.game.weapons[SLOT_TO_ID[slot]];
+        if (!e) return null;
+        const shots = Math.max(1, e.hits?.length ?? 1);
+        return { ammo: e.ammo, shots, ammoPerAttack: e.ammo ? (e.ammoPerAttack ?? 1) * shots : 0, pellets: e.pellets ?? 1, ticsPerAttack: e.heldCycle };
+      };
       const weapons = Object.entries(stats).map(([w, s]) => {
         const worth = s.ammoType ? bal.ammo[s.ammoType]?.worth : null;
         const damagePerWorth = worth && s.damagePerAmmo != null ? Math.round(s.damagePerAmmo / worth * 10) / 10 : null;
-        return { weapon: Number(w), name: wname(w), ...s, damagePerWorth };
+        return { weapon: Number(w), name: wname(w), ...s, damagePerWorth, engine: engineOf(w) };
       });
       const kills = {};
       for (const r of chosen) {
@@ -564,27 +579,33 @@ function main() {
         .map(([sprite, n]) => {
           const m = bal.monsters[sprite] ?? {};
           return {
-            sprite, name: m.name ?? names.sprite(sprite), kills: n, health: health[sprite] ?? m.health ?? null,
+            sprite, name: m.name ?? names.sprite(sprite), kills: n, health: health[sprite] ?? g?.health[sprite] ?? m.health ?? null,
             measuredHealth: health[sprite] ?? null, use: (m.use ?? []).map(u => ({ weapon: u.weapon, name: wname(u.weapon), why: u.why })),
+            advice: wadBal.monsters?.[sprite]?.use ? 'wad' : 'doom2',
           };
         });
-      const data = { runs: chosen.map(r => r.name), ammo: bal.ammo, weapons, monsters, notes: bal.notes ?? [] };
+      const data = { runs: chosen.map(r => r.name), gameData: g?.source ?? null, ammo: bal.ammo, weapons, monsters, notes: bal.notes ?? [] };
       const dash = v => (v == null ? '-' : String(v));
       const wtxt = weapons.map(w => ({
         weapon: w.name, ammo: w.ammoType ? bal.ammo[w.ammoType]?.name ?? w.ammoType : '-', attacks: w.attacks,
-        'ammo/att': w.ammoType ? w.ammoPerAttack : '-', 'tics/att': dash(w.ticsPerAttack), 'dmg/att': w.damagePerAttack,
+        'ammo/att': w.ammoType ? w.ammoPerAttack : '-', 'engine ammo': w.engine ? (w.engine.ammo ? w.engine.ammoPerAttack : '-') : '',
+        'tics/att': dash(w.ticsPerAttack), 'engine tics': w.engine ? dash(w.engine.ticsPerAttack) : '', 'dmg/att': w.damagePerAttack,
         dps: dash(w.dps), 'dmg/ammo': dash(w.damagePerAmmo), 'dmg/worth': dash(w.damagePerWorth),
       }));
-      const wcols = ['weapon', 'ammo', 'attacks', 'ammo/att', 'tics/att', 'dmg/att', 'dps', 'dmg/ammo', 'dmg/worth'];
+      const wcols = ['weapon', 'ammo', 'attacks', 'ammo/att', ...(g ? ['engine ammo'] : []), 'tics/att', ...(g ? ['engine tics'] : []),
+        'dmg/att', 'dps', 'dmg/ammo', 'dmg/worth'];
+      // a WAD with its own game data (DEHACKED) whose balance says nothing about a monster gets the Doom II advice, marked
+      const markDoom2 = g && g.source !== 'doom2';
       const mtxt = monsters.map(m => ({ monster: m.name, health: dash(m.health), kills: m.kills,
-        use: m.use.map(u => `${u.name}: ${u.why}`).join(' | ') }));
+        use: m.use.map(u => `${u.name}: ${u.why}`).join(' | ') + (markDoom2 && m.advice === 'doom2' && m.use.length ? ' [Doom II advice]' : '') }));
       const mcols = ['monster', 'health', 'kills', 'use'];
       const NL = String.fromCharCode(10);
       const who = chosen.length === 1 ? chosen[0].name : `${chosen.length} runs`;
       const worths = AMMO_TYPES.map(k => `${bal.ammo[k].name} ${bal.ammo[k].worth}`).join(', ');
+      const engineNote = g ? `; engine: the ${g.source} game data's numbers per attack (one weapon cycle, every shot in it)` : '';
       out(data, wtxt, wcols, `${who}: weapons as measured (damage capped at the target's health; tics/att and dps while ` +
-        `the trigger is held; dmg/worth: damage per bullet-worth of ammo, worth ${worths})` + NL + table(wtxt, wcols) + NL + NL +
-        'monsters killed (health measured from the first hit when known; lost souls left out)' + NL + table(mtxt, mcols) +
+        `the trigger is held; dmg/worth: damage per bullet-worth of ammo, worth ${worths}${engineNote})` + NL + table(wtxt, wcols) + NL + NL +
+        'monsters killed (health measured from the first hit when known, else the game data\'s; lost souls left out)' + NL + table(mtxt, mcols) +
         (data.notes.length ? NL + NL + data.notes.map(n => `note: ${n}`).join(NL) : ''));
       break;
     }
@@ -812,7 +833,13 @@ function main() {
         }
       }
       if (o.json) { console.log(JSON.stringify(g ? { gameData: g.source, model: g.model, complevel: g.complevel, steps } : steps, null, 2)); break; }
-      const atk = a => Object.entries(a ?? {}).map(([w, n]) => `${WEAPON_NAMES[w] ?? 'weapon ' + w} ${n}`).join(', ');
+      // weapons and ammo named the WAD's way (its balance.json over the Doom II names)
+      const ob = readBalance(getConfig().runsDir, r.wad || wad);
+      const slotName = w => ob.weapons[w]?.name ?? WEAPON_NAMES[w] ?? 'weapon ' + w;
+      const ID_SLOT = Object.fromEntries(Object.entries(SLOT_TO_ID).map(([slot, id]) => [id, slot]));
+      const idName = id => (id in ID_SLOT ? slotName(ID_SLOT[id]) : id);
+      const ammoName = k => ob.ammo[k]?.name ?? k;
+      const atk = a => Object.entries(a ?? {}).map(([w, n]) => `${slotName(w)} ${n}`).join(', ');
       const lineOut = [];
       for (const s of steps) {
         if (s.kind === 'milestone') { lineOut.push(`${formatTics(s.tic).padStart(8)}  ${s.id === 'start' ? 'start' : s.id}`); continue; }
@@ -823,7 +850,7 @@ function main() {
           const w = s.weapons;
           const eff = w.efficiency == null ? '' : `; with every attack hitting ${sec(w.model.tics)} s (efficiency ${Math.round(w.efficiency * 100)}%)`;
           lineOut.push(`            you: ${sec(w.actual.tics)} s of trigger time${eff}`);
-          for (const f of w.flags) lineOut.push(`            faster: ${f.weapon} alone ${sec(f.tics)} s (${sec(f.saving)} s faster${f.ammo ? `, ${Math.ceil(f.ammoNeeded)} of ${f.ammoAvailable} ${f.ammo}` : ''})${f.singleTarget ? ' [per target; better in a group]' : ''}`);
+          for (const f of w.flags) lineOut.push(`            faster: ${idName(f.weapon)} alone ${sec(f.tics)} s (${sec(f.saving)} s faster${f.ammo ? `, ${Math.ceil(f.ammoNeeded)} of ${f.ammoAvailable} ${ammoName(f.ammo)}` : ''})${f.singleTarget ? ' [per target; better in a group]' : ''}`);
           if (w.unknown.length) lineOut.push(`            not counted: ${w.unknown.join(', ')}`);
         }
       }

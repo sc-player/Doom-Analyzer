@@ -6,6 +6,14 @@ All notable changes to doom-run-analyzer. Newest first. Format based on
 Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are listed here too.
 
 ## [Unreleased]
+### Added
+- `query weapons` reads the game data (BL16): the WAD's own (`data/game/<wad>`), else Doom II's with the DEHACKED
+  warning, else none. Ammo caps and spawn health from it, and per weapon the engine's ammo and tics per attack (one
+  cycle, every shot in it) next to the measured ones (`engine` in JSON, `engine ammo` / `engine tics` columns). Each
+  monster's advice says whether it is the WAD's own or the Doom II defaults (`advice`; `[Doom II advice]` in text when
+  the WAD has its own game data). `outline` names weapons and ammo from the WAD's balance (`9mm pistol`, `dual-wield`).
+  On STRG MAP04's 24 finished runs measured and engine agree for all five weapons fired. `readWadBalance()` in balance.mjs.
+
 ### Done
 - **BB1 Three complevel-3 Success demos that don't finish** closed, not a bug (user, 2026-12-06): the demos were
   misnamed resets. kditd `E1M2-0150` and `E1M2-0155` are E1M1 attempts (0:28.86, 0:06.26), tsoh `E1M1-0146-2` an E2M1
