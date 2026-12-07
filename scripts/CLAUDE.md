@@ -144,6 +144,12 @@ Commands:
 - `compare <a> [b] [--by regions]`, `sections` (PB/best/median, sum of best), `regions` (time per region), `route <run>`,
   `routes [--by regions]` (named regions only unless `--all`), `bursts`, `pickups`, `sectors`, `deaths` (where attempts
   end, per region), `outline <run> [--weapons]`, `attempts`.
+- `groups [<run>]` (BL20, `scripts/lib/groups.mjs`; user, 2026-12-06): region groups, named areas made of regions, kept in
+  regions.json `regionGroups` ({ "group": [region names] }, a region may be in several; unknown names are warned about by
+  regions.mjs) and resolved into region-map.json. With a run: each stretch it spends in a group (enter, leave, time); without:
+  every finished run's first entry and total time per group. Groups are proposed by Claude from the map and corrected by the
+  user, like region names. STRG MAP04: lower base, lower canyon, upper base, upper canyon (the covered bridge is the line
+  between the lower base and the lower canyon).
 - `sections`, `regions`: attempts count for what they completed; deaths and resets per section and region; bests show
   the PB's and the best run's kills.
 - `routes`: the route tree over every run (`scripts/lib/routetree.mjs`): routes = every finished milestone-unit order plus

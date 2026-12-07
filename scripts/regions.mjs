@@ -26,6 +26,7 @@ import {
 } from './lib/regions.mjs';
 import { ticPositions } from './lib/timeline.mjs';
 import { accessGraph, reachableWith } from './lib/access.mjs';
+import { resolveGroups } from './lib/groups.mjs';
 import { regionContext, sectorAreas, regionEdges, describeRegion } from './lib/textures.mjs';
 import { regionRelations, sectorCentroids } from './lib/relations.mjs';
 
@@ -127,6 +128,10 @@ export function regionMap(map, lines, things, sectors, config, { textureNames = 
   }));
   out.groups = rel.groups;
   out.regions.forEach((r, i) => { r.relations = rel.regions[i]; });
+  // BL20: the named region groups of regions.json (regionGroups: { name: [region names] }), as region ids
+  const rg = resolveGroups(resolved.config, out.regions);
+  out.regionGroups = rg.groups;
+  warnings.push(...rg.warnings);
   return { out, graph, created, config: resolved.config, changed: created || resolved.changed, warnings };
 }
 

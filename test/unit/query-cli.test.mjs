@@ -3,7 +3,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -230,6 +230,33 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
       { region: 'yard', name: 'yard', enter: 0, tics: 30 }, { region: 'hall', name: 'hall', enter: 30, tics: 40 },
       { region: 'exit', name: 'exit room', enter: 70, tics: 51 },
     ]);
+  });
+
+  // BL20: region groups (region-map.json regionGroups, from regions.json)
+  test('groups <run>: when the run is in each region group; groups: every finished run\'s first entry and time per group', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const p = join(sb.paths.runs, 'strg', 'strg04', 'map', 'region-map.json');
+    writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, 'utf8')),
+      regionGroups: [{ name: 'outside', regions: ['yard'] }, { name: 'building', regions: ['hall', 'exit'] }] }));
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'groups', '239', '--cat', 'm', '--json'])), [
+      { group: 'outside', enter: 0, leave: 30, tics: 30 }, { group: 'building', enter: 30, leave: 121, tics: 91 },
+    ]);
+    const txt = cli(sb, ['strg/strg04', 'groups', '239', '--cat', 'm']);
+    assert.equal(txt.code, 0, txt.stderr);
+    assert.match(txt.stdout, /^building\s+0:00\.86\s+0:03\.46\s+2\.60/m);
+    const all = json(cli(sb, ['strg/strg04', 'groups', '--cat', 'm', '--json']));
+    const r239 = all.find(r => r.run === 'strg04m-00239');
+    assert.deepEqual(r239.groups.building, { first: 30, tics: 91 });
+    assert.deepEqual(r239.groups.outside, { first: 0, tics: 30 });
+  });
+
+  test('groups without region groups says how to add them', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const r = cli(sb, ['strg/strg04', 'groups', '--cat', 'm']);
+    assert.notEqual(r.code, 0);
+    assert.match(r.stderr, /no region groups: add "regionGroups" to regions.json/);
   });
 
   test('routes --by regions groups runs by region route with best time and sum of best', (t) => {

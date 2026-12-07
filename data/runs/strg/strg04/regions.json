@@ -430,5 +430,68 @@
       335,
       339
     ]
-  ]
+  ],
+  "regionGroups": {
+    "lower base": [
+      "start room (tech base)",
+      "rocket launcher secret ledge",
+      "central hall",
+      "secret ledge above the central hall",
+      "main hall",
+      "main hall entrance from the canyon",
+      "upper brick floor with the chainsaw",
+      "iron stairs and switch cave",
+      "metal catwalk to the SSG",
+      "SSG platform",
+      "brick junction room",
+      "chaingun room",
+      "iron stairs up to the chaingunner loft",
+      "chaingunner loft",
+      "tech ledge above the chaingunner loft",
+      "raised shotgun loft",
+      "backpack secret nook",
+      "revenant passage to the west rock cave",
+      "west rock cave and hell knight switch cave",
+      "brick balcony above the terraces"
+    ],
+    "lower canyon": [
+      "covered bridge",
+      "south canyon river",
+      "south canyon water pocket",
+      "riverbed below the covered bridge",
+      "backpack slope down to the riverbed",
+      "shotgun guy pillar above the south canyon",
+      "rock outcrop above the south canyon",
+      "canyon terraces",
+      "high south-east ledge",
+      "medikit pool above the terraces",
+      "west rock stairs down the canyon wall",
+      "east rock stairs down the canyon wall",
+      "red key pool",
+      "flooded trap cave"
+    ],
+    "upper base": [
+      "SSG overlook and vile room",
+      "stone corridor from the chaingunner lift",
+      "soulsphere room",
+      "cacodemon nook off the soulsphere room",
+      "revenant landing and spiral stairs",
+      "arena antechamber",
+      "final arena",
+      "side stairs down to the blue key",
+      "foot of the side stairs",
+      "spectre cave before the exit",
+      "exit cave"
+    ],
+    "upper canyon": [
+      "ledge above the north gorge",
+      "north gorge",
+      "gorge pillar 1",
+      "gorge pillar 2",
+      "gorge pillar 3",
+      "trench bottom",
+      "north-east water trench",
+      "trench walkway"
+    ]
+  }
 }

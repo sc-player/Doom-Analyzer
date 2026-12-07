@@ -67,10 +67,11 @@ import { fightData, stateFromTrace } from './lib/fightdata.mjs';
 import { describeMilestone, fightProfile } from './lib/fightdescribe.mjs';
 import { ownedWeapons, compareFightWeapons, SLOT_TO_ID } from './lib/fightweapons.mjs';
 import { attemptProgress, bestRoute } from './lib/attempts.mjs';
+import { groupSpans } from './lib/groups.mjs';
 
 const USAGE = 'usage: node scripts/query.mjs <map path> <command> [args] [--cat <code>] [--json | --csv]\n' +
   '  commands: runs | milestones <run> | compare <a> [b] | sections [--all] | routes | bursts [--n N]\n' +
-  '            | pickups <run> [b] [--all] | sectors <a> [b] [--from M] [--to M] | regions | route <run>\n' +
+  '            | pickups <run> [b] [--all] | sectors <a> [b] [--from M] [--to M] | regions | route <run> | groups [<run>]\n' +
   '            | routes --by regions | deaths | ammo <run> | herding <run> | herding --all [--things a,b]\n' +
   '            | weapons [<run>] | fights [--propose [run]] [--write] [--route R] [--min-kills N] [--build] [--describe] | outline <run> [--weapons] [--route R] | attempts\n' +
   '            (b defaults to the PB)';
@@ -204,6 +205,8 @@ function loadRegions(dir, lines) {
   let sectorAt = null;
   return {
     list: rm.regions.map(r => ({ id: r.id, name: r.name })),
+    // BL20: named region groups (regions.json regionGroups), [{ name, regions: [ids] }]
+    groups: rm.regionGroups ?? [],
     name: id => (id == null ? null : names.get(id) ?? id),
     // the region's texture context label (region-map.json, scripts/regions.mjs), null before it was made
     context: id => contexts.get(id) ?? null,
@@ -297,7 +300,7 @@ function main() {
   } catch (e) { usage(e.message); }
   const { values: o, positionals: [mapPath, command, ...args] } = parsed;
   if (!mapPath || !command) usage('');
-  const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'deaths',
+  const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'groups', 'deaths',
     'ammo', 'herding', 'weapons', 'fights', 'outline', 'attempts'];
   if (!COMMANDS.includes(command)) usage(`unknown command: ${command}`);
   const { runs, attempts: loadAttempts, things, pbRun, regions, dir, lines, wad } = load(mapPath, o.cat, { detail: o.detail });
@@ -516,6 +519,34 @@ function main() {
       const txt = steps.map(s => (s.kind === 'visit' ? { at: formatTics(s.enter), step: regions.name(s.region), time: sec(s.tics) }
         : { at: formatTics(s.tic), step: `  got ${s.item}`, time: '' }));
       out(data, txt, ['at', 'step', 'time'], table(txt, ['at', 'step', 'time']) + String.fromCharCode(10) + `end ${r.time}`);
+      break;
+    }
+    case 'groups': {
+      // BL20: region groups (regions.json regionGroups): when a run is in each group; without a run, every finished run's
+      // first entry and total time per group
+      needRegions();
+      if (!regions.groups.length) fail('no region groups: add "regionGroups" to regions.json ({ "group name": [region names] }) and run scripts/regions.mjs');
+      const spansOf = r => groupSpans(regionRoute(r.regionByTic), regions.groups);
+      if (args[0] !== undefined) {
+        const r = pickAny(args[0]);
+        const data = spansOf(r);
+        const txt = data.map(s => ({ group: s.group, enter: formatTics(s.enter), leave: formatTics(s.leave), time: sec(s.tics) }));
+        out(data, txt, ['group', 'enter', 'leave', 'time'], table(txt, ['group', 'enter', 'leave', 'time']) + String.fromCharCode(10) + `end ${r.time}`);
+        break;
+      }
+      const data = runs.map(r => {
+        const groups = {};
+        for (const s of spansOf(r)) {
+          const g = (groups[s.group] ??= { first: s.enter, tics: 0 });
+          g.tics += s.tics;
+        }
+        return { run: r.name, time: r.time, groups };
+      });
+      const cols = ['run', 'time', ...regions.groups.flatMap(g => [`${g.name} in`, `${g.name} time`])];
+      const txt = data.map(d => ({ run: d.run, time: d.time, ...Object.fromEntries(regions.groups.flatMap(g => {
+        const x = d.groups[g.name]; return [[`${g.name} in`, x ? formatTics(x.first) : '-'], [`${g.name} time`, x ? sec(x.tics) : '-']];
+      })) }));
+      out(data, txt, cols, table(txt, cols));
       break;
     }
     case 'ammo': {

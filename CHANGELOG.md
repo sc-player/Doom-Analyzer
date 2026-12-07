@@ -7,6 +7,12 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Done
+- **BL20 Region groups** done (user, 2026-12-06): named areas made of regions in regions.json `regionGroups` (a region may
+  be in several), resolved into region-map.json by regions.mjs (unknown names warned about), and `query <map> groups
+  [<run>]` (`scripts/lib/groups.mjs`: `groupSpans`, `resolveGroups`): a run's stretches in each group, or every finished
+  run's first entry and time per group. STRG MAP04 has its four groups (lower base, lower canyon, upper base, upper canyon;
+  all 53 regions placed; the covered bridge starts the lower canyon). They reproduce the route analysis's base exits: PB
+  2:08.86, 00189 2:11.09. Removed BL20 from the backlog.
 - **BL18 Verify each demo against its names** done (user, 2026-12-06): processing checks what a demo's file name and
   folders say against what it records, from the widest setting down: complevel (the WAD's COMPLVL lump, else most of the
   map folder's demos), WAD (a name prefix or folder that is a known WAD's name), map (the file name's and map folder's map

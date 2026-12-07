@@ -87,10 +87,9 @@
     <div class="frame"><table>
       <thead><tr><th class="n">#</th><th>Phase and items</th><th>Goal</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL20</span> region groups<br>
-          <span class="id">BL9</span> map briefing<br><span class="id">BL19</span> other players' demos for comparison</td>
+        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL9</span> map briefing<br><span class="id">BL19</span> other players' demos for comparison</td>
           <td>Finish the core analysis loop so it gives useful, trustworthy results on a real map: Phase 1 finishes every open BL item,
-          and BL items found along the way join it (user, 2026-12-06). BL20 comes before BL9, which uses the groups. BL16 (ammo and
+          and BL items found along the way join it (user, 2026-12-06). BL16 (ammo and
           weapon efficiency) is done. The weapon simulator items (BE) are not blockers.</td></tr>
         <tr><td class="n">2</td><td><b>Reliability and processing</b><br><span class="id">BR1</span> triage ignores --min-tics<br>
           <span class="id">BR2</span> tighten the exeCommand test<br><span class="id">BR3</span> coverage threshold<br>
@@ -120,13 +119,6 @@
     BL6</s> done (query CLI); (5) <s>regions BL5</s> done (seeds in <code>regions.json</code>);
     (6) <s>routes and deaths per region BL7+BL8</s> done; (7) map briefing BL9, now in Phase 1 of the phase plan.</p>
     <ol class="items">
-      <li><span class="id">BL20</span><div class="body"><span class="title">Region groups: named areas made of regions</span>
-        <span class="why">User, 2026-12-06 (route analysis of STRG MAP04: comparing "leaving the base" across routes). Canonical groups
-        per map, kept in <code>regions.json</code> next to the regions and named with the user: for STRG MAP04 the lower base, lower canyon,
-        upper base and upper canyon. A region can belong to more than one group. Queries and reports can then split and compare by
-        group (time in the base after the central hall secret, the moment a run leaves the base for the canyon), the way they use
-        milestones and regions now. Proposed by Claude from the map, corrected by the user, like region names.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
       <li><span class="id">BL19</span><div class="body"><span class="title">Other players' demos for comparison</span>
         <span class="why">User, 2026-12-06: compare against other players' demos without them ever counting as yours. Proposed: they go in
         <code>&lt;map folder&gt;/others/&lt;player&gt;/</code> (demo files carry no player name, and DSDA downloads are not named like

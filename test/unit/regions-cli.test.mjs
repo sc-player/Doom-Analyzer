@@ -207,6 +207,23 @@ describe('scripts/regions.mjs: playable areas (BL5 follow-up)', () => {
     assert.match(bad.stderr, /no region named "no such place"/);
   });
 
+  // BL20 (user, 2026-12-06): region groups, named areas made of regions, in regions.json (a region can be in several)
+  test('regionGroups in regions.json are resolved into region-map.json, kept in regions.json, and unknown names warned about', (t) => {
+    const { sb, md, rj } = setup(t);
+    assert.equal(cli(sb, ['strg/strg04']).code, 0);
+    const rm0 = readJson(join(md, 'map', 'region-map.json'));
+    const name = s => rm0.regions.find(r => r.sectors.includes(s)).name, id = s => rm0.regions.find(r => r.sectors.includes(s)).id;
+    const cfg = readJson(rj);
+    cfg.regionGroups = { 'upper rooms': [name(0), name(1)], 'lower rooms': [name(1), name(2), name(3), 'no such room'] };
+    writeFileSync(rj, JSON.stringify(cfg, null, 2));
+    const r = cli(sb, ['strg/strg04']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stderr, /regionGroups "lower rooms": no region named "no such room"/);
+    assert.deepEqual(readJson(join(md, 'map', 'region-map.json')).regionGroups,
+      [{ name: 'upper rooms', regions: [id(0), id(1)] }, { name: 'lower rooms', regions: [id(1), id(2), id(3)] }]);
+    assert.deepEqual(readJson(rj).regionGroups, cfg.regionGroups);
+  });
+
   test('--check-runs on a map the runs never leave: nothing outside the regions', (t) => {
     const { sb } = setup(t);
     const r = cli(sb, ['strg/strg04', '--check-runs']);
