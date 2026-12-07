@@ -217,8 +217,8 @@
       "to": "tag:16"
     },
     {
-      "id": "opening-grab-no-secret",
-      "name": "opening grab, no secret",
+      "id": "opening-grab-shotgun-only",
+      "name": "opening grab, shotgun only",
       "from": "start",
       "to": "got:shotgun"
     },
@@ -301,6 +301,48 @@
       "name": "covered bridge switch to the exit",
       "from": "tag:2",
       "to": "exit"
+    },
+    {
+      "id": "south-east-ledge-to-the-north-gorge-from-the-opening",
+      "name": "south-east ledge to the north gorge, from the opening",
+      "from": "got:shotgun",
+      "to": "key:blue-card"
+    },
+    {
+      "id": "covered-bridge-to-the-chaingun",
+      "name": "covered bridge, to the chaingun",
+      "from": "tag:2",
+      "to": "got:chaingun"
+    },
+    {
+      "id": "stone-corridor-to-the-exit",
+      "name": "stone corridor, to the exit",
+      "from": "got:chaingun",
+      "to": "exit"
+    },
+    {
+      "id": "hell-knight-switch-cave-from-the-shotgun",
+      "name": "hell knight switch cave, from the shotgun",
+      "from": "got:shotgun",
+      "to": "tag:7"
+    },
+    {
+      "id": "back-through-the-central-hall-to-the-rocket-launcher",
+      "name": "back through the central hall to the rocket launcher",
+      "from": "tag:7",
+      "to": "got:rocket launcher"
+    },
+    {
+      "id": "south-east-ledge-to-the-north-gorge-after-the-hell-knight-switch",
+      "name": "south-east ledge to the north gorge, after the hell knight switch",
+      "from": "secret:73",
+      "to": "key:blue-card"
+    },
+    {
+      "id": "stone-corridor-to-the-soulsphere-switch",
+      "name": "stone corridor, to the soulsphere switch",
+      "from": "got:chaingun",
+      "to": "tag:46"
     }
   ],
   "routes": [
@@ -541,7 +583,7 @@
         "secret:103"
       ],
       "fights": [
-        "opening-grab-no-secret",
+        "opening-grab-shotgun-only",
         "switch-cave-no-secret",
         "switch-cave-and-central-hall-to-the-ssg",
         "brick-junction-room-to-the-chaingun",
@@ -659,6 +701,75 @@
         "blue-key-to-the-final-switch",
         "final-switch-to-the-covered-bridge-switch",
         "covered-bridge-switch-to-the-exit"
+      ]
+    },
+    {
+      "id": "speed-skip",
+      "reference": "strg04-00064",
+      "cat": "",
+      "units": [
+        "got:rocket launcher+got:shotgun+secret:73",
+        "key:blue-card",
+        "tag:30",
+        "tag:2",
+        "got:chaingun",
+        "exit"
+      ],
+      "fights": [
+        "opening-grab",
+        "south-east-ledge-to-the-north-gorge-from-the-opening",
+        "blue-key-to-the-final-switch",
+        "final-switch-to-the-covered-bridge-switch",
+        "covered-bridge-to-the-chaingun",
+        "stone-corridor-to-the-exit"
+      ]
+    },
+    {
+      "id": "speed",
+      "reference": "strg04-00257",
+      "cat": "",
+      "units": [
+        "got:shotgun",
+        "tag:7",
+        "got:rocket launcher+secret:73",
+        "key:blue-card",
+        "key:red-card",
+        "tag:2",
+        "got:chaingun",
+        "secret:591+tag:46",
+        "tag:30",
+        "exit"
+      ],
+      "fights": [
+        "opening-grab-shotgun-only",
+        "hell-knight-switch-cave-from-the-shotgun",
+        "back-through-the-central-hall-to-the-rocket-launcher",
+        "south-east-ledge-to-the-north-gorge-after-the-hell-knight-switch",
+        "north-gorge-and-trench",
+        "riverbed-to-the-red-key",
+        "red-key-pool",
+        "covered-bridge-to-the-chaingun",
+        "stone-corridor-to-the-soulsphere-switch",
+        "soulsphere-room-and-spiral-stairs",
+        "final-fight"
+      ]
+    },
+    {
+      "id": "speed-rl-first",
+      "reference": "strg04-00017",
+      "cat": "",
+      "units": [
+        "got:rocket launcher+got:shotgun+secret:73",
+        "tag:7",
+        "key:blue-card",
+        "key:red-card"
+      ],
+      "fights": [
+        "opening-grab",
+        "hell-knight-switch-cave-from-the-shotgun",
+        "hell-knight-switch-to-the-blue-key",
+        "north-gorge-and-trench",
+        "riverbed-to-the-red-key"
       ]
     }
   ]
