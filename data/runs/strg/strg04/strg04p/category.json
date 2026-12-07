@@ -1,0 +1,11 @@
+{
+  "name": "strg04p",
+  "wad": "strg",
+  "mapFolder": "strg04",
+  "map": "MAP04",
+  "category": "p",
+  "categoryName": "Pacifist",
+  "skill": 4,
+  "source": "strg/strg04",
+  "attemptMinTics": null
+}
