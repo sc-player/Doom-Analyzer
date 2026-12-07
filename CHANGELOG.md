@@ -6,6 +6,22 @@ All notable changes to doom-run-analyzer. Newest first. Format based on
 Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are listed here too.
 
 ## [Unreleased]
+### Done
+- **BL16 Ammo tracking and weapon efficiency** done (user, 2026-12-06): per-tic ammo and fire events, ammo per region and
+  fight, weapon/monster data with WAD game data from DEHACKED, `query weapons` and `outline --weapons` on the game data,
+  checked on STRG MAP04 (fight initial state, efficiency by damage, grenades per blast). STRG's own monster-weapon advice
+  waits for the DEHACKED work (BD11); the simulator follow-ups are BE1-BE4. Removed BL16 from the backlog.
+- **BB7, BB9, BB10** closed (backlog review, 2026-12-06): BB7, the tested Boom v203 MBF-signature demos parse (the LxDoom-signed
+  v203 variant was not tested); BB9, out of scope (the only UDMF map found is NoSp2's ZDoom finale, with features dsda-doom
+  doesn't have); BB10, advice from a knowledgeable source that it won't affect analysis.
+
+### Changed
+- Backlog review (2026-12-06, a handoff merged with the day's changes): the priority order is replaced by a phase plan
+  (1 core analysis: BL17, BL18, BL9; 2 reliability: BR1-BR5, BB3; 3 Holy Hell validation; 4 targeted DEHACKED for the STRG
+  MAP05 herding case, from BD1); later work stays unphased. BB6 becomes outcome-based (every valid demo readable, corrupt ones
+  reported; version 255 read as MBF21). BB2 becomes a new group, Episode runs (BP1-BP5, sizes TBD). BL9 loses its old
+  "Phase 5" label. CLAUDE.md lists the BP prefix.
+
 ### Added
 - `docs/strg04-route-analysis.html` (https://claude.ai/artifact/SsNMDTRdhR8b7VUMPwmjL5): STRG MAP04 UV Max route analysis (workflow
   step 14): why the PB won, record vs old route by block, deaths and difficulty points, the funnel per route.

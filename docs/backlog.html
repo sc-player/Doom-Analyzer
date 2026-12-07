@@ -81,64 +81,32 @@
   </header>
 
   <section>
-    <h2>Priority order</h2>
-    <p>Correctness first, because some results can be wrong today; then the data files everything else reads; then coverage and
-      cheap visual wins; then regions, which unlock most of the deeper analysis; automation last, once the pieces it runs are solid.</p>
+    <h2>Phase plan</h2>
+    <p>The agreed near-term sequence (backlog review, 2026-12-06). Within a phase the order is a recommendation, not a strict
+      dependency, unless it says so. Work after Phase 4 is not phased yet: it is reassessed with what Holy Hell and STRG teach.</p>
     <div class="frame"><table>
-      <thead><tr><th class="n">#</th><th>Item</th><th>Section</th><th>Size</th></tr></thead>
+      <thead><tr><th class="n">#</th><th>Phase and items</th><th>Goal</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td><span class="id">BL18</span> Verify each demo against its folder: WAD, map, category, complevel</td><td>Analysis loop</td><td>M</td></tr>
-        <tr><td class="n">2</td><td><span class="id">BB2</span> Multi-level (episode and movie) demos</td><td>Breadth</td><td>M</td></tr>
-        <tr><td class="n">3</td><td><span class="id">BB3</span> Replay timeout scaled to demo length</td><td>Breadth</td><td>S</td></tr>
-        <tr><td class="n">4</td><td><span class="id">BB4</span> WAD name sanity checks</td><td>Breadth</td><td>S</td></tr>
-        <tr><td class="n">5</td><td><span class="id">BB5</span> Report unrecognized categories</td><td>Breadth</td><td>S</td></tr>
-        <tr><td class="n">6</td><td><span class="id">BB6</span> Parse MBF21 and version 255 headers</td><td>Breadth</td><td>M</td></tr>
-        <tr><td class="n">7</td><td><span class="id">BB7</span> Boom v200 / LxDoom v203 headers</td><td>Breadth</td><td>S</td></tr>
-        <tr><td class="n">8</td><td><span class="id">BM1</span> Automap-accurate lines</td><td>Maps and reports</td><td>S</td></tr>
-        <tr><td class="n">9</td><td><span class="id">BM2</span> Thing layer</td><td>Maps and reports</td><td>S</td></tr>
-        <tr><td class="n">10</td><td><span class="id">BM3</span> Death density heatmap</td><td>Maps and reports</td><td>S</td></tr>
-        <tr><td class="n">11</td><td><span class="id">BM4</span> Hide non-playable areas</td><td>Maps and reports</td><td>M</td></tr>
-        <tr><td class="n">12</td><td><span class="id">BM5</span> PNG renderer</td><td>Maps and reports</td><td>M</td></tr>
-        <tr><td class="n">13</td><td><span class="id">BL9</span> Map briefing</td><td>Analysis loop</td><td>M</td></tr>
-        <tr><td class="n">14</td><td><span class="id">BL16</span> Ammo tracking and weapon efficiency (finish: query weapons on game data, first real map)</td><td>Analysis loop</td><td>S</td></tr>
-        <tr><td class="n">15</td><td><span class="id">BM6</span> Path styling and run comparison on the map</td><td>Maps and reports</td><td>M</td></tr>
-        <tr><td class="n">16</td><td><span class="id">BM7</span> Per-run reports and comparisons</td><td>Maps and reports</td><td>M</td></tr>
-        <tr><td class="n">17</td><td><span class="id">BM8</span> Interactive map viewer</td><td>Maps and reports</td><td>L</td></tr>
-        <tr><td class="n">18</td><td><span class="id">BB8</span> Type-modifier categories</td><td>Breadth</td><td>S</td></tr>
-        <tr><td class="n">19</td><td><span class="id">BW1</span> Launcher</td><td>Watcher and launcher</td><td>L</td></tr>
-        <tr><td class="n">20</td><td><span class="id">BW2</span> Background watcher</td><td>Watcher and launcher</td><td>L</td></tr>
-        <tr><td class="n">21</td><td><span class="id">BW3</span> Demo organisation</td><td>Watcher and launcher</td><td>M</td></tr>
-        <tr><td class="n">22</td><td><span class="id">BW4</span> Upstream dsda-doom updates (recurring)</td><td>Watcher and launcher</td><td>S</td></tr>
-        <tr><td class="n">23</td><td><span class="id">BW5</span> Region seed editor at map ingest</td><td>Watcher and launcher</td><td>M</td></tr>
-        <tr><td class="n">24</td><td><span class="id">BR1</span> Triage ignores --min-tics</td><td>Reliability and tooling</td><td>S</td></tr>
-        <tr><td class="n">25</td><td><span class="id">BR2</span> Tighten the exeCommand test</td><td>Reliability and tooling</td><td>S</td></tr>
-        <tr><td class="n">26</td><td><span class="id">BR3</span> Coverage threshold</td><td>Reliability and tooling</td><td>S</td></tr>
-        <tr><td class="n">27</td><td><span class="id">BR4</span> Keep a broken run.json</td><td>Reliability and tooling</td><td>S</td></tr>
-        <tr><td class="n">28</td><td><span class="id">BR5</span> Warn when an output file is locked</td><td>Reliability and tooling</td><td>S</td></tr>
-        <tr><td class="n">29</td><td><span class="id">BX1</span> Vile jumps: find and measure</td><td>Misc tools</td><td>M</td></tr>
-        <tr><td class="n">30</td><td><span class="id">BD1</span> Survey DEHACKED use in the WADs</td><td>DEHACKED</td><td>S</td></tr>
-        <tr><td class="n">31</td><td><span class="id">BD2</span> Sprite renames</td><td>DEHACKED</td><td>S</td></tr>
-        <tr><td class="n">32</td><td><span class="id">BD3</span> MBF21 thing fields</td><td>DEHACKED</td><td>M</td></tr>
-        <tr><td class="n">33</td><td><span class="id">BD4</span> MBF21 weapon actions</td><td>DEHACKED</td><td>L</td></tr>
-        <tr><td class="n">34</td><td><span class="id">BD5</span> MBF21 monster actions</td><td>DEHACKED</td><td>L</td></tr>
-        <tr><td class="n">35</td><td><span class="id">BD6</span> New things and frames, monster names</td><td>DEHACKED</td><td>M</td></tr>
-        <tr><td class="n">36</td><td><span class="id">BD7</span> MBF actions with misc1/misc2</td><td>DEHACKED</td><td>M</td></tr>
-        <tr><td class="n">37</td><td><span class="id">BD8</span> Misc player and infighting settings</td><td>DEHACKED</td><td>S</td></tr>
-        <tr><td class="n">38</td><td><span class="id">BD10</span> Ammo labels from balance.json, not ammo.mjs</td><td>DEHACKED</td><td>S</td></tr>
-        <tr><td class="n">39</td><td><span class="id">BD11</span> DEHACKED ingest steps per WAD</td><td>DEHACKED</td><td>M</td></tr>
-        <tr><td class="n">40</td><td><span class="id">BD12</span> Textures at the WAD step; regions read them as their own step</td><td>DEHACKED</td><td>M</td></tr>
-        <tr><td class="n">41</td><td><span class="id">BL17</span> Region links that match what the player can pass</td><td>Analysis loop</td><td>S</td></tr>
-        <tr><td class="n">42</td><td><span class="id">BS1</span> Schema and builder: one SQLite database per map</td><td>Data storage</td><td>M</td></tr>
-        <tr><td class="n">43</td><td><span class="id">BS2</span> Fight data tables (first use)</td><td>Data storage</td><td>M</td></tr>
-        <tr><td class="n">44</td><td><span class="id">BS3</span> Build hooks: on demo processing and after editing definitions</td><td>Data storage</td><td>S</td></tr>
-        <tr><td class="n">45</td><td><span class="id">BS4</span> Event tables from the traces</td><td>Data storage</td><td>M</td></tr>
-        <tr><td class="n">46</td><td><span class="id">BS5</span> Query tool reads the database</td><td>Data storage</td><td>M</td></tr>
-        <tr><td class="n">47</td><td><span class="id">BS6</span> What else moves, what stays files</td><td>Data storage</td><td>S</td></tr>
-        <tr><td class="n">48</td><td><span class="id">BE1</span> Hit chance by distance for the shotgun and SSG</td><td>Weapon simulator</td><td>M</td></tr>
-        <tr><td class="n">49</td><td><span class="id">BE2</span> Mixed rooms</td><td>Weapon simulator</td><td>M</td></tr>
-        <tr><td class="n">50</td><td><span class="id">BE3</span> Simulator: "ready again" next to "last kill"</td><td>Weapon simulator</td><td>S</td></tr>
-        <tr><td class="n">51</td><td><span class="id">BE4</span> Simulator: even-split variant for aimed multi-kill blasts</td><td>Weapon simulator</td><td>S</td></tr>
-        <tr class="sub"><td class="n">–</td><td><span class="id">BB9 BR6 BR7 BR8 BB10 BR9 BD9</span> deferred</td><td></td><td></td></tr>
+        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL17</span> region links the player can pass<br>
+          <span class="id">BL18</span> verify each demo against its folder<br><span class="id">BL9</span> map briefing</td>
+          <td>Finish the core analysis loop so it gives useful, trustworthy results on a real map. BL16 (ammo and weapon efficiency) is
+          done. The weapon simulator items (BE) are not blockers.</td></tr>
+        <tr><td class="n">2</td><td><b>Reliability and processing</b><br><span class="id">BR1</span> triage ignores --min-tics<br>
+          <span class="id">BR2</span> tighten the exeCommand test<br><span class="id">BR3</span> coverage threshold<br>
+          <span class="id">BR4</span> keep a broken run.json<br><span class="id">BR5</span> warn when an output file is locked<br>
+          <span class="id">BB3</span> replay timeout scaled to demo length</td>
+          <td>Make processing and its failure handling dependable before larger maps and more demos. BR2 before BR3 is the one firm
+          dependency. BB4, BB5 and BB6 are not in this phase.</td></tr>
+        <tr><td class="n">3</td><td><b>Holy Hell validation</b></td>
+          <td>Run the whole analysis on Holy Hell: the map briefing, reachability and routes, ammo and weapon efficiency. Find wrong
+          assumptions and missing game data, and turn each into its own backlog item.</td></tr>
+        <tr><td class="n">4</td><td><b>Targeted DEHACKED</b><br><span class="id">BD1</span> survey DEHACKED use, then the BD items
+          STRG MAP05 needs</td>
+          <td>Only the DEHACKED features the STRG MAP05 monster-herding case needs, chosen from the survey and checked against STRG's
+          monster behaviour; not all of BD1-BD12.</td></tr>
+        <tr class="sub"><td class="n">–</td><td colspan="2">Not phased yet: episode runs (BP), the rest of Breadth (BB4, BB5, BB6, BB8),
+          Watcher and launcher (BW), Data storage (BS), Weapon simulator (BE), Maps and reports (BM), the rest of DEHACKED (BD),
+          BX1, and the deferred BR6-BR9 and BD9.</td></tr>
       </tbody>
     </table></div>
   </section>
@@ -149,7 +117,7 @@
     <p><b>Plan (agreed 2026-11-27), one <code>/tdd</code> feature each:</b> (1) <s>map-level index, categories as views BL11 (absorbs BL10)</s> done;
     (2) <s>small fixes BL2+BL3+BL4</s> done; (2b) <s>folder-based identity BL12</s> done; (3) <s>exact deaths BL1, with a <code>--retrace</code> option</s> done; (4) <s>run timelines and PB comparison
     BL6</s> done (query CLI); (5) <s>regions BL5</s> done (seeds in <code>regions.json</code>);
-    (6) <s>routes and deaths per region BL7+BL8</s> done; (7) map briefing BL9.</p>
+    (6) <s>routes and deaths per region BL7+BL8</s> done; (7) map briefing BL9, now in Phase 1 of the phase plan.</p>
     <ol class="items">
       <li><span class="id">BL18</span><div class="body"><span class="title">Verify each demo against its folder: WAD, map, category, complevel</span>
         <span class="why">User, 2026-12-06 (BB1 turned out to be misnamed demos in a Success folder). Processing (step 10,
@@ -162,10 +130,10 @@
         include the intended one; (4) <b>complevel</b>: the recorded complevel (header, footer or vanilla inference) is the one the WAD
         expects (the check triage does today, report only). A WAD or map mismatch is an error: indexed, not replayed, so it never joins
         the wrong map's runs. A category or complevel mismatch is a flag the views can filter on. The file name stays the source of the
-        intended category only. Related: BB4 (WAD files named in the footer exist under that name), BB6/BB7 (headers we can't read
+        intended category only. Related: BB4 (WAD files named in the footer exist under that name), BB6 (headers we can't read
         can't be checked).</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
-      <li><span class="id">BL9</span><div class="body"><span class="title">Phase 5: map briefing</span>
+      <li><span class="id">BL9</span><div class="body"><span class="title">Map briefing</span>
         <span class="why"><code>summary.html</code> for you, <code>summary.json</code> as Claude's context before analysing runs.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
       <li><span class="id">BL17</span><div class="body"><span class="title">Region links that match what the player can pass</span>
@@ -178,28 +146,6 @@
         passage only when the player fits through it. Regions themselves are unaffected; reachability questions (routes,
         skips, "is X reachable without Y") use the links.</span></div>
         <div class="chips"><span class="chip">Idea</span><span class="chip size">S</span></div></li>
-      <li><span class="id">BL16</span><div class="body"><span class="title">Ammo tracking and weapon efficiency</span>
-        <span class="why">The next big piece of context for understanding a run (user, 2026-11-30). Rockets and cells are worth more than shells and
-        bullets; on STRG (DEHACKED weapons) 40mm grenades and .223 take those slots, 40mm is worth more than shells, and the arsenal is better
-        balanced than vanilla: SSG, dual wield, grenades and even the shotgun (fast attack) all have uses. Steps: (1) <s>fork: ammo counts per tic
-        and weapon fire events</s> done (ammo_* columns, fire rows); (2) <s>ammo across the route: spent, picked up and held per region
-        and per fight, time on each weapon</s> done (<code>query ammo &lt;run&gt;</code>, ammo spent in <code>compare --by regions</code>; per fight
-        is per region visit for now); (3) <s>weapon/monster data: efficient weapon-to-monster pairings with an explanation each, defaulting to
-        Doom / Doom II balance, overridable per WAD (DEHACKED weapons and monsters)</s> done (<code>query weapons</code>: measured weapon
-        stats, Doom II pairings, <code>data/runs/strg/balance.json</code>); (4) <s>point out where a weapon choice probably lost time</s>
-        built on test data (2026-12-04): fights as declared route sections (<code>fights.json</code>, <code>query fights --propose --write</code>)
-        and <code>query outline &lt;run&gt; --weapons</code>, which compares per fight what you did, the same kills with every attack
-        hitting (efficiency) and every weapon you owned, from the Doom II game data (<code>data/game/doom2</code>: every weapon including
-        rockets with splash and the BFG with tracers, checked against Billa's datadump). <s>WAD game data from DEHACKED</s> done
-        (<code>data/game/strg</code>, used by <code>outline --weapons</code>). <s><code>query weapons</code> on the game data</s> done
-        (2026-12-06: ammo caps, health and engine numbers per attack from it, measured next to engine; on STRG MAP04's 24 finished
-        runs all five weapons fired agree, dual-wield 2 bullets every 5 tics; Doom II advice marked). <s><code>outline --weapons</code>
-        on a real map</s> done (2026-12-06, STRG MAP04 PB: fights now have an initial state, kills count from each monster's
-        health at the fight's start, efficiency is by damage). Left to close it: STRG's own monster-weapon advice in
-        <code>balance.json</code> (Claude drafts, the user corrects; only the cacodemon has its own, the rest show Doom II
-        advice) and checking the comparison on more runs than the PB. Moved to Weapon simulator (BE): hit chance by distance (BE1), mixed rooms (BE2), the
-        simulator follow-ups (BE3, BE4).</span></div>
-        <div class="chips"><span class="chip progress">In progress</span><span class="chip size">S</span></div></li>
     </ol>
   </section>
 
@@ -261,10 +207,6 @@
     <h2>Breadth <span class="id">BB</span></h2>
     <p>More WADs, demo formats and categories the analyzer can handle.</p>
     <ol class="items">
-      <li><span class="id">BB2</span><div class="body"><span class="title">Multi-level (episode and movie) demos</span>
-        <span class="why">Keep every levelstat line; report the total plus per-map splits. kditd episode runs currently show only the last map.
-        Movie runs (<code>30uv</code> = Doom 2 D2ALL UV-Max, episode runs) get a movie flag so they aren't compared with single-map runs. Also decide their intended category (e.g. the D2ALL name <code>30uv</code> = UV Max), since BL12 reads intent only from &lt;map#&gt;&lt;code&gt;.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
       <li><span class="id">BB3</span><div class="body"><span class="title">Replay timeout scaled to demo length</span>
         <span class="why">A fixed 180 s limit killed 68 long demos (DV, Eviternity 32, nosp2) during a parallel batch.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
@@ -281,23 +223,40 @@
         category code (e.g. <code>kditd-01367</code>, hand-edited suffixes like <code>o-0124.6</code>) show <code>?</code> in triage; list them
         so they can be renamed, and pair with the check that the name's category matches what playback reports.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">BB6</span><div class="body"><span class="title">Parse MBF21 (version 221) and version 255 headers</span>
-        <span class="why">62% of the folder is unreadable today, including nearly all of lor and all of Evit2, 1x1, Disarray and NoSp3.
-        dsda-doom replays them fine; only our header parser is missing. Also read prboom 210-214 headers (complevels 12-16), and give
-        each its recorded complevel (221 → 21) so triage's complevel check covers them (B-02 review).</span></div>
+      <li><span class="id">BB6</span><div class="body"><span class="title">Every valid demo in the folder can be read</span>
+        <span class="why">Backlog review, 2026-12-06: every valid demo in the input folder can be read and parsed by the analyzer. A demo is left out
+        only if it is corrupt or otherwise invalid, and those are identified and reported as such, not treated as ordinary parser
+        failures. No per-version requirements: version 255 wrapped demos are read as plain MBF21 (the dsda-doom update fixed the
+        Eviternity II case that needed the wrapper; no more are expected). The format survey (2026-12-06) found 62% of the folder
+        unreadable today, nearly all of lor and all of Evit2, 1x1, Disarray and NoSp3; dsda-doom replays them fine.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
-      <li><span class="id">BB7</span><div class="body"><span class="title">Parse Boom v200 and LxDoom-signed v203 demo headers</span>
-        <span class="why">v200 has a 256-byte options block and LxDoom v203 has no compat byte, so <code>parseHeader</code> misreads both. Found in B-01 AC3. Do with BB6.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
       <li><span class="id">BB8</span><div class="body"><span class="title">Type-modifier categories</span>
         <span class="why">Category data accepts only the 12 base DSDA codes; demos named with a type modifier (<code>x</code> TAS, <code>c</code> coop, <code>tu</code>, <code>cspwn</code>, <code>sn</code>, <code>reality</code>), e.g. <code>strg04mx</code>, are rejected (B-15 follow-up).</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">BB9</span><div class="body"><span class="title">Hexen and UDMF map formats</span>
-        <span class="why">The WAD analyzer only reads classic Doom maps. Needed once a WAD you run uses another format.</span></div>
-        <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">M</span></div></li>
-      <li><span class="id">BB10</span><div class="body"><span class="title">Sector lookup edge cases on extended-node maps</span>
-        <span class="why">Self-referencing (deep-water) sectors resolve differently by ray casting than by the engine BSP; out-of-range sidedef/sector indices silently become "no side". Only matters for ZNOD/XNOD maps (B-01 AC9). Do with BB9.</span></div>
-        <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Episode runs <span class="id">BP</span></h2>
+    <p>Multi-level demos: episode and movie runs (split from BB2, backlog review 2026-12-06). Proposed breakdown, sizes not
+      estimated yet. Today kditd episode runs show only the last map, and movie runs such as <code>30uv</code> (Doom II D2ALL UV-Max)
+      have no intended category, since BL12 reads intent only from &lt;map#&gt;&lt;code&gt;.</p>
+    <ol class="items">
+      <li><span class="id">BP1</span><div class="body"><span class="title">Read all map transitions and level statistics</span>
+        <span class="why">Keep every levelstat line of a multi-level demo, not only the last map.</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">TBD</span></div></li>
+      <li><span class="id">BP2</span><div class="body"><span class="title">Identify episode and movie runs</span>
+        <span class="why">Flag a demo as an episode or movie run, so it is never compared with single-map runs.</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">TBD</span></div></li>
+      <li><span class="id">BP3</span><div class="body"><span class="title">Determine the intended category</span>
+        <span class="why">The file name convention for multi-level runs (e.g. <code>30uv</code> = UV Max) and its intended category.</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">TBD</span></div></li>
+      <li><span class="id">BP4</span><div class="body"><span class="title">Report episode and movie totals and per-map results</span>
+        <span class="why">The total time plus per-map splits.</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">TBD</span></div></li>
+      <li><span class="id">BP5</span><div class="body"><span class="title">Comparison rules for multi-level against single-map demos</span>
+        <span class="why">What may be compared with what, and how.</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">TBD</span></div></li>
     </ol>
   </section>
 
@@ -435,8 +394,7 @@
       <li><span class="id">BD11</span><div class="body"><span class="title">DEHACKED ingest steps per WAD</span>
         <span class="why">Today the WAD ingest has one automatic DEHACKED step (build-game-data); the rest happened by hand. Add, after
         map prep: (1) a DEHACKED summary report of what the patch changes (weapons, ammo, monsters, frames, renames), flagging
-        what the engine model does not support yet (BD1-BD8), so we know how far to trust the game data; (2) a balance.json
-        draft from the patch (names from pickup messages, ammo maxima) for the user to correct (worth, use notes); (3)
+        what the engine model does not support yet (BD1-BD8), so we know how far to trust the game data; (2) a balance.json draft from the patch (names from pickup messages, ammo maxima) for the user to correct (worth, use notes; for STRG, its own monster-weapon advice, which only the cacodemon has today, the rest showing Doom II advice); (3)
         optional per-WAD monster notes like data/game/doom2/behaviour.json; (4) after processing, a check of the game data
         against weapons measured from the traces (STRG's cycles 32/5/51/35 were checked once by hand). Raised 2026-12-06
         during the STRG rebuild.</span></div>

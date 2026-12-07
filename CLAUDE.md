@@ -22,7 +22,7 @@ Tools for analyzing Doom speedrun demos (.lmp) recorded with dsda-doom.
   - `docs/data-layout.html` — https://claude.ai/artifact/VnLRz1nCH8B8YCafSzq5sf
   - `docs/wad-analyzer-plan.html` — https://claude.ai/artifact/QvsBDeRsFLvDRMmNNEmKzD
   - `docs/test-plan.html` — https://claude.ai/artifact/M9jZM3pTDBVRi9jcMKyqzH
-  - `docs/backlog.html` — https://claude.ai/artifact/WB9RmtgtKcL1oZQDDh7QXW (ids by section: BL analysis loop, BW watcher and launcher, BB breadth, BM maps and reports, BR reliability and tooling, BD DEHACKED, BS data storage, BE weapon simulator, BX misc tools, e.g. BL6; done items before 2026-11-27 used B-nn)
+  - `docs/backlog.html` — https://claude.ai/artifact/WB9RmtgtKcL1oZQDDh7QXW (ids by section: BL analysis loop, BW watcher and launcher, BB breadth, BM maps and reports, BR reliability and tooling, BD DEHACKED, BS data storage, BE weapon simulator, BP episode runs, BX misc tools, e.g. BL6; done items before 2026-11-27 used B-nn)
 - `CHANGELOG.md` — every change, newest first (Keep a Changelog groups). Add an entry under
   `[Unreleased]` in the same commit as the change; when a backlog item is done, remove it from
   `docs/backlog.html` (republish) and reference its id in the changelog entry.
