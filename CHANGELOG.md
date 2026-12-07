@@ -11,6 +11,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   (2026-12-07).
 
 ### Changed
+- BL19: other players' demos go in <map folder>/others/<player>/ (user, 2026-12-07). The build is not started: it
+  touches the index, run folders, attempts, every view and the queries, so it goes in slices with approval.
 - Backlog: new section Data editing (BF) with BF1-BF6, edit forms for what Claude now asks the user and then edits
   (regions, milestone and fight names, balance, texture labels, intent codes, WAD registry) (user, 2026-12-07).
 - STRG MAP04 regions regenerated after BL21 (part): three named seeds (high south-east ledge, brick balcony above the
