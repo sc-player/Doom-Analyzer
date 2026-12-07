@@ -32,9 +32,9 @@ NoMo findings, decisions and open questions (the map's notes are in `../notes.md
 - Superseded (by the line below): ~~the direct step from the canyon terraces into the main hall entrance (three 96-wide
   openings, lines 691/695/698, 16 up) could save about 4 s over the riverbed loop~~.
 - After the press, every skip finish goes terraces > south canyon river > riverbed > backpack slope > main hall entrance
-  (6.8 s in the PB). The openings into the main hall entrance are on the far side of the river: on foot the terraces go
-  the long way round (about 2,970 units from where the runs come out of the gorge), about as long as the riverbed loop;
-  the river can't be crossed and climbed back out of (user, 2026-12-06). Open: the model finds a 1,060-unit way with two
-  running jumps across gaps; is either jump possible? (ad hoc: shortest path over the sector graph, the river left out)
+  (6.8 s in the PB). The openings into the main hall entrance are on the far side of the river, which can't be crossed
+  and climbed back out of (user, 2026-12-06), so the riverbed loop is the way. The model's two "jumps" there were not
+  crossings: one is a corner between terrace sectors 360 and 40, the other hops a small inlet (sector 69) between two
+  pieces of the same east-side terraces (straight-line trace over the map; see BL21 for why the model suggested them).
 - Is the covered bridge switch (tag 2) needed? Every run spends about 4.3 s on the bridge.
 - What makes the press slow or fast, and what went wrong in 00064's 37.9 s in the trench?
