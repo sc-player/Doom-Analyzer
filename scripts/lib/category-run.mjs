@@ -223,12 +223,14 @@ function writeMap(g, cfg, { traceBuild, timeZone }) {
   // of the file's index row, then file.
   const attPath = join(dir, 'attempts.csv');
   // this batch's attempts replace older rows of the same file; a retraced demo that now finished loses its row
-  const byFile = new Map(readCsvFile(attPath).map(r => [demoKey(r.file), r]));
-  for (const r of g.newRows) byFile.delete(demoKey(r.file));
-  for (const r of g.attempts) byFile.set(demoKey(r.file), r);
-  const rows = new Map(g.merged.map(r => [demoKey(r.file), r]));
+  // g.attempts holds the user's attempts only (see processDemos); a retraced or replayed demo of any owner drops its own
+  // row (identity), never a row of another owner with the same file name
+  const byFile = new Map(readCsvFile(attPath).map(r => [identityOf(r), r]));
+  for (const r of g.newRows) byFile.delete(identityOf(r));
+  for (const r of g.attempts) byFile.set(identityOf(r), r);
+  const rows = new Map(g.merged.map(r => [identityOf(r), r]));
   const keyed = [...byFile.values()].map(r => {
-    const m = rows.get(demoKey(r.file));
+    const m = rows.get(identityOf(r));
     return { r: m ? { ...r, intended: m.intended } : r, recorded: m?.recorded ?? '', file: r.file };
   });
   writeFile(attPath, toCsv(keyed.sort(recordedOrder).map(k => k.r), ATTEMPT_COLUMNS));
@@ -368,7 +370,9 @@ export async function processDemos(paths, opts = {}) {
     // intent has no view, so it is always an attempt, counted nowhere)
     for (const job of g.unfinished) {
       const { row, summary, base, item } = job;
-      g.attempts.push(attemptRow(row, summary));
+      // attempts.csv is the user's (no owner column): a player's attempt keeps its trace under its owner's name only,
+      // until BL19 AC8 writes attempts-<owner>.csv
+      if (isUserRun(row)) g.attempts.push(attemptRow(row, summary));
       const tics = Number(row.tics);
       const attempt = row.intended === '?'
         || (row.tics !== '' && tics >= attemptCutoff(g.merged, g.viewOf(row.intended).view));

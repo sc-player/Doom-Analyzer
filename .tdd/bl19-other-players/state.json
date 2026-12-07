@@ -3,7 +3,7 @@
   "slug": "bl19-other-players",
   "status": "building",
   "created": "2026-12-07T20:08:22Z",
-  "updated": "2026-12-07T22:54:35Z",
+  "updated": "2026-12-07T23:11:28Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -226,7 +226,25 @@
       "touches": [
         "scripts/lib/category-run.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category-run.test.mjs",
+        "test/unit/category.test.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/category-run.test.mjs": "5b104d9fd722936910888e46efe8e993ccb77fbf",
+        "test/unit/category.test.mjs": "4d8ff25714ba8af720b8c64e544e74337e20423d"
+      },
+      "redEvidence": [
+        "3 fail as planned (R4 attempts row, R6 intent run.json, P1 intent row); 6 guards pass (verified by orchestrator)"
+      ],
+      "testEdit": "P2 fixture: player file renamed c.lmp -> strg04m-00190.lmp so the plan expectation holds (implementer deviation, accepted at RED check)",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/category-run.mjs"
+      ],
+      "greenEvidence": "unit 1222/1222; integration 66/66",
+      "refactorEvidence": "one spacing fix in applyIntent; unit 1222, integration 66"
     },
     {
       "id": "AC8",
@@ -577,6 +595,29 @@
     {
       "at": "2026-12-07T22:54:35Z",
       "event": "AC6 done"
+    },
+    {
+      "at": "2026-12-07T22:58:23Z",
+      "event": "AC7 test-planned",
+      "detail": "user: fix attempts row collision now if it fits (identityOf keys); intent owner-qualified lines keep the plan default (warn and skip)"
+    },
+    {
+      "at": "2026-12-07T23:02:23Z",
+      "event": "AC7 red",
+      "detail": "3 failing as planned; P2 fixture changed"
+    },
+    {
+      "at": "2026-12-07T23:04:39Z",
+      "event": "AC7 code plan approved",
+      "detail": "user: attempts.csv state until AC8 is whatever is easiest (no player row, per plan)"
+    },
+    {
+      "at": "2026-12-07T23:08:03Z",
+      "event": "AC7 green"
+    },
+    {
+      "at": "2026-12-07T23:11:28Z",
+      "event": "AC7 done"
     }
   ],
   "interviewConfirmed": "2026-12-07T20:29:55Z",

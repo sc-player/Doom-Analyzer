@@ -286,6 +286,8 @@ export function applyIntent(index, intentRows) {
   const override = new Map(), warnings = [];
   for (const line of intentRows) {
     const file = str(line.file).trim(), code = str(line.code).trim().toLowerCase();
+    // an owner-qualified line ('someplayer/strg04m-00189') names a player's demo: not applied yet (BL19 AC11)
+    if (file.includes('/')) { warnings.push(`owner-qualified intent line not applied yet: ${file}`); continue; }
     const key = [demoKey(file), demoKey(file + '.lmp')].find(k => keys.has(k));
     if (key === undefined) { warnings.push(`no demo named ${file}`); continue; }
     if (!isCategory(code)) { warnings.push(`unknown category code "${code}" for ${file} (ignored)`); continue; }

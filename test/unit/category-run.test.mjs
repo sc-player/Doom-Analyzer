@@ -1467,6 +1467,130 @@ describe("processDemos: a player's failing demo is indexed under its owner (BL19
   });
 });
 
+describe("processDemos: a player's demo leaves the user's run folders and rows alone (BL19 AC7)", () => {
+  const PDIR = (owner) => `${DIR}/others/${owner}`;
+  const PLAYER = 'someplayer';
+  const USER_RUN = '0610.17_strg04m-00189';
+  const PLAYER_RUN = `${PLAYER}_0610.17_strg04m-00189`;
+  const runsOf = ctx => join(mapDir(ctx.sb), 'runs');
+  const indexRows = ctx => readCsv(join(mapDir(ctx.sb), 'index.csv'));
+  const userRunOnly = k => k.startsWith(`${USER_RUN}/`);
+  const playerRunOnly = k => k.startsWith(`${PLAYER_RUN}/`);
+  // the user's demo and a player's demo of the same file name, both finished
+  const bothFinished = (t) => {
+    const ctx = setup(t, { [F189]: { buf: demoBuf({ tics: 400 }) } });
+    ctx.put(F189, { buf: demoBuf({ tics: 402 }), dir: PDIR(PLAYER) });
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH() });
+    const userPath = ctx.demo(F189);
+    const playerPath = ctx.demo(F189, PDIR(PLAYER));
+    return { ctx, fake, userPath, playerPath };
+  };
+
+  test("processDemos retrace of a player's demo rewrites only that player's run folder", async (t) => {
+    const { ctx, fake, userPath, playerPath } = bothFinished(t);
+    await run(ctx, [userPath, playerPath]);
+    assert.deepEqual(lsSorted(runsOf(ctx)), [PLAYER_RUN, USER_RUN].sort());
+    const userSnap = only(snapshot(runsOf(ctx)), userRunOnly);
+    assert.ok(userSnap.size > 0, 'the user run folder exists');
+    const userRowBefore = indexRows(ctx).find(r => r.owner === '');
+
+    fake.set({ [F189]: FINISH({ time: '6:10.20' }) });
+    const r = await run(ctx, [playerPath], { retrace: true });
+
+    assert.deepEqual(lsSorted(runsOf(ctx)), [USER_RUN, 'someplayer_0610.20_strg04m-00189'].sort());
+    sameFiles(userSnap, only(snapshot(runsOf(ctx)), userRunOnly), 'user run folder');
+    assert.deepEqual(indexRows(ctx).find(r => r.owner === ''), userRowBefore);
+    assert.equal(r.outcomes[0].run, 'runs/someplayer_0610.20_strg04m-00189');
+  });
+
+  test("processDemos retrace of a player's demo that no longer finishes removes only that player's run folder", async (t) => {
+    const { ctx, fake, userPath, playerPath } = bothFinished(t);
+    await run(ctx, [userPath, playerPath]);
+    const userSnap = only(snapshot(runsOf(ctx)), userRunOnly);
+
+    fake.set({ [F189]: ATTEMPT() });
+    await run(ctx, [playerPath], { retrace: true });
+
+    assert.deepEqual(lsSorted(runsOf(ctx)), [USER_RUN]);
+    sameFiles(userSnap, only(snapshot(runsOf(ctx)), userRunOnly), 'user run folder');
+  });
+
+  test("a retrace of the user's demo leaves a player's run folder and run.json unchanged", async (t) => {
+    const { ctx, fake, userPath, playerPath } = bothFinished(t);
+    await run(ctx, [userPath, playerPath]);
+    const playerSnap = only(snapshot(runsOf(ctx)), playerRunOnly);
+    assert.ok(playerSnap.has(`${PLAYER_RUN}/run.json`), 'the player run folder exists');
+
+    fake.set({ [F189]: FINISH({ time: '6:10.20' }) });
+    await run(ctx, [userPath], { retrace: true });
+
+    assert.deepEqual(lsSorted(runsOf(ctx)), ['0610.20_strg04m-00189', PLAYER_RUN].sort());
+    sameFiles(playerSnap, only(snapshot(runsOf(ctx)), playerRunOnly), 'player run folder');
+  });
+
+  test("regression: a retrace of a player's demo removes the user's attempts row and trace of the same file name", async (t) => {
+    const ctx = setup(t, {});
+    ctx.put(A100, { buf: demoBuf({ tics: 401 }), dir: PDIR(PLAYER) });
+    ctx.put(A100, { buf: demoBuf({ tics: 400 }) });
+    const fake = useFake(t, ctx.sb, { [A100]: FINISH() });
+    const playerPath = ctx.demo(A100, PDIR(PLAYER));
+    const userPath = ctx.demo(A100);
+    const attempts = join(mapDir(ctx.sb), 'attempts.csv');
+    const userGz = join(mapDir(ctx.sb), 'attempts', 'strg04m-00100.csv.gz');
+
+    await run(ctx, [playerPath]);
+    fake.set({ [A100]: ATTEMPT() });
+    await run(ctx, [userPath]);
+    assert.ok(rowOf(attempts, A100), "the user's attempt row exists before the retrace");
+    const attBytes = readFileSync(attempts);
+    const userTrace = sha1hex(readFileSync(userGz));
+
+    fake.set({ [A100]: FINISH({ time: '6:10.20' }) });
+    await run(ctx, [playerPath], { retrace: true });
+
+    assert.ok(rowOf(attempts, A100), "the user's attempts row survives the player's retrace");
+    assert.deepEqual(readFileSync(attempts), attBytes, "attempts.csv unchanged by the player's retrace");
+    assert.equal(sha1hex(readFileSync(userGz)), userTrace, "the user's attempt trace unchanged");
+    assert.ok(existsSync(join(runsOf(ctx), `${PLAYER}_0610.20_strg04m-00100`)), "the player's new run folder exists");
+  });
+
+  describe('an intent change for the user\'s file', () => {
+    const intentFor = (ctx, text) => {
+      mkdirSync(mapDir(ctx.sb), { recursive: true });
+      writeFileSync(join(mapDir(ctx.sb), 'intent.csv'), text);
+    };
+
+    test("an intent change for the user's file leaves a player's run folder and run.json unchanged", async (t) => {
+      const { ctx, fake, userPath, playerPath } = bothFinished(t);
+      await run(ctx, [userPath, playerPath]);
+      const playerSnap = only(snapshot(runsOf(ctx)), playerRunOnly);
+
+      intentFor(ctx, 'file,code\nstrg04m-00189,o\n');
+      const r = await run(ctx, [], { maps: [MAP] });
+
+      assert.equal(readJson(join(runsOf(ctx), USER_RUN, 'run.json')).intended, 'o', 'positive control: the user run changed');
+      sameFiles(playerSnap, only(snapshot(runsOf(ctx)), playerRunOnly), 'player run folder');
+      assert.equal(readJson(join(runsOf(ctx), PLAYER_RUN, 'run.json')).intended, 'm');
+      assert.deepEqual(r.warnings, []);
+      assert.equal(fake.launches().length, 2, 'no replay');
+    });
+
+    test("regression: an owner-qualified intent line for a player's file changes neither the user's intended nor run.json", async (t) => {
+      const { ctx, userPath, playerPath } = bothFinished(t);
+      await run(ctx, [userPath, playerPath]);
+      const userSnap = only(snapshot(runsOf(ctx)), userRunOnly);
+      assert.equal(indexRows(ctx).find(r => r.owner === '').intended, 'm');
+
+      intentFor(ctx, `file,code\n${PLAYER}/strg04m-00189,o\n`);
+      await run(ctx, [], { maps: [MAP] });
+
+      assert.equal(indexRows(ctx).find(r => r.owner === '').intended, 'm', "the user's index row");
+      assert.equal(readJson(join(runsOf(ctx), USER_RUN, 'run.json')).intended, 'm', "the user's run.json");
+      sameFiles(userSnap, only(snapshot(runsOf(ctx)), userRunOnly), 'user run folder');
+    });
+  });
+});
+
 // ---- From the B-15 code review (R4), adapted to the map level ----
 describe('regression: an old demo without an end marker was indexed with an error', () => {
   test('regression: an old incomplete demo got an index row and was never picked up again', async (t) => {

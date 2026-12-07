@@ -1865,3 +1865,29 @@ describe('applyIntent (BL12 AC16)', () => {
     assert.deepEqual(warnings, []);
   });
 });
+
+describe("applyIntent: a player's rows and intent lines (BL19 AC7)", () => {
+  test("regression: an owner-qualified intent line does not change the user's row with the same file name", () => {
+    const user = row({ file: 'strg04m-00189.lmp', owner: '', intended: 'm', sha1: 'u' });
+    const player = row({ file: 'strg04m-00189.lmp', owner: 'someplayer', intended: 'm', sha1: 'p' });
+    const { index } = applyIntent([user, player], [{ file: 'someplayer/strg04m-00189', code: 'o' }]);
+    assert.equal(index[0].intended, 'm');
+  });
+
+  test('an intent line for a file only a player has warns and changes no row', () => {
+    const user = row({ file: 'a.lmp', intended: '?', sha1: 'a1' });
+    const player = row({ file: 'strg04m-00190.lmp', owner: 'someplayer', intended: 'm', sha1: 'c1' });
+    const { index, warnings } = applyIntent([user, player], [{ file: 'c.lmp', code: 'o' }]);
+    assert.deepEqual(warnings, ['no demo named c.lmp']);
+    assert.deepEqual(index.map(r => r.intended), ['?', 'm']);
+  });
+
+  test("a player's row with the same file name does not take an intent line meant for the user's", () => {
+    const player = row({ file: 'strg04m-00189.lmp', owner: 'someplayer', intended: 'm', sha1: 'p' });
+    const user = row({ file: 'strg04m-00189.lmp', owner: '', intended: 'm', sha1: 'u' });
+    const { index, warnings } = applyIntent([player, user], [{ file: 'strg04m-00189', code: 'o' }]);
+    assert.equal(index.find(r => r.owner === '').intended, 'o');
+    assert.equal(index.find(r => r.owner === 'someplayer').intended, 'm');
+    assert.deepEqual(warnings, []);
+  });
+});
