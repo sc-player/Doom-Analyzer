@@ -29,8 +29,12 @@ NoMo findings, decisions and open questions (the map's notes are in `../notes.md
   bridge switch 13.74, to the exit 7.37), against the PB's 42.89. (`query attempts --cat o`)
 
 ## Open questions
+- Superseded (by the line below): ~~the direct step from the canyon terraces into the main hall entrance (three 96-wide
+  openings, lines 691/695/698, 16 up) could save about 4 s over the riverbed loop~~.
 - After the press, every skip finish goes terraces > south canyon river > riverbed > backpack slope > main hall entrance
-  (6.8 s in the PB). The map has a direct, two-way, 16-unit step between the canyon terraces and the main hall entrance
-  (the way most UV Max runs leave the base): is it usable this way? It could save about 4 s.
+  (6.8 s in the PB). The openings into the main hall entrance are on the far side of the river: on foot the terraces go
+  the long way round (about 2,970 units from where the runs come out of the gorge), about as long as the riverbed loop;
+  the river can't be crossed and climbed back out of (user, 2026-12-06). Open: the model finds a 1,060-unit way with two
+  running jumps across gaps; is either jump possible? (ad hoc: shortest path over the sector graph, the river left out)
 - Is the covered bridge switch (tag 2) needed? Every run spends about 4.3 s on the bridge.
 - What makes the press slow or fast, and what went wrong in 00064's 37.9 s in the trench?
