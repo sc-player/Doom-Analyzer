@@ -255,3 +255,7 @@ Analysis principles:
   a weapon recovers. Time is saved by killing more while doing what the level forces anyway, so a fight is judged by how
   much killing overlaps the required movement and actions, not by kill speed or travel speed alone (2026-12-05).
 - Attempts count for what they completed; where and how they ended is part of the fight's record.
+- A region link only says two regions touch somewhere, and a region is joined two-way somewhere, not everywhere. Before
+  suggesting a shortcut, measure the path from where the run actually is, on foot (jumps separately: the model ignores
+  momentum), and ask the user about the map (2026-12-06: the terraces touch the main hall entrance, but only on the far
+  side of the south canyon river).
