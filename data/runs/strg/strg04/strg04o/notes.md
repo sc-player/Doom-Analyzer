@@ -28,6 +28,11 @@ NoMo findings, decisions and open questions (the map's notes are in `../notes.md
 - Sum of the best stretches on the skip route: 37.94 s (start to the blue key 11.63, to the press 5.20, to the covered
   bridge switch 13.74, to the exit 7.37), against the PB's 42.89. (`query attempts --cat o`)
 
+- The covered bridge switch is needed: the bridge span (sector 77, 128 wide) starts lowered to -216, near riverbed level,
+  with river and riverbed on both sides; the switch (tag 2) raises it 104 to -112, level with both ends, at 1 unit a tic,
+  so about 3 s of each run's 4.3 s on the bridge is the deck rising. With the red door shut it is the only way into the
+  upper base (user, 2026-12-06). (map.json sectors 77/79/80 and lines 2155, 718-731; `query route 00089 --cat o`)
+
 ## Open questions
 - Superseded (by the line below): ~~the direct step from the canyon terraces into the main hall entrance (three 96-wide
   openings, lines 691/695/698, 16 up) could save about 4 s over the riverbed loop~~.
@@ -36,5 +41,6 @@ NoMo findings, decisions and open questions (the map's notes are in `../notes.md
   and climbed back out of (user, 2026-12-06), so the riverbed loop is the way. The model's two "jumps" there were not
   crossings: one is a corner between terrace sectors 360 and 40, the other hops a small inlet (sector 69) between two
   pieces of the same east-side terraces (straight-line trace over the map; see BL21 for why the model suggested them).
-- Is the covered bridge switch (tag 2) needed? Every run spends about 4.3 s on the bridge.
+- Can the covered bridge switch (line 2155) be pressed before reaching the bridge end, the way the final switch is pressed
+  from the trench? About 3 s of the bridge is waiting for the deck to rise.
 - What makes the press slow or fast, and what went wrong in 00064's 37.9 s in the trench?
