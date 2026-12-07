@@ -100,6 +100,66 @@ describe('compareFightWeapons', () => {
     assert.deepEqual(r.unknown, ['XYZZ']);
   });
 
+  // BL16 real-data fix (user, 2026-12-06): monsters at the health they had when the fight started (its initial state),
+  // and efficiency by damage: what landed / attacks x shots per attack x the weapon's mean damage per hit
+  describe('with the initial state and damage data', () => {
+    const G = {
+      ...GAME,
+      kills: {
+        pistol: { imp: { mean: 6, health: 60 }, demon: { mean: 15, health: 150 } },
+        shotgun: { imp: { mean: 1, health: 60 }, demon: { mean: 3, health: 150 } },
+        chaingun: { imp: { mean: 6, health: 60 }, demon: { mean: 15, health: 150 } },
+        ssg: { imp: { mean: 1, health: 60 }, demon: { mean: 1, health: 150 } },
+        rocket: { imp: { mean: 1, health: 60 }, demon: { mean: 1, health: 150 } },
+      },
+      damage: {
+        pistol: { values: [[10, 1]], mean: 10 }, chaingun: { values: [[10, 1]], mean: 10 },
+        shotgun: { values: [[70, 1]], mean: 70 }, ssg: { values: [[200, 1]], mean: 200 },
+        rocket: { contact: { values: [[100, 1]], mean: 100 }, splashOnTarget: { imp: { average: { mean: 100 } }, demon: { average: { mean: 100 } } } },
+      },
+    };
+    // 10 pistol shots, 80 damage landed: an imp from full health and a demon already down to 20
+    const f = {
+      kills: [{ id: '1', thing: 'TROO', weapon: 1 }, { id: '4', thing: 'SARG', weapon: 1 }],
+      monsters: [{ id: '1', thing: 'TROO', health: 60, killed: true }, { id: '4', thing: 'SARG', health: 20, killed: true }],
+      attacks: { 1: 10 }, landed: { 1: 80 },
+      ammo: { entry: { clip: 100, shell: 10, misl: 0, cell: 0 }, pickedUp: { clip: 0, shell: 0, misl: 0, cell: 0 } },
+      owned: { slots: [1, 2, 3, 8], berserk: false }, weaponAtStart: 1,
+    };
+
+    test('model: each kill from its health at the fight\'s start (the demon at 20 takes 2 bullets, not 15)', () => {
+      const r = compareFightWeapons(f, G);
+      assert.equal(r.model.tics, (6 + 2) * 14);
+    });
+
+    test('efficiency by damage: 80 landed of 10 shots x 10 = 80%; per weapon too', () => {
+      const r = compareFightWeapons(f, G);
+      assert.ok(Math.abs(r.efficiency - 0.8) < 1e-9);
+      assert.deepEqual(r.actual.byWeapon.map(w => [w.weapon, w.landed, w.possible]), [['pistol', 80, 100]]);
+    });
+
+    test('a chaingun attack is its 2 shots; a rocket is contact plus splash on its target', () => {
+      const cg = compareFightWeapons({ ...f, attacks: { 3: 10 }, landed: { 3: 150 } }, G);
+      assert.deepEqual(cg.actual.byWeapon.map(w => [w.landed, w.possible]), [[150, 200]]);
+      const rl = compareFightWeapons({ ...f, attacks: { 4: 2 }, landed: { 4: 300 }, owned: { slots: [1, 4], berserk: false } }, G);
+      assert.deepEqual(rl.actual.byWeapon.map(w => [w.landed, w.possible]), [[300, 400]]);
+    });
+
+    test('alternatives at the same start health, flagged against the model (the choice of weapon)', () => {
+      const r = compareFightWeapons(f, G);
+      const by = Object.fromEntries(r.alternatives.map(a => [a.weapon, a]));
+      assert.equal(by.chaingun.tics, 8 / 2 * 8 + 32);
+      assert.equal(by.shotgun.tics, 2 * 37 + 32);
+      assert.equal(by.ssg.tics, 2 * 57 + 32);
+      assert.deepEqual(r.flags.map(x => x.weapon), ['chaingun']);
+    });
+
+    test('a kill with no start health (no hit of yours in the fight) counts at full health', () => {
+      const r = compareFightWeapons({ ...f, monsters: [f.monsters[0]] }, G);
+      assert.equal(r.model.tics, (6 + 15) * 14);
+    });
+  });
+
   test('slot numbers map to game data ids', () => {
     assert.deepEqual(SLOT_TO_ID, { 0: 'fist', 1: 'pistol', 2: 'shotgun', 3: 'chaingun', 4: 'rocket', 5: 'plasma', 6: 'bfg', 7: 'chainsaw', 8: 'ssg' });
   });

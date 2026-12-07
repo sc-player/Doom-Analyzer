@@ -135,7 +135,13 @@ Commands:
 - `outline <run> [--weapons]`: per fight time, kills, damage, attacks; `--weapons` compares, in trigger time (attack
   cycles x held cycle; the chaingun fires 2 bullets a cycle), what you did, the same kills with every attack hitting
   (efficiency) and every weapon owned used alone (game data by the run's complevel; rockets and the BFG per target),
-  flagging feasible ones at least 1 s faster.
+  flagging feasible ones at least 1 s faster. Each fight has an initial state (`stats.stateIn`: your health, armour and
+  weapon before it; every monster it touches at the health it had when it started, from the first hit's target_health).
+  Kills count from that health, so damage carried in from an earlier fight is not counted twice. Efficiency is damage:
+  landed (overkill included, projectile hits for the last projectile weapon fired) / attacks x shots x the mean damage
+  per hit; over 100% means splash on several monsters or above-average rolls (a short fight can be lucky), under it
+  misses or damage on monsters that die later. "faster" compares weapons with every attack hitting from the same start
+  health (the choice of weapon, not aim). Fights with no attacks get no weapon lines.
 - `ammo <run>` (BL16; `scripts/lib/ammo.mjs`): per region visit ammo held at entry/exit, spent, picked up, time and
   attacks per weapon; generic keys clip/shell/misl/cell, labelled per WAD in text.
 - `herding <run>` / `herding --all [--things 710,711]` (BL14, `scripts/lib/herding.mjs`): big fights (6+ kills, gaps

@@ -247,6 +247,18 @@ describe('query weapons on the game data (BL16)', () => {
     assert.doesNotMatch(txt, /^imp\s.*\[Doom II advice\]/m);
   });
 
+  test('outline --weapons: a fight with no attacks gets no weapon lines; --json carries each fight\'s initial state', (t) => {
+    const { q } = setup(t);
+    q('fights', '--propose', '--write');
+    const r = q('outline', 'pb', '--weapons');
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /you: 0\.00 s/);
+    const steps = JSON.parse(q('outline', 'pb', '--weapons', '--json').stdout).steps;
+    const f2 = steps.find(s => s.kind === 'fight' && s.from === 'got:chaingun');
+    assert.deepEqual(f2.stats.stateIn.player, { health: 100, armor: 0, weapon: 1 });   // the chaingun comes up on the fight's first tic
+    assert.ok(f2.stats.stateIn.monsters.some(m => m.thing === 'SARG' && m.health === 150 && m.killed));
+  });
+
   test('outline names weapons the WAD\'s way (attacks and the faster weapon)', (t) => {
     const { sb, q } = setup(t);
     balance(sb, { weapons: { 1: { name: '9mm pistol' }, 2: { name: 'boomstick' }, 3: { name: 'dual-wield' } } });

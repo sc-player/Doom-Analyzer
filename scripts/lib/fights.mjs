@@ -109,26 +109,55 @@ export function fightSpans(ms, fights, visits = []) {
 
 // What happened in a span (rows: parseTrace rows in file order; start <= tic < end): kills (id, thing) and by type,
 // damage taken, attacks and tics per weapon, ammo (entry, exit, spent, pickedUp).
-// A kill's weapon: the one in your hand (weapon column) that did most of its damage in the span, from your hit rows;
-// null if you did none (infighting, crushers).
+// A kill's weapon: the one that did most of its damage in the span, from your hit rows; null if you did none (infighting,
+// crushers). A hit's weapon: the one in your hand (weapon column) for hitscan and melee (inflictor = player); for a
+// projectile's hit the last projectile weapon fired (PROJECTILE_SLOTS); barrel explosions (BEXP) count for none.
+// The initial state (user, 2026-12-06): stateIn.player { health, armor, weapon } from the last tic row before the span;
+// stateIn.monsters [{ id, thing, health, killed }] for every monster hit or killed in the span, at the health it had when
+// the span started (a hit row's target_health is the health before that hit, so the first hit in the span gives it; any
+// source counts); null when it was killed with no hit in the span. landed { slot: damage }: your damage per weapon,
+// overkill included (how much of what you fired landed, not what the kills needed).
+export const PROJECTILE_SLOTS = [4, 5, 6];
 export function fightStats(rows, { start, end }) {
   const kills = [], killsByType = {};
   const dealt = new Map();      // id -> { slot: damage }
-  let damage = 0;
+  const monsters = new Map();   // id -> { id, thing, health, killed }
+  const landed = {};
+  let damage = 0, lastProjectile = null, before = null;
+  const monster = (id, thing) => monsters.get(id) ?? monsters.set(id, { id, thing, health: null, killed: false }).get(id);
   for (const r of rows ?? []) {
-    if (r.tic < start || r.tic >= end) continue;
-    if (r.type === 'hit' && r.detail?.source === 'player') {
-      const d = dealt.get(r.detail.id) ?? {};
-      d[r.weapon] = (d[r.weapon] ?? 0) + (Number(r.detail.amount) || 0);
-      dealt.set(r.detail.id, d);
+    if (r.tic >= end) break;
+    if (r.type === 'fire') {
+      const w = Number(r.detail?.weapon ?? r.weapon);
+      if (PROJECTILE_SLOTS.includes(w)) lastProjectile = w;
+    }
+    if (r.tic < start) { if (r.type === 'tic') before = r; continue; }
+    if (r.type === 'hit') {
+      const id = r.detail?.id;
+      const m = monster(id, r.detail?.target ?? null);
+      if (m.health == null && !m.hit && r.detail?.target_health != null) m.health = Number(r.detail.target_health);
+      m.hit = true;
+      if (r.detail?.source !== 'player' || r.detail?.inflictor === 'BEXP') continue;
+      const slot = r.detail?.inflictor === 'player' || r.detail?.inflictor == null ? r.weapon : lastProjectile;
+      if (slot == null) continue;
+      const amount = Number(r.detail.amount) || 0;
+      landed[slot] = (landed[slot] ?? 0) + amount;
+      const d = dealt.get(id) ?? {};
+      d[slot] = (d[slot] ?? 0) + amount;
+      dealt.set(id, d);
     } else if (r.type === 'kill') {
       const d = Object.entries(dealt.get(r.detail?.id) ?? {}).sort((a, b) => b[1] - a[1]);
       kills.push({ id: r.detail?.id ?? null, thing: r.detail?.thing ?? null, tic: r.tic, weapon: d.length ? Number(d[0][0]) : null });
       killsByType[r.detail?.thing] = (killsByType[r.detail?.thing] ?? 0) + 1;
+      monster(r.detail?.id ?? null, r.detail?.thing ?? null).killed = true;
     } else if (r.type === 'damage') damage += Number(r.detail?.amount) || 0;
   }
   const a = ammoStretch(rows, start, end);
-  return { tics: end - start, kills, killsByType, damage, attacks: a.fires, weaponTics: a.weaponTics,
+  const stateIn = {
+    player: { health: before?.health ?? null, armor: before?.armor ?? null, weapon: before?.weapon ?? null },
+    monsters: [...monsters.values()].map(({ hit, ...m }) => m),
+  };
+  return { tics: end - start, kills, killsByType, damage, attacks: a.fires, weaponTics: a.weaponTics, landed, stateIn,
     ammo: { entry: a.entry, exit: a.exit, spent: a.spent, pickedUp: a.pickedUp } };
 }
 

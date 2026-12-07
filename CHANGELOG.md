@@ -13,6 +13,18 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   monster's advice says whether it is the WAD's own or the Doom II defaults (`advice`; `[Doom II advice]` in text when
   the WAD has its own game data). `outline` names weapons and ammo from the WAD's balance (`9mm pistol`, `dual-wield`).
   On STRG MAP04's 24 finished runs measured and engine agree for all five weapons fired. `readWadBalance()` in balance.mjs.
+- Fights get an initial state (BL16, user, 2026-12-06): `fightStats` returns `stateIn` (you: health, armour, weapon
+  before the fight; every monster it touches at its health when the fight started, from the first hit's target_health)
+  and `landed` (your damage per weapon, projectile hits for the last projectile weapon fired). Trace rows carry health
+  and armour.
+
+### Fixed
+- `outline --weapons` on real data (STRG MAP04 PB): kills counted every monster at full health, so damage carried in from
+  an earlier fight made fights look over 100% efficient (chaingunner loft 123%: a hell knight at 270, a demon and a
+  chaingunner at 2) and inflated the "faster" savings. Kills now count from the fight's start health (attacks to kill from
+  the weapon's damage rolls, `killDistribution`), efficiency is damage landed / attacks x the mean damage per attack, and
+  fights with no attacks get no weapon lines. The PB's fights now read 38-97%, apart from two explained cases: 113% on a
+  lucky 3-blast cacodemon, and the final fight's model above the real time from grenade splash (counted per target).
 
 ### Done
 - **BB1 Three complevel-3 Success demos that don't finish** closed, not a bug (user, 2026-12-06): the demos were

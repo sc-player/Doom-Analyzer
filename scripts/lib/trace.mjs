@@ -17,7 +17,7 @@ export function parseTrace(text) {
   const parsed = rows.map(r => {
     const f = r.split(',');
     const detail = Object.fromEntries((f[col.detail] || '').split(';').filter(Boolean).map(kv => kv.split('=')));
-    return { tic: +f[col.tic], type: f[col.type], sector: +f[col.sector], kills: +f[col.kills],
+    return { tic: +f[col.tic], type: f[col.type], sector: +f[col.sector], kills: +f[col.kills], health: +f[col.health], armor: +f[col.armor],
       items: +f[col.items], secrets: +f[col.secrets], weapon: +f[col.weapon],
       ammo: ammoCols ? Object.fromEntries(AMMO.map(a => [a, +f[col[`ammo_${a}`]]])) : null, detail };
   });
@@ -25,7 +25,7 @@ export function parseTrace(text) {
   // the event log: rebuild the per-tic rows
   const out = [];
   let state = null, next = null;
-  const tick = t => ({ tic: t, type: 'tic', sector: state.sector, kills: state.kills, items: state.items, secrets: state.secrets,
+  const tick = t => ({ tic: t, type: 'tic', sector: state.sector, kills: state.kills, health: state.health, armor: state.armor, items: state.items, secrets: state.secrets,
     weapon: state.weapon, ammo: state.ammo, detail: {} });
   const until = t => { if (state) for (; next < t; next++) out.push(tick(next)); };
   let through = parsed.at(-1).tic;

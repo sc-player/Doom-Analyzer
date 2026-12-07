@@ -109,6 +109,44 @@ describe('fightStats: the weapon of each kill', () => {
   });
 });
 
+// The fight's initial state (user, 2026-12-06): you (health, armour, weapon in hand, ammo) and every monster the fight
+// touches at the health it had when the fight started (a hit row's target_health is the health before that hit; the
+// first hit in the fight gives it; a monster killed with no hit in the fight has none). Damage landed per weapon, overkill
+// included (aim, not kills); a projectile's hit counts for the last projectile weapon fired.
+describe('fightStats: initial state and damage landed', () => {
+  const r = (tic, type, weapon, detail, extra = {}) => ({ tic, type, weapon, ammo: null, detail, ...extra });
+  const rows = [
+    r(90, 'tic', 3, {}, { health: 80, armor: 25 }),
+    r(95, 'fire', 4, { weapon: '4', refire: '0' }),
+    r(99, 'tic', 3, {}, { health: 77, armor: 20 }),
+    r(105, 'hit', 4, { target: 'BOS2', id: '7', amount: '100', source: 'player', inflictor: 'MISL', target_health: '370' }),
+    r(110, 'hit', 3, { target: 'BOS2', id: '7', amount: '10', source: 'player', inflictor: 'player', target_health: '270' }),
+    r(120, 'hit', 3, { target: 'TROO', id: '1', amount: '5', source: 'SARG', inflictor: 'SARG', target_health: '60' }),
+    r(121, 'hit', 3, { target: 'TROO', id: '1', amount: '15', source: 'player', inflictor: 'player', target_health: '55' }),
+    r(122, 'hit', 3, { target: 'TROO', id: '1', amount: '15', source: 'player', inflictor: 'player', target_health: '40' }),
+    r(123, 'hit', 3, { target: 'TROO', id: '1', amount: '15', source: 'player', inflictor: 'player', target_health: '25' }),
+    r(124, 'hit', 3, { target: 'TROO', id: '1', amount: '15', source: 'player', inflictor: 'player', target_health: '10' }),
+    r(124, 'kill', 3, { thing: 'TROO', id: '1' }),
+    r(140, 'kill', 3, { thing: 'SARG', id: '9' }),
+  ];
+
+  test('you at the start (the last tic row before it) and each monster at the health it had when the fight started', () => {
+    const s = fightStats(rows, { start: 100, end: 200 });
+    assert.deepEqual(s.stateIn.player, { health: 77, armor: 20, weapon: 3 });
+    assert.deepEqual(s.stateIn.monsters, [
+      { id: '7', thing: 'BOS2', health: 370, killed: false },
+      { id: '1', thing: 'TROO', health: 60, killed: true },
+      { id: '9', thing: 'SARG', health: null, killed: true },
+    ]);
+  });
+
+  test('damage landed per weapon, overkill included; the rocket\'s hit counts for the rocket launcher fired before', () => {
+    const s = fightStats(rows, { start: 100, end: 200 });
+    assert.deepEqual(s.landed, { 3: 70, 4: 100 });
+    assert.equal(s.kills.find(k => k.id === '1').weapon, 3);
+  });
+});
+
 // Route model (user, 2026-12-05): cut at milestones; milestones under 2 s apart are one unit; inside a stretch, a pause
 // in killing of 5 s or more cuts at the first region entered for the first time in the stretch; pieces with fewer than
 // 3 kills or under 8 s merge into a neighbour.

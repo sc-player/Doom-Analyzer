@@ -178,7 +178,11 @@ function loadGame(wad, complevel = null, { optional = false } = {}) {
   const weapons = need('weapons.json'), kills = need('kills.json'), monsters = need('monsters.json').monsters;
   const sprites = {}, health = {};
   for (const [name, m] of Object.entries(monsters)) if (m.sprite && !(m.sprite in sprites)) { sprites[m.sprite] = name; health[m.sprite] = m.health; }
-  return { model, complevel, source, ammo: weapons.ammo ?? {}, health, game: { switchTics: weapons.switch?.total ?? 32, weapons: weapons.weapons, kills: kills[model], sprites } };
+  // damage rolls per hit (damage.json): efficiency by damage and kills from part health; without it the older measures
+  const damageJson = join(dir, 'damage.json');
+  const damage = existsSync(damageJson) ? JSON.parse(readFileSync(damageJson, 'utf8'))[model] ?? null : null;
+  return { model, complevel, source, ammo: weapons.ammo ?? {}, health,
+    game: { switchTics: weapons.switch?.total ?? 32, weapons: weapons.weapons, kills: kills[model], damage, sprites } };
 }
 
 // map/region-map.json (scripts/regions.mjs) + map/map.json: { list: [{ id, name }], name(id), at({ sector, x, y }) ->
@@ -829,7 +833,8 @@ function main() {
         if (g) {
           const before = rows.filter(x => x.type === 'tic' && x.tic <= s.start).at(-1);
           s.weapons = compareFightWeapons({ kills: s.stats.kills, attacks: s.stats.attacks, ammo: s.stats.ammo,
-            owned: ownedWeapons(r.events, s.start), weaponAtStart: before?.weapon ?? null }, g.game);
+            owned: ownedWeapons(r.events, s.start), weaponAtStart: before?.weapon ?? null,
+            monsters: s.stats.stateIn.monsters, landed: s.stats.landed }, g.game);
         }
       }
       if (o.json) { console.log(JSON.stringify(g ? { gameData: g.source, model: g.model, complevel: g.complevel, steps } : steps, null, 2)); break; }
@@ -846,7 +851,7 @@ function main() {
         const st = s.stats;
         const span = s.ended ? `${s.ended === 'death' ? 'died' : 'reset'} after ${sec(s.end - s.start)} s` : `${sec(s.end - s.start)} s`;
         lineOut.push(`${formatTics(s.start).padStart(8)}  [${s.name}]  ${span}, ${st.kills.length} kills, ${st.damage} damage taken${atk(st.attacks) ? `, ${atk(st.attacks)}` : ''}`);
-        if (s.weapons) {
+        if (s.weapons && s.weapons.actual.tics > 0) {
           const w = s.weapons;
           const eff = w.efficiency == null ? '' : `; with every attack hitting ${sec(w.model.tics)} s (efficiency ${Math.round(w.efficiency * 100)}%)`;
           lineOut.push(`            you: ${sec(w.actual.tics)} s of trigger time${eff}`);
