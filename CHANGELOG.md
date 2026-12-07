@@ -11,6 +11,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   (2026-12-07).
 
 ### Changed
+- STRG MAP04 regions regenerated after BL21 (part): three named seeds (high south-east ledge, brick balcony above the
+  terraces, tech ledge above the chaingunner loft) were reachable only by jumps that no run made, so they are removed from
+  regions.json (seeds and region groups). 51 regions, 1 unnamed (section:102, 11 areas), 303 clipped. Map page to review.
 - BL21 (part): gap links (jumps across a lower area) now follow Doom's movement (sources: prboom2 g_game.c, p_user.c, p_mobj.c,
   p_map.c): a jump needs the body to be within 24 of the landing floor when it arrives, leaving at up to ~21.4 units a tic
   (diagonal run) and falling 0.39 units a tic each tic (player mass 100). The line between the closest edges must run over the

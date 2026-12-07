@@ -151,19 +151,9 @@
       "name": "riverbed below the covered bridge"
     },
     {
-      "id": "name:101",
-      "sector": 37,
-      "name": "high south-east ledge"
-    },
-    {
       "id": "name:107",
       "sector": 43,
       "name": "south canyon water pocket"
-    },
-    {
-      "id": "name:108",
-      "sector": 44,
-      "name": "brick balcony above the terraces"
     },
     {
       "id": "name:143",
@@ -270,11 +260,6 @@
       "id": "name:879",
       "sector": 469,
       "name": "iron stairs up to the chaingunner loft"
-    },
-    {
-      "id": "name:905",
-      "sector": 489,
-      "name": "tech ledge above the chaingunner loft"
     },
     {
       "id": "name:1005",
@@ -447,12 +432,10 @@
       "chaingun room",
       "iron stairs up to the chaingunner loft",
       "chaingunner loft",
-      "tech ledge above the chaingunner loft",
       "raised shotgun loft",
       "backpack secret nook",
       "revenant passage to the west rock cave",
-      "west rock cave and hell knight switch cave",
-      "brick balcony above the terraces"
+      "west rock cave and hell knight switch cave"
     ],
     "lower canyon": [
       "covered bridge",
@@ -463,7 +446,6 @@
       "shotgun guy pillar above the south canyon",
       "rock outcrop above the south canyon",
       "canyon terraces",
-      "high south-east ledge",
       "medikit pool above the terraces",
       "west rock stairs down the canyon wall",
       "east rock stairs down the canyon wall",
