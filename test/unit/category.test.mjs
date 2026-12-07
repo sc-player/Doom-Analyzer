@@ -10,7 +10,7 @@ import { buildDemo } from '../helpers/build-demo.mjs';
 const {
   CATEGORIES, INDEX_COLUMNS, CATEGORY_KEYS,
   demoTarget, groupByMap, defaultCategory,
-  indexRow, withReplay, mergeIndex, stillRecording, intendedCode,
+  indexRow, withReplay, mergeIndex, stillRecording, intendedCode, identityOf,
   ATTEMPT_COLUMNS, RUN_KEYS, PROGRESS_COLUMNS, attemptSummary, attemptRow, runFolderName, runJson, pickPb,
   attemptCutoff, progressRows, reportLine, countsFor, mapViews,
   satisfiedCategories, CODE_ORDER,
@@ -720,6 +720,48 @@ describe('newDemos / mergeIndex (AC6)', () => {
     assert.equal(text.split('\n')[0], INDEX_COLUMNS.join(','));
     assert.deepEqual(parseCsv(text), merged);
     assert.equal(toCsv(parseCsv(text), INDEX_COLUMNS), text);
+  });
+});
+
+describe('identity of a demo: owner and file name (BL19 AC3)', () => {
+  const R1 = '2026-11-20T10:00:00.000Z', R2 = '2026-11-20T11:00:00.000Z';
+  const key = rows => rows.map(r => `${r.owner}|${r.sha1}`).sort();
+
+  test('identityOf keys a demo by its owner and lower-case file name', () => {
+    assert.equal(identityOf(row({ owner: 'someplayer', file: 'St04M602.LMP' })), 'someplayer/st04m602.lmp');
+    assert.equal(identityOf(row({ owner: '', file: 'st04m602.lmp' })), '/st04m602.lmp');
+  });
+
+  test("identityOf keeps the user's and a player's demo with one file name apart", () => {
+    const user = row({ owner: '', file: 'st04m602.lmp' });
+    const player = row({ owner: 'someplayer', file: 'St04M602.LMP' });
+    assert.notEqual(identityOf(user), identityOf(player));
+  });
+
+  test("mergeIndex keeps the user's and a player's demo with the same file name", () => {
+    const index = [row({ owner: '', file: 'st04m602.lmp', sha1: 'aa', recorded: R1 })];
+    const newRows = [row({ owner: 'someplayer', file: 'st04m602.lmp', sha1: 'bb', recorded: R2 })];
+    const merged = mergeIndex(index, newRows);
+    assert.equal(merged.length, 2);
+    assert.deepEqual(merged.map(r => r.owner), ['', 'someplayer']);
+    assert.deepEqual(merged.map(r => r.sha1), ['aa', 'bb']);
+  });
+
+  test('mergeIndex keeps both rows whichever owner is merged first', () => {
+    const user = row({ owner: '', file: 'st04m602.lmp', sha1: 'aa', recorded: R1 });
+    const player = row({ owner: 'someplayer', file: 'st04m602.lmp', sha1: 'bb', recorded: R2 });
+    const userFirst = mergeIndex([user], [player]);
+    const playerFirst = mergeIndex([player], [user]);
+    assert.deepEqual(key(userFirst), ['someplayer|bb', '|aa']);
+    assert.deepEqual(key(playerFirst), key(userFirst));
+  });
+
+  test('mergeIndex keeps one row for the same owner and file name in any case', () => {
+    const index = [row({ owner: 'someplayer', file: 'St04M602.lmp', sha1: 'aa', recorded: R1 })];
+    const newRows = [row({ owner: 'someplayer', file: 'st04m602.lmp', sha1: 'bb', recorded: R2 })];
+    const merged = mergeIndex(index, newRows);
+    assert.equal(merged.length, 1);
+    assert.equal(merged[0].sha1, 'aa');
   });
 });
 

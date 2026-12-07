@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import {
   defaultCategory, runJson, reportLine, INDEX_COLUMNS, ATTEMPT_COLUMNS, RUN_KEYS, PROGRESS_COLUMNS,
 } from '../../scripts/lib/category.mjs';
-import { parseAnalysis, parseCsv, formatTics } from '../../scripts/lib/demo.mjs';
+import { parseAnalysis, parseCsv, formatTics, toCsv } from '../../scripts/lib/demo.mjs';
 import { loadRegistry } from '../../scripts/lib/wads-registry.mjs';
 import { buildDemo, DEFAULT_PORT } from '../helpers/build-demo.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
@@ -1126,6 +1126,84 @@ describe('processDemos: identity by file (BL12 AC7)', () => {
       assert.deepEqual(idx[0], saved);
       assert.deepEqual(sortedBy(readCsv(join(md, 'attempts.csv')), 'file').map(r => r.file), ['a.lmp', 'b.lmp']);
     });
+});
+
+describe('processDemos: identity of a demo (BL19 AC3)', () => {
+  const PLAYER_SRC = `${DIR}/others/someplayer/${F189}`;
+  const seedIndex = (ctx, rows) => {
+    mkdirSync(mapDir(ctx.sb), { recursive: true });
+    writeFileSync(join(mapDir(ctx.sb), 'index.csv'), toCsv(rows, INDEX_COLUMNS));
+  };
+  const playerRow = sha1 => idxRow({
+    file: F189, source: PLAYER_SRC, owner: 'someplayer', sha1, finished: 'false', recorded: REC, intended: 'm',
+  });
+  const userRow = (sha1, over = {}) => idxRow({
+    file: F189, source: src(F189), owner: '', sha1, finished: 'true', recorded: REC, time: '6:10.17', intended: 'm', ...over,
+  });
+  const indexRows = ctx => readCsv(join(mapDir(ctx.sb), 'index.csv'));
+  const byOwner = (rows, owner) => rows.find(r => r.owner === owner);
+
+  test("processDemos replays the user's demo when a player's demo of the same name is indexed", async (t) => {
+    const userBuf = demoBuf({ tics: 400 }), playerBuf = demoBuf({ tics: 401 });
+    const ctx = setup(t, { [F189]: { buf: userBuf } });
+    seedIndex(ctx, [playerRow(sha1hex(playerBuf))]);
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH() });
+    const r = await run(ctx, [ctx.demo(F189)]);
+    assert.equal(r.outcomes[0].status, 'finished');
+    assert.equal(fake.launches().length, 1);
+    const idx = indexRows(ctx);
+    assert.equal(idx.length, 2);
+    assert.equal(byOwner(idx, '').sha1, sha1hex(userBuf));
+    assert.equal(byOwner(idx, 'someplayer').sha1, sha1hex(playerBuf));
+  });
+
+  test("processDemos does not index the user's demo as done because a player's same-bytes demo is indexed", async (t) => {
+    const userBuf = demoBuf({ tics: 400 });
+    const ctx = setup(t, { [F189]: { buf: userBuf } });
+    seedIndex(ctx, [playerRow(sha1hex(userBuf))]);
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH() });
+    const r = await run(ctx, [ctx.demo(F189)]);
+    assert.equal(r.outcomes[0].status, 'finished');
+    assert.equal(fake.launches().length, 1);
+    assert.equal(indexRows(ctx).length, 2);
+  });
+
+  test("regression: a retrace of the user's demo keeps a player's row of the same file name", async (t) => {
+    const userBuf = demoBuf({ tics: 400 }), playerBuf = demoBuf({ tics: 401 });
+    const ctx = setup(t, { [F189]: { buf: userBuf } });
+    seedIndex(ctx, [userRow(sha1hex(userBuf)), playerRow(sha1hex(playerBuf))]);
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH() });
+    await run(ctx, [ctx.demo(F189)], { retrace: true });
+    const idx = indexRows(ctx);
+    assert.equal(idx.length, 2);
+    assert.deepEqual(pick(byOwner(idx, 'someplayer'), ['sha1', 'owner', 'source']),
+      { sha1: sha1hex(playerBuf), owner: 'someplayer', source: PLAYER_SRC });
+    assert.equal(fake.launches().length, 1);
+  });
+
+  test("processDemos rerun of the user's demo replays nothing when a player's same-named row is indexed", async (t) => {
+    const userBuf = demoBuf({ tics: 400 }), playerBuf = demoBuf({ tics: 401 });
+    const ctx = setup(t, { [F189]: { buf: userBuf } });
+    seedIndex(ctx, [userRow(sha1hex(userBuf)), playerRow(sha1hex(playerBuf))]);
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH() });
+    const r = await run(ctx, [ctx.demo(F189)]);
+    assert.deepEqual(r.outcomes.map(o => o.status), ['indexed']);
+    assert.deepEqual(fake.launches(), []);
+  });
+
+  test("processDemos reports changed user bytes as an error and keeps the player's row", async (t) => {
+    const ctx = setup(t, { [F189]: { buf: demoBuf({ tics: 400 }) } });
+    seedIndex(ctx, [userRow('aa'), playerRow('bb')]);
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH() });
+    const r = await run(ctx, [ctx.demo(F189)]);
+    assert.equal(r.outcomes[0].status, 'error');
+    assert.match(r.outcomes[0].message, /changed since it was indexed/);
+    assert.deepEqual(fake.launches(), []);
+    const idx = indexRows(ctx);
+    assert.equal(idx.length, 2);
+    assert.equal(byOwner(idx, '').sha1, 'aa');
+    assert.equal(byOwner(idx, 'someplayer').sha1, 'bb');
+  });
 });
 
 // ---- From the B-15 code review (R4), adapted to the map level ----

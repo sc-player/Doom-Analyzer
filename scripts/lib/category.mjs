@@ -237,8 +237,12 @@ export function complevelCheck(rows, lump = null) {
 }
 
 
-// Identity of a demo: its lower-case base name ('a.lmp' and 'A.LMP' are the same demo).
+// The file name's key: its lower-case base name ('a.lmp' and 'A.LMP' are the same file). Not a demo's identity
+// (two owners can have one file name): see identityOf.
 export const demoKey = file => baseName(file).toLowerCase();
+// Identity of a demo: its owner ('' for the user's demos) and its lower-case base name. Two players may own demos
+// with one file name; the user's and a player's demo with one file name are two demos.
+export const identityOf = row => `${str(row.owner)}/${demoKey(row.file)}`;
 const cmpStr = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 // recorded time (ISO strings), then file as written
 export const recordedOrder = (a, b) => cmpStr(str(a.recorded), str(b.recorded)) || cmpStr(str(a.file), str(b.file));
@@ -271,7 +275,9 @@ export function mismatchOf(row, reference) {
 // then the last valid line for the file wins (code '' = UV Speed). A line matches a file case-insensitively, with or
 // without '.lmp'. Returns { index, warnings }; inputs are not mutated.
 export function applyIntent(index, intentRows) {
-  const keys = new Set(index.map(r => demoKey(r.file)));
+  // intent lines apply to the user's rows only (owner-qualified lines come later)
+  const user = r => str(r.owner) === '';
+  const keys = new Set(index.filter(user).map(r => demoKey(r.file)));
   const override = new Map(), warnings = [];
   for (const line of intentRows) {
     const file = str(line.file).trim(), code = str(line.code).trim().toLowerCase();
@@ -282,17 +288,18 @@ export function applyIntent(index, intentRows) {
   }
   const out = index.map(r => {
     const k = demoKey(r.file);
-    return { ...r, intended: override.has(k) ? override.get(k) : intendedCode(r.file) ?? '?' };
+    const overridden = user(r) && override.has(k);
+    return { ...r, intended: overridden ? override.get(k) : intendedCode(r.file) ?? '?' };
   });
   return { index: out, warnings };
 }
 
-// Index + new rows, one row per file (an existing row wins, then the first new row with that file), sorted by
+// Index + new rows, one row per demo (an existing row wins, then the first new row with that identity), sorted by
 // recorded time, then file. Inputs are not mutated.
 export function mergeIndex(index, newRows) {
-  const byFile = new Map();
-  for (const r of [...index, ...newRows]) if (!byFile.has(demoKey(r.file))) byFile.set(demoKey(r.file), r);
-  return [...byFile.values()].sort(recordedOrder);
+  const byId = new Map();
+  for (const r of [...index, ...newRows]) if (!byId.has(identityOf(r))) byId.set(identityOf(r), r);
+  return [...byId.values()].sort(recordedOrder);
 }
 
 // True while dsda-doom is probably still writing the demo: modified within graceMs and no end marker yet.

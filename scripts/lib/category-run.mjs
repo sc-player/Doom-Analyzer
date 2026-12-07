@@ -13,7 +13,7 @@ import { gzipSync } from 'node:zlib';
 
 import {
   demoTarget, demoChecks, complevelCheck, groupByMap, defaultCategory, indexRow, withReplay, mergeIndex, stillRecording, attemptSummary,
-  attemptRow, runFolderName, runJson, pickPb, progressRows, countsFor, mapViews, attemptCutoff, demoKey,
+  attemptRow, runFolderName, runJson, pickPb, progressRows, countsFor, mapViews, attemptCutoff, demoKey, identityOf,
   recordedOrder, folderKey, folderReference, mismatchOf, checkCategory, applyIntent,
   INDEX_COLUMNS, ATTEMPT_COLUMNS, PROGRESS_COLUMNS, CODE_ORDER,
 } from './category.mjs';
@@ -157,7 +157,7 @@ function removeStaleRuns(dir, g) {
   if (!g.retraced.size || !existsSync(runsDir)) return;
   const keep = new Map();
   for (const r of g.newRows) {
-    const key = demoKey(r.file);
+    const key = identityOf(r);
     if (g.retraced.has(key)) keep.set(runFolderName('0:00.00', r.file).split('_').slice(1).join('_'), r.time ? runFolderName(r.time, r.file) : null);
   }
   for (const name of readdirSync(runsDir)) {
@@ -272,14 +272,14 @@ export async function processDemos(paths, opts = {}) {
   const replays = [];
   for (const g of groups) {
     mapGroup(g, cfg, warnings);
-    const seen = new Map(g.index.map(r => [demoKey(r.file), r.sha1]));
+    const seen = new Map(g.index.map(r => [identityOf(r), r.sha1]));
     for (const it of g.demos) {
       const row = indexRow({
         path: sourceOf(it.abs, cfg.demoDir), buf: it.buf, mtime: it.stat.mtime, wad: it.map.wad, map: it.map.map, check: it.check ?? '',
       });
       const base = { ...it.base, dir: g.dir };
-      const key = demoKey(row.file);
-      const indexed = g.index.some(r => demoKey(r.file) === key && r.sha1 === row.sha1);
+      const key = identityOf(row);
+      const indexed = g.index.some(r => identityOf(r) === key && r.sha1 === row.sha1);
       if (seen.has(key) && !(retrace && indexed && !g.retraced.has(key))) {
         outcomes[it.i] = seen.get(key) === row.sha1
           ? { ...base, status: 'indexed', failed: false }
@@ -344,13 +344,13 @@ export async function processDemos(paths, opts = {}) {
   for (const g of toWrite) {
     const intentRows = readCsvFile(join(cfg.runsDir, ...g.dir.split('/'), 'intent.csv'));
     // retraced demos: their new rows replace the old ones (a failed replay added no row, so its old row stays)
-    const fresh = new Set(g.newRows.map(r => demoKey(r.file)));
-    const applied = applyIntent(mergeIndex(g.index.filter(r => !fresh.has(demoKey(r.file))), g.newRows), intentRows);
+    const fresh = new Set(g.newRows.map(identityOf));
+    const applied = applyIntent(mergeIndex(g.index.filter(r => !fresh.has(identityOf(r))), g.newRows), intentRows);
     for (const w of applied.warnings) warnings.push(`${g.dir}/intent.csv: ${w}`);
     // BL18: complevel per map folder, the WAD's COMPLVL lump (read from this batch's first demo's footer WADs) first
     g.merged = complevelCheck(applied.index, groupLump(g, cfg));
-    const byKey = new Map(g.merged.map(r => [demoKey(r.file), r]));
-    for (const job of [...g.finished, ...g.unfinished]) job.row = byKey.get(demoKey(job.row.file)) ?? job.row;
+    const byKey = new Map(g.merged.map(r => [identityOf(r), r]));
+    for (const job of [...g.finished, ...g.unfinished]) job.row = byKey.get(identityOf(job.row)) ?? job.row;
     const ref = folderReference(g.merged);
     const mismatch = row => { const m = mismatchOf(row, ref); return m ? { mismatch: m } : {}; };
     // every unfinished demo goes into attempts.csv; 'attempt' only from its intended view's cutoff on (an unknown

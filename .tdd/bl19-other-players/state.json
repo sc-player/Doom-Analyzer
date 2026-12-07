@@ -3,13 +3,15 @@
   "slug": "bl19-other-players",
   "status": "building",
   "created": "2026-12-07T20:08:22Z",
-  "updated": "2026-12-07T21:09:29Z",
+  "updated": "2026-12-07T21:37:27Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
   "settings": {
     "commitPerAC": null,
-    "approveEachStep": true
+    "approveEachStep": true,
+    "autoAdvanceOnGates": true,
+    "autoAdvanceNote": "User, 2026-12-07: after RED, GREEN and refactor, move on when the orchestrator's own checks match the expected result (no separate OK). Plan approvals (test plan, code plan, feature plan) still wait for the user. The /tdd skill file is not changed."
   },
   "backlogId": "BL19",
   "backlogFile": "docs/backlog.html",
@@ -92,7 +94,25 @@
         "scripts/lib/category.mjs",
         "scripts/lib/category-run.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/category-run.test.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/category.test.mjs": "7fe6fbbe7793f38c31f3ccba4197f3288721e237",
+        "test/unit/category-run.test.mjs": "bd5dc27c757c7022199b2014608e7816d279514d"
+      },
+      "redEvidence": [
+        "8 fail as planned (identityOf missing; mergeIndex 1 row; processDemos error/indexed; retrace drops player row); 3 guards pass"
+      ],
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/category-run.mjs"
+      ],
+      "greenEvidence": "unit 1191/1191; integration 66/66",
+      "testEdit": "category.test.mjs: expected value of mergeIndex order test sorted to match key() (user agreed, 2026-12-07)",
+      "refactorEvidence": "comment wording and applyIntent variable name; unit 1191, integration 66"
     },
     {
       "id": "AC4",
@@ -410,6 +430,34 @@
       "at": "2026-12-07T21:09:29Z",
       "event": "AC2 done",
       "detail": "commit 74c00b4"
+    },
+    {
+      "at": "2026-12-07T21:15:08Z",
+      "event": "AC3 test-planned",
+      "detail": "user approved; check 2 moved to AC5; intent restricted to user rows now; attempts overwrite accepted until AC8"
+    },
+    {
+      "at": "2026-12-07T21:18:49Z",
+      "event": "AC3 red",
+      "detail": "8 failing as planned (verified by orchestrator)"
+    },
+    {
+      "at": "2026-12-07T21:20:08Z",
+      "event": "settings: auto-advance on gates",
+      "detail": "user instruction"
+    },
+    {
+      "at": "2026-12-07T21:27:10Z",
+      "event": "AC3 code plan approved by user"
+    },
+    {
+      "at": "2026-12-07T21:34:21Z",
+      "event": "AC3 green",
+      "detail": "one wrong literal in order test fixed with user agreement"
+    },
+    {
+      "at": "2026-12-07T21:37:27Z",
+      "event": "AC3 done"
     }
   ],
   "interviewConfirmed": "2026-12-07T20:29:55Z",
