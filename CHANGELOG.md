@@ -11,6 +11,15 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   (2026-12-07).
 
 ### Changed
+- BL21 (part): gap links (jumps across a lower area) now follow Doom's movement (sources: prboom2 g_game.c, p_user.c, p_mobj.c,
+  p_map.c): a jump needs the body to be within 24 of the landing floor when it arrives, leaving at up to ~21.4 units a tic
+  (diagonal run) and falling 0.39 units a tic each tic (player mass 100). The line between the closest edges must run over the
+  lower area (a corner does not count), and a jump is dropped when walking from take-off to landing is no longer than the jump. Walking
+  costs go through the openings (centre -> opening -> centre), and the new `walkDistance` measures walks through them. On
+  STRG MAP04: 160 gap links -> 50; 6 areas lost their jump-only access (303 clipped, was 297), 21 regions, 9 unnamed
+  (regions not yet regenerated). Still open: the inlet jump (lines 645/389, areas 241 -> 831, 63 units at equal heights) stays
+  since walking round through the openings costs 218; the user has to say what makes it wrong. Its regions and routes are
+  not regenerated.
 - Backlog: new section Traces (BT) with BT1, monster positions on demand (user, 2026-12-07), built around performance
   on maps with five-digit monster counts. Not phased.
 

@@ -5,7 +5,13 @@
 const MAX_STEP = 24;   // highest climbable floor rise
 const MIN_GAP = 56;    // player height: the smallest opening the player fits through
 const TELEPORT_COST = 64;
-const GAP_RANGE = 256; // jumps across a lower sector: generous on purpose (runners reach higher than walking rules allow)
+// Jump physics (BL21, dsda-doom prboom2: g_game.c forwardmove/sidemove, doomdef.h ORIG_FRICTION, p_user.c P_Thrust,
+// p_mobj.c P_ZMovement and P_XYFriction, p_map.c P_TryMove). Doom has no jump: a player walks off a ledge with the
+// momentum they carry, falls GRAVITY units more each tic, and carries no speed change in the air.
+const MOVE_FACTOR = 2048 / 65536;                 // a move unit (forwardmove 50 = 50 * 2048) as map units a tic
+const FRICTION = 0xe800 / 65536;                  // ground friction, per tic
+const RUN_SPEED = Math.hypot(50, 40) * MOVE_FACTOR / (1 - FRICTION); // diagonal run (forward 50, strafe 40): ~21.4 a tic at most
+const GRAVITY = 100 * 256 / 65536;                // player mass 100 (MT_PLAYER) times gravity / 256: ~0.39 a tic, each tic
 const ML_BLOCKING = 1;
 const ML_DONTDRAW = 0x80; // not shown on the automap
 
@@ -140,9 +146,86 @@ export function endHeights(map, lines) {
   return { floors, ceilings, known };
 }
 
-// Gap links: across a lower area Z, two of its neighbours whose walls with Z are less than GAP_RANGE apart, whatever their
-// heights (a run or jump over a pit). Impassable walls never take part. Both ways; cost = the distance.
-function gapLinks(map, areas, links, floors) {
+// Can a player walk off a ledge at floor hf and land on floor ht, across a gap of d units (BL21)? Leaving at RUN_SPEED from
+// the edge (the body's centre 16 inside it, so the crossing is d units), the player falls GRAVITY more each tic; the body
+// reaches the far floor after t tics, and it must then be no more than MAX_STEP below it (P_TryMove's step test).
+export function jumpReaches(hf, ht, d) {
+  const t = Math.max(1, Math.ceil(d / RUN_SPEED));
+  return hf - GRAVITY * t * (t + 1) / 2 >= ht - MAX_STEP;
+}
+
+// Closest pair of points between wall x and wall y (line objects): { d, p (on x), q (on y) }.
+function closestPoints(map, x, y) {
+  const a1 = map.vertices[x.v1], a2 = map.vertices[x.v2], b1 = map.vertices[y.v1], b2 = map.vertices[y.v2];
+  const proj = (p, s1, s2) => {
+    const dx = s2.x - s1.x, dy = s2.y - s1.y, len = dx * dx + dy * dy;
+    const u = len ? Math.max(0, Math.min(1, ((p.x - s1.x) * dx + (p.y - s1.y) * dy) / len)) : 0;
+    return { x: s1.x + u * dx, y: s1.y + u * dy };
+  };
+  const cands = [[a1, proj(a1, b1, b2)], [a2, proj(a2, b1, b2)], [proj(b1, a1, a2), b1], [proj(b2, a1, a2), b2]];
+  let best = null;
+  for (const [p, q] of cands) {
+    const d = Math.hypot(p.x - q.x, p.y - q.y);
+    if (!best || d < best.d) best = { d, p, q };
+  }
+  return best;
+}
+
+// Shortest walk from area `from` to area `to` (BL21): the walk starts at the centre of `from`, crosses each walkable link
+// it passes at its opening, and ends at the centre of `to`; between two openings of one area it is the straight line.
+// edges as edgesOf builds them (walking edges carry `at` and `link`); gap and teleport edges are left out.
+// Infinity when the areas are not joined on foot.
+function walkCost(edges, cent, from, to, start = cent[from], end = cent[to]) {
+  const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  if (from === to) return dist(start, end);
+  const walking = u => (edges[u] ?? []).filter(e => e.at);
+  const heap = [];
+  const push = s => {
+    heap.push(s);
+    for (let i = heap.length - 1; i > 0;) {
+      const up = (i - 1) >> 1;
+      if (heap[up].cost <= heap[i].cost) break;
+      [heap[up], heap[i]] = [heap[i], heap[up]]; i = up;
+    }
+  };
+  const pop = () => {
+    const top = heap[0], last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      for (let i = 0;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < heap.length && heap[l].cost < heap[m].cost) m = l;
+        if (r < heap.length && heap[r].cost < heap[m].cost) m = r;
+        if (m === i) break;
+        [heap[m], heap[i]] = [heap[i], heap[m]]; i = m;
+      }
+    }
+    return top;
+  };
+  const best = new Map();   // arrival (link and area) -> cheapest cost so far
+  const arrive = (cost, area, at, key) => {
+    if (cost < (best.get(key) ?? Infinity)) { best.set(key, cost); push({ cost, area, at, key }); }
+  };
+  for (const e of walking(from)) arrive(dist(start, e.at), e.to, e.at, `${e.link}>${e.to}`);
+  let total = Infinity;
+  while (heap.length) {
+    const s = pop();
+    if (s.cost >= total) break;
+    if (s.cost > best.get(s.key)) continue;
+    if (s.area === to) { total = Math.min(total, s.cost + dist(s.at, end)); continue; }
+    for (const e of walking(s.area)) arrive(s.cost + dist(s.at, e.at), e.to, e.at, `${e.link}>${e.to}`);
+  }
+  return total;
+}
+
+// Gap links: across a lower area Z, two of its neighbours (both more than a step above Z) joined by a jump (BL21):
+// the straight line between the closest edges must run over Z all the way (a corner does not), the jump must reach
+// (jumpReaches, each direction), and a jump is dropped when the two areas are already joined on foot at no greater
+// no longer than the jump itself, walked from the take-off point to the landing point (the landing is no shortcut).
+// Impassable walls never take part. Both ways; cost = the wall-to-wall distance; from / to = the take-off and landing
+// points on each side's wall.
+function gapLinks(map, areas, links, floors, cent, walk) {
   const floor = a => floors[areas[a].sector];
   const byId = new Map(map.lines.map(l => [l.id, l]));
   const around = new Map();
@@ -157,24 +240,39 @@ function gapLinks(map, areas, links, floors) {
   const best = new Map();
   for (const [z, list] of around) {
     const higher = list.filter(n => floor(n.o) > floor(z) + MAX_STEP && n.lines.length);   // a real drop: a dip within a step is walked
+    const zLines = areas[z].idx.map(i => map.lines[i]);
     for (let i = 0; i < higher.length; i++) {
       for (let j = i + 1; j < higher.length; j++) {
         const p = higher[i], q = higher[j];
         if (p.o === q.o) continue;
         const a = Math.min(p.o, q.o), b = Math.max(p.o, q.o);
         if (direct.has(`${a},${b}`)) continue;
-        let d = Infinity;
+        let c = null;
         for (const x of p.lines) for (const y of q.lines) {
-          const lx = byId.get(x), ly = byId.get(y);
-          d = Math.min(d, segDist(map.vertices[lx.v1], map.vertices[lx.v2], map.vertices[ly.v1], map.vertices[ly.v2]));
+          const r = closestPoints(map, byId.get(x), byId.get(y));
+          if (!c || r.d < c.d) c = r;
         }
-        const key = `${a},${b}`;
-        if (d < GAP_RANGE && d < (best.get(key)?.d ?? Infinity)) best.set(key, { a, b, d });
+        if (!c || c.d >= (best.get(`${a},${b}`)?.cost ?? Infinity)) continue;
+        if (!crossesArea(map, zLines, c.p, c.q)) continue;
+        const pa = p.o === a ? c.p : c.q, pb = p.o === a ? c.q : c.p;
+        const ab = jumpReaches(floor(a), floor(b), c.d), ba = jumpReaches(floor(b), floor(a), c.d);
+        if (!ab && !ba) continue;
+        best.set(`${a},${b}`, { a, b, ab, ba, cost: c.d, from: pa, to: pb });
       }
     }
   }
   return [...best.values()].sort((x, y) => x.a - y.a || x.b - y.b)
-    .map(({ a, b, d }) => ({ a, b, kind: 'gap', ab: floor(b) <= floor(a) + MAX_STEP, ba: floor(a) <= floor(b) + MAX_STEP, lines: [], cost: d }));
+    .filter(g => walkCost(walk, cent, g.a, g.b, g.from, g.to) > g.cost)
+    .map(({ a, b, ab, ba, cost, from, to }) => ({ a, b, kind: 'gap', ab, ba, lines: [], cost, from, to }));
+}
+
+// True when every point between p and q (exclusive of the ends) lies inside the area's walls (zLines).
+function crossesArea(map, zLines, p, q) {
+  for (let k = 1; k <= 9; k++) {
+    const t = k / 10;
+    if (!inside(map, { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t }, zLines)) return false;
+  }
+  return true;
 }
 
 // Connectivity of the map's areas (map: map.json; lines: lines.json special lines). Nodes are areas (pieces of sectors,
@@ -240,7 +338,16 @@ export function sectorGraph(map, lines) {
     }
   });
   const links = [...pairs.values()].map(p => ({ ...p, lines: p.lines.sort((x, y) => x - y) }));
-  links.push(...gapLinks(map, pieces.areas, links, ends.floors));
+  const lineById = new Map(map.lines.map(l => [l.id, l]));
+  const openingOf = ids => {   // where a walkable link is crossed: the middle of its walls
+    let x = 0, y = 0;
+    for (const id of ids) {
+      const l = lineById.get(id), a = map.vertices[l.v1], b = map.vertices[l.v2];
+      x += (a.x + b.x) / 2; y += (a.y + b.y) / 2;
+    }
+    return { x: x / ids.length, y: y / ids.length };
+  };
+  links.push(...gapLinks(map, pieces.areas, links, ends.floors, cent, edgesOf(links, cent, openingOf)));
   const graph = {
     areas: pieces.areas.map(({ id, sector, lines: ls }) => ({ id, sector, lines: ls })),
     sectorAreas: pieces.sectorAreas, centroids: cent, links, edges: null,
@@ -255,15 +362,37 @@ export function sectorGraph(map, lines) {
     if (from == null || to == null) continue;
     links.push({ a: from, b: to, kind: 'teleport', ab: true, ba: false, lines: [l.id] });
   }
-  const edges = cent.map(() => []);
-  const dist = (a, b) => Math.hypot(cent[a].x - cent[b].x, cent[a].y - cent[b].y);
-  for (const l of links) {
-    const cost = l.kind === 'teleport' ? TELEPORT_COST : l.kind === 'gap' ? l.cost : dist(l.a, l.b);
-    if (l.ab) edges[l.a].push({ to: l.b, kind: l.kind, cost });
-    if (l.ba) edges[l.b].push({ to: l.a, kind: l.kind, cost });
-  }
-  graph.edges = edges;
+  graph.edges = edgesOf(links, cent, openingOf);
   return graph;
+}
+
+// Passable directed edges per area, { to, kind, cost }. Walking links cost centre -> opening -> centre (the openings the
+// player walks through, BL21); a gap costs centre -> take-off -> landing -> centre; a teleport TELEPORT_COST.
+function edgesOf(links, cent, openingOf) {
+  const edges = cent.map(() => []);
+  const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  links.forEach((l, link) => {
+    if (l.kind === 'teleport') {
+      if (l.ab) edges[l.a].push({ to: l.b, kind: l.kind, cost: TELEPORT_COST });
+      if (l.ba) edges[l.b].push({ to: l.a, kind: l.kind, cost: TELEPORT_COST });
+      return;
+    }
+    if (l.kind === 'gap') {
+      if (l.ab) edges[l.a].push({ to: l.b, kind: l.kind, cost: dist(cent[l.a], l.from) + l.cost + dist(l.to, cent[l.b]) });
+      if (l.ba) edges[l.b].push({ to: l.a, kind: l.kind, cost: dist(cent[l.b], l.to) + l.cost + dist(l.from, cent[l.a]) });
+      return;
+    }
+    const o = openingOf(l.lines), cost = dist(cent[l.a], o) + dist(o, cent[l.b]);
+    if (l.ab) edges[l.a].push({ to: l.b, kind: l.kind, cost, at: o, link });
+    if (l.ba) edges[l.b].push({ to: l.a, kind: l.kind, cost, at: o, link });
+  });
+  return edges;
+}
+
+// Shortest walk between two areas over the passable graph, gap and teleport links left out, through the openings (BL21):
+// the distance a player walks. Infinity when the areas are not joined on foot.
+export function walkDistance(graph, from, to) {
+  return walkCost(graph.edges, graph.centroids, from, to);
 }
 
 // Areas reachable from a start area over passable edges (opts.jumps false: gap links left out).

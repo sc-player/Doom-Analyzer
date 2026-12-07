@@ -34,13 +34,14 @@ const pair = (g, a, b) => g.links.find(l => (l.a === a && l.b === b) || (l.a ===
 const edge = (g, a, b) => g.edges[a].find(e => e.to === b);
 
 describe('sectorGraph (BL5 AC1)', () => {
-  test('open walls link sectors both ways with the centroid distance as cost', async () => {
+  test('open walls link sectors both ways; the cost goes centre -> opening -> centre (BL21)', async () => {
     const { sectorGraph } = await load();
     const g = sectorGraph(rowMap([{}, {}, {}]), []);
     assert.deepEqual(g.centroids.map(c => [c.x, c.y]), [[64, 64], [192, 64], [320, 64]]);
     assert.deepEqual(pair(g, 0, 1), { a: 0, b: 1, kind: 'open', ab: true, ba: true, lines: [100] });
-    assert.deepEqual(edge(g, 1, 2), { to: 2, kind: 'open', cost: 128 });
-    assert.deepEqual(edge(g, 1, 0), { to: 0, kind: 'open', cost: 128 });
+    // the opening of the wall at x 256 is its middle (256, 64): 64 + 64
+    assert.deepEqual(edge(g, 1, 2), { to: 2, kind: 'open', cost: 128, at: { x: 256, y: 64 }, link: 1 });
+    assert.deepEqual(edge(g, 1, 0), { to: 0, kind: 'open', cost: 128, at: { x: 128, y: 64 }, link: 0 });
   });
 
   test('a climb over 24 units is one-way (step); 24 is still open', async () => {
@@ -371,7 +372,7 @@ describe('switch seeds (BL5 follow-up)', () => {
 });
 
 describe('gap links (BL5 follow-up)', () => {
-  test('across a lower sector, areas whose walls are within 256 units are linked; a jump lands at most 24 above takeoff', async () => {
+  test('across a lower sector, areas whose walls are within the jump\'s reach are linked; a jump lands at most 24 above takeoff', async () => {
     const { sectorGraph, reachable } = await load();
     // ledge 0 (floor 72) | pit 1 (floor -88) | platform 2 (floor 8): 128 across the pit
     const g = sectorGraph(rowMap([{ floor: 72, ceiling: 200 }, { floor: -88, ceiling: 200 }, { floor: 8, ceiling: 200 }]), []);
@@ -379,7 +380,9 @@ describe('gap links (BL5 follow-up)', () => {
     // ledge (72) -> platform (8) is a drop; platform -> ledge would climb 64
     assert.deepEqual(gap.map(l => [l.a, l.b, l.ab, l.ba]), [[0, 2, true, false]]);
     assert.deepEqual([...reachable(g, 0)].sort(), [0, 1, 2]);
-    assert.deepEqual(edge(g, 0, 2), { to: 2, kind: 'gap', cost: 128 });
+    // centre (64, 64) -> take-off corner (128, 0) -> 128 across the pit -> landing corner (256, 0) -> centre (320, 64)
+    const leg = Math.hypot(64, 64);
+    assert.deepEqual({ ...edge(g, 0, 2), cost: Math.round(edge(g, 0, 2).cost * 1000) / 1000 }, { to: 2, kind: 'gap', cost: Math.round((2 * leg + 128) * 1000) / 1000 });
   });
 
   test('no gap link across a wider pit, across an impassable wall, or when the middle sector is not lower', async () => {
@@ -644,5 +647,35 @@ describe('superseded region code is gone (BL15 c)', () => {
       'createRegionsConfig', 'resolveRegionsConfig', 'pressArea', 'passabilitySections', 'regionsFromSections']) {
       assert.equal(typeof lib[name], 'function', name);
     }
+  });
+});
+
+describe('jump physics and walks through openings (BL21)', () => {
+  test('a jump reaches across equal heights up to ~200 units, and down a drop of 88 further than that', async () => {
+    const { jumpReaches } = await load();
+    // 0.39 units a tic a tic: 10 tics at ~21.4 a tic fall 21.5, within the 24 a step-up takes
+    assert.equal(jumpReaches(0, 0, 200), true);
+    // 12 tics fall 30.5, more than the 24 the body can drop before the far floor
+    assert.equal(jumpReaches(0, 0, 240), false);
+    assert.equal(jumpReaches(72, -88, 240), true);
+  });
+
+  test('a jump cannot climb: the body only falls, so it cannot land more than a step above take-off', async () => {
+    const { jumpReaches } = await load();
+    assert.equal(jumpReaches(-88, 72, 10), false);
+    assert.equal(jumpReaches(0, 24, 1), false);
+  });
+
+  test('walkDistance measures through the openings: 64 + 128 + 64 across three rows of sectors', async () => {
+    const { sectorGraph, walkDistance } = await load();
+    const g = sectorGraph(rowMap([{}, {}, {}]), []);
+    assert.equal(walkDistance(g, 0, 2), 256);
+    assert.equal(walkDistance(g, 1, 1), 0);
+  });
+
+  test('walkDistance is infinite where only a jump reaches: a pit between two ledges', async () => {
+    const { sectorGraph, walkDistance } = await load();
+    const g = sectorGraph(rowMap([{ floor: 72 }, { floor: -88 }, { floor: 72 }]), []);
+    assert.equal(walkDistance(g, 0, 2), Infinity);
   });
 });
