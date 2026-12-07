@@ -149,7 +149,9 @@ Commands:
   regions.mjs) and resolved into region-map.json. With a run: each stretch it spends in a group (enter, leave, time); without:
   every finished run's first entry and total time per group. Groups are proposed by Claude from the map and corrected by the
   user, like region names. STRG MAP04: lower base, lower canyon, upper base, upper canyon (the covered bridge is the line
-  between the lower base and the lower canyon).
+  between the lower base and the lower canyon). A region goes with the group it is reached from: one that can only be
+  dropped out of into another group belongs to the group you get into it from (user, 2026-12-06: the trench walkway is
+  upper base, a drop-off into the lower canyon that the canyon can't reach).
 - `sections`, `regions`: attempts count for what they completed; deaths and resets per section and region; bests show
   the PB's and the best run's kills.
 - `routes`: the route tree over every run (`scripts/lib/routetree.mjs`): routes = every finished milestone-unit order plus
