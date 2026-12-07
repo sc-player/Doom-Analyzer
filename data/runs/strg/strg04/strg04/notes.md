@@ -37,10 +37,18 @@ UV Speed findings, decisions and open questions (the map's notes are in `../note
   to the press 6.51, to the covered bridge switch 26.46 (only the PB), to the chaingun 2.86, to the exit 4.46).
   (`query attempts --cat ''`)
 
+### 2026-12-07: the user's answers
+- The north gorge fight is mostly waiting: the blue key area's exit is tiny and its monsters clog it, so the run waits for
+  them to come out and infight, killing while it waits; probably fewer kills would do (user).
+- The PB's 5.17 s in the trench bottom after the press was a detour for health (user): a medikit at 0:51.83 (health 28 to
+  53), with rockets, bullets and shells on the way; the health was not needed in the end, about 5 s to save.
+  (trace pickups, strg04-00064)
+- Cacodemons: 00061 was killed by one of the trench and gorge cacodemons (things 710, 711, 860, 861; last hit at
+  (109,4044)), which the PB killed and the route can probably skip (user). 00063 was killed by a main hall cacodemon (last
+  hit at (-1227,674), next to thing 641 at (-1280,800); the other is 42): those two spawn either side of the main hall
+  and wander everywhere, so the run has to deal with them where they turn up (user). (attempts' damage events, things.json)
+
 ## Open questions
-- How much of the north gorge has to die before the blue key? NoMo shows the movement takes 11.7 s; UV Speed spends
-  22-31 s and the fastest (00060, 11 kills) died right after. Why the ledge above the north gorge: shooting down from
-  safety, or the way in?
-- What happened in the trench bottom after the PB's press (5.17 s): a fall off the trench walk, or a way out?
-- Where do the cacodemons that killed 00061 (terraces / ledge above the north gorge) and 00063 (main hall entrance) come
-  from, and can the route avoid or pre-empt them?
+- The north gorge clog: what comes out of the blue key area and when, and how few kills keep the way out of the gorge
+  and the trench safe? (00060 got the key in 24.0 s with 11 kills and died 3.8 s later)
+- Skipping the trench and gorge cacodemons: what does killing them cost in the PB, and do they follow the run?
