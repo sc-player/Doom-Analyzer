@@ -24,7 +24,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 - Backlog: new BL19, other players' demos for comparison (user, 2026-12-06): in `<map folder>/others/<player>/`, processed
   like yours, never counted as yours, comparable by name; Phase 1, after BL9.
 - Backlog: new BL20, region groups (user, 2026-12-06): canonical named groups of regions per map in `regions.json` (STRG MAP04:
-  lower base, lower canyon, upper base, upper canyon; a region can be in several), for splitting and comparing by area. Not phased.
+  lower base, lower canyon, upper base, upper canyon; a region can be in several), for splitting and comparing by area.
+- Phase 1 finishes every open BL item, and BL items found along the way join it (user, 2026-12-06): BL17, BL18, BL20, BL9,
+  BL19 (BL20 before BL9, which uses the groups).
 
 ### Added
 - `docs/strg04-route-analysis.html` (https://claude.ai/artifact/SsNMDTRdhR8b7VUMPwmjL5): STRG MAP04 UV Max route analysis (workflow

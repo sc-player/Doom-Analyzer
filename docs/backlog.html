@@ -88,10 +88,11 @@
       <thead><tr><th class="n">#</th><th>Phase and items</th><th>Goal</th></tr></thead>
       <tbody>
         <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL17</span> region links the player can pass<br>
-          <span class="id">BL18</span> verify each demo against its folder<br><span class="id">BL9</span> map briefing<br>
-          <span class="id">BL19</span> other players' demos for comparison</td>
-          <td>Finish the core analysis loop so it gives useful, trustworthy results on a real map. BL16 (ammo and weapon efficiency) is
-          done. The weapon simulator items (BE) are not blockers.</td></tr>
+          <span class="id">BL18</span> verify each demo against its folder<br><span class="id">BL20</span> region groups<br>
+          <span class="id">BL9</span> map briefing<br><span class="id">BL19</span> other players' demos for comparison</td>
+          <td>Finish the core analysis loop so it gives useful, trustworthy results on a real map: Phase 1 finishes every open BL item,
+          and BL items found along the way join it (user, 2026-12-06). BL20 comes before BL9, which uses the groups. BL16 (ammo and
+          weapon efficiency) is done. The weapon simulator items (BE) are not blockers.</td></tr>
         <tr><td class="n">2</td><td><b>Reliability and processing</b><br><span class="id">BR1</span> triage ignores --min-tics<br>
           <span class="id">BR2</span> tighten the exeCommand test<br><span class="id">BR3</span> coverage threshold<br>
           <span class="id">BR4</span> keep a broken run.json<br><span class="id">BR5</span> warn when an output file is locked<br>
@@ -105,7 +106,7 @@
           STRG MAP05 needs</td>
           <td>Only the DEHACKED features the STRG MAP05 monster-herding case needs, chosen from the survey and checked against STRG's
           monster behaviour; not all of BD1-BD12.</td></tr>
-        <tr class="sub"><td class="n">–</td><td colspan="2">Not phased yet: region groups (BL20), episode runs (BP), the rest of Breadth (BB4, BB5, BB6, BB8),
+        <tr class="sub"><td class="n">–</td><td colspan="2">Not phased yet: episode runs (BP), the rest of Breadth (BB4, BB5, BB6, BB8),
           Watcher and launcher (BW), Data storage (BS), Weapon simulator (BE), Maps and reports (BM), the rest of DEHACKED (BD),
           BX1, and the deferred BR6-BR9 and BD9.</td></tr>
       </tbody>
