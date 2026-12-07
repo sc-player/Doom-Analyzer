@@ -54,4 +54,5 @@ map; the user corrects them. Sections: Decisions (the user's, dated), Findings (
 if there is one), Open questions, Known tricks (map notes). Each finding is a line or two with the command that reproduces
 it and the number it gave; the command is rerun when the finding is written, never copied from memory (a finding from an
 ad hoc script says so). A finding a later analysis overturns stays, marked superseded, pointing to what replaced it. Rules
-that hold for every map go in the CLAUDE.md files, not the notes.
+that hold for every map go in the CLAUDE.md files, not the notes. Notes are about the map and its runs, never about using
+the kit: no instructions, command docs or tool decisions (user, 2026-12-06); a finding only names the command behind it.

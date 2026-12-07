@@ -1,7 +1,6 @@
 # STRG MAP04 UV Max notes
 
-UV Max findings, decisions and open questions (the map's notes are in `../notes.md`). Format and rules: workflow.md,
-step 14. Start with `node scripts/query.mjs strg/strg04 brief --cat m`.
+UV Max findings, decisions and open questions (the map's notes are in `../notes.md`).
 
 ## Decisions (the user's)
 - 2026-12-06: early deaths are not a big deal: runs lost early cost little, and the ones that get through the record
@@ -17,7 +16,7 @@ step 14. Start with `node scripts/query.mjs strg/strg04 brief --cat m`.
   the faster opening) and reached the blue key 10 s ahead (base exit to blue key 73.3 s against 83.3 s).
   (`query groups 01114`, `query groups 00189`, `query compare 01114 00189`)
 - The route change is a wash by the canyon: the record route is faster to the hell knight switch but its SSG trip after
-  the central hall secret costs about 11.6 s (secret to base exit, median 20.3 s against 9.0 s over attempts). The
+  the central hall secret (required: the pickup teleports monsters in, see the map notes) costs about 11.6 s (secret to base exit, median 20.3 s against 9.0 s over attempts). The
   earliest base exit of any finished run is 00902 (record, 2:02.9), next 00203 (old, 2:03.2); the earliest of all is a
   record attempt (00920, 1:58.0). (`query groups`; attempt medians: ad hoc script)
 - The canyon (base exit to blue key) takes the same time on both routes: median 80.5 s record, 79.8 s old; best finished
@@ -55,8 +54,6 @@ step 14. Start with `node scripts/query.mjs strg/strg04 brief --cat m`.
   opening is 69 min over 149 attempts (28 s each). On the old route the final fight cost 134 min over 20 attempts.
 
 ## Open questions
-- Does the SSG earn its trip on the record route? The PB fired 13 SSG blasts all run (3 on the platform, 6 in the north
-  gorge, 2 soulsphere room, 2 final fight). The "record without the SSG platform switch" branch has too few attempts.
 - How to make the canyon river (record route) survivable: split it the old route's way (high ledge first, then the
   river), or fewer grenades at close range?
 - What makes a 38 s arena clear against the PB's 49 s: wave timing, grouping, or aim? (the arena timeline: line crosses
