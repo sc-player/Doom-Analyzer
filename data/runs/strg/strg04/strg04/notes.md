@@ -48,7 +48,29 @@ UV Speed findings, decisions and open questions (the map's notes are in `../note
   hit at (-1227,674), next to thing 641 at (-1280,800); the other is 42): those two spawn either side of the main hall
   and wander everywhere, so the run has to deal with them where they turn up (user). (attempts' damage events, things.json)
 
+### 2026-12-07: the blue key area, all six skip attempts (ad hoc: hits and kills per monster id, scratchpad bluekey.mjs)
+- The cast on UV: around the key 3 imps (531, 532, 533) and 3 zombiemen (534, 535, 536); on the ledge 2 imps (471, 472)
+  and a zombieman (537); east in the gorge 2 imps (470, 473) and a zombieman (538); in the trench 2 cacodemons (710, 711);
+  in the trench bottom 2 demons. Things flagged multiplayer-only (865 imp, 860 and 861 cacodemons) never spawn.
+- Not part of the fight: 2 revenants and 2 chaingunners (247-250) sit in four closets south of the key, raised by W1 lines
+  3285/3286/3289/3292 on the steps at y 3568, and the arch-vile (603) stands deaf in the strip by them. No skip attempt
+  crossed those steps or hurt any of them (one chaingunner hit once, 00062).
+- The order is the same in every attempt: the trench cacodemons from the terraces (16-17 s before the key in the PB),
+  the ledge monsters (8-13 s before), then the six around the key, the last of them 1-3 s before the pickup. 538 is
+  killed by an imp in every attempt that gets that far, 473 is hurt by infighting in every one: the east side of the
+  gorge fights itself.
+- Killing the trench cacodemons costs about 5-7 s on the terraces: 2.8 s (00060) and 3.3 s (00061) without them, against
+  8.1 s (PB, both), 9.0 s (00062, both) and 10.0 s (00063, one); each took 6-7 grenades.
+- Own grenades did the damage in the fast attempts: 00060 took 49 from its own splash (the blast that killed three imps,
+  4.1 s before the key) and died 3.8 s after the key at the hands of zombiemen; 00061 took 38 + 11 + 23 from its own
+  splash and was down to 28 health when a cacodemon killed it. The PB and 00063 took none. (damage events, source player)
+- 00060 is the fast version: ledge clear 7.8 s before the key, five of the six key-area monsters dead 2.8 s before it,
+  the key at 24.0 s from the opening; the PB took 11.7 s from the ledge to the key and 33.0 s overall.
+
 ## Open questions
-- The north gorge clog: what comes out of the blue key area and when, and how few kills keep the way out of the gorge
-  and the trench safe? (00060 got the key in 24.0 s with 11 kills and died 3.8 s later)
-- Skipping the trench and gorge cacodemons: what does killing them cost in the PB, and do they follow the run?
+- Can the gorge be entered with fewer kills if the grenade launcher is kept off close targets? 00060 had the key in 24.0 s
+  with the key-area imps grenaded in one blast, but its own splash had left it at 45 health.
+- The trench cacodemons: is the 5-7 s saved by leaving them worth the risk they add on the terraces and the gorge? The
+  one attempt hurt by them while they were alive (00061, 16 damage) was already at 28 health from its own grenades.
+- Monster positions are not in the traces, so how the key-area monsters come out of the clog can't be watched; only when
+  and where each one died.
