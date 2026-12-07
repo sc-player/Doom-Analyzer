@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { gzipSync } from 'node:zlib';
 
 import {
-  demoTarget, demoChecks, complevelCheck, groupByMap, defaultCategory, indexRow, withReplay, mergeIndex, stillRecording, attemptSummary,
+  demoTarget, demoChecks, complevelCheck, groupByMap, defaultCategory, indexRow, withReplay, mergeIndex, stillRecording, attemptSummary, splitOwner,
   attemptRow, runFolderName, runJson, pickPb, progressRows, countsFor, mapViews, attemptCutoff, demoKey, identityOf, isUserRun,
   recordedOrder, folderKey, folderReference, mismatchOf, checkCategory, applyIntent,
   INDEX_COLUMNS, ATTEMPT_COLUMNS, PROGRESS_COLUMNS, CODE_ORDER,
@@ -83,10 +83,15 @@ function inspect(path, i, { registry, now, cfg }) {
   const h = parseHeader(buf);
   if (h && findEndMarker(buf, h) < 0) return { outcome: { ...base, status: 'incomplete', failed: false } };
   const item = { i, base, abs, buf, stat };
-  // inside the demo dir the demo's folder is its map ('' directly in the demo dir: placed like one outside)
+  // inside the demo dir the demo's folder is its map ('' directly in the demo dir: placed like one outside); a player's
+  // demo (<map>/others/<player>/) belongs to the map folder before 'others' (BL19 AC6: splitOwner gives that key)
   const source = sourceOf(abs, cfg.demoDir);
   const relative = source === abs ? '' : source;
-  const key = relative ? folderKey(relative.split('/').slice(0, -1).join('/')) : '';
+  const split = relative ? splitOwner(relative) : { key: '', owner: '' };
+  // an owner folder that is not valid, 'others' with no folder after it, or a demo nested below the owner folder: an
+  // error with no index row and no group (never owner '', never a group named others)
+  if (split.error) return { outcome: { ...base, status: 'error', failed: false, message: split.error } };
+  const key = split.key;
   const target = demoTarget(abs, buf, registry, { folder: relative });
   // BL18: what the file and folder names say against the demo; a WAD or map that differs is an error like the others
   const checks = target.error ? { error: null, flags: [] } : demoChecks(abs, buf, registry, { folder: key });

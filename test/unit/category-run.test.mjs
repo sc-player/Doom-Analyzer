@@ -1346,6 +1346,127 @@ describe("processDemos: a player's demo is replayed and indexed under its owner 
   });
 });
 
+describe("processDemos: a player's failing demo is indexed under its owner (BL19 AC6)", () => {
+  const PDIR = (owner) => `${DIR}/others/${owner}`;
+  const PLAYER = 'someplayer';
+  const MSG = /file name strg04m-00189 says MAP04, but the demo is on MAP05/;
+  // a player's demo of MAP05 named as MAP04 (the folder's map)
+  const putMismatch = (ctx) => ctx.put(F189, { buf: demoBuf({ tics: 400, map: 5 }), dir: PDIR(PLAYER) });
+
+  test("processDemos indexes a player's demo that fails its checks with its error under its owner, in the map folder", async (t) => {
+    const ctx = setup(t, {});
+    const fake = useFake(t, ctx.sb, {});
+    putMismatch(ctx);
+    const res = await run(ctx, [ctx.demo(F189, PDIR(PLAYER))]);
+    const o = res.outcomes[0];
+    assert.equal(o.status, 'error');
+    assert.equal(o.failed, false);
+    assert.equal(o.dir, MAP);
+    assert.equal(o.owner, PLAYER);
+    assert.match(o.message, MSG);
+    assert.deepEqual(fake.launches(), []);
+    const md = mapDir(ctx.sb);
+    const rows = readCsv(join(md, 'index.csv'));
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].file, F189);
+    assert.equal(rows[0].owner, PLAYER);
+    assert.equal(rows[0].source, `${DIR}/others/${PLAYER}/${F189}`);
+    assert.match(rows[0].error, MSG);
+    assert.equal(rows[0].finished, '');
+    assert.deepEqual(readCsv(join(md, 'attempts.csv')), []);
+    assert.deepEqual(lsSorted(md), ['attempts.csv', 'index.csv']);
+  });
+
+  test("processDemos leaves the user's rows, run folders and attempts unchanged when a player's failing demo is processed", async (t) => {
+    const g = await afterFirst(t);
+    const md = mapDir(g.sb);
+    const keep = k => k === 'attempts.csv' || k.startsWith('runs/') || k.includes('/analysis/');
+    const before = only(snapshot(md), keep);
+    const userRowsBefore = readCsv(join(md, 'index.csv'));
+    const userF189Before = userRowsBefore.find(r => r.file === F189 && r.owner === '');
+    assert.ok(userF189Before, 'the user row for F189 exists');
+    g.put(F189, { buf: demoBuf({ tics: 402, map: 5 }), dir: PDIR(PLAYER), mtimeMs: NEW_MTIME });
+    const playerPath = g.demo(F189, PDIR(PLAYER));
+    await run(g, [...g.paths, playerPath], { jobs: 2 });
+    sameFiles(before, only(snapshot(md), keep), 'the user files');
+    const rows = readCsv(join(md, 'index.csv'));
+    assert.deepEqual(rows.find(r => r.file === F189 && r.owner === ''), userF189Before);
+    const playerRow = rows.find(r => r.owner === PLAYER);
+    assert.ok(playerRow, 'the player row is in the map index');
+    assert.equal(playerRow.file, F189);
+    assert.match(playerRow.error, MSG);
+    assert.equal(rows.length, userRowsBefore.length + 1);
+  });
+
+  test("processDemos gives a rerun of a player's failing demo the indexed status, launches nothing and keeps one row", async (t) => {
+    const ctx = setup(t, {});
+    const fake = useFake(t, ctx.sb, {});
+    putMismatch(ctx);
+    const path = ctx.demo(F189, PDIR(PLAYER));
+    await run(ctx, [path]);
+    const res = await run(ctx, [path]);
+    const o = res.outcomes[0];
+    assert.equal(o.status, 'indexed');
+    assert.equal(o.failed, false);
+    assert.deepEqual(fake.launches(), []);
+    const rows = readCsv(join(mapDir(ctx.sb), 'index.csv'));
+    assert.equal(rows.filter(r => r.owner === PLAYER).length, 1);
+  });
+
+  test("processDemos reports a player's failed replay with its owner and indexes nothing", async (t) => {
+    const ctx = setup(t, {});
+    useFake(t, ctx.sb, { [F189]: FAIL });
+    ctx.put(F189, { buf: demoBuf({ tics: 400 }), dir: PDIR(PLAYER) });
+    const res = await run(ctx, [ctx.demo(F189, PDIR(PLAYER))]);
+    const o = res.outcomes[0];
+    assert.equal(o.status, 'failed');
+    assert.equal(o.failed, true);
+    assert.equal(o.dir, MAP);
+    assert.equal(o.owner, PLAYER);
+    assert.equal(o.message, 'exit 3: boom: bad wad');
+    const md = mapDir(ctx.sb);
+    const idx = join(md, 'index.csv');
+    if (existsSync(idx)) assert.equal(readCsv(idx).length, 0, 'no index row');
+    assert.equal(existsSync(join(md, 'runs')), false, 'no runs folder');
+  });
+
+  test("processDemos reports a player's demo in an owner folder that is not a valid owner as an error and gives it no user row", async (t) => {
+    const ctx = setup(t, {});
+    const fake = useFake(t, ctx.sb, {});
+    const badDir = `${DIR}/others/some_player`;
+    const nestedDir = `${DIR}/others/${PLAYER}/sub`;
+    ctx.put(F189, { buf: demoBuf({ tics: 400 }), dir: badDir });
+    ctx.put(F189, { buf: demoBuf({ tics: 401 }), dir: nestedDir });
+    const res = await run(ctx, [ctx.demo(F189, badDir), ctx.demo(F189, nestedDir)]);
+    const [bad, nested] = res.outcomes;
+    assert.equal(bad.status, 'error');
+    assert.equal(bad.failed, false);
+    assert.match(bad.message, /owner folder some_player is not \[a-z0-9-\]\+/);
+    assert.equal(nested.status, 'error');
+    assert.equal(nested.failed, false);
+    assert.match(nested.message, /demo nested below the owner folder/);
+    assert.deepEqual(fake.launches(), []);
+    const runs = ctx.sb.paths.runs;
+    for (const rel of walk(runs).filter(p => basename(p) === 'index.csv')) {
+      const rows = readCsv(join(runs, ...rel.split('/')));
+      assert.ok(!rows.some(r => r.file === F189 && r.owner === ''), `${rel} has a user row for ${F189}`);
+    }
+    assert.ok(!walk(runs).some(p => p.split('/').includes('others')), 'no group or folder named others');
+  });
+
+  test("regression: a demo placed directly in others/ made a map group named others", async (t) => {
+    const ctx = setup(t, {});
+    useFake(t, ctx.sb, {});
+    ctx.put(F189, { buf: demoBuf({ tics: 400 }), dir: `${DIR}/others` });
+    const res = await run(ctx, [ctx.demo(F189, `${DIR}/others`)]);
+    const o = res.outcomes[0];
+    assert.equal(o.status, 'error');
+    assert.equal(o.failed, false);
+    assert.match(o.message, /no owner folder after others/);
+    assert.ok(!walk(ctx.sb.paths.runs).some(p => p.split('/').includes('others')), 'no path with an others segment');
+  });
+});
+
 // ---- From the B-15 code review (R4), adapted to the map level ----
 describe('regression: an old demo without an end marker was indexed with an error', () => {
   test('regression: an old incomplete demo got an index row and was never picked up again', async (t) => {

@@ -3,7 +3,7 @@
   "slug": "bl19-other-players",
   "status": "building",
   "created": "2026-12-07T20:08:22Z",
-  "updated": "2026-12-07T22:34:50Z",
+  "updated": "2026-12-07T22:54:35Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -196,7 +196,22 @@
       "touches": [
         "scripts/lib/category-run.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category-run.test.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/category-run.test.mjs": "2d5c01858a7c0d81ab4a53bd6f658c6ceb8c0117",
+        "test/unit/category.test.mjs": "00945be6d7084a80a34fc73f683f5bf69c483f00"
+      },
+      "redEvidence": [
+        "5 fail as planned (4 processDemos + 1 regression); guard passes (verified by orchestrator)"
+      ],
+      "changedFiles": [
+        "scripts/lib/category-run.mjs"
+      ],
+      "greenEvidence": "unit 1213/1213; integration 66/66",
+      "refactorEvidence": "no changes; unit 1213, integration 66"
     },
     {
       "id": "AC7",
@@ -539,6 +554,29 @@
     {
       "at": "2026-12-07T22:34:50Z",
       "event": "AC5 done"
+    },
+    {
+      "at": "2026-12-07T22:41:04Z",
+      "event": "AC6 test-planned",
+      "detail": "user approved: MAP05 instead of E1M1; invalid owner folder is an error with no row; guard T4 kept"
+    },
+    {
+      "at": "2026-12-07T22:43:44Z",
+      "event": "AC6 red",
+      "detail": "5 failing as planned (verified by orchestrator)"
+    },
+    {
+      "at": "2026-12-07T22:48:45Z",
+      "event": "AC6 code plan approved",
+      "detail": "recording check stays first"
+    },
+    {
+      "at": "2026-12-07T22:51:57Z",
+      "event": "AC6 green"
+    },
+    {
+      "at": "2026-12-07T22:54:35Z",
+      "event": "AC6 done"
     }
   ],
   "interviewConfirmed": "2026-12-07T20:29:55Z",
