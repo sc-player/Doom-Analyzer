@@ -481,7 +481,8 @@
       "side stairs down to the blue key",
       "foot of the side stairs",
       "spectre cave before the exit",
-      "exit cave"
+      "exit cave",
+      "trench walkway"
     ],
     "upper canyon": [
       "ledge above the north gorge",
@@ -490,8 +491,7 @@
       "gorge pillar 2",
       "gorge pillar 3",
       "trench bottom",
-      "north-east water trench",
-      "trench walkway"
+      "north-east water trench"
     ]
   }
 }
