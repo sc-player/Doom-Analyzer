@@ -6,6 +6,9 @@ All notable changes to doom-run-analyzer. Newest first. Format based on
 Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are listed here too.
 
 ## [Unreleased]
+### Fixed
+- `fights --propose --write --cat ''` dropped the category, so UV Speed routes were stored as UV Max (2026-12-07).
+
 ### Changed
 - Backlog: new BL21, real jumps and real walking distances (user, 2026-12-06: the model suggested two river "jumps" on
   STRG MAP04 that don't cross the river; gap links don't check the line between the edges, and path costs use area centres).

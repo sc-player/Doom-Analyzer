@@ -276,4 +276,12 @@ describe('routesOf / addRoute', () => {
     assert.deepEqual(next.routes.at(-1), { id: 'old', reference: 'r2', units: ['x', 'y', 'exit'], fights: ['a', 'b', 'c', 'w'] });
     assert.deepEqual(next.fights.map(f => f.id), ['a', 'b', 'c', 'w']);
   });
+
+  // regression: UV Speed's code is '' (2026-12-07); a route without cat is UV Max, so '' must be written
+  test('regression: addRoute keeps an empty category code (UV Speed)', async () => {
+    const { addRoute } = await import('../../scripts/lib/fights.mjs');
+    const next = addRoute({ fights: CAT, routes: [] }, { id: 's', category: '', fights: [{ id: 'a', name: 'a', from: 'start', to: 'x' }] });
+    assert.equal(next.routes.at(-1).cat, '');
+    assert.equal(addRoute({ fights: CAT, routes: [] }, { id: 't', fights: [] }).routes.at(-1).cat, undefined);
+  });
 });

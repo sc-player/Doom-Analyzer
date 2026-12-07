@@ -233,7 +233,7 @@ export function addRoute(doc, { id, name, reference, category, units, fights }) 
     cat.push(add);
     ids.push(add.id);
   }
-  const route = { id, ...(name && name !== id ? { name } : {}), reference: reference ?? null, ...(category ? { cat: category } : {}), ...(units ? { units } : {}), fights: ids };
+  const route = { id, ...(name && name !== id ? { name } : {}), reference: reference ?? null, ...(category != null ? { cat: category } : {}), ...(units ? { units } : {}), fights: ids };
   const { reference: _r, ...rest } = doc ?? {};
   return { ...rest, fights: cat, routes: [...routes, route] };
 }
