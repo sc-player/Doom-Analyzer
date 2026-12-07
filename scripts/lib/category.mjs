@@ -14,7 +14,7 @@ export const CATEGORIES = {
 };
 
 export const INDEX_COLUMNS = ['file', 'intended', 'source', 'sha1', 'recorded', 'wad', 'map', 'complevel', 'tics', 'finished', 'time',
-  'timeTics', 'kills', 'items', 'secrets', 'category', 'satisfied', 'error'];
+  'timeTics', 'kills', 'items', 'secrets', 'category', 'satisfied', 'error', 'check'];
 
 // view category.json keys, in the order they are written
 export const CATEGORY_KEYS = ['name', 'wad', 'mapFolder', 'map', 'category', 'categoryName', 'skill', 'source',
@@ -106,13 +106,14 @@ const str = v => v == null ? '' : String(v);
 // file keeps the name as written; intended is the code from the file name ('?' when unknown); wad/map are the WAD id
 // and map recorded in the demo, as given ('' when they could not be read); complevel is the level the demo was recorded at
 // (a Boom/MBF header's, else the footer -complevel, else the vanilla level; '' when unknown; per demo, user 2026-12-06).
-export function indexRow({ path, buf, mtime, wad = '', map = '' }) {
+export function indexRow({ path, buf, mtime, wad = '', map = '', check = '' }) {
   const file = baseName(path);
   const d = parseDemo(buf);
   const row = Object.fromEntries(INDEX_COLUMNS.map(c => [c, '']));
   return Object.assign(row, {
     file, intended: intendedCode(file) ?? '?', source: path, sha1: createHash('sha1').update(buf).digest('hex'),
     recorded: mtime.toISOString(), wad: str(wad), map: str(map), complevel: str(d.complevel), tics: str(d.tics), error: d.error || '',
+    check: str(check),
   });
 }
 
@@ -126,7 +127,87 @@ export function withReplay(row, play) {
   // dsda-doom's -analysis label means nothing for a run that did not finish
   if (!play.finished) out.category = '';
   out.satisfied = play.finished ? satisfiedCategories(play.analysis, play).join(';') : '';
+  // BL18: a finished run that does not satisfy the lettered category its name gives (UV Speed and unknown codes: none;
+  // a replay without dsda-doom's analysis can't tell)
+  if (play.finished && play.analysis && row.intended && row.intended !== '?' && !out.satisfied.split(';').includes(row.intended)) {
+    out.check = addCheck(row.check, `category: the finished run does not satisfy ${row.intended} (satisfied: ${out.satisfied || 'none'})`);
+  }
   return out;
+}
+
+const addCheck = (check, note) => [check, note].filter(Boolean).join('; ');
+
+// BL18 (user, 2026-12-06): what a demo's names say against what the demo records, from the widest setting down:
+// complevel (complevelCheck, per map folder), WAD, map, category. The file name and the folders on its path can name a
+// WAD (a registry id, a WAD file name or an alias) and a map (a map number ending the file name's first part, or the map
+// folder's name); the file name names a category. A WAD or map that differs from the demo is an error: the demo is
+// indexed with it and not replayed. A category that doesn't fit the header is a flag. Names that say nothing (no map
+// number, not a WAD's name) are not checked. -> { error: string | null, flags: [string] }
+const NAME_MAP = /^(.*?)(\d\d|e\dm\d)([a-z]*)$/i;
+const mapOfNumber = n => (/^\d\d$/.test(n) ? `MAP${n}` : n.toUpperCase());
+export function demoChecks(fileName, buf, registry, { folder } = {}) {
+  const d = parseDemo(buf), h = parseHeader(buf);
+  if (d.error || !d.cmdline || !h) return { error: null, flags: [] };
+  const { iwad, files } = parseCmdline(d.cmdline);
+  const w = identifyWad({ iwad, pwads: files }, registry);
+  const wadOf = name => {
+    const b = String(name).toLowerCase().replace(/\.wad$/, '');
+    return registry.entries.find(e => e.id.toLowerCase() === b)?.id ?? registry.owner.get(b) ?? null;
+  };
+  const stem = fileStem(fileName), first = stem.split('-')[0];
+  const segments = folderKey(folder).split('/').filter(Boolean);
+  const problems = [];
+  // WAD: the file name's prefix (before its map number) and every folder that is a WAD's name
+  // a map number counts only when the letters after it are a category code or none (30uv is D2ALL: 30 maps, UV)
+  const fm0 = NAME_MAP.exec(first);
+  const fm = fm0 && (fm0[3] === '' || isCategory(fm0[3].toLowerCase())) ? fm0 : null;
+  const wadClaims = [...(fm && fm[1] ? [[`file name ${baseName(fileName).replace(/\.lmp$/i, '')}`, wadOf(fm[1])]] : []),
+    ...segments.map(s => [`folder ${s}`, wadOf(s)])].filter(([, id]) => id);
+  // only against a known WAD: an unregistered one may be another version of the named WAD (BB4 names those)
+  for (const [where, id] of wadClaims) if (w.known && w.id && id.toLowerCase() !== w.id.toLowerCase()) problems.push(`${where} says ${id}, but the demo's footer names ${w.id}`);
+  // map: the file name's map number and the map folder's (its last folder, unless that is a WAD's name); a MAPxx name
+  // is compared with a MAPxx demo and an ExMy name with an ExMy demo
+  const mapClaims = [];
+  if (fm) mapClaims.push([`file name ${baseName(fileName).replace(/\.lmp$/i, '')}`, mapOfNumber(fm[2])]);
+  const last = segments.at(-1);
+  const lm = last && !wadOf(last) ? NAME_MAP.exec(last) : null;
+  if (lm && !lm[3]) mapClaims.push([`folder ${last}`, mapOfNumber(lm[2])]);
+  const form = m => (/^MAP/.test(m) ? 'map' : 'exmy');
+  for (const [where, m] of mapClaims) if (form(m) === form(d.map) && m !== d.map.toUpperCase()) problems.push(`${where} says ${m}, but the demo is on ${d.map}`);
+  // category: skill, players and the nomonsters / fast / respawn settings (vanilla header, else the footer's command line)
+  const flags = [];
+  const code = intendedCode(fileName);
+  if (code != null && Object.hasOwn(CATEGORIES, code)) {
+    const args = new Set(String(d.cmdline).split(/\s+/).map(t => t.toLowerCase()));
+    const on = k => (h[k] !== undefined && h[k] !== null ? !!h[k] : args.has(`-${k}`));
+    const want = CATEGORIES[code].skill === 5 ? 'NM' : 'UV';
+    if (d.skill !== want) flags.push(`category: ${code} needs ${want}, the demo is ${d.skill}`);
+    if (d.players !== 1) flags.push(`category: ${code} is single player, the demo has ${d.players} players`);
+    const needs = { nomonsters: code === 'o' || code === 'os', fast: code === 'f', respawn: code === 'r' };
+    for (const [k, need] of Object.entries(needs)) {
+      if (need && !on(k)) flags.push(`category: ${code} needs -${k}`);
+      if (!need && on(k)) flags.push(`category: ${code} must not use -${k}`);
+    }
+  }
+  return { error: problems.length ? problems.join('; ') : null, flags };
+}
+
+// BL18: complevel, per map folder. The expected complevel is the WAD's COMPLVL lump's (lump: a number, or null), else the
+// one most of the rows were recorded at (none on a tie). Rows at another complevel get a complevel note in check (an
+// earlier complevel note is replaced, so rerunning never repeats it); rows without a complevel are left alone.
+export function complevelCheck(rows, lump = null) {
+  let expected = lump, by = `the WAD's COMPLVL: ${lump}`;
+  if (expected == null) {
+    const n = new Map();
+    for (const r of rows) if (r.complevel !== '' && r.complevel != null) n.set(String(r.complevel), (n.get(String(r.complevel)) ?? 0) + 1);
+    const top = [...n].sort((a, b) => b[1] - a[1]);
+    if (top.length && (top.length === 1 || top[0][1] > top[1][1])) { expected = top[0][0]; by = `most demos here: ${expected}`; }
+  }
+  return rows.map(r => {
+    const rest = String(r.check ?? '').split('; ').filter(x => x && !x.startsWith('complevel '));
+    const off = expected != null && r.complevel !== '' && r.complevel != null && String(r.complevel) !== String(expected);
+    return { ...r, check: [...rest, ...(off ? [`complevel ${r.complevel} (${by})`] : [])].join('; ') };
+  });
 }
 
 

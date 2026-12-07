@@ -42,7 +42,7 @@ const STRG04M_VIEW = {
 };
 
 const COLUMNS = ['file', 'intended', 'source', 'sha1', 'recorded', 'wad', 'map', 'complevel', 'tics', 'finished', 'time', 'timeTics',
-  'kills', 'items', 'secrets', 'category', 'satisfied', 'error'];
+  'kills', 'items', 'secrets', 'category', 'satisfied', 'error', 'check'];   // check: BL18
 const KEYS = ['name', 'wad', 'mapFolder', 'map', 'category', 'categoryName', 'skill', 'source', 'attemptMinTics'];
 
 const row = over => ({ ...Object.fromEntries(INDEX_COLUMNS.map(c => [c, ''])), ...over });

@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { gzipSync } from 'node:zlib';
 
 import {
-  demoTarget, groupByMap, defaultCategory, indexRow, withReplay, mergeIndex, stillRecording, attemptSummary,
+  demoTarget, demoChecks, complevelCheck, groupByMap, defaultCategory, indexRow, withReplay, mergeIndex, stillRecording, attemptSummary,
   attemptRow, runFolderName, runJson, pickPb, progressRows, countsFor, mapViews, attemptCutoff, demoKey,
   recordedOrder, folderKey, folderReference, mismatchOf, checkCategory, applyIntent,
   INDEX_COLUMNS, ATTEMPT_COLUMNS, PROGRESS_COLUMNS, CODE_ORDER,
@@ -21,6 +21,8 @@ import { parseDemo, parseCsv, toCsv, formatTics, parseHeader, findEndMarker } fr
 import { playDemo, mapPool } from './dsda.mjs';
 import { getConfig } from './config.mjs';
 import { readRegistryFile } from './wads-registry.mjs';
+import { wadInspector, lumpComplevel } from './complevel.mjs';
+import { footerWads } from './dsda.mjs';
 
 const json = obj => JSON.stringify(obj, null, 2) + '\n';
 const readCsvFile = p => existsSync(p) ? parseCsv(readFileSync(p, 'utf8')) : [];
@@ -85,7 +87,10 @@ function inspect(path, i, { registry, now, cfg }) {
   const source = sourceOf(abs, cfg.demoDir);
   const key = source === abs ? '' : folderKey(source.split('/').slice(0, -1).join('/'));
   const target = demoTarget(abs, buf, registry, { folder: key });
-  if (!target.error) return { item: { ...item, dir: target.dir, map: target } };
+  // BL18: what the file and folder names say against the demo; a WAD or map that differs is an error like the others
+  const checks = target.error ? { error: null, flags: [] } : demoChecks(abs, buf, registry, { folder: key });
+  if (checks.error) target.error = checks.error;
+  if (!target.error) return { item: { ...item, dir: target.dir, map: target, check: checks.flags.join('; ') } };
   // in a folder: indexed there with its error, never replayed
   if (key) {
     const map = { dir: key, mapFolder: lastSegment(key), wad: '', map: '' };
@@ -93,6 +98,14 @@ function inspect(path, i, { registry, now, cfg }) {
   }
   // outside: an unknown WAD is retryable once the registry knows it; every other error is final
   return { outcome: { ...base, status: 'error', failed: !!target.retry, message: target.error } };
+}
+
+// The COMPLVL lump of the map folder's WAD, read through the footer of a demo in this batch; null without one.
+function groupLump(g, cfg) {
+  const buf = g.demos?.find(d => d.buf)?.buf;
+  const w = buf ? footerWads(buf) : null;
+  if (!w) return null;
+  try { return lumpComplevel(w.files, w.iwad, wadInspector([cfg.wadDir])); } catch { return null; }
 }
 
 // A view's category.json as written, else its default (written later by writeMap). A file that is not valid JSON or
@@ -261,7 +274,7 @@ export async function processDemos(paths, opts = {}) {
     const seen = new Map(g.index.map(r => [demoKey(r.file), r.sha1]));
     for (const it of g.demos) {
       const row = indexRow({
-        path: sourceOf(it.abs, cfg.demoDir), buf: it.buf, mtime: it.stat.mtime, wad: it.map.wad, map: it.map.map,
+        path: sourceOf(it.abs, cfg.demoDir), buf: it.buf, mtime: it.stat.mtime, wad: it.map.wad, map: it.map.map, check: it.check ?? '',
       });
       const base = { ...it.base, dir: g.dir };
       const key = demoKey(row.file);
@@ -333,7 +346,8 @@ export async function processDemos(paths, opts = {}) {
     const fresh = new Set(g.newRows.map(r => demoKey(r.file)));
     const applied = applyIntent(mergeIndex(g.index.filter(r => !fresh.has(demoKey(r.file))), g.newRows), intentRows);
     for (const w of applied.warnings) warnings.push(`${g.dir}/intent.csv: ${w}`);
-    g.merged = applied.index;
+    // BL18: complevel per map folder, the WAD's COMPLVL lump (read from this batch's first demo's footer WADs) first
+    g.merged = complevelCheck(applied.index, groupLump(g, cfg));
     const byKey = new Map(g.merged.map(r => [demoKey(r.file), r]));
     for (const job of [...g.finished, ...g.unfinished]) job.row = byKey.get(demoKey(job.row.file)) ?? job.row;
     const ref = folderReference(g.merged);

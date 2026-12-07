@@ -48,8 +48,8 @@ const U060 = 'strg04m-00060.lmp';
 const X008 = 'strg04os-00008.lmp';
 
 // MAP04 (or `map`) of DOOM2 + STRG.wad, PORTNAME = DEFAULT_PORT
-const demoBuf = ({ tics = 400, marker = true, footer = true, cmdline = CMD, map = 4 } = {}) =>
-  buildDemo({ version: 109, skill: 3, episode: 1, map, tics, marker, footer: footer ? { cmdline } : undefined });
+const demoBuf = ({ tics = 400, marker = true, footer = true, cmdline = CMD, map = 4, nomonsters = 0 } = {}) =>
+  buildDemo({ version: 109, skill: 3, episode: 1, map, tics, marker, nomonsters, footer: footer ? { cmdline } : undefined });
 
 // index.csv / run.json source: path relative to the configured demo dir, '/' separators
 const src = (name, dir = DIR) => `${dir}/${name}`;
@@ -211,7 +211,7 @@ const valueAfter = (args, flag) => {
 // ---- the AC13 sandbox: one map, demos of two categories, a finish, an attempt and a short demo each ----
 function givenMap(t) {
   const bufs = {
-    [F189]: demoBuf({ tics: 400 }), [A100]: demoBuf({ tics: 401 }), [O007]: demoBuf({ tics: 402 }),
+    [F189]: demoBuf({ tics: 400 }), [A100]: demoBuf({ tics: 401 }), [O007]: demoBuf({ tics: 402, nomonsters: 1 }),
     [S002]: demoBuf({ tics: 100 }),
   };
   const ctx = setup(t, Object.fromEntries(Object.entries(bufs).map(([k, buf]) => [k, { buf }])));
@@ -263,10 +263,10 @@ describe('processDemos: map level (BL11 AC13)', () => {
       { file: F189, intended: 'm', source: 'strg/strg04/strg04m-00189.lmp', sha1: sha(F189),
         recorded: '2026-11-20T11:00:00.000Z', wad: 'strg', map: 'MAP04', complevel: '2', tics: '400', finished: 'true', time: '6:10.17',
         timeTics: '12956', kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max', satisfied: 'm',
-        error: '' },
+        error: '', check: '' },
       { file: O007, intended: 'os', source: src(O007), sha1: sha(O007), recorded: REC, wad: 'strg', map: 'MAP04', complevel: '2',
         tics: '402', finished: 'true', time: '7:00.00', timeTics: '14700', kills: '0/0', items: '43/114', secrets: '3/3',
-        category: 'NoMo 100S', satisfied: 'o;os', error: '' },
+        category: 'NoMo 100S', satisfied: 'o;os', error: '', check: '' },
     ]);
   });
 
@@ -787,8 +787,9 @@ describe('processDemos: unchanged guarantees (BL11 AC15)', () => {
   test('processDemos reports an unknown WAD outside the demo dir as failed and retries it', async (t) => {
     const buf = demoBuf({ cmdline: '-iwad "DOOM2.WAD" -file "mystery.wad" ' });
     const ctx = setup(t, {}, { wads: { 'mystery.wad': '' } });
-    const u060 = outsideDemo(ctx, U060, buf);
-    const fake = useFake(t, ctx.sb, { [U060]: FINISH({ time: '5:00.00' }) });
+    const M060 = 'mystery04m-00060.lmp';   // BL18: named after its WAD (a strg name would contradict the known mystery WAD)
+    const u060 = outsideDemo(ctx, M060, buf);
+    const fake = useFake(t, ctx.sb, { [M060]: FINISH({ time: '5:00.00' }) });
     const res1 = await run(ctx, [u060]);
     const o = res1.outcomes[0];
     assert.equal(o.status, 'error');
@@ -802,7 +803,7 @@ describe('processDemos: unchanged guarantees (BL11 AC15)', () => {
     assert.equal(res2.outcomes[0].status, 'finished');
     assert.equal(fake.launches().length, 1);
     const md = join(ctx.sb.paths.runs, 'mystery', 'mystery04');
-    assert.ok(existsSync(join(md, 'runs', '0500.00_strg04m-00060', 'run.json')), 'mystery04 run.json');
+    assert.ok(existsSync(join(md, 'runs', '0500.00_mystery04m-00060', 'run.json')), 'mystery04 run.json');
     assert.equal(readCsv(join(md, 'index.csv')).length, 1);
     assert.deepEqual(res2.maps, ['mystery/mystery04']);
     assert.equal(res2.failed, false);
@@ -1309,10 +1310,11 @@ describe('processDemos: recorded WAD/map (BL12 AC10-AC11)', () => {
     assert.deepEqual(res.maps, [MAP]);
     assert.deepEqual(readdirSync(join(ctx.sb.paths.runs, 'strg')), ['strg04']);
     assert.equal(readFileSync(join(viewDir(ctx.sb, 'strg04m'), 'category.json'), 'utf8'), defaultText('m'));
-    assert.equal(readFileSync(join(viewDir(ctx.sb, 'strg04'), 'category.json'), 'utf8'), defaultText(''));
+    // (no UV Speed view: N1, the only finish, is no longer replayed under BL18)
     const idx = sortedBy(readCsv(join(mapDir(ctx.sb), 'index.csv')), 'file');
-    assert.deepEqual(idx.map(r => [r.file, r.wad, r.map]),
-      [[N1, 'strg', 'MAP05'], [N2, 'strg', 'MAP04'], [N3, 'strg', 'MAP04']]);
+    // BL18: N1 is named and filed MAP04 but recorded on MAP05: an error, indexed in its folder and never replayed
+    assert.deepEqual(idx.map(r => [r.file, r.wad, r.map]), [[N1, '', ''], [N2, 'strg', 'MAP04'], [N3, 'strg', 'MAP04']]);
+    assert.match(idx[0].error, /file name strg04m-00001 says MAP04, but the demo is on MAP05; folder strg04 says MAP04/);
   });
 
   test('a demo recorded on another map stays in its folder and its line names the mismatch', async (t) => {
@@ -1322,22 +1324,21 @@ describe('processDemos: recorded WAD/map (BL12 AC10-AC11)', () => {
     const p501 = g.put(P501, { buf: demoBuf({ tics: 413 }), mtimeMs: NEW_MTIME });
     g.fake.set({ [P500]: FINISH({ time: '6:30.00', map: 'MAP05' }), [P501]: ATTEMPT() });
     const res = await run(g, [...g.paths, p500, p501], { jobs: 2 });
-    const M = 'recorded strg MAP05; folder is strg MAP04';
+    // BL18 (user, 2026-12-06): its file name and folder say MAP04, the demo is on MAP05: an error, indexed, not replayed.
+    // (A demo recorded elsewhere is still replayed with a mismatch note when none of its names carries a map.)
+    const E = 'error: file name strg04m-00500 says MAP04, but the demo is on MAP05; folder strg04 says MAP04, but the demo is on MAP05';
     assert.deepEqual(res.outcomes.map(reportLine), [
       'strg04m-00189.lmp  already indexed', 'strg04m-00100.lmp  already indexed',
       'strg04os-00007.lmp  already indexed', 'strg04m-00002.lmp  already indexed',
-      `strg04m-00500.lmp  finished 6:30.00  (${M})`,
+      `strg04m-00500.lmp  ${E}`,
       'strg04m-00501.lmp  attempt  ended 0:11.43  sector 12  hp 0  death',
     ]);
-    assert.equal(res.outcomes[4].mismatch, M);
-    assert.ok(!('mismatch' in res.outcomes[5]), 'no mismatch key on a demo recorded on the folder map');
     assert.equal(res.outcomes[4].dir, MAP);
     assert.deepEqual(readdirSync(join(g.sb.paths.runs, 'strg')), ['strg04']);
     const r500 = readCsv(join(mapDir(g.sb), 'index.csv')).find(r => r.file === P500);
     assert.ok(r500, 'row 500 indexed');
-    assert.equal(r500.wad, 'strg');
-    assert.equal(r500.map, 'MAP05');
-    assert.ok(lsSorted(join(mapDir(g.sb), 'runs')).includes('0630.00_strg04m-00500'), 'run folder for 500');
+    assert.match(r500.error, /says MAP04, but the demo is on MAP05/);
+    assert.ok(!lsSorted(join(mapDir(g.sb), 'runs')).includes('0630.00_strg04m-00500'), 'never replayed');
   });
 });
 

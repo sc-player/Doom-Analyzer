@@ -119,6 +119,18 @@ Codes are DSDA letters; UV Speed has none and is implied. The file name is the i
 letters after the map number (`?` if none), fixable in `intent.csv`. `update strg/strg04` = the .lmp files directly in
 that folder. Long runs (the whole folder) go in the background.
 
+Demo checks (BL18, user, 2026-12-06; `demoChecks`, `complevelCheck` in `scripts/lib/category.mjs`): what a demo's names
+say against what it records, from the widest setting down. Complevel: the WAD's COMPLVL lump, else the level most of the
+map folder's demos were recorded at (none on a tie); others get a flag. WAD: a file name prefix (before its map number) or
+a folder that is a WAD's name (registry id, file or alias) must be the footer's WAD, checked only when that WAD is known
+(an unregistered one may be another version: BB4). Map: the file name's map number and the map folder's must be the
+header's map (MAPxx against MAPxx, ExMy against ExMy). A number counts only when the letters after it are a category code
+or none (`30uv` is D2ALL, 30 maps UV, not MAP30). Category: the file name's code against the header (skill, one player,
+-nomonsters / -fast / -respawn from a vanilla header or the footer's command line) and, after replay, against the
+categories the finished run satisfied (only with dsda-doom's analysis). A WAD or map mismatch is an error: indexed with it
+in `error`, never replayed. Complevel and category mismatches are flags in the `check` column; the demo is processed.
+Names that carry nothing (no map number, no WAD's name) are not checked; neither are demos whose header can't be read (BB6).
+
 ## query.mjs: analysis
 `node scripts/query.mjs <map path> <command> [--cat <code>] [--json|--csv] [--finished] [--detail]` answers questions
 over a map's runs from their traces (`scripts/lib/timeline.mjs`, pure). Computed on the fly; nothing stored except

@@ -87,7 +87,7 @@
     <div class="frame"><table>
       <thead><tr><th class="n">#</th><th>Phase and items</th><th>Goal</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL18</span> verify each demo against its folder<br><span class="id">BL20</span> region groups<br>
+        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL20</span> region groups<br>
           <span class="id">BL9</span> map briefing<br><span class="id">BL19</span> other players' demos for comparison</td>
           <td>Finish the core analysis loop so it gives useful, trustworthy results on a real map: Phase 1 finishes every open BL item,
           and BL items found along the way join it (user, 2026-12-06). BL20 comes before BL9, which uses the groups. BL16 (ammo and
@@ -137,20 +137,6 @@
         <code>outline --weapons</code>, <code>route</code>, <code>regions</code>), and an option lists them against your routes (which of
         your routes theirs matches). Open: the folder name.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">BL18</span><div class="body"><span class="title">Verify each demo against its folder: WAD, map, category, complevel</span>
-        <span class="why">User, 2026-12-06 (BB1 turned out to be misnamed demos in a Success folder). Processing (step 10,
-        <code>category.mjs update</code> / <code>add</code>) checks every demo against what it is filed as, and writes what it finds into
-        <code>index.csv</code>. Today a demo in a map folder takes the folder's WAD and map; <code>demoTarget</code> records the header's map and
-        the footer's WAD "as a check" but never compares them, so <code>kditd/Success/e1m2/</code> would file E1M1 demos as E1M2.
-        Checks: (1) <b>WAD</b>: the footer's WAD stack identifies as the folder's WAD (registry identity, aliases included);
-        (2) <b>map</b>: the header's map is the folder's map; (3) <b>category</b>: before replay, the header fits the code in the file name
-        (skill UV or NM, the nomonsters, fast and respawn flags, one player); after replay, a finished run's <code>satisfied</code> codes
-        include the intended one; (4) <b>complevel</b>: the recorded complevel (header, footer or vanilla inference) is the one the WAD
-        expects (the check triage does today, report only). A WAD or map mismatch is an error: indexed, not replayed, so it never joins
-        the wrong map's runs. A category or complevel mismatch is a flag the views can filter on. The file name stays the source of the
-        intended category only. Related: BB4 (WAD files named in the footer exist under that name), BB6 (headers we can't read
-        can't be checked).</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
       <li><span class="id">BL9</span><div class="body"><span class="title">Map briefing</span>
         <span class="why"><code>summary.html</code> for you, <code>summary.json</code> as Claude's context before analysing runs.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>

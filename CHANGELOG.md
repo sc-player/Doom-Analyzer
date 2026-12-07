@@ -7,6 +7,17 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Done
+- **BL18 Verify each demo against its names** done (user, 2026-12-06): processing checks what a demo's file name and
+  folders say against what it records, from the widest setting down: complevel (the WAD's COMPLVL lump, else most of the
+  map folder's demos), WAD (a name prefix or folder that is a known WAD's name), map (the file name's and map folder's map
+  number), category (the file name's code against the header, and after replay against what the run satisfied). WAD or
+  map mismatch: an error, indexed and never replayed. Complevel or category mismatch: a flag in the new `check` column of
+  `index.csv`. `demoChecks` and `complevelCheck` in category.mjs; the COMPLVL reader moved to `scripts/lib/complevel.mjs`.
+  A dry run over all 60,272 demos in the demo folder (read-only) finds 581 errors, all real: 238 `scythe226m` demos on
+  MAP27, 150 `scythe26m` demos recorded with Scythe 2, 159 `Valiant…` names on AAliens and HR demos, 20 `lor02m` names on
+  MSCP demos, 4 `lor26` names on Scythe demos, 4 LOR demos recorded without the LOR WAD or on another map, and the 6 BB1
+  demos. `30uv` (D2ALL movie naming) is not read as MAP30. BL12's "replayed with a mismatch note" now applies only to
+  demos whose names carry no map. Removed BL18 from the backlog.
 - **BL17 Region links that match what the player can pass** done (user, 2026-12-06): `scripts/lib/access.mjs` (`accessGraph`,
   `reachableWith`), a layer over the sector graph that leaves the regions unchanged, and `regions.mjs <map> --reach <region>
   [--from <region>] [--without key:red,line:N]`. Manual doors open only from the piece of floor their use lines face (STRG
