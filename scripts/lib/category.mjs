@@ -13,8 +13,8 @@ export const CATEGORIES = {
   os: { name: 'NoMo 100S', skill: 4 }, str: { name: 'Stroller', skill: 4 },
 };
 
-export const INDEX_COLUMNS = ['file', 'intended', 'source', 'sha1', 'recorded', 'wad', 'map', 'complevel', 'tics', 'finished', 'time',
-  'timeTics', 'kills', 'items', 'secrets', 'category', 'satisfied', 'error', 'check'];
+export const INDEX_COLUMNS = ['file', 'owner', 'intended', 'source', 'sha1', 'recorded', 'wad', 'map', 'complevel', 'tics', 'finished',
+  'time', 'timeTics', 'kills', 'items', 'secrets', 'category', 'satisfied', 'error', 'check'];
 
 // view category.json keys, in the order they are written
 export const CATEGORY_KEYS = ['name', 'wad', 'mapFolder', 'map', 'category', 'categoryName', 'skill', 'source',
@@ -38,6 +38,9 @@ export function intendedCode(name) {
 
 // MAP04 → '04', E1M1 → 'e1m1' (the part after the WAD id in a map folder name)
 const mapSuffix = map => /^MAP(\d+)$/i.test(map) ? map.slice(3) : map.toLowerCase();
+
+// A path outside the demo dir is kept absolute (drive letter, or a leading '/' or '\'): it never has an owner.
+const isAbsolutePath = path => /^([a-z]:)?[\\/]/i.test(String(path ?? ''));
 
 // Map key of a demo folder relative to the demo dir: lower case, '/' separators, no leading or trailing '/'
 // ('Strg\Strg04\' → 'strg/strg04'). '' for no folder.
@@ -76,7 +79,10 @@ export function demoTarget(fileName, buf, registry, { folder } = {}) {
   const { iwad, files } = parseCmdline(d.cmdline);
   const w = identifyWad({ iwad, pwads: files }, registry);
   if (!w.id) return fail('footer names no WAD');
-  const key = folderKey(folder);
+  // folder = the demo's path relative to the demo dir (file name included); the owner folder is not part of the map key
+  const split = splitOwner(folder ?? '');
+  if (split.error) return fail(split.error);
+  const key = split.key;
   if (key) {
     return { wad: w.id.toLowerCase(), mapFolder: key.split('/').pop(), map: d.map, intended, stem: fileStem(file), dir: key };
   }
@@ -128,8 +134,10 @@ export function indexRow({ path, buf, mtime, wad = '', map = '', check = '' }) {
   const file = baseName(path);
   const d = parseDemo(buf);
   const row = Object.fromEntries(INDEX_COLUMNS.map(c => [c, '']));
+  // owner: from a demo-dir-relative path only; an absolute path (a demo outside the demo dir) has no owner
+  const owner = isAbsolutePath(path) ? '' : splitOwner(path).owner ?? '';
   return Object.assign(row, {
-    file, intended: intendedCode(file) ?? '?', source: path, sha1: createHash('sha1').update(buf).digest('hex'),
+    file, owner, intended: intendedCode(file) ?? '?', source: path, sha1: createHash('sha1').update(buf).digest('hex'),
     recorded: mtime.toISOString(), wad: str(wad), map: str(map), complevel: str(d.complevel), tics: str(d.tics), error: d.error || '',
     check: str(check),
   });

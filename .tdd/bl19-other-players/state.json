@@ -3,7 +3,7 @@
   "slug": "bl19-other-players",
   "status": "building",
   "created": "2026-12-07T20:08:22Z",
-  "updated": "2026-12-07T20:53:25Z",
+  "updated": "2026-12-07T21:09:25Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -58,7 +58,25 @@
         "scripts/lib/category.mjs",
         "test/unit/category.test.mjs"
       ],
-      "status": "pending"
+      "status": "refactored",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/category-run.test.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/category.test.mjs": "08de0979d46b1cf436d3680c96a2935b5fdd21cf",
+        "test/unit/category-run.test.mjs": "912e121aee6d1a006fc9d5ed49735876e5211006"
+      },
+      "redEvidence": [
+        "8 fail: 5 new AC2 tests, COLUMNS, and 3 edited demoTarget folder tests (RED by the signature change; user accepted)"
+      ],
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/category-run.mjs"
+      ],
+      "greenEvidence": "unit 1181/1181 pass; integration 66/66 pass",
+      "testEdit": "category-run.test.mjs: owner: '' added to two hand-written index rows (F189, O007) after the owner column was added; user asked for all tests to pass",
+      "refactorEvidence": "relative path computed once in inspect(); unit 1181 pass, integration 66 pass"
     },
     {
       "id": "AC3",
@@ -368,6 +386,25 @@
     {
       "at": "2026-12-07T20:53:25Z",
       "event": "AC1 done"
+    },
+    {
+      "at": "2026-12-07T20:55:46Z",
+      "event": "AC2 test-planned",
+      "detail": "user approved plan"
+    },
+    {
+      "at": "2026-12-07T20:57:54Z",
+      "event": "AC2 red",
+      "detail": "8 failing; 3 existing folder tests RED by contract (user accepted)"
+    },
+    {
+      "at": "2026-12-07T21:05:09Z",
+      "event": "AC2 green",
+      "detail": "two literal fixture rows in category-run.test.mjs got owner '' (orchestrator edit, disclosed)"
+    },
+    {
+      "at": "2026-12-07T21:09:25Z",
+      "event": "AC2 refactored"
     }
   ],
   "interviewConfirmed": "2026-12-07T20:29:55Z",

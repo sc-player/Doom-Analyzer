@@ -85,8 +85,9 @@ function inspect(path, i, { registry, now, cfg }) {
   const item = { i, base, abs, buf, stat };
   // inside the demo dir the demo's folder is its map ('' directly in the demo dir: placed like one outside)
   const source = sourceOf(abs, cfg.demoDir);
-  const key = source === abs ? '' : folderKey(source.split('/').slice(0, -1).join('/'));
-  const target = demoTarget(abs, buf, registry, { folder: key });
+  const relative = source === abs ? '' : source;
+  const key = relative ? folderKey(relative.split('/').slice(0, -1).join('/')) : '';
+  const target = demoTarget(abs, buf, registry, { folder: relative });
   // BL18: what the file and folder names say against the demo; a WAD or map that differs is an error like the others
   const checks = target.error ? { error: null, flags: [] } : demoChecks(abs, buf, registry, { folder: key });
   if (checks.error) target.error = checks.error;

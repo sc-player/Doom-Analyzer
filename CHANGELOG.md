@@ -7,6 +7,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Added
+- BL19 (AC2): the index row carries an owner column (after file) and the map folder; `demoTarget` takes the demo's path
+  relative to the demo dir; an absolute source gets owner '' (user, 2026-12-07).
 - BL19 (AC1): `splitOwner` in `scripts/lib/category.mjs`: a demo's owner comes from its folder under `others/` (lower-case,
   [a-z0-9-]+); a demo nested below the owner folder is an error (user, 2026-12-07).
 - `docs/handoff.html`: where the project stands after the STRG MAP04 sessions and how to carry on with the phase plan

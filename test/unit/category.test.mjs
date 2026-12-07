@@ -41,7 +41,7 @@ const STRG04M_VIEW = {
   source: 'strg/strg04', attemptMinTics: null,
 };
 
-const COLUMNS = ['file', 'intended', 'source', 'sha1', 'recorded', 'wad', 'map', 'complevel', 'tics', 'finished', 'time', 'timeTics',
+const COLUMNS = ['file', 'owner', 'intended', 'source', 'sha1', 'recorded', 'wad', 'map', 'complevel', 'tics', 'finished', 'time', 'timeTics',
   'kills', 'items', 'secrets', 'category', 'satisfied', 'error', 'check'];   // check: BL18
 const KEYS = ['name', 'wad', 'mapFolder', 'map', 'category', 'categoryName', 'skill', 'source', 'attemptMinTics'];
 
@@ -207,7 +207,7 @@ describe('demoTarget (BL11 AC6)', () => {
 describe('demoTarget with a folder (BL12 AC8)', () => {
   test('demoTarget takes the map key from the folder, even for an unknown WAD on another map', () => {
     const buf = demo({ cmdline: '-iwad DOOM2.WAD -file Mystery.WAD', map: 5 });
-    const r = demoTarget('strg04m-00189.lmp', buf, REG, { folder: 'Strg/Strg04' });
+    const r = demoTarget('strg04m-00189.lmp', buf, REG, { folder: 'Strg/Strg04/strg04m-00189.lmp' });
     assert.deepEqual(r, {
       wad: 'mystery', mapFolder: 'strg04', map: 'MAP05', intended: 'm', stem: 'strg04m-00189', dir: 'strg/strg04',
     });
@@ -217,14 +217,14 @@ describe('demoTarget with a folder (BL12 AC8)', () => {
 
   test('demoTarget lower-cases a backslash folder, uses the registry id, and falls back without a folder', () => {
     const buf = demo({ cmdline: '-iwad DOOM2.WAD -file STRG_v1.WAD' });
-    assert.deepEqual(demoTarget('strg04o-00009.lmp', buf, REG, { folder: 'Strg\\Strg04\\Success\\Strg04o\\' }), {
+    assert.deepEqual(demoTarget('strg04o-00009.lmp', buf, REG, { folder: 'Strg\\Strg04\\Success\\Strg04o\\strg04o-00009.lmp' }), {
       wad: 'strg', mapFolder: 'strg04o', map: 'MAP04', intended: 'o', stem: 'strg04o-00009',
       dir: 'strg/strg04/success/strg04o',
     });
     const recorded = { ...STRG04M, intended: 'o', stem: 'strg04o-00009' };
     assert.deepEqual(demoTarget('strg04o-00009.lmp', buf, REG, { folder: '' }), recorded);
     assert.deepEqual(demoTarget('strg04o-00009.lmp', buf, REG), recorded);
-    const r = demoTarget('strg04m-00189.lmp', demo({ footer: false }), REG, { folder: 'strg/strg04' });
+    const r = demoTarget('strg04m-00189.lmp', demo({ footer: false }), REG, { folder: 'strg/strg04/strg04m-00189.lmp' });
     assert.match(r.error, /footer/i);
     assert.equal(r.retry, false);
   });
@@ -427,6 +427,38 @@ describe('splitOwner (BL19 AC1)', () => {
       `error does not name the nested path: ${r.error}`);
     assert.equal(r.key, undefined);
     assert.equal(r.owner, undefined);
+  });
+});
+
+describe('demoTarget and indexRow with an owner (BL19 AC2)', () => {
+  const OWNED = 'strg/strg04/others/someplayer/strg04m-00189.lmp';
+  const mtime = new Date('2026-11-23T23:37:24.656Z');
+
+  test('demoTarget places a player\'s demo on the map folder, not on the player\'s folder', () => {
+    assert.deepEqual(demoTarget('strg04m-00189.lmp', demo(), REG, { folder: OWNED }), STRG04M);
+  });
+
+  test('demoTarget rejects an owner folder outside [a-z0-9-]', () => {
+    const r = demoTarget('strg04m-00189.lmp', demo(),
+      REG, { folder: 'strg/strg04/others/some_player/strg04m-00189.lmp' });
+    assert.match(r.error, /some_player/);
+    assert.equal(r.retry, false);
+  });
+
+  test('indexRow records the owner of a player\'s demo', () => {
+    const r = indexRow({ path: OWNED, buf: demo({ tics: 400 }), mtime });
+    assert.equal(r.owner, 'someplayer');
+    assert.equal(r.file, 'strg04m-00189.lmp');
+    assert.equal(r.source, OWNED);
+  });
+
+  test('indexRow leaves the owner empty for the user\'s demo', () => {
+    const r = indexRow({ path: 'strg/strg04/strg04m-00189.lmp', buf: demo({ tics: 400 }), mtime });
+    assert.equal(r.owner, '');
+  });
+
+  test('INDEX_COLUMNS puts owner directly after file', () => {
+    assert.deepEqual(INDEX_COLUMNS.slice(0, 2), ['file', 'owner']);
   });
 });
 
