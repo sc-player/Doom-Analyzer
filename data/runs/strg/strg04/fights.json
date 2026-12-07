@@ -277,6 +277,30 @@
       "name": "final arena, to the final switch",
       "from": "got:rocket launcher",
       "to": "tag:30"
+    },
+    {
+      "id": "start-to-the-blue-key",
+      "name": "start to the blue key",
+      "from": "start",
+      "to": "key:blue-card"
+    },
+    {
+      "id": "blue-key-to-the-final-switch",
+      "name": "blue key to the final switch",
+      "from": "key:blue-card",
+      "to": "tag:30"
+    },
+    {
+      "id": "final-switch-to-the-covered-bridge-switch",
+      "name": "final switch to the covered bridge switch",
+      "from": "tag:30",
+      "to": "tag:2"
+    },
+    {
+      "id": "covered-bridge-switch-to-the-exit",
+      "name": "covered bridge switch to the exit",
+      "from": "tag:2",
+      "to": "exit"
     }
   ],
   "routes": [
@@ -618,6 +642,23 @@
         "covered-bridge-to-the-final-arena",
         "final-arena-to-the-final-switch",
         "final-fight"
+      ]
+    },
+    {
+      "id": "skip",
+      "reference": "strg04o-00089",
+      "cat": "o",
+      "units": [
+        "key:blue-card",
+        "tag:30",
+        "tag:2",
+        "exit"
+      ],
+      "fights": [
+        "start-to-the-blue-key",
+        "blue-key-to-the-final-switch",
+        "final-switch-to-the-covered-bridge-switch",
+        "covered-bridge-switch-to-the-exit"
       ]
     }
   ]
