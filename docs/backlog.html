@@ -105,7 +105,7 @@
           <td>Only the DEHACKED features the STRG MAP05 monster-herding case needs, chosen from the survey and checked against STRG's
           monster behaviour; not all of BD1-BD12.</td></tr>
         <tr class="sub"><td class="n">–</td><td colspan="2">Not phased yet: episode runs (BP), the rest of Breadth (BB4, BB5, BB6, BB8),
-          Watcher and launcher (BW), Data storage (BS), Weapon simulator (BE), Maps and reports (BM, map visuals BM9 included), the rest of DEHACKED (BD),
+          Watcher and launcher (BW), Data storage (BS), Traces (BT), Weapon simulator (BE), Maps and reports (BM, map visuals BM9 included), the rest of DEHACKED (BD),
           BX1, and the deferred BR6-BR9 and BD9.</td></tr>
       </tbody>
     </table></div>
@@ -445,6 +445,28 @@
         <code>progress.csv</code>), <code>index.csv</code> and <code>attempts.csv</code> are tracked today, so their changes show in git. Keep the
         ones that are worth reviewing as files (generated from the database or alongside it), move the rest.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Traces <span class="id">BT</span></h2>
+    <p>What the fork's trace writer records during a replay (user, 2026-12-07). Today: the player every tic, and events (hits,
+    kills with where the monster died, damage, pickups, line uses).</p>
+    <ol class="items">
+      <li><span class="id">BT1</span><div class="body"><span class="title">Monster positions, on demand</span>
+        <span class="why">User, 2026-12-07 (STRG MAP04 UV Speed: the blue key area's monsters clog its tiny exit and the run
+        waits for them; the traces only say when and where each one died, so the clog itself can't be watched). Record monster
+        positions so an analysis can see where monsters are, when they wake, and when they come out.
+        Performance first, since some maps have five-digit monster counts: every monster every tic would be about 10,000 x 35 rows a
+        second. So: (1) <b>on demand, not by default</b>: replays are deterministic, so positions are written only when an
+        analysis asks for them, for the few runs it studies (a replay with a flag, into its own file next to the trace), never during
+        normal processing; (2) <b>only what's asked</b>: a list of monster ids, or the monsters in given regions or within a radius of
+        the player; (3) <b>only when something changes</b>: a row when a monster moves more than a few units or changes state (wakes,
+        changes target, teleports, dies), with a sample every N tics at most; dormant monsters cost nothing; (4) a compact format
+        (binary or delta-encoded, gzipped). Before building: measure the replay slowdown and the file size per demo with all
+        monsters on STRG MAP04 and on a five-digit-monster map, and set budgets from that. Then a query to read it (where the
+        listed monsters were at a tic, or over a stretch).</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">L</span></div></li>
     </ol>
   </section>
 

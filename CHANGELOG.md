@@ -6,6 +6,10 @@ All notable changes to doom-run-analyzer. Newest first. Format based on
 Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are listed here too.
 
 ## [Unreleased]
+### Changed
+- Backlog: new section Traces (BT) with BT1, monster positions on demand (user, 2026-12-07), built around performance
+  on maps with five-digit monster counts. Not phased.
+
 ### Fixed
 - `outline` fitted a run to every category's routes, so UV Speed attempts that died early got UV Max fight names; it
   now uses the category's routes (2026-12-07). Note: `fights --propose --write` without `--cat` now writes cat '' (UV
