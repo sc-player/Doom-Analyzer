@@ -105,7 +105,7 @@
           <td>Only the DEHACKED features the STRG MAP05 monster-herding case needs, chosen from the survey and checked against STRG's
           monster behaviour; not all of BD1-BD12.</td></tr>
         <tr class="sub"><td class="n">–</td><td colspan="2">Not phased yet: episode runs (BP), the rest of Breadth (BB4, BB5, BB6, BB8),
-          Watcher and launcher (BW), Data storage (BS), Traces (BT), Weapon simulator (BE), Maps and reports (BM, map visuals BM9 included), the rest of DEHACKED (BD),
+          Watcher and launcher (BW), Data storage (BS), Traces (BT), Data editing (BF), Weapon simulator (BE), Maps and reports (BM, map visuals BM9 included), the rest of DEHACKED (BD),
           BX1, and the deferred BR6-BR9 and BD9.</td></tr>
       </tbody>
     </table></div>
@@ -467,6 +467,48 @@
         monsters on STRG MAP04 and on a five-digit-monster map, and set budgets from that. Then a query to read it (where the
         listed monsters were at a tic, or over a stretch).</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">L</span></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Data editing <span class="id">BF</span></h2>
+    <p>Edits the user makes by hand, and that Claude now makes for them after asking (user, 2026-12-07). Each becomes an edit
+    form the user works in directly, with the file updated when they save and the same checks the command would run. Until a
+    form exists, the current workflow stays: Claude asks, the user decides, Claude edits the file.</p>
+    <ol class="items">
+      <li><span class="id">BF1</span><div class="body"><span class="title">Region names, cuts and groups form</span>
+        <span class="why">User, 2026-12-07: region names, seeds, cuts, reached sectors and region groups in
+        <code>data/runs/&lt;map&gt;/regions.json</code> are decided by the user and written in by Claude. The form edits them
+        directly, shows the map beside them (the regions page already highlights a region), and reruns <code>regions.mjs</code>
+        after saving, with its warnings in the form. Open: the names saved on the published regions page (the artifact's
+        <code>db</code> capability is not declared yet) would load into the form.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BF2</span><div class="body"><span class="title">Milestone and fight names form</span>
+        <span class="why">User, 2026-12-07: milestone names (<code>fights.json</code> <code>milestones</code>), fight names and the
+        region boundaries (<code>startAt</code> / <code>endAt</code>) are named from <code>fights --describe</code> and corrected
+        by the user. The form lists each milestone and fight with its describe facts, takes the names, and rebuilds the fight data
+        on save.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BF3</span><div class="body"><span class="title">Balance form</span>
+        <span class="why">User, 2026-12-07: weapon and ammo names, and ammo worth (<code>data/runs/&lt;wad&gt;/balance.json</code>) come
+        from the WAD and are confirmed by the user. The form shows the WAD's pickup names and the measured numbers beside each
+        entry, so the user sets worth without opening the file.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BF4</span><div class="body"><span class="title">Texture label form</span>
+        <span class="why">User, 2026-12-07: texture labels (<code>data/runs/&lt;wad&gt;/textures.json</code>, material or
+        material with liquid) are judged from the contact sheets and written by Claude. The form shows each texture's picture
+        with its current label and a choice of materials, so the user labels directly.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BF5</span><div class="body"><span class="title">Intent code form</span>
+        <span class="why">User, 2026-12-07: a demo's intended category is fixed in a map's <code>intent.csv</code> when the file
+        name's letters are not the category (<code>?</code> when none). The form lists the demos with their file-name code and
+        their checked category, and saves the intent for each.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BF6</span><div class="body"><span class="title">WAD registry form</span>
+        <span class="why">User, 2026-12-07: <code>data/wads.json</code> entries (files, aliases for renamed files) are added with
+        <code>demo.mjs register</code>. The form lists the registry and the unregistered WAD files found in the WAD folder, and
+        saves an alias or a file to an entry. Identity only: no complevel (BB4 covers the renamed WADs).</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
     </ol>
   </section>
 

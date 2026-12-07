@@ -11,6 +11,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   (2026-12-07).
 
 ### Changed
+- Backlog: new section Data editing (BF) with BF1-BF6, edit forms for what Claude now asks the user and then edits
+  (regions, milestone and fight names, balance, texture labels, intent codes, WAD registry) (user, 2026-12-07).
 - STRG MAP04 regions regenerated after BL21 (part): three named seeds (high south-east ledge, brick balcony above the
   terraces, tech ledge above the chaingunner loft) were reachable only by jumps that no run made, so they are removed from
   regions.json (seeds and region groups). 51 regions, 1 unnamed (section:102, 11 areas), 303 clipped. Map page to review.
