@@ -7,6 +7,9 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Fixed
+- `outline` fitted a run to every category's routes, so UV Speed attempts that died early got UV Max fight names; it
+  now uses the category's routes (2026-12-07). Note: `fights --propose --write` without `--cat` now writes cat '' (UV
+  Speed, the query default) instead of leaving it unset (UV Max).
 - `fights --propose --write --cat ''` dropped the category, so UV Speed routes were stored as UV Max (2026-12-07).
 
 ### Changed

@@ -132,6 +132,22 @@ describe('query outline', () => {
     assert.match(text, /fight 2/);
   });
 
+  // regression (2026-12-07): outline fitted the run to every category's routes, so a UV Speed attempt got UV Max's fights
+  test('regression: outline only uses the routes of the run\'s category', (t) => {
+    const { md, q } = setup(t);
+    q('fights', '--propose', '--write', '--min-kills', '3');
+    const p = join(md, 'fights.json');
+    const doc = JSON.parse(readFileSync(p, 'utf8'));
+    // the other category's route fits the run further (one more fight), so it would win if it were considered
+    doc.fights.push({ id: 'other', name: 'other category stretch', from: 'start', to: 'got:shotgun' });
+    doc.routes.unshift({ id: 'other', cat: 'o', reference: null, fights: ['other', ...doc.routes[0].fights] });
+    writeFileSync(p, JSON.stringify(doc));
+    const r = q('outline', 'pb');
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /other category stretch/);
+    assert.match(r.stdout, /fight 2/);
+  });
+
   test('--weapons: the RNG model follows the run\'s own recorded complevel (a run at the wrong complevel is analysed as it played)', (t) => {
     const { q } = setup(t, { complevel: '9' });
     q('fights', '--propose', '--write', '--min-kills', '3');

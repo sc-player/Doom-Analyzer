@@ -938,11 +938,14 @@ function main() {
       const r = pickAny(args[0]);
       const rows = traceRows(r);
       const ms = routeMilestones(r.tl, lines);
-      // the route the run fits, or --route
+      // the route the run fits among its category's routes (a route's cat, default m; 2026-12-07: fitting every category's
+      // routes gave a UV Speed attempt UV Max's fights), or --route (any category)
       const routes = routesOf(doc);
+      const catRoutes = routes.filter((x, i) => (doc.routes?.[i]?.cat ?? 'm') === o.cat);
       const kills = r.events.filter(e => e.type === 'kill').map(e => e.tic);
+      if (!o.route && !catRoutes.length) fail(`fights.json has no routes for category ${o.cat}`);
       const route = o.route ? routes.find(x => x.id === o.route) ?? fail(`no route ${o.route} in fights.json (routes: ${routes.map(x => x.id).join(', ')})`)
-        : bestRoute(routes, x => attemptProgress(ms, x.fights, { visits: visitsOf(r), kills, end: r.endTic, cause: r.end })).route;
+        : bestRoute(catRoutes, x => attemptProgress(ms, x.fights, { visits: visitsOf(r), kills, end: r.endTic, cause: r.end })).route;
       const steps = outline(ms, route.fights, visitsOf(r));
       // an attempt ends with the fight it ended in (from its start there to the end of the attempt)
       if (r.kind === 'attempt') {

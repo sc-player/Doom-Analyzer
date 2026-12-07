@@ -169,7 +169,8 @@ Commands:
   count against it): on every finished route it matches (before routes part, several), else on the attempts-only routes
   it matches. Early resets: attempts that completed no unit, or only a first unit no route has (an attempts-only branch
   of one milestone is no route).
-- `outline <run> [--weapons]`: per fight time, kills, damage, attacks; `--weapons` compares, in trigger time (attack
+- `outline <run> [--weapons]`: per fight time, kills, damage, attacks, on the route the run fits among its category's
+  routes (`--route <id>` picks any); `--weapons` compares, in trigger time (attack
   cycles x held cycle; the chaingun fires 2 bullets a cycle), what you did, the same kills with every attack hitting
   (efficiency) and every weapon owned used alone (game data by the run's complevel; rockets and the BFG per target),
   flagging feasible ones at least 1 s faster. Each fight has an initial state (`stats.stateIn`: your health, armour and
