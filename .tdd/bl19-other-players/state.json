@@ -3,7 +3,7 @@
   "slug": "bl19-other-players",
   "status": "building",
   "created": "2026-12-07T20:08:22Z",
-  "updated": "2026-12-07T21:56:55Z",
+  "updated": "2026-12-07T22:34:50Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -162,7 +162,26 @@
         "scripts/lib/category-run.mjs",
         "category.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/category-run.test.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/category.test.mjs": "00945be6d7084a80a34fc73f683f5bf69c483f00",
+        "test/unit/category-run.test.mjs": "b2a044bdc3eaf8d7aebaaec36fafa2a32d5a6bac"
+      },
+      "redEvidence": [
+        "9 fail as planned (4 runFolderName incl. throw; 5 processDemos); existing pass (verified by orchestrator)"
+      ],
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/category-run.mjs",
+        "scripts/query.mjs"
+      ],
+      "greenEvidence": "unit 1207/1207; integration 66/66 (two runs; one earlier run had a transient failure on an untracked WAD file that did not recur)",
+      "note": "query.mjs run filter drops owner rows (beyond the approved line; user rule: player runs never count as bests)",
+      "refactorEvidence": "isUserRun predicate shared; unit 1207, integration 66"
     },
     {
       "id": "AC6",
@@ -497,6 +516,29 @@
     {
       "at": "2026-12-07T21:56:55Z",
       "event": "AC4 done"
+    },
+    {
+      "at": "2026-12-07T22:00:25Z",
+      "event": "AC5 test-planned",
+      "detail": "user approved choices 1-5 (owner in run.json for players; attempts/<owner>_<stem>; unfinished player row accepted until AC8; update reads others at AC9; optional bad-owner check in runFolderName)"
+    },
+    {
+      "at": "2026-12-07T22:05:29Z",
+      "event": "AC5 red",
+      "detail": "9 failing as planned (verified by orchestrator)"
+    },
+    {
+      "at": "2026-12-07T22:24:31Z",
+      "event": "AC5 code plan approved",
+      "detail": "user: player runs never become PB, exclude in AC5 if it fits; choices 2 (attempts collision until AC8) and 3 (query.mjs line now) accepted"
+    },
+    {
+      "at": "2026-12-07T22:30:51Z",
+      "event": "AC5 green"
+    },
+    {
+      "at": "2026-12-07T22:34:50Z",
+      "event": "AC5 done"
     }
   ],
   "interviewConfirmed": "2026-12-07T20:29:55Z",

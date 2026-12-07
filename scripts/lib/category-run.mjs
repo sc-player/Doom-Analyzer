@@ -13,7 +13,7 @@ import { gzipSync } from 'node:zlib';
 
 import {
   demoTarget, demoChecks, complevelCheck, groupByMap, defaultCategory, indexRow, withReplay, mergeIndex, stillRecording, attemptSummary,
-  attemptRow, runFolderName, runJson, pickPb, progressRows, countsFor, mapViews, attemptCutoff, demoKey, identityOf,
+  attemptRow, runFolderName, runJson, pickPb, progressRows, countsFor, mapViews, attemptCutoff, demoKey, identityOf, isUserRun,
   recordedOrder, folderKey, folderReference, mismatchOf, checkCategory, applyIntent,
   INDEX_COLUMNS, ATTEMPT_COLUMNS, PROGRESS_COLUMNS, CODE_ORDER,
 } from './category.mjs';
@@ -137,7 +137,7 @@ function loadView(dir, g, code, warnings) {
 // trace-detail.csv.gz (the detail trace, gzipped; user, 2026-12-06: both always kept).
 function writeRun(dir, job, traceBuild) {
   const { row, play, item } = job;
-  const folder = join(dir, 'runs', runFolderName(play.time, row.file));
+  const folder = join(dir, 'runs', runFolderName(play.time, row.file, row.owner));
   mkdirSync(folder, { recursive: true });
   const rjPath = join(folder, 'run.json');
   let existing;
@@ -150,19 +150,23 @@ function writeRun(dir, job, traceBuild) {
   else if (existsSync(detail)) rmSync(detail, RM_OPTS);
 }
 
+// folder name -> 'owner/stem' ('' owner for a user's folder); null for a name that is not a run folder
+const RUN_NAME = /^(?:([a-z0-9-]+)_)?\d+\.\d{2}_(.+)$/;
+const runKey = name => { const m = RUN_NAME.exec(name); return m ? `${m[1] ?? ''}/${m[2]}` : null; };
+
 // Retraced demos (a new row this batch): remove their run folders other than the one the new row names (none when it
-// no longer finishes). Folders are matched by the stem after the first '_'. A failed replay has no new row: untouched.
+// no longer finishes). Folders are matched by owner and stem (runKey). A failed replay has no new row: untouched.
 function removeStaleRuns(dir, g) {
   const runsDir = join(dir, 'runs');
   if (!g.retraced.size || !existsSync(runsDir)) return;
   const keep = new Map();
   for (const r of g.newRows) {
     const key = identityOf(r);
-    if (g.retraced.has(key)) keep.set(runFolderName('0:00.00', r.file).split('_').slice(1).join('_'), r.time ? runFolderName(r.time, r.file) : null);
+    if (g.retraced.has(key)) keep.set(runKey(runFolderName('0:00.00', r.file, r.owner)), r.time ? runFolderName(r.time, r.file, r.owner) : null);
   }
   for (const name of readdirSync(runsDir)) {
-    const stem = name.slice(name.indexOf('_') + 1);
-    if (keep.has(stem) && keep.get(stem) !== name) rmSync(join(runsDir, name), RM_OPTS);
+    const key = runKey(name);
+    if (key !== null && keep.has(key) && keep.get(key) !== name) rmSync(join(runsDir, name), RM_OPTS);
   }
 }
 
@@ -171,7 +175,7 @@ function removeStaleRuns(dir, g) {
 function syncRunIntents(dir, merged) {
   for (const r of merged) {
     if (r.time === '') continue;
-    const p = join(dir, 'runs', runFolderName(r.time, r.file), 'run.json');
+    const p = join(dir, 'runs', runFolderName(r.time, r.file, r.owner), 'run.json');
     if (!existsSync(p)) continue;
     let obj;
     try { obj = JSON.parse(readFileSync(p, 'utf8')); } catch { continue; }
@@ -193,18 +197,20 @@ function writeMap(g, cfg, { traceBuild, timeZone }) {
   // attempt traces, gzipped (attempts/<stem>.csv.gz, the event log, and <stem>.detail.csv.gz, the detail trace): kept for
   // every attempt so attempts can be analysed like runs; a demo that is short now or has finished (retraced) loses them
   const attDir = join(dir, 'attempts');
+  // a player's files carry the owner first: attempts/<owner>_<stem>.csv.gz (the user's stay attempts/<stem>.csv.gz)
   const stemOf = file => basename(file).replace(/.lmp$/i, '').toLowerCase();
-  const attTrace = file => join(attDir, `${stemOf(file)}.csv.gz`);
-  const attDetail = file => join(attDir, `${stemOf(file)}.detail.csv.gz`);
+  const attName = row => `${row.owner ? `${row.owner}_` : ''}${stemOf(row.file)}`;
+  const attTrace = row => join(attDir, `${attName(row)}.csv.gz`);
+  const attDetail = row => join(attDir, `${attName(row)}.detail.csv.gz`);
   for (const job of g.unfinished) {
     if (!job.keepTrace) continue;
     mkdirSync(attDir, { recursive: true });
-    writeFile(attTrace(job.row.file), gzipSync(job.traceText));
-    if (job.detailText) writeFile(attDetail(job.row.file), gzipSync(job.detailText));
-    else if (existsSync(attDetail(job.row.file))) rmSync(attDetail(job.row.file), RM_OPTS);
+    writeFile(attTrace(job.row), gzipSync(job.traceText));
+    if (job.detailText) writeFile(attDetail(job.row), gzipSync(job.detailText));
+    else if (existsSync(attDetail(job.row))) rmSync(attDetail(job.row), RM_OPTS);
   }
   for (const job of [...g.finished, ...g.unfinished.filter(j => !j.keepTrace)]) {
-    for (const f of [attTrace(job.row.file), attDetail(job.row.file)]) if (existsSync(f)) rmSync(f, RM_OPTS);
+    for (const f of [attTrace(job.row), attDetail(job.row)]) if (existsSync(f)) rmSync(f, RM_OPTS);
   }
   syncRunIntents(dir, g.merged);
 
@@ -277,7 +283,7 @@ export async function processDemos(paths, opts = {}) {
       const row = indexRow({
         path: sourceOf(it.abs, cfg.demoDir), buf: it.buf, mtime: it.stat.mtime, wad: it.map.wad, map: it.map.map, check: it.check ?? '',
       });
-      const base = { ...it.base, dir: g.dir };
+      const base = { ...it.base, dir: g.dir, owner: row.owner };
       const key = identityOf(row);
       const indexed = g.index.some(r => identityOf(r) === key && r.sha1 === row.sha1);
       if (seen.has(key) && !(retrace && indexed && !g.retraced.has(key))) {
@@ -368,6 +374,7 @@ export async function processDemos(paths, opts = {}) {
     }
     // newPb: views whose PB changed to a demo of this batch (compared by file: two names may share a SHA1);
     // intended view first, then view code order
+    // (by identity: a player's demo of a PB's file name is not the PB, and pickPb only ever names the user's runs)
     const pbs = [];
     for (const code of mapViews(g.merged)) {
       const { view } = g.viewOf(code);
@@ -375,12 +382,12 @@ export async function processDemos(paths, opts = {}) {
       if (after.pb && (!before.pb || demoKey(after.file) !== demoKey(before.file))) pbs.push([code, demoKey(after.file)]);
     }
     for (const { row, play, base, item } of g.finished) {
-      const hits = pbs.filter(([, file]) => file === demoKey(row.file)).map(([c]) => c)
+      const hits = pbs.filter(([, file]) => file === demoKey(row.file) && isUserRun(row)).map(([c]) => c)
         .sort((a, b) => (b === row.intended) - (a === row.intended) || rank(a) - rank(b));
       outcomes[item.i] = {
         ...base, status: 'finished', failed: false, time: play.time, timeTics: play.timeTics, category: play.category,
         intended: row.intended, counts: VIEW_CODES.filter(c => countsFor(row, c)),
-        newPb: hits.map(c => viewName(g, c)), run: `runs/${runFolderName(play.time, row.file)}`, sha1: row.sha1,
+        newPb: hits.map(c => viewName(g, c)), run: `runs/${runFolderName(play.time, row.file, row.owner)}`, sha1: row.sha1,
         ...mismatch(row),
       };
     }

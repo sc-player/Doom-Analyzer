@@ -370,9 +370,11 @@ export function attemptRow(row, summary) {
 
 // runs/ folder name: 'm:ss.cc' + demo stem → 'mmss.cc_<stem>' (time padded, never truncated). The second argument
 // may be a stem, a file name or a path; the stem is the name as written, lower case, without '.lmp'.
-export function runFolderName(time, stemOrFile) {
+// An owner (a player, [a-z0-9-]) goes first: '<owner>_<mmss.cc>_<stem>'. The user's runs have no owner.
+export function runFolderName(time, stemOrFile, owner = '') {
   const [m, s] = String(time).split(':');
-  return `${m.padStart(2, '0')}${s.padStart(5, '0')}_${fileStem(stemOrFile)}`;
+  if (owner && !/^[a-z0-9-]+$/.test(owner)) throw new Error(`owner ${owner} is not [a-z0-9-]+`);
+  return `${owner ? `${owner}_` : ''}${m.padStart(2, '0')}${s.padStart(5, '0')}_${fileStem(stemOrFile)}`;
 }
 
 // run.json: standard keys in RUN_KEYS order (fresh values win over the existing file), then the existing
@@ -386,7 +388,8 @@ export function runJson(row, play, { traceBuild, port = '', existing } = {}) {
     analysis: play.analysis ? structuredClone(play.analysis) : null, port, traceBuild,
     tags: Array.isArray(existing?.tags) ? structuredClone(existing.tags) : [],
   };
-  for (const [k, v] of Object.entries(existing ?? {})) if (!RUN_KEYS.includes(k) && k !== 'number') out[k] = structuredClone(v);
+  if (row.owner) out.owner = row.owner;
+  for (const [k, v] of Object.entries(existing ?? {})) if (!RUN_KEYS.includes(k) && k !== 'number' && k !== 'owner') out[k] = structuredClone(v);
   return out;
 }
 
@@ -421,12 +424,16 @@ export function mapViews(index) {
 // Faster first; a tie goes to the earlier recorded run, then to the file name.
 const faster = (a, b) => Number(a.timeTics) - Number(b.timeTics) || recordedOrder(a, b);
 
-// The view's PB: the fastest error-free run with a time that counts for the view (any intent).
+// The user's runs have no owner; a player's demo is not one of them (BL19 AC5).
+export const isUserRun = r => !r.owner;
+
+// The view's PB: the fastest error-free run with a time that counts for the view (any intent). Only the user's runs
+// count: a player's run is never the PB (user, 2026-12-07).
 export function pickPb(index, view) {
-  const best = index.filter(r => r.error === '' && r.timeTics !== '' && countsFor(r, view.category)).sort(faster)[0];
+  const best = index.filter(r => isUserRun(r) && r.error === '' && r.timeTics !== '' && countsFor(r, view.category)).sort(faster)[0];
   if (!best) return { pb: null };
   return {
-    pb: `runs/${runFolderName(best.time, best.file)}`, file: best.file, sha1: best.sha1,
+    pb: `runs/${runFolderName(best.time, best.file, best.owner)}`, file: best.file, sha1: best.sha1,
     time: best.time, timeTics: Number(best.timeTics),
   };
 }
@@ -438,7 +445,7 @@ export function attemptCutoff(index, view) {
   if (typeof view.attemptMinTics === 'number') return view.attemptMinTics;
   const pb = pickPb(index, view);
   const reference = pb.pb !== null ? pb.timeTics : Math.max(0, ...index
-    .filter(r => r.intended === view.category && r.error === '' && r.tics !== '').map(r => Number(r.tics)));
+    .filter(r => isUserRun(r) && r.intended === view.category && r.error === '' && r.tics !== '').map(r => Number(r.tics)));
   return Math.min(ATTEMPT_MIN_TICS, Math.floor(reference * 0.25));
 }
 
@@ -449,7 +456,8 @@ export function progressRows(index, view, { timeZone } = {}) {
   const code = view.category;
   const cutoff = attemptCutoff(index, view);
   const day = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
-  const counted = index.filter(r => r.error === '' && (countsFor(r, code) || (r.intended === code
+  // the user's runs only: a player's demo adds no progress row (user, 2026-12-07)
+  const counted = index.filter(r => isUserRun(r) && r.error === '' && (countsFor(r, code) || (r.intended === code
     && (r.finished === 'true' || (r.tics !== '' && Number(r.tics) >= cutoff)))));
   const byDate = new Map();
   for (const r of counted) {
@@ -498,7 +506,8 @@ export function reportLine(outcome) {
   };
   const text = (Object.hasOwn(texts, o.status) ? texts[o.status]() : str(o.status))
     + (typeof o.mismatch === 'string' && o.mismatch ? `  (${o.mismatch})` : '');
-  return `${baseName(o.file)}  ${text}`.replace(/\r\n|[\r\n]/g, ' ');
+  // a player's demo is named with its owner: 'someplayer/strg04m-00189.lmp'
+  return `${o.owner ? `${o.owner}/` : ''}${baseName(o.file)}  ${text}`.replace(/\r\n|[\r\n]/g, ' ');
 }
 
 // ---- satisfied categories (BL11) ----

@@ -1236,6 +1236,116 @@ describe("processDemos: a player's demo is checked against the map folder (BL19 
   });
 });
 
+describe("processDemos: a player's demo is replayed and indexed under its owner (BL19 AC5)", () => {
+  const PDIR = (owner) => `${DIR}/others/${owner}`;
+  const PLAYER = 'someplayer';
+  const USER_RUN = '0610.17_strg04m-00189';
+  const PLAYER_RUN = `${PLAYER}_0610.17_strg04m-00189`;
+  const runsOf = ctx => join(mapDir(ctx.sb), 'runs');
+  const indexRows = ctx => readCsv(join(mapDir(ctx.sb), 'index.csv'));
+  const byOwner = (rows, owner) => rows.find(r => r.owner === owner);
+  // the user's demo and a player's demo of the same file name, with different bytes
+  const bothDemos = (t) => {
+    const userBuf = demoBuf({ tics: 400 });
+    const playerBuf = demoBuf({ tics: 402 });
+    const ctx = setup(t, { [F189]: { buf: userBuf } });
+    ctx.put(F189, { buf: playerBuf, dir: PDIR(PLAYER) });
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH() });
+    return { ctx, fake, userBuf, playerBuf, userPath: ctx.demo(F189), playerPath: ctx.demo(F189, PDIR(PLAYER)) };
+  };
+
+  test("processDemos replays the user's demo and a player's demo of the same file name", async (t) => {
+    const { ctx, fake, userPath, playerPath } = bothDemos(t);
+    const r = await run(ctx, [userPath, playerPath]);
+    assert.equal(fake.launches().length, 2);
+    assert.equal(r.outcomes[0].status, 'finished');
+    assert.equal(r.outcomes[1].status, 'finished');
+    assert.equal(r.outcomes[0].run, `runs/${USER_RUN}`);
+    assert.equal(r.outcomes[1].run, `runs/${PLAYER_RUN}`);
+    const rows = indexRows(ctx);
+    assert.equal(rows.length, 2);
+    assert.equal(byOwner(rows, '').file, F189);
+    assert.equal(byOwner(rows, PLAYER).source, `${DIR}/others/${PLAYER}/${F189}`);
+    assert.ok(!walk(runsOf(ctx)).some(p => p.includes('others')), 'no run or group under others/');
+  });
+
+  test("processDemos names a player's run folder <player>_<mmss.cc>_<stem> and gives its run.json the owner", async (t) => {
+    const { ctx, playerBuf, userPath, playerPath } = bothDemos(t);
+    await run(ctx, [userPath, playerPath]);
+    assert.deepEqual(lsSorted(runsOf(ctx)), [PLAYER_RUN, USER_RUN].sort());
+    const pdir = join(runsOf(ctx), PLAYER_RUN);
+    assert.equal(sha1hex(readFileSync(join(pdir, 'demo.lmp'))), sha1hex(playerBuf));
+    assert.equal(readFileSync(join(pdir, 'trace.csv'), 'utf8'), FINISH_TRACE);
+    assert.ok(existsSync(join(pdir, 'trace-detail.csv.gz')));
+    const prj = readJson(join(pdir, 'run.json'));
+    assert.equal(prj.owner, PLAYER);
+    assert.equal(prj.file, F189);
+    assert.equal(prj.source, `${DIR}/others/${PLAYER}/${F189}`);
+    assert.equal(prj.time, '6:10.17');
+    assert.equal(prj.intended, 'm');
+    const urj = readJson(join(runsOf(ctx), USER_RUN, 'run.json'));
+    assert.deepEqual(Object.keys(urj), RUN_KEYS);
+  });
+
+  test("processDemos leaves the user's run folder unchanged when a player's demo of the same file name is processed later", async (t) => {
+    const { ctx, fake, userPath, playerPath, playerBuf } = bothDemos(t);
+    const userOnly = (k) => k.startsWith(`${USER_RUN}/`);
+    await run(ctx, [userPath]);
+    const before = only(snapshot(runsOf(ctx)), userOnly);
+    assert.ok(before.size > 0, 'the user run folder exists');
+    ctx.put(F189, { buf: playerBuf, dir: PDIR(PLAYER) });
+    fake.set({ [F189]: FINISH() });
+    await run(ctx, [playerPath]);
+    const after = only(snapshot(runsOf(ctx)), userOnly);
+    sameFiles(before, after, 'user run folder');
+    assert.ok(existsSync(join(runsOf(ctx), PLAYER_RUN, 'demo.lmp')));
+  });
+
+  test("processDemos keeps a player's attempt trace under the owner's name, not over the user's", async (t) => {
+    const ctx = setup(t, { [A100]: { buf: demoBuf({ tics: 401 }) } });
+    const fake = useFake(t, ctx.sb, { [A100]: ATTEMPT() });
+    await run(ctx, [ctx.demo(A100)]);
+    const attDir = join(mapDir(ctx.sb), 'attempts');
+    const userGz = join(attDir, 'strg04m-00100.csv.gz');
+    const userDetail = join(attDir, 'strg04m-00100.detail.csv.gz');
+    const userSha = [userGz, userDetail].map(p => sha1hex(readFileSync(p)));
+
+    ctx.put(A100, { buf: demoBuf({ tics: 401 }), dir: PDIR(PLAYER) });
+    fake.set({ [A100]: ATTEMPT({ lastTic: 300 }) });
+    await run(ctx, [ctx.demo(A100, PDIR(PLAYER))]);
+
+    assert.deepEqual([userGz, userDetail].map(p => sha1hex(readFileSync(p))), userSha, "the user's traces unchanged");
+    const pGz = join(attDir, `${PLAYER}_strg04m-00100.csv.gz`);
+    const pDetail = join(attDir, `${PLAYER}_strg04m-00100.detail.csv.gz`);
+    assert.ok(existsSync(pGz), `missing ${PLAYER}_strg04m-00100.csv.gz`);
+    assert.ok(existsSync(pDetail), `missing ${PLAYER}_strg04m-00100.detail.csv.gz`);
+    const { gunzipSync } = await import('node:zlib');
+    const userText = gunzipSync(readFileSync(userGz)).toString('utf8');
+    const playerText = gunzipSync(readFileSync(pGz)).toString('utf8');
+    assert.notEqual(playerText, userText, "the player's trace differs from the user's");
+  });
+
+  test("processDemos rerun of a user's demo and a player's demo replays nothing", async (t) => {
+    const { ctx, fake, userPath, playerPath } = bothDemos(t);
+    await run(ctx, [userPath, playerPath]);
+    assert.deepEqual(lsSorted(runsOf(ctx)), [PLAYER_RUN, USER_RUN].sort());
+    const before = snapshot(mapDir(ctx.sb));
+    fake.clear();
+    const res = await run(ctx, [userPath, playerPath]);
+    assert.deepEqual(res.outcomes.map(o => o.status), ['indexed', 'indexed']);
+    assert.deepEqual(fake.launches(), []);
+    sameFiles(before, snapshot(mapDir(ctx.sb)), 'map folder');
+  });
+
+  test("processDemos names the owner in a player's outcome and in its report line", async (t) => {
+    const { ctx, userPath, playerPath } = bothDemos(t);
+    const r = await run(ctx, [userPath, playerPath]);
+    assert.equal(r.outcomes[0].owner, '');
+    assert.equal(r.outcomes[1].owner, PLAYER);
+    assert.match(reportLine(r.outcomes[1]), new RegExp(PLAYER));
+  });
+});
+
 // ---- From the B-15 code review (R4), adapted to the map level ----
 describe('regression: an old demo without an end marker was indexed with an error', () => {
   test('regression: an old incomplete demo got an index row and was never picked up again', async (t) => {

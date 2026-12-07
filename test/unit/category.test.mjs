@@ -1052,6 +1052,20 @@ describe('attemptSummary (AC8)', () => {
   });
 });
 
+describe("runFolderName: a player's run folder (BL19 AC5)", () => {
+  test("runFolderName puts a player's name before the time", () => {
+    assert.equal(runFolderName('6:10.17', 'strg04m-00189.lmp', 'someplayer'), 'someplayer_0610.17_strg04m-00189');
+  });
+
+  test("runFolderName takes a hyphenated player name and lower-cases the stem", () => {
+    assert.equal(runFolderName('6:10.17', 'STRG04M-00189.LMP', 'some-player'), 'some-player_0610.17_strg04m-00189');
+  });
+
+  test("runFolderName refuses a player name outside [a-z0-9-]", () => {
+    assert.throws(() => runFolderName('6:10.17', 'x.lmp', 'Some_Player'));
+  });
+});
+
 describe('runFolderName / runJson (BL11 AC8)', () => {
   const R = row({
     file: 'strg04m-00189.lmp', intended: 'm', source: 'strg/strg04/strg04m-00189.lmp', sha1: 'c0ffee',

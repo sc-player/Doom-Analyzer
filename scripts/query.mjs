@@ -48,7 +48,7 @@ import { join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { getConfig } from './lib/config.mjs';
-import { countsFor, runFolderName, mapViews, CATEGORIES, folderDemos } from './lib/category.mjs';
+import { countsFor, runFolderName, mapViews, CATEGORIES, folderDemos, isUserRun } from './lib/category.mjs';
 import { parseCsv, toCsv, formatTics } from './lib/demo.mjs';
 import {
   timeline, milestones, compareRuns, sectionTable, routeGroups, killBursts, pickupDiff, sectorDeltas, ticPositions,
@@ -124,9 +124,9 @@ function load(mapPath, code, { detail = false } = {}) {
   const indexByFile = new Map(index.map(r => [r.file.toLowerCase(), r]));
   const complevelOf = file => { const v = indexByFile.get(file.toLowerCase())?.complevel; return v === '' || v == null ? null : Number(v); };
   const runs = index
-    .filter(r => r.time !== '' && countsFor(r, code))
+    .filter(r => isUserRun(r) && r.time !== '' && countsFor(r, code))
     .map(r => {
-      const folder = join(dir, 'runs', runFolderName(r.time, r.file));
+      const folder = join(dir, 'runs', runFolderName(r.time, r.file, r.owner));
       if (!existsSync(join(folder, 'trace.csv'))) return null;
       const tp = join(folder, detail ? 'trace-detail.csv.gz' : 'trace.csv');
       if (!existsSync(tp)) fail(`no detail trace for ${stem(r.file)} (${tp}): node scripts/category.mjs update ${mapPath} --retrace`);
