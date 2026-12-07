@@ -6,6 +6,12 @@ All notable changes to doom-run-analyzer. Newest first. Format based on
 Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are listed here too.
 
 ## [Unreleased]
+### Done
+- **BB1 Three complevel-3 Success demos that don't finish** closed, not a bug (user, 2026-12-06): the demos were
+  misnamed resets. kditd `E1M2-0150` and `E1M2-0155` are E1M1 attempts (0:28.86, 0:06.26), tsoh `E1M1-0146-2` an E2M1
+  attempt (1:05.77); the headers already said so. The item had taken the "Success" folder as a claim they finish.
+  Removed BB1 from the backlog.
+
 ### Changed
 - Backlog: BL16 trimmed to what closes it (query weapons on the game data, outline --weapons on a real map; the DEHACKED
   game data was done); new section BE, weapon simulator (user, 2026-12-06): BE1 hit chance by distance, BE2 mixed rooms,
