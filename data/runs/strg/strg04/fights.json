@@ -223,6 +223,12 @@
       "to": "got:shotgun"
     },
     {
+      "id": "opening-to-the-hell-knight-switch",
+      "name": "opening, to the hell knight switch",
+      "from": "start",
+      "to": "got:shotgun"
+    },
+    {
       "id": "switch-cave-no-secret",
       "name": "switch cave, no secret",
       "from": "got:rocket launcher",
@@ -253,6 +259,24 @@
       "name": "hell knight switch cave, from the chainsaw",
       "from": "got:chainsaw",
       "to": "tag:7"
+    },
+    {
+      "id": "hell-knight-switch-to-the-blue-key",
+      "name": "hell knight switch to the blue key",
+      "from": "tag:7",
+      "to": "key:blue-card"
+    },
+    {
+      "id": "covered-bridge-to-the-final-arena",
+      "name": "covered bridge to the final arena",
+      "from": "tag:2",
+      "to": "got:rocket launcher"
+    },
+    {
+      "id": "final-arena-to-the-final-switch",
+      "name": "final arena, to the final switch",
+      "from": "got:rocket launcher",
+      "to": "tag:30"
     }
   ],
   "routes": [
@@ -570,6 +594,30 @@
         "chaingunner-loft",
         "raised-shotgun-loft-to-the-central-hall-secret",
         "drop-to-the-ssg"
+      ]
+    },
+    {
+      "id": "nomo",
+      "reference": "strg04o-00049",
+      "cat": "o",
+      "units": [
+        "got:shotgun+tag:7",
+        "key:blue-card",
+        "key:red-card",
+        "tag:2",
+        "got:rocket launcher",
+        "tag:30",
+        "exit"
+      ],
+      "fights": [
+        "opening-to-the-hell-knight-switch",
+        "hell-knight-switch-to-the-blue-key",
+        "north-gorge-and-trench",
+        "riverbed-to-the-red-key",
+        "red-key-pool",
+        "covered-bridge-to-the-final-arena",
+        "final-arena-to-the-final-switch",
+        "final-fight"
       ]
     }
   ]

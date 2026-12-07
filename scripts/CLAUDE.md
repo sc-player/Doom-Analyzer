@@ -238,6 +238,10 @@ Route and fight rules:
   resolved per run by `fightSpans`.
 - Fights are named after the region they start in; that name is a draft, renamed with the user to what happens there
   (e.g. "final fight").
+- In NoMo, where a "fight" is travel between milestones, stretches are named "<from> to the <to>" (e.g. "hell knight
+  switch to the blue key") (user, 2026-12-06). A stretch with the same milestones as another category's but a different
+  place (NoMo's opening runs to the hell knight cave; UV Max's to the shotgun) gets its own catalogue entry; one in the
+  same place (the final switch to the exit) is shared.
 - No fight types: whether kills were incidental (travel, an area not cleared) is judged in analysis (2026-12-05).
 - The same fight on different routes is judged by place (the regions it covers) and cast (the monsters killed); the
   user confirms uncertain matches.
