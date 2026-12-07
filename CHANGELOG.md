@@ -13,6 +13,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   Removed BB1 from the backlog.
 
 ### Changed
+- Backlog: new BL18, verify each demo against its folder at processing (WAD, map, category, complevel; user,
+  2026-12-06), first in the priority order. BB4 stays as it is.
 - Backlog: BL16 trimmed to what closes it (query weapons on the game data, outline --weapons on a real map; the DEHACKED
   game data was done); new section BE, weapon simulator (user, 2026-12-06): BE1 hit chance by distance, BE2 mixed rooms,
   BE3 "ready again", BE4 even-split blasts.
