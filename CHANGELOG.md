@@ -18,6 +18,10 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   and `landed` (your damage per weapon, projectile hits for the last projectile weapon fired). Trace rows carry health
   and armour.
 
+- `sim/lib/engine-api.mjs`, the simulator's public engine API (user, 2026-12-06): the one file `scripts/` may import from
+  `sim/` (pure functions for case-by-case engine questions; base data stays in `data/game/`). `killDistribution` goes
+  through it; `test/unit/boundary.test.mjs` enforces the boundary. Rule in CLAUDE.md and `sim/CLAUDE.md`.
+
 ### Fixed
 - `outline --weapons` on real data (STRG MAP04 PB): kills counted every monster at full health, so damage carried in from
   an earlier fight made fights look over 100% efficient (chaingunner loft 123%: a hell knight at 270, a demon and a

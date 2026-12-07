@@ -18,7 +18,7 @@
 // Rockets and the BFG are counted per target (singleTarget): in a group their splash and tracers do better, which the
 // explosion reader measures. At partial health a rocket's rolls are its contact plus the mean splash on its target, and a
 // BFG shot's its ball alone.
-import { killDistribution } from '../../sim/lib/gamedata.mjs';
+import { killDistribution } from '../../sim/lib/engine-api.mjs';
 
 export const SLOT_TO_ID = { 0: 'fist', 1: 'pistol', 2: 'shotgun', 3: 'chaingun', 4: 'rocket', 5: 'plasma', 6: 'bfg', 7: 'chainsaw', 8: 'ssg' };
 const PICKUP_SLOT = { SHOT: 2, SGN2: 8, MGUN: 3, LAUN: 4, PLAS: 5, BFUG: 6, CSAW: 7 };

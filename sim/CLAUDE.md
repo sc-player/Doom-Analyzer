@@ -7,6 +7,12 @@ Engine model: `sim/lib/engine.mjs` (Doom II weapon damage and timing from p_pspr
 `simulate` / `summarize` / `runScenario`). RNG model per complevel: `complevelRng` (vanilla below 7: Doom II 2, Ultimate 3,
 Final 4; boom from 7: 9, 11, 21; m_random.c demo_compatibility). Tests in `sim/test/` (run by `npm test`).
 
+Engine API (user, 2026-12-06): `sim/lib/engine-api.mjs` is the only file `scripts/` imports from `sim/`: pure functions
+(game data and the case in, numbers out; no files, no process) for engine questions the analysis asks case by case, such
+as `killDistribution` (attacks to kill a monster at part health). Export something there only when the analysis needs
+it; everything else in `sim/lib` stays internal. What can be precomputed goes into `data/game/<wad>/` instead. Another
+consumer later gets its own `*-api.mjs`.
+
 Rules for everything here:
 - Weapon facts are checked against the engine source (p_pspr.c, info.c, m_random.c) with the user, one weapon at a time
   (2026-11-30); nothing is written from general knowledge. Reference: `sim/reference/kill-chances.json`.
