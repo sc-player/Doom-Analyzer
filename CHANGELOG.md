@@ -7,6 +7,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Added
+- `docs/strg04-route-analysis.html` (https://claude.ai/artifact/SsNMDTRdhR8b7VUMPwmjL5): STRG MAP04 UV Max route analysis (workflow
+  step 14): why the PB won, record vs old route by block, deaths and difficulty points, the funnel per route.
 - `query weapons` reads the game data (BL16): the WAD's own (`data/game/<wad>`), else Doom II's with the DEHACKED
   warning, else none. Ammo caps and spawn health from it, and per weapon the engine's ammo and tics per attack (one
   cycle, every shot in it) next to the measured ones (`engine` in JSON, `engine ammo` / `engine tics` columns). Each

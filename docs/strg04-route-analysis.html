@@ -1,0 +1,310 @@
+<title>STRG MAP04 Route Analysis</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one reading column; findings first, evidence tables under each. Palette follows the backlog page (Doom automap:
+     red walls on steel); the two routes take categorical slots 1 and 2 (validated). */
+  :root {
+    --bg: #f5f6f7; --surface: #ffffff; --fg: #1b1f24; --muted: #5d6670; --line: #d9dde2; --grid: #e6e9ec;
+    --wall: #b3261e; --code-bg: #eceef1; --hl: #fbeedd;
+    --record: #257de0; --old: #f47230; --bar: #8a96a3;
+    --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --body: "Inter", "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #111418; --surface: #181c21; --fg: #e4e7eb; --muted: #9aa3ad; --line: #2b3138; --grid: #242a31;
+    --wall: #ff6b5e; --code-bg: #1f242a; --hl: #33270f; --record: #338ced; --old: #e76624; --bar: #6f7a86; color-scheme: dark } }
+  :root[data-theme="dark"] {
+    --bg: #111418; --surface: #181c21; --fg: #e4e7eb; --muted: #9aa3ad; --line: #2b3138; --grid: #242a31;
+    --wall: #ff6b5e; --code-bg: #1f242a; --hl: #33270f; --record: #338ced; --old: #e76624; --bar: #6f7a86; color-scheme: dark }
+
+  body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body);
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+  main { max-width: 900px; margin: 0 auto; display: grid; gap: 34px; }
+  header { display: grid; gap: 8px; border-bottom: 2px solid var(--wall); padding-bottom: 18px; }
+  .eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  h1 { font: 600 32px/1.15 var(--display); margin: 0; text-wrap: balance; }
+  h2 { font: 600 22px/1.3 var(--display); margin: 0; text-wrap: balance; }
+  h3 { font: 600 16px/1.4 var(--display); margin: 6px 0 0; }
+  section { display: grid; gap: 12px; min-width: 0; }
+  p, li { max-width: 70ch; }
+  p { margin: 0; }
+  ul, ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+  .lede { color: var(--muted); }
+  code { font: 13px/1.5 var(--mono); background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--muted); }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+  .fact { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; display: grid; gap: 2px; min-width: 0; }
+  .fact b { font: 600 20px/1.2 var(--display); }
+  .fact span { color: var(--muted); font-size: 13px; }
+  .frame { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.r, th.r { text-align: right; white-space: nowrap; }
+  th { font: 600 11px/1.4 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  tr.hl td { background: var(--hl); }
+  .rate { display: flex; align-items: center; gap: 8px; min-width: 130px; }
+  .rate i { display: block; height: 8px; border-radius: 0 4px 4px 0; background: var(--wall); }
+  .delta { display: flex; align-items: center; gap: 8px; }
+  .delta .track { position: relative; width: 140px; height: 10px; flex: none; }
+  .delta .track::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); }
+  .delta .track i { position: absolute; top: 1px; height: 8px; }
+  .delta .gain { background: var(--record); right: 50%; border-radius: 4px 0 0 4px; }
+  .delta .loss { background: var(--old); left: 50%; border-radius: 0 4px 4px 0; }
+  figure { margin: 0; display: grid; gap: 8px; }
+  figcaption { color: var(--muted); font-size: 13px; max-width: 70ch; }
+  svg.chart { width: 100%; height: auto; display: block; font-family: var(--mono); }
+  svg.chart text { fill: var(--muted); font-size: 11px; }
+  svg.chart .lbl { fill: var(--fg); font-size: 12px; }
+  svg.chart .grid { stroke: var(--grid); stroke-width: 1; }
+  svg.chart .axis { stroke: var(--line); stroke-width: 1; }
+  svg.chart .rec { stroke: var(--record); fill: none; stroke-width: 2; }
+  svg.chart .old { stroke: var(--old); fill: none; stroke-width: 2; }
+  svg.chart circle { stroke: var(--surface); stroke-width: 2; }
+  svg.chart circle.rec { fill: var(--record); }
+  svg.chart circle.old { fill: var(--old); }
+  svg.chart circle:hover { r: 7; }
+  .note { border-left: 3px solid var(--line); padding: 2px 0 2px 12px; color: var(--muted); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<main>
+  <header>
+    <span class="eyebrow">STRG · MAP04 · UV Max · 24 finished runs, 927 attempts</span>
+    <h1>STRG MAP04 Route Analysis</h1>
+    <p class="lede">Why the 6:02.94 PB came out on top, how the record route compares with the old one, where attempts die,
+      and how far each route's attempts get. Built from the fight data (routes, fights, attempts), the per-fight weapon
+      comparison and the milestone splits. Times are seconds into the run unless a section time is named.</p>
+    <div class="key"><span><i class="sw" style="background:var(--record)"></i>record route: chaingun first, SSG late (3 finishes, 245 attempts, from attempt ~800)</span>
+      <span><i class="sw" style="background:var(--old)"></i>old route: SSG platform switch and SSG first (21 finishes, 743 attempts, up to ~800)</span></div>
+  </header>
+
+  <section>
+    <h2>The short version</h2>
+    <div class="facts">
+      <div class="fact"><b class="num">−16 s</b><span>record route to the hell knight switch, median of every attempt that got there (82.1 vs 98.5)</span></div>
+      <div class="fact"><b class="num">+12 s</b><span>record route from the central hall secret to the blue key (101.7 vs 90.1), where it picks up the SSG</span></div>
+      <div class="fact"><b class="num">21% vs 35%</b><span>attempts that survive secret → blue key, record vs old: the record route's weak stretch</span></div>
+      <div class="fact"><b class="num">7.2 s</b><span>PB ahead of the best old-route run (00189); all of it banked before the hell knight switch</span></div>
+    </div>
+    <ul>
+      <li>The record route wins at the front: getting the chaingun first means the switch cave is cleared with dual-wield instead of about 40 shotgun blasts.</li>
+      <li>It gives most of that back after the central hall secret, where the SSG detour and the canyon fights land, and its attempts die much more there.</li>
+      <li>The finish (blue key to exit) is the same fights on both routes and the same speed (168.0 vs 170.9 median), so skill did not change much between the two eras. The difference is the route, not practice.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>1. Why the PB came out on top</h2>
+    <p>The PB (strg04m-01114, 6:02.94) is the record route's best run. Against the best old-route run (00189, 6:10.14) and the
+      other two record-route finishes (00902, 6:11.29; 00898, 6:24.69), five things decided it.</p>
+    <h3>It was the route, at the front</h3>
+    <p>The PB reached the hell knight switch at <span class="num">81.6</span> against 00189's <span class="num">93.0</span>.
+      <span class="num">2.1 s</span> of that is the opening (the start-area rocket launcher secret in 0.9 s instead of 3.0 s, a technique the
+      old route only picked up around attempt 350), the rest is the order: shotgun → chaingun at 9.7 s, then the switch cave with
+      dual-wield. 00189 cleared the switch cave and central hall with 35 shotgun blasts and fought the brick junction with the SSG.</p>
+    <h3>It paid nothing for the late SSG</h3>
+    <p>From the central hall secret to the blue key the PB took <span class="num">96.5</span>, exactly what 00189 took, even though the
+      record route picks up the SSG in that stretch (drop to the SSG 4.8 s, SSG platform and catwalk 14.8 s). The record route's median
+      for the same stretch is 101.7, so the PB played its weak stretch about 5 s better than usual.</p>
+    <h3>It reorganised kills instead of rushing</h3>
+    <p>Fight times alone mislead here: the PB moved kills between fights. Against 00902 (same route):</p>
+    <div class="frame"><table>
+      <thead><tr><th>Fight</th><th class="r">PB</th><th class="r">00902</th><th>What moved</th></tr></thead>
+      <tbody>
+        <tr><td>Switch cave, from the chaingun</td><td class="r num">33.6 s · 32 kills</td><td class="r num">24.9 s · 24 kills</td><td>PB pulled 16 stragglers forward from the chaingunner loft and hell knight switch cave. It reached the hell knight switch 6.7 s behind 00902.</td></tr>
+        <tr><td>Terraces and north gorge ledge</td><td class="r num">26.3 s · 18 kills</td><td class="r num">33.9 s · 26 kills</td><td rowspan="2">The arch-vile, both revenants and a chaingunner moved from the ledge into the gorge fight; the pair costs the same (52.7 vs 53.2 s).</td></tr>
+        <tr><td>North gorge and trench</td><td class="r num">26.4 s · 14 kills</td><td class="r num">19.3 s · 8 kills</td></tr>
+        <tr class="hl"><td>Riverbed, to the red key</td><td class="r num">20.3 s</td><td class="r num">26.7 s</td><td>00902 took 56 damage and fired 109 dual-wield attacks at 53% efficiency; the PB took none.</td></tr>
+        <tr class="hl"><td>Soulsphere room and spiral stairs</td><td class="r num">13.1 s · 2 kills</td><td class="r num">23.5 s · 7 kills</td><td>The PB killed the imps in the vile room on the way and left the two revenants for the final fight, where they cost about 2 s (56.9 vs 54.7). Net about 8 s. Only one run of all 24 did this room faster (00490, 12.7 s).</td></tr>
+      </tbody>
+    </table></div>
+    <p>That fits the analysis rule for UV Max: kill where the level makes you go anyway. The soulsphere room is a stairway the run
+      has to climb; the final arena holds you in a lock-in whatever you do, so two revenants there are almost free.</p>
+    <h3>Where it was not on top</h3>
+    <p>Blue key to exit, the PB took <span class="num">160.8</span> against 00189's <span class="num">155.7</span>: it lost 4.5 s from the blue key to
+      the red key (91 damage taken in the north gorge and trench, 69% efficiency) and 3.9 s in the vile room and stone corridor.
+      The record route's best time to the hell knight switch is <span class="num">71.5</span> (an attempt), 10 s under the PB's 81.6. Both
+      ends still have time in them.</p>
+  </section>
+
+  <section>
+    <h2>2. Record against old: where the routes differ</h2>
+    <p>The routes share four milestones, so they compare as four blocks. Medians are over every run that got through the block,
+      attempts included; the old route is also shown for its last era only (attempts 600 and up), to keep practice out of the comparison.</p>
+    <div class="frame"><table>
+      <thead><tr><th>Block</th><th class="r">Record</th><th class="r">Old, all</th><th class="r">Old, 600+</th><th>Record vs old, all (blue faster, orange slower)</th></tr></thead>
+      <tbody>
+        <tr><td>A. Start → hell knight switch</td><td class="r num">82.1 <small>(best 71.5)</small></td><td class="r num">98.5 <small>(78.3)</small></td><td class="r num">108.5</td>
+          <td><div class="delta"><span class="track"><i class="gain" style="width:46%"></i></span><span class="num">−16.4</span></div></td></tr>
+        <tr><td>B. Hell knight switch → central hall secret</td><td class="r num">29.6</td><td class="r num">25.0</td><td class="r num">22.8</td>
+          <td><div class="delta"><span class="track"><i class="loss" style="width:13%"></i></span><span class="num">+4.6</span></div></td></tr>
+        <tr><td>C. Secret → blue key</td><td class="r num">101.7 <small>(96.5)</small></td><td class="r num">90.1 <small>(78.1)</small></td><td class="r num">85.8</td>
+          <td><div class="delta"><span class="track"><i class="loss" style="width:33%"></i></span><span class="num">+11.6</span></div></td></tr>
+        <tr><td>D. Blue key → exit (same fights)</td><td class="r num">168.0 <small>(160.8)</small></td><td class="r num">170.9 <small>(155.8)</small></td><td class="r num">163.4</td>
+          <td><div class="delta"><span class="track"><i class="gain" style="width:8%"></i></span><span class="num">−2.9</span></div></td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Bar scale: half a track is 18 s. Block D is finished runs only (3 record, 21 old, 3 old 600+); the others count every attempt that got through the block.</p>
+    <h3>What each change did</h3>
+    <ul>
+      <li><b>Chaingun first (block A, the improvement).</b> The old route spends its first 40 s on the shotgun: switch cave from the start (12 blasts),
+        then switch cave and central hall to the SSG (29 blasts, 64% efficiency), then the brick junction with grenades and 12-17 SSG blasts.
+        The record route has dual-wield by 9.7 s and fires 39-86 dual-wield attacks into the switch cave instead. Block A median: 82.1 against 98.5.</li>
+      <li><b>The cost: arriving hurt.</b> On the record route you reach the switch cave with a median 51 health (the central hall to the chaingun costs
+        about half your health), against 100 on the old route. That is why its switch cave kills 40% of attempts that enter it, against 2% on the old route.</li>
+      <li><b>SSG late (blocks B and C, the cost).</b> Without the SSG, the chaingunner loft and raised loft are dual-wield and shotgun work
+        (raised loft: 6 shotgun blasts, 4.6 s trigger, against 2 SSG blasts and 2.9 s on the old route); block B runs about 4.6 s slower on the attempt
+        median. Then the SSG detour and a 50 s canyon river fight (32 kills, 132 dual-wield attacks a run) land in block C: +11.6 s on the median.</li>
+      <li><b>Net.</b> On medians the record route is level by the blue key (215.7 vs 215.1). Its edge is that the good runs are better: the best
+        block A is 71.5 vs 78.3, and nothing on the old route since attempt 300 has gone under 85.</li>
+      <li><b>The old route got slower at the front over time</b> (block A median 89.7 → 104.6 → 108.5 over its three eras) while blocks B and C
+        got faster (B 30.2 → 22.8, C 91.8 → 85.8): kills moved earlier. Its four fastest finishes are all from attempts 189-239.</li>
+    </ul>
+    <h3>Weapon use on the shared fights</h3>
+    <ul>
+      <li>The final fight is the best-played fight on both routes: 88% (old) and 96% (record) efficiency, about 22 grenades a run, with 21 blasts
+        for 28 grenade kills in the PB.</li>
+      <li>The north gorge and trench is the worst: 44-49% efficiency on both routes, and in 17 of 21 old-route runs the comparison says dual-wield
+        alone would have been faster than the SSG and grenade mix there. Treat that as a lead, not a verdict: it assumes every attack hits.</li>
+      <li>The soulsphere room runs 54-62% efficiency: spraying at things on the stairs. The PB's answer was to not fight there at all.</li>
+    </ul>
+    <h3>Variants with enough attempts to say something</h3>
+    <ul>
+      <li><b>Record with the chainsaw</b> (22 attempts): the detour costs about 15 s (chainsaw at 26.5 best) and its hell knight switch cave killed
+        12 of 19 attempts. Furthest: the final switch at 320.7, 15 s behind the PB there. Not worth it as played.</li>
+      <li><b>Old with the chaingun before the SSG</b> (26 attempts): chaingun at 39.4 best, hell knight switch at 73.7 best, the best block A any old
+        variant has. Furthest: the final switch at 329.6.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>3. Deaths and difficulty points</h2>
+    <p>Fights ranked by deaths. Rate is deaths over attempts that entered the fight. "Died after" is the median time into the fight at death,
+      with kills made there against a full clear. Killers come from where attempts ended (by region).</p>
+    <div class="frame"><table>
+      <thead><tr><th>Fight</th><th>Route</th><th class="r">Deaths</th><th>Death rate</th><th class="r">Died after</th><th>Main killers</th></tr></thead>
+      <tbody>
+        <tr><td>Hell knight switch cave, from the chaingun</td><td>old</td><td class="r num">144</td><td><div class="rate"><i style="width:34px"></i><span class="num">34%</span></div></td><td class="r num">15.3 s · 9/13</td><td>hell knight 63, revenant 47</td></tr>
+        <tr><td>Brick junction room, to the chaingun</td><td>old</td><td class="r num">128</td><td><div class="rate"><i style="width:24px"></i><span class="num">24%</span></div></td><td class="r num">21.4 s · 7/10</td><td>hell knight 35, revenant 31, chaingunner 13</td></tr>
+        <tr><td>Switch cave and central hall, to the SSG</td><td>old</td><td class="r num">101</td><td><div class="rate"><i style="width:16px"></i><span class="num">16%</span></div></td><td class="r num">22.9 s · 13/20</td><td>zombieman 28, imp 23, cacodemon 13</td></tr>
+        <tr class="hl"><td>Terraces and north gorge, after the secret</td><td>old</td><td class="r num">73</td><td><div class="rate"><i style="width:47px"></i><span class="num">47%</span></div></td><td class="r num">37.2 s · 20/25</td><td>revenant 21, arch-vile 20, chaingunner 18</td></tr>
+        <tr class="hl"><td>Switch cave, from the chaingun</td><td>record</td><td class="r num">57</td><td><div class="rate"><i style="width:40px"></i><span class="num">40%</span></div></td><td class="r num">7.1 s · 6/24</td><td>chaingunner 35, shotgun guy 17, demon 14</td></tr>
+        <tr><td>Central hall, to the chaingun</td><td>record</td><td class="r num">55</td><td><div class="rate"><i style="width:23px"></i><span class="num">23%</span></div></td><td class="r num">12.3 s · 9 kills</td><td>zombieman, imp, cacodemon (central hall)</td></tr>
+        <tr><td>South canyon river, after the secret</td><td>old</td><td class="r num">44</td><td><div class="rate"><i style="width:22px"></i><span class="num">22%</span></div></td><td class="r num">18.1 s · 13/20</td><td>own grenades 10, shotgun guy 10</td></tr>
+        <tr><td>Chaingunner loft</td><td>both</td><td class="r num">38</td><td><div class="rate"><i style="width:11px"></i><span class="num">11%</span></div></td><td class="r num">18.2 s · 6/8</td><td>cacodemon, chaingunner</td></tr>
+        <tr><td>Hell knight switch cave, from the SSG platform switch</td><td>record</td><td class="r num">32</td><td><div class="rate"><i style="width:33px"></i><span class="num">33%</span></div></td><td class="r num">36.4 s · 20/24</td><td>hell knight, revenant (same cave)</td></tr>
+        <tr class="hl"><td>South canyon river, after the SSG</td><td>record</td><td class="r num">24</td><td><div class="rate"><i style="width:45px"></i><span class="num">45%</span></div></td><td class="r num">28.3 s · 16/32</td><td>own grenades, shotgun guy, imp</td></tr>
+        <tr><td>North gorge and trench</td><td>both</td><td class="r num">23</td><td><div class="rate"><i style="width:27px"></i><span class="num">27%</span></div></td><td class="r num">6.9 s · 2/10</td><td>revenant, arch-vile</td></tr>
+        <tr><td>Final fight</td><td>both</td><td class="r num">10</td><td><div class="rate"><i style="width:23px"></i><span class="num">23%</span></div></td><td class="r num">46.7 s · 33/55</td><td>cacodemon 4 (plus 10 resets)</td></tr>
+        <tr><td>Terraces and north gorge ledge, after the SSG</td><td>record</td><td class="r num">10</td><td><div class="rate"><i style="width:40px"></i><span class="num">40%</span></div></td><td class="r num">41.8 s · 21/21</td><td>arch-vile, revenant</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Bar length is the death rate (100 px = 100%). Killers are per region from <code>query deaths</code>, which also counts
+      attempts of other categories, so they show the mix rather than exact counts for the fight.</p>
+    <h3>The difficulty points</h3>
+    <ol>
+      <li><b>The hell knight switch cave</b> is the map's biggest killer on both routes (176 deaths together; a third of entries). Deaths come late
+        in the fight (9 of 13 kills done), to the hell knights and revenants: it is the closing of the fight that goes wrong, not the entry.</li>
+      <li><b>The record route's switch cave dies early.</b> 40% of entries, a median 7 s in with 6 of 24 kills: you arrive at half health from the
+        central hall and the chaingun room's chaingunner and shotgun guys finish you. This is the price of the route's fast start, and the cheapest
+        thing to fix: health going in, or the order of the first chaingun-room kills.</li>
+      <li><b>The terraces and north gorge</b> kill 40-47% of entries on both routes, late in the fight (20 of 25 kills): the arch-vile and revenants
+        at the gorge ledge. Then the north gorge and trench kills fast (7 s in): revenant and arch-vile again.</li>
+      <li><b>The record route's canyon river after the SSG</b> kills 45% of entries, partly with your own grenades (the canyon river has 10 own-grenade
+        deaths across routes).</li>
+      <li><b>The final fight</b> rarely kills (23%), but it also gets 10 resets: runs abandoned there are the costliest losses on the map.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>4. The funnel: how far attempts get</h2>
+    <figure>
+      <svg class="chart" viewBox="0 0 720 330" role="img" aria-label="Share of each route's attempts that reach each shared milestone. The old route keeps more attempts at every stage; both lose most attempts before the hell knight switch and again between the central hall secret and the blue key.">
+        <g>
+          <line class="grid" x1="48" x2="608" y1="20" y2="20"/><line class="grid" x1="48" x2="608" y1="80" y2="80"/>
+          <line class="grid" x1="48" x2="608" y1="140" y2="140"/><line class="grid" x1="48" x2="608" y1="200" y2="200"/>
+          <line class="axis" x1="48" x2="608" y1="260" y2="260"/>
+          <text x="40" y="24" text-anchor="end">100%</text><text x="40" y="84" text-anchor="end">75%</text>
+          <text x="40" y="144" text-anchor="end">50%</text><text x="40" y="204" text-anchor="end">25%</text><text x="40" y="264" text-anchor="end">0%</text>
+        </g>
+        <g text-anchor="middle">
+          <text x="48" y="280">start</text>
+          <text x="118" y="280">HK</text><text x="118" y="293">switch</text>
+          <text x="188" y="280">nook</text><text x="188" y="293">switch</text>
+          <text x="258" y="280">secret</text><text x="258" y="293">103</text>
+          <text x="328" y="280">blue</text><text x="328" y="293">key</text>
+          <text x="398" y="280">red</text><text x="398" y="293">key</text>
+          <text x="468" y="280">bridge</text><text x="468" y="293">switch</text>
+          <text x="538" y="280">final</text><text x="538" y="293">switch</text>
+          <text x="608" y="280">exit</text>
+        </g>
+        <polyline class="old" points="48,20 118,180.6 188,188 258,190.2 328,235.5 398,242.2 468,244.9 538,246.8 608,253.3"/>
+        <polyline class="rec" points="48,20 118,206.2 188,217.8 258,219 328,251.1 398,255.2 468,257.1 538,257.1 608,257.1"/>
+        <g>
+          <circle class="old" cx="118" cy="180.6" r="5"><title>old: 246 of 743 reach the hell knight switch (33.1%)</title></circle>
+          <circle class="old" cx="188" cy="188" r="5"><title>old: 223 reach the backpack nook switch (30.0%)</title></circle>
+          <circle class="old" cx="258" cy="190.2" r="5"><title>old: 216 reach the central hall secret (29.1%)</title></circle>
+          <circle class="old" cx="328" cy="235.5" r="5"><title>old: 76 reach the blue key (10.2%)</title></circle>
+          <circle class="old" cx="398" cy="242.2" r="5"><title>old: 55 reach the red key (7.4%)</title></circle>
+          <circle class="old" cx="468" cy="244.9" r="5"><title>old: 47 reach the covered bridge switch (6.3%)</title></circle>
+          <circle class="old" cx="538" cy="246.8" r="5"><title>old: 41 reach the final switch (5.5%)</title></circle>
+          <circle class="old" cx="608" cy="253.3" r="5"><title>old: 21 finish (2.8%)</title></circle>
+          <circle class="rec" cx="118" cy="206.2" r="5"><title>record: 55 of 245 reach the hell knight switch (22.4%)</title></circle>
+          <circle class="rec" cx="188" cy="217.8" r="5"><title>record: 43 reach the backpack nook switch (17.6%)</title></circle>
+          <circle class="rec" cx="258" cy="219" r="5"><title>record: 42 reach the central hall secret (17.1%)</title></circle>
+          <circle class="rec" cx="328" cy="251.1" r="5"><title>record: 9 reach the blue key (3.7%)</title></circle>
+          <circle class="rec" cx="398" cy="255.2" r="5"><title>record: 5 reach the red key (2.0%)</title></circle>
+          <circle class="rec" cx="468" cy="257.1" r="5"><title>record: 3 reach the covered bridge switch (1.2%)</title></circle>
+          <circle class="rec" cx="538" cy="257.1" r="5"><title>record: 3 reach the final switch (1.2%)</title></circle>
+          <circle class="rec" cx="608" cy="257.1" r="5"><title>record: 3 finish (1.2%)</title></circle>
+        </g>
+        <text class="lbl" x="616" y="250">old 2.8%</text>
+        <text class="lbl" x="616" y="266">record 1.2%</text>
+        <text class="lbl" x="126" y="174">33%</text>
+        <text class="lbl" x="126" y="222">22%</text>
+      </svg>
+      <figcaption>Share of each route's attempts that reach each shared milestone (hover a point for counts). Both routes lose most attempts before
+        the hell knight switch and again between the central hall secret and the blue key. Early deaths before the routes split count on both.</figcaption>
+    </figure>
+    <div class="frame"><table>
+      <thead><tr><th>Stage (of those who reached the one before)</th><th class="r">Record</th><th class="r">Old</th></tr></thead>
+      <tbody>
+        <tr><td>Start → hell knight switch</td><td class="r num">22%</td><td class="r num">33%</td></tr>
+        <tr><td>→ backpack nook switch (chaingunner loft)</td><td class="r num">78%</td><td class="r num">91%</td></tr>
+        <tr><td>→ central hall secret</td><td class="r num">98%</td><td class="r num">97%</td></tr>
+        <tr class="hl"><td>→ blue key (SSG, canyon river, terraces, north gorge ledge)</td><td class="r num">21%</td><td class="r num">35%</td></tr>
+        <tr><td>→ red key (north gorge and trench, riverbed)</td><td class="r num">56%</td><td class="r num">72%</td></tr>
+        <tr><td>→ covered bridge switch (red key pool)</td><td class="r num">60%</td><td class="r num">85%</td></tr>
+        <tr><td>→ final switch (vile room, soulsphere room)</td><td class="r num">100%</td><td class="r num">87%</td></tr>
+        <tr><td>→ exit (final fight)</td><td class="r num">100%</td><td class="r num">51%</td></tr>
+      </tbody>
+    </table></div>
+    <ul>
+      <li>The two holes are the same on both routes: the opening to the hell knight switch, and the secret to the blue key. Between them, the
+        loft stretch is nearly free.</li>
+      <li>The record route's attempts are kept to a higher standard: they come after a 6:10 PB, so a run behind pace gets reset (26 resets in the central hall
+        alone). Its early-era equivalent on the old route reached the hell knight switch 33-36% of the time; the old route's own last era managed 20%,
+        close to the record route's 22%.</li>
+      <li>Past the red key the record route has too few attempts (5) to read rates from. The old route shows the late danger: half the attempts that
+        reached the final switch did not finish (10 deaths, 10 resets).</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Data used and left out</h2>
+    <ul>
+      <li>Used: the two routes with finishes (record and old) and two attempts-only variants with 22-26 attempts. Left out: seven attempts-only
+        routes with 1-11 attempts each (38 attempts), 2 attempts that match no route, and 12 deaths the fight data could not place in one fight.</li>
+      <li>Per-fight "best" times are not summed into a sum of best: on the old route the boundary between the high south-east ledge and the canyon
+        river splits two ways between runs, so the bests come from different splits. Blocks between shared milestones are used instead.</li>
+      <li>Weapon numbers come from <code>outline --weapons</code> with STRG's own game data. Efficiency is damage landed over the average damage of
+        the attacks fired; grenades count per blast. Monster advice is still Doom II's and was not used.</li>
+      <li>Record-route numbers rest on 3 finishes and 245 attempts; treat its late-route rates as indications.</li>
+    </ul>
+  </section>
+</main>
