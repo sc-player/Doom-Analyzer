@@ -8,5 +8,39 @@ UV Speed findings, decisions and open questions (the map's notes are in `../note
   between fights can be (the trench press of the final switch above all).
 
 ## Findings
+### 2026-12-07: the trench skip in UV Speed (steps 11-14)
+- Routes: `speed-skip` (the trench press; PB 1:17.63, strg04-00064, its only finish), `speed` (the old route through the red
+  key and the arena; one finish, 2:57.86, 32 attempts) and `speed-rl-first` (attempts only). The skip is 1:40 faster;
+  the old route is history. (`query routes --cat ''`, `query attempts --cat ''`)
+- The real skip attempts are the 6 of the last session (00058-00064); 00007 and 00015 match the route's opening but died
+  heading for the hell knight switch. Funnel: 6 started, 4 got the blue key, 2 pressed, 1 got the covered bridge switch,
+  1 finished. (`query attempts --cat ''`, `query route <run> --cat ''`)
+- Against the NoMo PB (0:42.89, the same route with no monsters) the UV Speed PB is 34.7 s slower: start to the blue key
+  +23.3 (34.97 against 11.66), blue key to the press +1.6 (8.89 against 7.31), press to the covered bridge switch +10.7
+  (26.45 against 15.80), covered bridge switch to the exit -0.8 (7.32 against 8.12, the chaingun grabbed on the way).
+  (`query milestones strg04-00064 --cat ''`, `query milestones strg04o-00089 --cat o`)
+- Start to the blue key is the fight: NoMo goes terraces (3.1 s) straight into the north gorge (5.5 s); every UV Speed
+  attempt fights from the terraces (8-10 s) and the ledge above the north gorge (6-12 s) before dropping in. PB: 33.0 s,
+  18 kills (shotgun 14, grenade launcher 4), 54 damage taken. The others: 00060 24.0 s / 11 kills / 65 damage, 00063
+  29.0 / 14 / 56, 00062 30.5 / 12 / 107; 00061 died to a cacodemon after 25.0 s (15 kills, 104 damage); 00058 reset at
+  0:20.5. The PB was the slowest to the blue key and took the least damage. (`query outline <run> --cat ''`)
+- Damage taken before the blue key decides the next stretch: 00060 (65 damage) died 3.8 s after the key to a zombieman,
+  00062 (107) died in the north-east water trench before pressing; the two that pressed had taken 54-56. (outline, attempts.csv)
+- After the press the PB lost about 5 s getting out of the trench: 10.65 s from the press to the canyon terraces (5.17 s
+  of it in the trench bottom) against 6.6 s for 00063 and 5.8 s for the NoMo PB. (`query route`, the three runs)
+- Terraces to the covered bridge: 15.06 s in the PB (8 kills, 34 damage) against 9.46 s in the NoMo PB, the same path.
+  (`query route`)
+- 00063 was 11.6 s ahead of the PB on reaching the terraces after the press (0:42.86 against 0:54.51) and died to a
+  cacodemon at the main hall entrance (0:57.69). Two of the four deaths after the opening are cacodemons (00061, 00063).
+  (attempts.csv, `query route strg04-00063 --cat ''`)
+- Sum of the best stretches on the skip route: 65.06 s against the PB's 77.63 (opening grab 0.80, to the blue key 23.97,
+  to the press 6.51, to the covered bridge switch 26.46 (only the PB), to the chaingun 2.86, to the exit 4.46).
+  (`query attempts --cat ''`)
 
 ## Open questions
+- How much of the north gorge has to die before the blue key? NoMo shows the movement takes 11.7 s; UV Speed spends
+  22-31 s and the fastest (00060, 11 kills) died right after. Why the ledge above the north gorge: shooting down from
+  safety, or the way in?
+- What happened in the trench bottom after the PB's press (5.17 s): a fall off the trench walk, or a way out?
+- Where do the cacodemons that killed 00061 (terraces / ledge above the north gorge) and 00063 (main hall entrance) come
+  from, and can the route avoid or pre-empt them?
