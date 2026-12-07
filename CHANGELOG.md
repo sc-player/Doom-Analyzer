@@ -6,6 +6,11 @@ All notable changes to doom-run-analyzer. Newest first. Format based on
 Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are listed here too.
 
 ## [Unreleased]
+### Added
+- `query brief` warns when the map's demo folder has demos index.csv doesn't have ("warning: N demos in <folder> are not
+  processed yet: run node scripts/category.mjs update <folder> first"; `map.unprocessed` in --json). User, 2026-12-06: 65
+  STRG MAP04 demos were missed and the NoMo analysis started on stale data.
+
 ### Done
 - **BL9 Map briefing** done, repurposed (user, 2026-12-06) as context for Claude rather than a page for the user:
   `query <map> brief [--cat <code>]` (`scripts/lib/brief.mjs`) condenses what exists (the map: WAD, complevel, game data and

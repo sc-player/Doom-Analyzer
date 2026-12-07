@@ -280,6 +280,24 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
     assert.equal(j.cat.code, 'm');
   });
 
+  // the brief warns when the map's demo folder has demos not in index.csv (user, 2026-12-06: 65 STRG MAP04 demos were
+  // missed and an analysis started on stale data)
+  test('brief warns about demos in the map\'s demo folder that are not processed; none: no warning', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const dd = join(sb.paths.demos, 'strg', 'strg04');
+    mkdirSync(dd, { recursive: true });
+    for (const f of ['strg04m-00189.lmp', 'STRG04M-00239.LMP', 'strg04m-00300.lmp', 'strg04-00400.lmp']) writeFileSync(join(dd, f), '');
+    const quiet = cli(sb, ['strg/strg04', 'brief']);
+    assert.equal(quiet.code, 0, quiet.stderr);
+    assert.doesNotMatch(quiet.stdout, /not processed/);
+    writeFileSync(join(dd, 'strg04o-00050.lmp'), ''); writeFileSync(join(dd, 'strg04o-00051.lmp'), '');
+    mkdirSync(join(dd, 'sub'), { recursive: true }); writeFileSync(join(dd, 'sub', 'strg04o-00099.lmp'), '');
+    const r = cli(sb, ['strg/strg04', 'brief']);
+    assert.match(r.stdout, /warning: 2 demos in strg\/strg04 are not processed yet: run node scripts\/category\.mjs update strg\/strg04 first \(workflow step 10\)/);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'brief', '--json'])).map.unprocessed, { folder: 'strg/strg04', count: 2 });
+  });
+
   test('routes --by regions groups runs by region route with best time and sum of best', (t) => {
     const sb = setup(t);
     withRegions(sb);

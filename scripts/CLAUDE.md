@@ -149,7 +149,9 @@ Commands:
   by group, what each key is needed for from the access layer, milestone names), a line per category (PB, finished,
   attempts); with --cat, that category's routes, the PB per region group, fights by deaths, the funnel per route. Ends with
   the notes to read next (map and category notes.md) and the commands for detail. Works without --cat on any processed map;
-  parts with no data are left out. Read it first in step 14 (workflow.md), then the notes.
+  parts with no data are left out. Read it first in step 14 (workflow.md), then the notes. It warns, under its title, when
+  the map's demo folder (the folder its indexed demos came from) has .lmp files index.csv doesn't have: process them first
+  (step 10) or the analysis runs on stale data (user, 2026-12-06). The demo folder is only read.
 - `groups [<run>]` (BL20, `scripts/lib/groups.mjs`; user, 2026-12-06): region groups, named areas made of regions, kept in
   regions.json `regionGroups` ({ "group": [region names] }, a region may be in several; unknown names are warned about by
   regions.mjs) and resolved into region-map.json. With a run: each stretch it spends in a group (enter, leave, time); without:

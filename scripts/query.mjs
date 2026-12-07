@@ -42,13 +42,13 @@
 // With map/region-map.json (scripts/regions.mjs), milestones, sectors, bursts and pickups also name the region.
 // Monsters and items are shown by name (things.json, DEHACKED renames included), not by sprite (BL15).
 // Times in text output are seconds; --json / --csv print the raw rows (tics).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { getConfig } from './lib/config.mjs';
-import { countsFor, runFolderName, mapViews, CATEGORIES } from './lib/category.mjs';
+import { countsFor, runFolderName, mapViews, CATEGORIES, folderDemos } from './lib/category.mjs';
 import { parseCsv, toCsv, formatTics } from './lib/demo.mjs';
 import {
   timeline, milestones, compareRuns, sectionTable, routeGroups, killBursts, pickupDiff, sectorDeltas, ticPositions,
@@ -334,7 +334,20 @@ function brief(mapPath, o) {
     return { code, name: CATEGORIES[code]?.name ?? code, finished: index.filter(r => countsFor(r, code)).length, attempts: att,
       pb: pb?.time ?? null, pbRun: pb?.file ? pb.file.replace(/\.lmp$/i, '') : null };
   });
-  const mapData = { map: mapPath, mapName: most('map'), wad, complevels, gameData: existsSync(join(gameDir, wad, 'weapons.json')) ? wad : null,
+  // demos in the map's demo folder (the folder its indexed demos came from, under the demo dir; .lmp files directly in it,
+  // as processing reads them) that index.csv doesn't have: read only, never written
+  let unprocessed = null;
+  const { demoDir } = getConfig();
+  const folders = [...new Set(index.map(r => String(r.source ?? '').replace(/\\/g, '/')).filter(s => s && !/^([a-z]:)?\//i.test(s))
+    .map(s => s.split('/').slice(0, -1).join('/')).filter(Boolean))];
+  const known = new Set(index.map(r => String(r.file).toLowerCase()));
+  for (const f of folders) {
+    const abs = join(demoDir, ...f.split('/'));
+    if (!existsSync(abs)) continue;
+    const count = folderDemos(readdirSync(abs).filter(n => statSync(join(abs, n)).isFile())).filter(n => !known.has(n.toLowerCase())).length;
+    if (count) unprocessed = { folder: f, count: (unprocessed?.count ?? 0) + count };
+  }
+  const mapData = { map: mapPath, mapName: most('map'), wad, complevels, unprocessed, gameData: existsSync(join(gameDir, wad, 'weapons.json')) ? wad : null,
     weaponNames, regions: rm?.regions?.length ?? 0, groups: (rm?.regionGroups ?? []).map(gr => ({ name: gr.name, regions: gr.regions.map(id => nameOf.get(id) ?? id) })),
     keys, milestones: fights?.milestones ?? {}, categories,
     notes: { map: shown(join(dir, 'notes.md')), mapExists: existsSync(join(dir, 'notes.md')) } };

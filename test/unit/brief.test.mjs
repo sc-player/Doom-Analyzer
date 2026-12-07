@@ -35,6 +35,9 @@ test('the map part: WAD and game data, regions and groups, what needs which key,
   assert.match(t, /^- m UV Max: PB 6:02\.94 \(strg04m-01114\), 24 finished, 927 attempts$/m);
   assert.match(t, /read next: data\/runs\/strg\/strg04\/notes\.md/);
   assert.match(t, /brief --cat <code>/);
+  assert.doesNotMatch(t, /not processed/);
+  const w = briefText({ ...MAP, unprocessed: { folder: 'strg/strg04', count: 65 } });
+  assert.match(w.split('\n')[1], /^warning: 65 demos in strg\/strg04 are not processed yet: run node scripts\/category\.mjs update strg\/strg04 first \(workflow step 10\)$/);
 });
 
 test('with a category: its routes, the PB per group, fights by deaths, the funnel per route, and its notes file', () => {

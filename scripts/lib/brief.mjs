@@ -11,6 +11,8 @@ const pct = (a, b) => (b ? `${Math.round(100 * a / b)}%` : '-');
 export function briefText(map, cat = null) {
   const L = [];
   L.push(`# ${map.map} (${map.mapName}, ${map.wad}, complevel ${map.complevels.join('/') || '?'})`);
+  // demos in the map's demo folder not in index.csv: the analysis would run on stale data (user, 2026-12-06)
+  if (map.unprocessed?.count) L.push(`warning: ${map.unprocessed.count} demos in ${map.unprocessed.folder} are not processed yet: run node scripts/category.mjs update ${map.unprocessed.folder} first (workflow step 10)`);
   const wn = Object.entries(map.weaponNames ?? {}).map(([s, n]) => `${s} ${n}`).join(', ');
   L.push(`game data: ${map.gameData ? `data/game/${map.gameData}` : 'Doom II defaults'}${wn ? ` (weapons: ${wn})` : ''}`);
   L.push('', `## Regions: ${map.regions}, in ${map.groups.length} groups`);
