@@ -259,6 +259,27 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
     assert.match(r.stderr, /no region groups: add "regionGroups" to regions.json/);
   });
 
+  // BL9 (user, 2026-12-06): the briefing, context for Claude; parts whose data is missing are left out
+  test('brief: the map and a line per category, and the notes to read; --cat adds that category; --json gives the data', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const md = join(sb.paths.runs, 'strg', 'strg04');
+    writeFileSync(join(md, 'notes.md'), '# notes\n');
+    const r = cli(sb, ['strg/strg04', 'brief']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stdout, /^# strg\/strg04 \(MAP04, strg, complevel/m);
+    assert.match(r.stdout, /^## Regions: 3, in 0 groups/m);
+    assert.match(r.stdout, /^- m UV Max: PB \S+ \(strg04m-\d+\), \d+ finished/m);
+    assert.match(r.stdout, /read next: .*notes\.md \(the map's notes\)/);
+    const c = cli(sb, ['strg/strg04', 'brief', '--cat', 'm']);
+    assert.equal(c.code, 0, c.stderr);
+    assert.match(c.stdout, /^## UV Max \(m\)/m);
+    assert.match(c.stdout, /no notes yet: .*strg04m.notes\.md/);
+    const j = json(cli(sb, ['strg/strg04', 'brief', '--cat', 'm', '--json']));
+    assert.equal(j.map.wad, 'strg');
+    assert.equal(j.cat.code, 'm');
+  });
+
   test('routes --by regions groups runs by region route with best time and sum of best', (t) => {
     const sb = setup(t);
     withRegions(sb);

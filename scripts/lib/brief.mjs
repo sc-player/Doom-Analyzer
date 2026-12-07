@@ -1,0 +1,48 @@
+// The map briefing (BL9, user, 2026-12-06): context for Claude at the start of an analysis, not a page for the user.
+// It condenses what the other steps already produce and says where the detail and the notes are. Pure: data in, text out.
+//   map: { map, mapName, wad, complevels, gameData, weaponNames, regions, groups: [{ name, regions }], keys: [{ key, region,
+//          needed }], milestones: { id: name }, categories: [{ code, name, finished, attempts, pb, pbRun }],
+//          notes: { map, mapExists } }
+//   cat (with --cat): { code, name, finished, attempts, pb, pbRun, routes: [{ id, finished, attempts, best }],
+//          pbGroups: [{ group, enter, leave, time }], fights: [{ name, entered, through, died, best, median }],
+//          funnel: [{ route, steps: [[milestone, reached]] }], notes: { path, exists } }
+const pct = (a, b) => (b ? `${Math.round(100 * a / b)}%` : '-');
+
+export function briefText(map, cat = null) {
+  const L = [];
+  L.push(`# ${map.map} (${map.mapName}, ${map.wad}, complevel ${map.complevels.join('/') || '?'})`);
+  const wn = Object.entries(map.weaponNames ?? {}).map(([s, n]) => `${s} ${n}`).join(', ');
+  L.push(`game data: ${map.gameData ? `data/game/${map.gameData}` : 'Doom II defaults'}${wn ? ` (weapons: ${wn})` : ''}`);
+  L.push('', `## Regions: ${map.regions}, in ${map.groups.length} groups`);
+  for (const g of map.groups) L.push(`- ${g.name} (${g.regions.length}): ${g.regions.join(', ')}`);
+  if (map.keys.length) {
+    L.push('', '## Keys (what is not reachable without each)');
+    for (const k of map.keys) L.push(`- ${k.key} key (${k.region ?? '?'}): needed for ${k.needed.length ? k.needed.join(', ') : 'nothing'}`);
+  }
+  const ms = Object.entries(map.milestones ?? {});
+  if (ms.length) L.push('', '## Milestones', ms.map(([id, n]) => `${id} ${n}`).join('; '));
+  L.push('', '## Categories');
+  for (const c of map.categories) L.push(`- ${c.code || "''"} ${c.name}: PB ${c.pb ?? '-'}${c.pbRun ? ` (${c.pbRun})` : ''}, ${c.finished} finished, ${c.attempts} attempts`);
+  if (cat) {
+    L.push('', `## ${cat.name} (${cat.code || "''"})`, `PB ${cat.pb ?? '-'}${cat.pbRun ? ` (${cat.pbRun})` : ''}; ${cat.finished} finished, ${cat.attempts} attempts`);
+    if (cat.routes.length) { L.push('', '### Routes'); for (const r of cat.routes) L.push(`- ${r.id}: ${r.finished} finished, ${r.attempts} attempts, best ${r.best ?? '-'}`); }
+    if (cat.pbGroups.length) { L.push('', '### PB by region group'); for (const g of cat.pbGroups) L.push(`- ${g.group} ${g.enter}-${g.leave} (${g.time})`); }
+    if (cat.fights.length) {
+      L.push('', '### Fights, most deaths first');
+      for (const f of cat.fights) L.push(`- ${f.name}: ${f.entered} entered, ${f.died} died (${pct(f.died, f.entered)}), ${f.through} through, best ${f.best ?? '-'}, median ${f.median ?? '-'}`);
+    }
+    if (cat.funnel.length) {
+      L.push('', '### Funnel (attempts reaching each milestone)');
+      for (const f of cat.funnel) {
+        const first = f.steps[0]?.[1] ?? 0;
+        L.push(`- ${f.route}: ${f.steps.map(([m, n], i) => (i ? `${m} ${n} (${pct(n, first)})` : `${m} ${n}`)).join(' > ')}`);
+      }
+    }
+  }
+  L.push('', '## Read next');
+  L.push(map.notes.mapExists ? `read next: ${map.notes.map} (the map's notes)` : `no notes yet: ${map.notes.map} (write it at the end of the analysis)`);
+  if (cat) L.push(cat.notes.exists ? `read next: ${cat.notes.path} (${cat.name} notes)` : `no notes yet: ${cat.notes.path} (write it at the end of the analysis)`);
+  L.push(cat ? 'detail: query routes | attempts | outline <run> --weapons | groups [<run>] | deaths | compare <a> <b>'
+    : 'detail: brief --cat <code> for a category; query routes | attempts | groups | regions.mjs --reach');
+  return L.join('\n');
+}

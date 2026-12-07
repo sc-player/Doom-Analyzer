@@ -42,6 +42,16 @@ every region.
 | 12 | Fights | `query.mjs <map> fights --propose <ref> --write --route <name> --cat <code>` for every route of step 11 (reference: a finished route's fastest run, an attempts-only route's furthest attempt) | auto drafts, Claude and user rename and match | `fights.json` |
 | 12b | Fight data | `query.mjs <map> fights --build --cat <code>` (also automatic after step 10 once fights.json exists) | auto | `<view>/analysis/fight-data.json` |
 | 13 | Attempts | `query.mjs <map> attempts` | auto | report (funnel per fight) |
-| 14 | Analysis | `query.mjs` commands (`sections`, `regions`, `compare`, `outline --weapons`, `herding`, `weapons`, `deaths`, `ammo`) | Claude, by the analysis principles | reports (HTML artifacts) |
+| 14 | Analysis | first `query.mjs <map> brief --cat <code>`, then the map's `notes.md` and the category's `<view>/notes.md`; then `query.mjs` commands (`sections`, `regions`, `groups`, `compare`, `outline --weapons`, `herding`, `weapons`, `deaths`, `ammo`) | Claude, by the analysis principles | reports (HTML artifacts); last, the findings into the notes |
 
-Steps 11-14 change nothing on disk except `fights.json` and the fight data; rerun them freely.
+Steps 11-14 change nothing on disk except `fights.json`, the fight data and the notes; rerun them freely.
+
+Notes (BL9, user, 2026-12-06): what an analysis learned about a map, so the next one starts where the last stopped. Two
+files, tracked: `data/runs/<map path>/notes.md` for the map (facts and tricks that hold for every category, the user's
+decisions about the map) and `data/runs/<map path>/<view>/notes.md` per category (its findings, open questions, the user's
+decisions about how it is run). Claude writes them at the end of step 14, and whenever the user states a decision about a
+map; the user corrects them. Sections: Decisions (the user's, dated), Findings (dated, per analysis, with the report link
+if there is one), Open questions, Known tricks (map notes). Each finding is a line or two with the command that reproduces
+it and the number it gave; the command is rerun when the finding is written, never copied from memory (a finding from an
+ad hoc script says so). A finding a later analysis overturns stays, marked superseded, pointing to what replaced it. Rules
+that hold for every map go in the CLAUDE.md files, not the notes.

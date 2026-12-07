@@ -1,0 +1,48 @@
+// BL9 (user, 2026-12-06): the map briefing is context for Claude, not a page for the user. `query <map> brief [--cat c]`
+// condenses what the other steps already produce: the map (WAD, game data, regions, groups, what needs which key,
+// milestones), one line per category, and with --cat that category's detail; and it names the notes files to read next
+// (the map's notes.md, the category's notes.md) and where the detail lives. Nothing new is computed.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { briefText } from '../../scripts/lib/brief.mjs';
+
+const MAP = {
+  map: 'strg/strg04', mapName: 'MAP04', wad: 'strg', complevels: ['2'], gameData: 'strg', weaponNames: { 3: 'dual-wield', 4: 'grenade launcher' },
+  regions: 53, groups: [{ name: 'lower base', regions: ['start room', 'central hall'] }, { name: 'upper base', regions: ['final arena'] }],
+  keys: [{ key: 'red', region: 'red key pool', needed: ['soulsphere room', 'final arena'] }, { key: 'blue', region: 'north gorge', needed: [] }],
+  milestones: { 'tag:7': 'hell knight switch', exit: 'exit' },
+  categories: [{ code: 'm', name: 'UV Max', finished: 24, attempts: 927, pb: '6:02.94', pbRun: 'strg04m-01114' },
+    { code: 'o', name: 'NoMo', finished: 3, attempts: 0, pb: '1:37.20', pbRun: 'strg04o-00049' }],
+  notes: { map: 'data/runs/strg/strg04/notes.md', mapExists: true },
+};
+const CAT = {
+  code: 'm', name: 'UV Max', finished: 24, attempts: 927, pb: '6:02.94', pbRun: 'strg04m-01114',
+  routes: [{ id: 'record', finished: 3, attempts: 242, best: '6:02.94' }, { id: 'old', finished: 21, attempts: 722, best: '6:10.14' }],
+  pbGroups: [{ group: 'lower base', enter: '0:00.00', leave: '2:08.71', time: '128.71' }],
+  fights: [{ name: 'hell knight switch cave', entered: 421, through: 276, died: 144, best: '14.9', median: '22.1' }],
+  funnel: [{ route: 'record', steps: [['start', 245], ['hell knight switch', 55], ['exit', 3]] }],
+  notes: { path: 'data/runs/strg/strg04/strg04m/notes.md', exists: false },
+};
+
+test('the map part: WAD and game data, regions and groups, what needs which key, milestones, a line per category, notes', () => {
+  const t = briefText(MAP);
+  assert.match(t, /^# strg\/strg04 \(MAP04, strg, complevel 2\)/m);
+  assert.match(t, /game data: data\/game\/strg \(weapons: 3 dual-wield, 4 grenade launcher\)/);
+  assert.match(t, /^- lower base \(2\): start room, central hall$/m);
+  assert.match(t, /^- red key \(red key pool\): needed for soulsphere room, final arena$/m);
+  assert.match(t, /^- blue key \(north gorge\): needed for nothing$/m);
+  assert.match(t, /tag:7 hell knight switch/);
+  assert.match(t, /^- m UV Max: PB 6:02\.94 \(strg04m-01114\), 24 finished, 927 attempts$/m);
+  assert.match(t, /read next: data\/runs\/strg\/strg04\/notes\.md/);
+  assert.match(t, /brief --cat <code>/);
+});
+
+test('with a category: its routes, the PB per group, fights by deaths, the funnel per route, and its notes file', () => {
+  const t = briefText(MAP, CAT);
+  assert.match(t, /^## UV Max \(m\)/m);
+  assert.match(t, /^- record: 3 finished, 242 attempts, best 6:02\.94$/m);
+  assert.match(t, /^- lower base 0:00\.00-2:08\.71 \(128\.71\)$/m);
+  assert.match(t, /^- hell knight switch cave: 421 entered, 144 died \(34%\), 276 through, best 14\.9, median 22\.1$/m);
+  assert.match(t, /^- record: start 245 > hell knight switch 55 \(22%\) > exit 3 \(1%\)$/m);
+  assert.match(t, /no notes yet: data\/runs\/strg\/strg04\/strg04m\/notes\.md \(write it at the end of the analysis\)/);
+});

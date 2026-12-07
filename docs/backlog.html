@@ -87,7 +87,7 @@
     <div class="frame"><table>
       <thead><tr><th class="n">#</th><th>Phase and items</th><th>Goal</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL9</span> map briefing<br><span class="id">BL19</span> other players' demos for comparison</td>
+        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL19</span> other players' demos for comparison</td>
           <td>Finish the core analysis loop so it gives useful, trustworthy results on a real map: Phase 1 finishes every open BL item,
           and BL items found along the way join it (user, 2026-12-06). BL16 (ammo and
           weapon efficiency) is done. The weapon simulator items (BE) are not blockers.</td></tr>
@@ -105,7 +105,7 @@
           <td>Only the DEHACKED features the STRG MAP05 monster-herding case needs, chosen from the survey and checked against STRG's
           monster behaviour; not all of BD1-BD12.</td></tr>
         <tr class="sub"><td class="n">–</td><td colspan="2">Not phased yet: episode runs (BP), the rest of Breadth (BB4, BB5, BB6, BB8),
-          Watcher and launcher (BW), Data storage (BS), Weapon simulator (BE), Maps and reports (BM), the rest of DEHACKED (BD),
+          Watcher and launcher (BW), Data storage (BS), Weapon simulator (BE), Maps and reports (BM, map visuals BM9 included), the rest of DEHACKED (BD),
           BX1, and the deferred BR6-BR9 and BD9.</td></tr>
       </tbody>
     </table></div>
@@ -117,7 +117,7 @@
     <p><b>Plan (agreed 2026-11-27), one <code>/tdd</code> feature each:</b> (1) <s>map-level index, categories as views BL11 (absorbs BL10)</s> done;
     (2) <s>small fixes BL2+BL3+BL4</s> done; (2b) <s>folder-based identity BL12</s> done; (3) <s>exact deaths BL1, with a <code>--retrace</code> option</s> done; (4) <s>run timelines and PB comparison
     BL6</s> done (query CLI); (5) <s>regions BL5</s> done (seeds in <code>regions.json</code>);
-    (6) <s>routes and deaths per region BL7+BL8</s> done; (7) map briefing BL9, now in Phase 1 of the phase plan.</p>
+    (6) <s>routes and deaths per region BL7+BL8</s> done; (7) <s>map briefing BL9</s> done (brief and notes, context for Claude).</p>
     <ol class="items">
       <li><span class="id">BL19</span><div class="body"><span class="title">Other players' demos for comparison</span>
         <span class="why">User, 2026-12-06: compare against other players' demos without them ever counting as yours. Proposed: they go in
@@ -129,9 +129,6 @@
         <code>outline --weapons</code>, <code>route</code>, <code>regions</code>), and an option lists them against your routes (which of
         your routes theirs matches). Open: the folder name.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">BL9</span><div class="body"><span class="title">Map briefing</span>
-        <span class="why"><code>summary.html</code> for you, <code>summary.json</code> as Claude's context before analysing runs.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
     </ol>
   </section>
 
@@ -283,6 +280,12 @@
         <span class="why">Pan and zoom, layer toggles, hover details (sector, region, deaths there), and a timeline scrubber that plays two runs
         side by side. Published as an artifact page.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">L</span></div></li>
+      <li><span class="id">BM9</span><div class="body"><span class="title">Map visuals from the region work</span>
+        <span class="why">User, 2026-12-06 (from BL9, whose summary.html for the user was dropped): pictures built on what the map work
+        knows. The map by region group (STRG MAP04: lower base, lower canyon, upper base, upper canyon), what each key or
+        switch opens and the one-way doors (the access layer), routes drawn as group and region sequences with their splits
+        (the base exit, the canyon), and the briefing's numbers on the map: deaths and the funnel by place.</span></div>
+        <div class="chips"><span class="chip">Idea</span><span class="chip size">M</span></div></li>
     </ol>
   </section>
 

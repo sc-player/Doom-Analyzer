@@ -7,6 +7,13 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Done
+- **BL9 Map briefing** done, repurposed (user, 2026-12-06) as context for Claude rather than a page for the user:
+  `query <map> brief [--cat <code>]` (`scripts/lib/brief.mjs`) condenses what exists (the map: WAD, complevel, game data and
+  weapon names, regions by group, what each key is needed for, milestones; a line per category; with --cat: routes, the PB
+  per region group, fights by deaths, the funnel) and names the notes to read next. Notes: `data/runs/<map>/notes.md` (map)
+  and `<view>/notes.md` (category), written by Claude at the end of step 14 with a command and number behind each finding,
+  corrected by the user; workflow.md step 14 starts with the brief and the notes. `summary.html` dropped; map visuals moved
+  to a new BM9. Removed BL9 from the backlog.
 - **BL20 Region groups** done (user, 2026-12-06): named areas made of regions in regions.json `regionGroups` (a region may
   be in several), resolved into region-map.json by regions.mjs (unknown names warned about), and `query <map> groups
   [<run>]` (`scripts/lib/groups.mjs`: `groupSpans`, `resolveGroups`): a run's stretches in each group, or every finished

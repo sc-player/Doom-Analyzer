@@ -44,11 +44,11 @@
 // Times in text output are seconds; --json / --csv print the raw rows (tics).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { getConfig } from './lib/config.mjs';
-import { countsFor, runFolderName } from './lib/category.mjs';
+import { countsFor, runFolderName, mapViews, CATEGORIES } from './lib/category.mjs';
 import { parseCsv, toCsv, formatTics } from './lib/demo.mjs';
 import {
   timeline, milestones, compareRuns, sectionTable, routeGroups, killBursts, pickupDiff, sectorDeltas, ticPositions,
@@ -68,12 +68,14 @@ import { describeMilestone, fightProfile } from './lib/fightdescribe.mjs';
 import { ownedWeapons, compareFightWeapons, SLOT_TO_ID } from './lib/fightweapons.mjs';
 import { attemptProgress, bestRoute } from './lib/attempts.mjs';
 import { groupSpans } from './lib/groups.mjs';
+import { accessGraph, reachableWith } from './lib/access.mjs';
+import { briefText } from './lib/brief.mjs';
 
 const USAGE = 'usage: node scripts/query.mjs <map path> <command> [args] [--cat <code>] [--json | --csv]\n' +
   '  commands: runs | milestones <run> | compare <a> [b] | sections [--all] | routes | bursts [--n N]\n' +
   '            | pickups <run> [b] [--all] | sectors <a> [b] [--from M] [--to M] | regions | route <run> | groups [<run>]\n' +
   '            | routes --by regions | deaths | ammo <run> | herding <run> | herding --all [--things a,b]\n' +
-  '            | weapons [<run>] | fights [--propose [run]] [--write] [--route R] [--min-kills N] [--build] [--describe] | outline <run> [--weapons] [--route R] | attempts\n' +
+  '            | brief [--cat c] | weapons [<run>] | fights [--propose [run]] [--write] [--route R] [--min-kills N] [--build] [--describe] | outline <run> [--weapons] [--route R] | attempts\n' +
   '            (b defaults to the PB)';
 
 const fail = msg => { console.error(msg); process.exit(1); };
@@ -288,6 +290,83 @@ function pick(runs, pbRun, name, attempts = () => []) {
   return hits[0];
 }
 
+// BL9 (user, 2026-12-06): the briefing, context for Claude before an analysis. It condenses what the other steps
+// produced (index.csv, region-map.json, the access layer, fights.json, each view's pb.json and fight data) and names the
+// notes to read next: the map's notes.md and, with --cat, the category's (<view>/notes.md). Parts whose data is missing are
+// left out. Nothing is written.
+function brief(mapPath, o) {
+  const { runsDir, gameDir } = getConfig();
+  const dir = join(runsDir, ...mapPath.split(/[\\/]+/).filter(Boolean));
+  const readJson = p => (existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null);
+  // a path as the user would type it: relative to where the command runs when inside it
+  const shown = p => { const r = relative(process.cwd(), p); return (r.startsWith('..') ? p : r).split('\\').join('/'); };
+  const index = existsSync(join(dir, 'index.csv')) ? parseCsv(readFileSync(join(dir, 'index.csv'), 'utf8')) : [];
+  if (!index.length) fail(`no index.csv in ${dir}: process the demos first (node scripts/category.mjs update ${mapPath})`);
+  const most = k => { const n = new Map(); for (const r of index) if (r[k] && !r.error) n.set(r[k], (n.get(r[k]) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''; };
+  const wad = most('wad'), folder = dir.split(/[\\/]/).pop();
+  const complevels = [...new Set(index.filter(r => !r.error && r.complevel).map(r => r.complevel))].sort((a, b) => a - b);
+  const wb = readWadBalance(runsDir, wad);
+  const weaponNames = Object.fromEntries(Object.entries(wb.weapons ?? {}).filter(([, w]) => w?.name).map(([k, w]) => [k, w.name]));
+  const rm = readJson(join(dir, 'map', 'region-map.json'));
+  const nameOf = new Map((rm?.regions ?? []).map(r => [r.id, r.name]));
+  // keys: where each lies and what can't be reached without it (the access layer, from the player start)
+  const keys = [];
+  const md = join(dir, 'map');
+  if (rm && ['map.json', 'lines.json', 'things.json'].every(f => existsSync(join(md, f)))) {
+    const [map, lines, things] = ['map.json', 'lines.json', 'things.json'].map(f => readJson(join(md, f)));
+    const g = sectorGraph(map, lines), acc = accessGraph(map, lines, things, g);
+    const start = things.find(t => t.type === 1);
+    const sa = start ? areaAt(map, g, start.sector, start.x, start.y) : null;
+    const regionsIn = set => new Set([...set].map(a => rm.areaRegion[a]).filter(x => x != null));
+    if (sa != null) {
+      const all = regionsIn(reachableWith(acc, sa));
+      for (const t of things.filter(x => x.category === 'key' && x.key)) {
+        const without = regionsIn(reachableWith(acc, sa, { without: [`key:${t.key}`] }));
+        keys.push({ key: t.key, region: nameOf.get(rm.areaRegion[areaAt(map, g, t.sector, t.x, t.y)]) ?? null,
+          needed: [...all].filter(r => !without.has(r)).map(r => nameOf.get(r)) });
+      }
+    }
+  }
+  const fights = readJson(join(dir, 'fights.json'));
+  const categories = mapViews(index).map(code => {
+    const pb = readJson(join(dir, folder + code, 'analysis', 'pb.json'));
+    const att = existsSync(join(dir, 'attempts.csv')) ? parseCsv(readFileSync(join(dir, 'attempts.csv'), 'utf8')).filter(a => a.intended === code).length : 0;
+    return { code, name: CATEGORIES[code]?.name ?? code, finished: index.filter(r => countsFor(r, code)).length, attempts: att,
+      pb: pb?.time ?? null, pbRun: pb?.file ? pb.file.replace(/\.lmp$/i, '') : null };
+  });
+  const mapData = { map: mapPath, mapName: most('map'), wad, complevels, gameData: existsSync(join(gameDir, wad, 'weapons.json')) ? wad : null,
+    weaponNames, regions: rm?.regions?.length ?? 0, groups: (rm?.regionGroups ?? []).map(gr => ({ name: gr.name, regions: gr.regions.map(id => nameOf.get(id) ?? id) })),
+    keys, milestones: fights?.milestones ?? {}, categories,
+    notes: { map: shown(join(dir, 'notes.md')), mapExists: existsSync(join(dir, 'notes.md')) } };
+  let cat = null;
+  if (o.cat !== undefined && process.argv.includes('--cat')) {
+    const code = o.cat, view = join(dir, folder + code);
+    const c = categories.find(x => x.code === code) ?? { code, name: CATEGORIES[code]?.name ?? code, finished: 0, attempts: 0, pb: null, pbRun: null };
+    const fd = readJson(join(view, 'analysis', 'fight-data.json'));
+    // finish times from index.csv (dsda-doom's level stats), as everywhere else
+    const timeOf = new Map(index.filter(r => r.finished === 'true' && r.timeTics).map(r => [r.file.replace(/\.lmp$/i, '').toLowerCase(), Number(r.timeTics)]));
+    const routes = (fd?.routes ?? []).map(r => {
+      const fin = (r.runs ?? []).map(n => timeOf.get(n.toLowerCase())).filter(x => x != null);
+      return { id: r.id, finished: (r.runs ?? []).length, attempts: Array.isArray(r.attempts) ? r.attempts.length : (r.attempts ?? 0),
+        best: fin.length ? formatTics(Math.min(...fin)) : null };
+    }).filter(r => r.finished || r.attempts >= 10);
+    const fightRows = (fd?.fights ?? []).filter(f => f.died > 0).sort((a, b) => b.died - a.died).slice(0, 10)
+      .map(f => ({ name: f.name, entered: f.entered, through: f.through, died: f.died, best: f.best != null ? sec(f.best) : null, median: f.median != null ? sec(f.median) : null }));
+    const funnel = (fd?.routes ?? []).filter(r => (r.runs ?? []).length)
+      .map(r => ({ route: r.id, steps: r.items.filter(i => i.kind === 'milestone').map(i => [i.name ?? i.id, i.reached ?? 0]) }));
+    let pbGroups = [];
+    if (c.pbRun && rm?.regionGroups?.length) {
+      const { pbRun, regions } = load(mapPath, code, {});
+      if (pbRun && regions) pbGroups = groupSpans(regionRoute(pbRun.regionByTic), regions.groups)
+        .map(x => ({ group: x.group, enter: formatTics(x.enter), leave: formatTics(x.leave), time: sec(x.tics) }));
+    }
+    cat = { ...c, routes, pbGroups, fights: fightRows, funnel,
+      notes: { path: shown(join(view, 'notes.md')), exists: existsSync(join(view, 'notes.md')) } };
+  }
+  if (o.json) { console.log(JSON.stringify({ map: mapData, cat }, null, 2)); return; }
+  console.log(briefText(mapData, cat));
+}
+
 function main() {
   let parsed;
   try {
@@ -300,6 +379,7 @@ function main() {
   } catch (e) { usage(e.message); }
   const { values: o, positionals: [mapPath, command, ...args] } = parsed;
   if (!mapPath || !command) usage('');
+  if (command === 'brief') return brief(mapPath, o);
   const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'groups', 'deaths',
     'ammo', 'herding', 'weapons', 'fights', 'outline', 'attempts'];
   if (!COMMANDS.includes(command)) usage(`unknown command: ${command}`);
