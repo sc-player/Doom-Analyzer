@@ -1,0 +1,390 @@
+{
+  "feature": "Other players’ demos for comparison",
+  "slug": "bl19-other-players",
+  "status": "building",
+  "created": "2026-12-07T20:08:22Z",
+  "updated": "2026-12-07T20:53:25Z",
+  "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
+  "testCommand": "npm test",
+  "testSingleCommand": "node --test {file}",
+  "settings": {
+    "commitPerAC": null,
+    "approveEachStep": true
+  },
+  "backlogId": "BL19",
+  "backlogFile": "docs/backlog.html",
+  "followUps": [],
+  "openQuestions": [],
+  "acceptanceCriteria": [
+    {
+      "id": "AC1",
+      "title": "A demo's owner comes from its folder",
+      "given": "the demo path relative to the demo dir: `strg/strg04/others/SomePlayer/st04m602.lmp`",
+      "when": "the path is split into map key and owner",
+      "then": "the map key is `strg/strg04` and the owner is `someplayer`. A path `strg/strg04/st04m602.lmp` has owner `''`.",
+      "tier": "unit",
+      "dependsOn": [],
+      "touches": [
+        "scripts/lib/category.mjs",
+        "test/unit/category.test.mjs"
+      ],
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/category.test.mjs": "37659dc45da78872e5d8b6044d1326581ce63d63"
+      },
+      "redEvidence": [
+        "10 splitOwner tests fail: category.splitOwner is not a function (the nested-folder test added on user request)"
+      ],
+      "changedFiles": [
+        "scripts/lib/category.mjs"
+      ],
+      "greenEvidence": "category.test.mjs 232/232 pass; npm test 1176/1176 pass; test file hash unchanged",
+      "refactorEvidence": "loop replaced by findLastIndex; full suite 1176 pass"
+    },
+    {
+      "id": "AC2",
+      "title": "The index row carries the owner and the map's folder",
+      "given": "a demo under `others/someplayer/` whose footer names MAP04 of STRG",
+      "when": "`demoTarget` and `indexRow` build its row (and a user demo's row)",
+      "then": "the target's `dir` is `strg/strg04`, its `mapFolder` is `strg04` (not `someplayer`), and the row's `owner` is",
+      "tier": "unit",
+      "dependsOn": [
+        "AC1"
+      ],
+      "touches": [
+        "scripts/lib/category.mjs",
+        "test/unit/category.test.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC3",
+      "title": "A demo's identity is its owner and its file name",
+      "given": "the user's `st04m602.lmp` and someplayer's `st04m602.lmp` (different bytes) in one map's rows",
+      "when": "`mergeIndex` merges them, and a second `processDemos` batch sees both files again",
+      "then": "both rows are kept, each with its owner. Repeating the same owner and file is one row (indexed, not replayed again).",
+      "tier": "unit",
+      "dependsOn": [
+        "AC2"
+      ],
+      "touches": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/category-run.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC4",
+      "title": "The BL18 name checks read the map folder, not the player's folder",
+      "given": "`strg/strg04/others/player04/st04m602.lmp` whose footer names MAP04 of STRG",
+      "when": "`demoChecks` runs on it",
+      "then": "there is no error: the player folder `player04` does not claim MAP04. The same folder with a footer on E1M1 gives",
+      "tier": "unit",
+      "dependsOn": [
+        "AC1"
+      ],
+      "touches": [
+        "scripts/lib/category.mjs",
+        "test/unit/category.test.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC5",
+      "title": "A player's demo is replayed and indexed under its owner",
+      "given": "a sandbox demo dir with `strg/strg04/others/someplayer/st04m602.lmp` (footer matching STRG MAP04), a fake dsda-doom",
+      "when": "`processDemos` runs on that path (and `category.mjs update strg/strg04` the same way)",
+      "then": "the map group is `strg/strg04` (no group at `strg/strg04/others/someplayer`); the index row has `owner`",
+      "tier": "unit",
+      "dependsOn": [
+        "AC2",
+        "AC3"
+      ],
+      "touches": [
+        "scripts/lib/category-run.mjs",
+        "category.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC6",
+      "title": "A player's demo that fails its checks is indexed with its error and never replayed",
+      "given": "`others/someplayer/st04m602.lmp` whose footer names E1M1 (the folder is STRG MAP04)",
+      "when": "it is processed",
+      "then": "the outcome is `error` naming the mismatch, its index row has the `error` and `owner`, there is no run folder, no",
+      "tier": "unit",
+      "dependsOn": [
+        "AC5"
+      ],
+      "touches": [
+        "scripts/lib/category-run.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC7",
+      "title": "Retracing and intent changes touch only the owner's run folders",
+      "given": "the user's `runs/0612.34_st04m602/` and `runs/someplayer_0612.34_st04m602/` both finished",
+      "when": "someplayer's demo is retraced (`--retrace`) to a new time, and later its intent changes in `intent.csv`",
+      "then": "only `someplayer_0612.34_st04m602/` is removed or replaced; the user's folder is untouched; the new run folder",
+      "tier": "unit",
+      "dependsOn": [
+        "AC5"
+      ],
+      "touches": [
+        "scripts/lib/category-run.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC8",
+      "title": "A player's attempts go to their own file and trace folder",
+      "given": "someplayer's unfinished demo `st04m602-attempt.lmp` lasting past the view's cutoff, plus a short one, and the",
+      "when": "the map is written",
+      "then": "the attempt row is in `attempts-someplayer.csv` (the `ATTEMPT_COLUMNS` of the user's file, no owner column);",
+      "tier": "unit",
+      "dependsOn": [
+        "AC5"
+      ],
+      "touches": [
+        "scripts/lib/category-run.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC9",
+      "title": "`update` reads one level of `others/` and nothing deeper",
+      "given": "a map folder with `.lmp` files directly in it, `others/alpha/` with two demos, `others/beta/` with none, and",
+      "when": "`category.mjs update strg/strg04` lists its demos",
+      "then": "the map's files and alpha's two demos are processed; beta (no `.lmp`) adds nothing and gives no error; the demo",
+      "tier": "unit",
+      "dependsOn": [
+        "AC5"
+      ],
+      "touches": [
+        "scripts/category.mjs",
+        "scripts/lib/category.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC10",
+      "title": "No player's demo changes a view's PB, progress, attempts, cutoff, complevel or set of views",
+      "given": "the user's runs and attempts already processed (`pb.json`, `progress.csv`, `category.json` and `attempts.csv`",
+      "when": "the map is processed again",
+      "then": "the user's views' `pb.json`, `progress.csv` and `attempts.csv` are byte-identical; no `strg04o/` view appears",
+      "tier": "unit",
+      "dependsOn": [
+        "AC5",
+        "AC8"
+      ],
+      "touches": [
+        "scripts/lib/category.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC11",
+      "title": "intent.csv applies to the user's demos; owner-qualified lines name a player's demo",
+      "given": "`intent.csv` with `st04m602,m` and a line `someplayer/st04m602,o`, with both owners' `st04m602.lmp` indexed",
+      "when": "the map is processed",
+      "then": "the user's row is intended `m`; someplayer's row is intended `o`; a line naming a file that exists for no owner is",
+      "tier": "unit",
+      "dependsOn": [
+        "AC3",
+        "AC5"
+      ],
+      "touches": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/category-run.mjs",
+        "test/unit/category.test.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC12",
+      "title": "Matching a run to the user's routes (pure)",
+      "given": "routes as `routeTree` builds them (each with its milestone unit keys in order) and a run's unit keys",
+      "when": "`matchRoutes(routes, units)` runs",
+      "then": "each route gives `match` true only when the run's unit sequence is identical to the route's, else false with the",
+      "tier": "unit",
+      "dependsOn": [],
+      "touches": [
+        "scripts/lib/routetree.mjs",
+        "test/unit/routetree.test.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC13",
+      "title": "Every statistic and aggregate command ignores other players' runs",
+      "given": "a fixture map (`index.csv` rows with owners, traces, `attempts.csv`, `attempts-<player>.csv`, `pb.json`, `fights.json`)",
+      "when": "`query.mjs` runs `runs --json`, `routes --json`, `sections --json`, `bursts --json`, `deaths --json`, `attempts --json`,",
+      "then": "every output is identical in both fixtures. `load()` keeps only empty-owner rows as `runs` and as the attempts",
+      "tier": "unit",
+      "dependsOn": [
+        "AC2",
+        "AC8"
+      ],
+      "touches": [
+        "scripts/query.mjs",
+        "test/unit/query-cli.test.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC14",
+      "title": "A player's run is named `<player>/<run>` and resolved only among that player's runs",
+      "given": "the user's `st04m602` and someplayer's `st04m602` and `st04m603` (finished), plus someplayer's attempt `st04m604`",
+      "when": "a command gets `milestones someplayer/st04m60`, `milestones st04m602` and `milestones nobody/st04m602`",
+      "then": "`someplayer/st04m60` is ambiguous (naming both candidates as `someplayer/...`); `someplayer/st04m603` resolves to",
+      "tier": "unit",
+      "dependsOn": [
+        "AC13"
+      ],
+      "touches": [
+        "scripts/query.mjs",
+        "test/unit/query-cli.test.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC15",
+      "title": "Every per-run analysis accepts `<player>/<run>`",
+      "given": "the fixture from AC14 with someplayer's `st04m603` finished",
+      "when": "each of `compare st04m602 someplayer/st04m603`, `milestones`, `route`, `sectors`, `pickups`, `groups <run>`,",
+      "then": "each prints the player's run under its qualified name (the same shape as for the user's run), and `compare`",
+      "tier": "unit",
+      "dependsOn": [
+        "AC14"
+      ],
+      "touches": [
+        "scripts/query.mjs",
+        "test/unit/query-cli.test.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC16",
+      "title": "`routes --match <player>/<run>` marks the user's route the run matches",
+      "given": "the user's finished routes and attempts-only routes for STRG MAP04 and someplayer's `st04m603`",
+      "when": "`query.mjs strg/strg04 routes --cat m --match someplayer/st04m603` runs",
+      "then": "every route row has a `match` column (`yes` for the one the run matches, `-` otherwise, `none` when no route",
+      "tier": "unit",
+      "dependsOn": [
+        "AC12",
+        "AC14"
+      ],
+      "touches": [
+        "scripts/query.mjs",
+        "scripts/lib/routetree.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC17",
+      "title": "`brief` warns about another player's demos that are not processed",
+      "given": "a map folder with `others/alpha/st04m602.lmp` and no index row for it",
+      "when": "`query.mjs strg/strg04 brief` runs",
+      "then": "the warning names the map folder (`strg/strg04`) and the command `category.mjs update strg/strg04` (not",
+      "tier": "unit",
+      "dependsOn": [
+        "AC9",
+        "AC13"
+      ],
+      "touches": [
+        "scripts/query.mjs",
+        "scripts/lib/brief.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC18",
+      "title": "End to end on STRG MAP04: the user's outputs do not change",
+      "given": "the real STRG MAP04 demos (`test/helpers/paths.mjs`; the known answer strg04m-00189 = 6:10.17), processed into a",
+      "when": "`category.mjs update strg/strg04` runs, then `query.mjs strg/strg04 compare pb someplayer/st04m602 --cat m`",
+      "then": "the user's `pb.json`, `progress.csv`, `attempts.csv`, `category.json` and `fights.json`-based output are identical to",
+      "tier": "integration",
+      "dependsOn": [
+        "AC1",
+        "AC17"
+      ],
+      "touches": [
+        "test/integration/category.test.mjs",
+        "test/integration/query.test.mjs",
+        "test/helpers/paths.mjs"
+      ],
+      "status": "pending"
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-07T20:08:22Z",
+      "event": "created"
+    },
+    {
+      "at": "2026-12-07T20:29:55Z",
+      "event": "interview confirmed by user",
+      "detail": "attempts: one file per player (layout in planning)"
+    },
+    {
+      "at": "2026-12-07T20:33:58Z",
+      "event": "feature plan written",
+      "detail": "18 ACs; 13 open questions pending user answers"
+    },
+    {
+      "at": "2026-12-07T20:40:24Z",
+      "event": "plan approved by user",
+      "detail": "Q4 hyphens, Q9 option A, rest recommended"
+    },
+    {
+      "at": "2026-12-07T20:42:09Z",
+      "event": "AC1 test-planned",
+      "detail": "9 tests (7 + 2 for the ambiguous cases, user approved)"
+    },
+    {
+      "at": "2026-12-07T20:43:19Z",
+      "event": "AC1 red",
+      "detail": "9 failing as planned (verified by orchestrator)"
+    },
+    {
+      "at": "2026-12-07T20:44:12Z",
+      "event": "AC1 red approved by user",
+      "detail": "moving to code plan"
+    },
+    {
+      "at": "2026-12-07T20:47:45Z",
+      "event": "AC1 green",
+      "detail": "splitOwner added; nested demos are an error (user choice)"
+    },
+    {
+      "at": "2026-12-07T20:53:19Z",
+      "event": "AC1 refactored",
+      "detail": "one-expression search for others"
+    },
+    {
+      "at": "2026-12-07T20:53:25Z",
+      "event": "AC1 done"
+    }
+  ],
+  "interviewConfirmed": "2026-12-07T20:29:55Z",
+  "answers": {
+    "Q1": "recommended: demo files in the dsda-doom demos folder, data in data/runs/strg/strg04/",
+    "Q2": "recommended: attempts-<player>.csv beside attempts.csv in the map folder",
+    "Q3": "recommended: attempts/<player>/<stem>.csv.gz",
+    "Q4": "hyphens: [a-z0-9-]+ (user, 2026-12-07; underscores were proposed and withdrawn)",
+    "Q5": "recommended: owner-qualified intent lines",
+    "Q6": "recommended: runs lists the user only; <player>/pb is their fastest finished run",
+    "Q7": "recommended: match = identical unit sequence; none otherwise; not with --by regions",
+    "Q8": "recommended: regions stays map-level",
+    "Q9": "option A: categories come from the user runs only; a player run in an unrun category is found by name, not --cat (user, 2026-12-07)",
+    "Q10": "recommended: run.json owner key only for player runs",
+    "Q11": "recommended: index.csv gets the owner column once",
+    "Q12": "recommended: a .lmp directly in others/ is an error and not replayed",
+    "Q13": "recommended: attempts-<player>.csv created with its header once the player has a processed demo"
+  },
+  "planApproved": "2026-12-07T20:40:24Z"
+}

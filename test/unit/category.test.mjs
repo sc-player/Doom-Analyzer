@@ -365,6 +365,71 @@ describe('folderDemos / removed exports (BL12 AC19)', () => {
   });
 });
 
+describe('splitOwner (BL19 AC1)', () => {
+  test('splitOwner takes the map key and the owner from an others folder', () => {
+    assert.deepEqual(category.splitOwner('strg/strg04/others/SomePlayer/st04m602.lmp'),
+      { key: 'strg/strg04', owner: 'someplayer' });
+  });
+
+  test('splitOwner gives an empty owner for a demo in the map folder', () => {
+    assert.deepEqual(category.splitOwner('strg/strg04/st04m602.lmp'),
+      { key: 'strg/strg04', owner: '' });
+  });
+
+  test('splitOwner reads backslash separators and lower-cases the map key', () => {
+    assert.deepEqual(category.splitOwner('Strg\\Strg04\\others\\SomePlayer\\st04m602.lmp'),
+      { key: 'strg/strg04', owner: 'someplayer' });
+  });
+
+  test('splitOwner treats owner folders that differ only in case as one owner', () => {
+    assert.equal(category.splitOwner('strg/strg04/others/SOMEPLAYER/st04m602.lmp').owner, 'someplayer');
+    assert.equal(category.splitOwner('strg/strg04/others/someplayer/st04m602.lmp').owner, 'someplayer');
+  });
+
+  test('splitOwner accepts digits and hyphens in an owner folder', () => {
+    assert.equal(category.splitOwner('strg/strg04/others/player-04/st04m602.lmp').owner, 'player-04');
+  });
+
+  test('splitOwner keeps a player folder named like a map as an owner', () => {
+    assert.deepEqual(category.splitOwner('strg/strg04/others/player04/st04m602.lmp'),
+      { key: 'strg/strg04', owner: 'player04' });
+  });
+
+  test('splitOwner rejects an owner folder outside [a-z0-9-] and names the folder', () => {
+    for (const [path, name] of [
+      ['strg/strg04/others/some_player/x.lmp', 'some_player'],
+      ['strg/strg04/others/some player/x.lmp', 'some player'],
+      ['strg/strg04/others/some.player/x.lmp', 'some.player'],
+    ]) {
+      const r = category.splitOwner(path);
+      assert.ok(r.error, `${path} gave no error`);
+      assert.ok(r.error.includes(name), `error for ${path} does not name ${name}: ${r.error}`);
+      assert.equal(r.key, undefined, `${path} gave a key`);
+    }
+  });
+
+  test('splitOwner rejects a path with others but no owner folder, and never takes the file name as the owner', () => {
+    const r = category.splitOwner('strg/strg04/others/x.lmp');
+    assert.ok(r.error, 'a path with others but no owner folder gave no error');
+    assert.equal(r.key, undefined);
+    assert.equal(r.owner, undefined);
+  });
+
+  test('splitOwner takes the owner from the others segment nearest the owner folder', () => {
+    assert.deepEqual(category.splitOwner('strg/others/strg04/others/someplayer/st04m602.lmp'),
+      { key: 'strg/others/strg04', owner: 'someplayer' });
+  });
+
+  test('splitOwner rejects a demo nested below the owner folder and names the path', () => {
+    const r = category.splitOwner('strg/strg04/others/someplayer/sub/st04m602.lmp');
+    assert.ok(r.error, 'a demo nested below the owner folder gave no error');
+    assert.ok(r.error.includes('sub/st04m602.lmp') || r.error.includes('sub'),
+      `error does not name the nested path: ${r.error}`);
+    assert.equal(r.key, undefined);
+    assert.equal(r.owner, undefined);
+  });
+});
+
 describe('indexRow / withReplay / mergeIndex (BL11 AC7)', () => {
   const B = demo({ tics: 400 });
   const P = 'C:\\demos\\strg\\strg04\\strg04m-00189.lmp';

@@ -43,6 +43,24 @@ const mapSuffix = map => /^MAP(\d+)$/i.test(map) ? map.slice(3) : map.toLowerCas
 // ('Strg\Strg04\' → 'strg/strg04'). '' for no folder.
 export const folderKey = folder => String(folder ?? '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').toLowerCase();
 
+// Owner of a demo from its path (relative to the demo dir, '/' or '\' separators). A demo under <map>/others/<player>/
+// belongs to <player> (lower case, [a-z0-9-]+); its key is the folder before the nearest 'others' segment. A demo with no
+// 'others' has owner '' and key = its folder. The owner folder must sit directly after 'others' and the demo directly
+// inside it: an owner folder outside the charset, 'others' with no folder after it (the file name is never the owner), or
+// a demo nested below the owner folder gives { error } and no key. -> { key, owner } | { error }
+export function splitOwner(path) {
+  const parts = String(path ?? '').replace(/\\/g, '/').split('/').filter(Boolean);
+  const file = parts.length - 1;
+  const at = parts.slice(0, file).findLastIndex(part => part.toLowerCase() === 'others');
+  if (at < 0) return { key: folderKey(parts.slice(0, file).join('/')), owner: '' };
+  if (at === file - 1) return { error: `no owner folder after others in ${path}` };
+  const name = parts[at + 1];
+  const owner = name.toLowerCase();
+  if (!/^[a-z0-9-]+$/.test(owner)) return { error: `owner folder ${name} is not [a-z0-9-]+` };
+  if (file !== at + 2) return { error: `demo nested below the owner folder in ${path}` };
+  return { key: folderKey(parts.slice(0, at).join('/')), owner };
+}
+
 // Which map folder a demo belongs to. With a folder (relative to the demo dir) the folder is the map key; the WAD/map
 // recorded in the demo are only a check (wad = the identified id, known or not). Without a folder the map comes from
 // the lmp, the WAD id from the footer via the registry. The intended category code comes from the file name ('?' when
