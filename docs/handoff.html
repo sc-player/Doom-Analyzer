@@ -1,0 +1,184 @@
+<title>Run Analyzer Handoff</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one reading column, the same automap palette as the backlog page (red walls, yellow steps, on steel).
+     Order: where things stand, the next phase in detail, the later phases, then how to work. */
+  :root {
+    --bg: #f5f6f7; --surface: #ffffff; --fg: #1b1f24; --muted: #5d6670; --line: #d9dde2;
+    --wall: #b3261e; --step: #8a6d00; --code-bg: #eceef1;
+    --next: #1f5f9e; --next-bg: #e4eef8; --done-bg: #e6f2e8; --done: #2d6a3a; --planned-bg: #eef0f3;
+    --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --body: "Inter", "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #111418; --surface: #181c21; --fg: #e4e7eb; --muted: #9aa3ad; --line: #2b3138;
+    --wall: #ff6b5e; --step: #e6c34a; --code-bg: #1f242a;
+    --next: #7fb6ee; --next-bg: #18293b; --done-bg: #17291c; --done: #8fd19e; --planned-bg: #22272e; color-scheme: dark } }
+  :root[data-theme="dark"] {
+    --bg: #111418; --surface: #181c21; --fg: #e4e7eb; --muted: #9aa3ad; --line: #2b3138;
+    --wall: #ff6b5e; --step: #e6c34a; --code-bg: #1f242a;
+    --next: #7fb6ee; --next-bg: #18293b; --done-bg: #17291c; --done: #8fd19e; --planned-bg: #22272e; color-scheme: dark }
+
+  body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body);
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+  main { max-width: 900px; margin: 0 auto; display: grid; gap: 34px; }
+  header { display: grid; gap: 6px; border-bottom: 2px solid var(--wall); padding-bottom: 18px; }
+  .eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  h1 { font: 600 32px/1.15 var(--display); margin: 0; text-wrap: balance; }
+  h2 { font: 600 20px/1.3 var(--display); margin: 0; text-wrap: balance; }
+  h3 { font: 600 16px/1.3 var(--display); margin: 0; }
+  section { display: grid; gap: 12px; min-width: 0; }
+  p { margin: 0; max-width: 72ch; }
+  .lede { color: var(--muted); }
+  ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; max-width: 76ch; }
+  code { font: 13px/1.5 var(--mono); background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  pre { margin: 0; font: 13px/1.55 var(--mono); background: var(--code-bg); padding: 12px 14px; border-radius: 6px; overflow-x: auto; }
+  .frame { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 600 12px/1.4 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; width: 2.5em; }
+  tr:last-child td { border-bottom: 0; }
+  .id { font: 500 12px/1.6 var(--mono); color: var(--wall); white-space: nowrap; }
+  .chip { font: 600 11px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 4px 7px; border-radius: 3px;
+    background: var(--planned-bg); color: var(--muted); white-space: nowrap; display: inline-block; }
+  .chip.next { background: var(--next-bg); color: var(--next); }
+  .chip.done { background: var(--done-bg); color: var(--done); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; display: grid; gap: 10px; min-width: 0; }
+  .card.next { border-left: 3px solid var(--next); }
+  .muted { color: var(--muted); }
+  .steps { counter-reset: s; list-style: none; padding: 0; }
+  .steps > li { counter-increment: s; display: grid; grid-template-columns: 26px 1fr; gap: 8px; }
+  .steps > li::before { content: counter(s); font: 600 13px/1.6 var(--mono); color: var(--step); }
+  a { color: var(--wall); }
+  a:focus-visible { outline: 2px solid var(--wall); outline-offset: 2px; }
+</style>
+
+<main>
+  <header>
+    <span class="eyebrow">doom-run-analyzer · handoff · 2026-12-07</span>
+    <h1>Handoff</h1>
+    <p class="lede">Where the project stands at the end of the STRG MAP04 sessions, and how to carry on with the phase plan.
+      The <a href="https://claude.ai/artifact/WB9RmtgtKcL1oZQDDh7QXW" target="_blank" rel="noopener">backlog</a> is the source of
+      truth for items; this page is the starting point for the next session. Repo: <code>C:\Users\phili\source\repos\doom-run-analyzer</code>.</p>
+  </header>
+
+  <section>
+    <h2>Where things stand</h2>
+    <ul>
+      <li>All tests pass: <b>1162</b> (<code>npm test</code>). The working tree is clean; last commit <code>f4d9aa0</code>.</li>
+      <li>Phase 1 (core analysis) has two items left: <span class="id">BL19</span> and <span class="id">BL21</span>. Everything else in BL is done
+        (BL9 briefing and notes, BL16 ammo and weapons, BL17 access layer, BL18 demo checks, BL20 region groups).</li>
+      <li>STRG MAP04 has been analysed in three categories, each with its notes file (findings with the command behind each, open
+        questions, the user's decisions). The analysis loop (workflow steps 1-14) has now run end to end on a real map.</li>
+      <li>New backlog section this session: Traces <span class="id">BT1</span>, monster positions on demand (not phased).</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Phase plan</h2>
+    <div class="frame"><table>
+      <thead><tr><th class="n">#</th><th>Phase</th><th>Items</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td><b>Core analysis</b></td><td><span class="id">BL19</span> other players' demos<br><span class="id">BL21</span> real jumps and walking distances</td><td><span class="chip next">Now</span></td></tr>
+        <tr><td class="n">2</td><td><b>Reliability and processing</b></td><td><span class="id">BR1</span>-<span class="id">BR5</span>, <span class="id">BB3</span></td><td><span class="chip">Planned</span></td></tr>
+        <tr><td class="n">3</td><td><b>Holy Hell validation</b></td><td>the whole loop on Holy Hell; each problem becomes an item</td><td><span class="chip">Planned</span></td></tr>
+        <tr><td class="n">4</td><td><b>Targeted DEHACKED</b></td><td><span class="id">BD1</span> survey, then what STRG MAP05 needs</td><td><span class="chip">Planned</span></td></tr>
+      </tbody>
+    </table></div>
+    <p class="muted">Not phased: BP, BB4-BB8, BW, BS, BT, BE, BM, the rest of BD, BX1, BR6-BR9. BL items found along the way join Phase 1.</p>
+  </section>
+
+  <section>
+    <h2>Phase 1: what's left</h2>
+    <div class="card next">
+      <h3><span class="id">BL19</span> Other players' demos for comparison <span class="chip">S</span></h3>
+      <p>Compare against other players' demos without them ever counting as the user's. Proposed: they live in
+        <code>&lt;map folder&gt;/others/&lt;player&gt;/</code>; processing replays and traces them like the user's (BL18 checks apply);
+        <code>index.csv</code> gets an owner column. They never count toward PBs, progress, attempts, routes, fight data or the funnel.
+        Query commands take them by name (<code>compare pb someplayer/st04m602</code>, <code>outline --weapons</code>, <code>route</code>,
+        <code>regions</code>), and an option lists which of the user's routes theirs matches.</p>
+      <p><b>Ask the user first:</b> the folder name (the one open question in the item).</p>
+    </div>
+    <div class="card next">
+      <h3><span class="id">BL21</span> Real jumps and real walking distances <span class="chip">M</span></h3>
+      <p>Two faults in the sector graph, found when the model suggested two river "jumps" on STRG MAP04 that don't cross the river:</p>
+      <ul>
+        <li><b>Gap links</b> (<code>sectorGraph</code> gapLinks) pair two higher areas that share a lower neighbour by their closest walls,
+          without checking the straight line between them. A gap should count only when that line crosses the lower area and lands
+          somewhere the player couldn't simply walk to, with the momentum it needs (a running jump over equal heights; how far before
+          the 24-unit step-up catches the landing).</li>
+        <li><b>Path costs</b> use area centre points, so on long strip sectors (the terraces) distances are off by hundreds of units.
+          Measure through the openings the player walks through.</li>
+      </ul>
+      <p>Test cases from STRG MAP04: lines 182/387 (a corner, not a jump) and 645/389 (an inlet back onto the same terraces); the
+        terraces to main hall entrance path, which must not come out short. Until this is done, sector-graph distances are not quoted
+        as walking distances (an analysis rule in <code>scripts/CLAUDE.md</code>).</p>
+    </div>
+    <p>Recommended order: BL19 first (small, one question for the user), then BL21. With both done, Phase 1 is finished; then Phase 2.</p>
+  </section>
+
+  <section>
+    <h2>STRG MAP04: where the analysis stopped</h2>
+    <div class="frame"><table>
+      <thead><tr><th>Category</th><th>PB</th><th>Notes</th><th>Open</th></tr></thead>
+      <tbody>
+        <tr><td>UV Max (<code>m</code>)</td><td>6:02.94</td><td><code>strg04m/notes.md</code></td><td>see its notes; report artifact <code>docs/strg04-route-analysis.html</code></td></tr>
+        <tr><td>NoMo (<code>o</code>)</td><td>0:42.91</td><td><code>strg04o/notes.md</code></td><td>what makes the trench press slow; getting out of the trench</td></tr>
+        <tr><td>UV Speed (<code>''</code>)</td><td>1:17.63</td><td><code>strg04/notes.md</code></td><td>fewer kills at the gorge without self-splash; skipping the trench cacodemons</td></tr>
+      </tbody>
+    </table></div>
+    <ul>
+      <li>The big find is the <b>trench skip</b>: the final switch (line 5663) pressed from the north-east water trench opens the way to the
+        exit, with no red key and no arena. It took NoMo from 1:37.20 to 0:42.91 and UV Speed from 2:57.86 to 1:17.63.</li>
+      <li>UV Speed against NoMo on the same route: +23.3 s before the blue key (the gorge fight), +10.7 s after the press (a health
+        detour the user says wasn't needed, about 5 s, and fighting along the riverbed).</li>
+      <li>Blue key area (six attempts): the gorge's own splash damage, not the monsters, killed the fast attempts; killing the two trench
+        cacodemons costs 5-7 s; the revenant and chaingunner closets south of the key are never opened on this route.</li>
+      <li>Map facts (all categories) are in <code>data/runs/strg/strg04/notes.md</code>. Paths are relative to <code>data/runs/strg/strg04/</code>.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>How to start the next session</h2>
+    <ol class="steps">
+      <li><span>Read the root <code>CLAUDE.md</code>, then <code>workflow.md</code>; before using a command, read its section in the
+        <code>CLAUDE.md</code> next to it (<code>scripts/CLAUDE.md</code>, <code>sim/CLAUDE.md</code>).</span></li>
+      <li><span>Check the state: <code>git status</code>, <code>git log --oneline -10</code>, <code>npm test</code> (1162 passing).</span></li>
+      <li><span>Open the backlog for BL19's and BL21's full text, and ask the user BL19's folder-name question.</span></li>
+      <li><span>For any map analysis: <code>node scripts/query.mjs &lt;map&gt; brief --cat &lt;code&gt;</code> first (it warns about
+        unprocessed demos), then the map's and the category's <code>notes.md</code>.</span></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Working rules</h2>
+    <ul>
+      <li><b>Never write to the user's dsda-doom folder</b> (<code>C:\Users\phili\source\repos\dsda-doom</code>: build, demos, cfg).
+        Reading demos is fine. Replays use only the fork submodule, with their own config, data and save folders.</li>
+      <li>Run long commands (demo processing, batch replays) in the background.</li>
+      <li>Fast mode: work test-first, one commit per piece with a <code>CHANGELOG.md</code> line, commit only with 0 failures.
+        Never push or publish anything external without asking.</li>
+      <li>Reports and docs are HTML artifacts in <code>docs/</code>; <code>CLAUDE.md</code> files, <code>workflow.md</code> and the
+        changelog are markdown. After editing <code>docs/backlog.html</code>, republish its artifact.</li>
+      <li>Analysis rules live next to their commands in the repo; notes are about the map and its runs, never about using the kit.</li>
+      <li><code>scripts/</code> reaches <code>sim/</code> only through <code>sim/lib/engine-api.mjs</code> (a test enforces it).</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Caveats to keep in mind</h2>
+    <ul>
+      <li><b>Distances and jumps</b> from the sector graph are unreliable until BL21. Trace a suggested shortcut on the map, from where the run
+        actually is, and ask the user before claiming it.</li>
+      <li><b>Monster positions</b> are not in the traces (BT1): only hits, kills (with where the monster died) and damage. Monster ids in
+        hits and kills are <code>things.json</code> ids, and things flagged multiplayer-only (flag 16) never spawn.</li>
+      <li><b>DEHACKED</b> support is partial: STRG's game data comes from <code>data/game/strg/</code>; outside it the Doom II numbers are used,
+        with a warning.</li>
+      <li><b>Categories</b>: <code>--cat</code> defaults to <code>''</code> (UV Speed); a route in <code>fights.json</code> with no
+        <code>cat</code> is UV Max. Always pass <code>--cat</code> to <code>fights --propose --write</code>.</li>
+    </ul>
+  </section>
+</main>

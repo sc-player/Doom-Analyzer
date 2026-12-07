@@ -6,6 +6,10 @@ All notable changes to doom-run-analyzer. Newest first. Format based on
 Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are listed here too.
 
 ## [Unreleased]
+### Added
+- `docs/handoff.html`: where the project stands after the STRG MAP04 sessions and how to carry on with the phase plan
+  (2026-12-07).
+
 ### Changed
 - Backlog: new section Traces (BT) with BT1, monster positions on demand (user, 2026-12-07), built around performance
   on maps with five-digit monster counts. Not phased.
