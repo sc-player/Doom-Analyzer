@@ -168,7 +168,8 @@ const addCheck = (check, note) => [check, note].filter(Boolean).join('; ');
 // WAD (a registry id, a WAD file name or an alias) and a map (a map number ending the file name's first part, or the map
 // folder's name); the file name names a category. A WAD or map that differs from the demo is an error: the demo is
 // indexed with it and not replayed. A category that doesn't fit the header is a flag. Names that say nothing (no map
-// number, not a WAD's name) are not checked. -> { error: string | null, flags: [string] }
+// number, not a WAD's name) are not checked. The folder means the map folder (the segments before 'others'); the owner
+// folder names nothing. -> { error: string | null, flags: [string] }
 const NAME_MAP = /^(.*?)(\d\d|e\dm\d)([a-z]*)$/i;
 const mapOfNumber = n => (/^\d\d$/.test(n) ? `MAP${n}` : n.toUpperCase());
 export function demoChecks(fileName, buf, registry, { folder } = {}) {
@@ -181,7 +182,11 @@ export function demoChecks(fileName, buf, registry, { folder } = {}) {
     return registry.entries.find(e => e.id.toLowerCase() === b)?.id ?? registry.owner.get(b) ?? null;
   };
   const stem = fileStem(fileName), first = stem.split('-')[0];
-  const segments = folderKey(folder).split('/').filter(Boolean);
+  // BL19 AC4: the map folder's segments are those before the nearest 'others' (the owner folder is never a claim);
+  // with no 'others' every segment is the map folder's, as before
+  const folderSegments = folderKey(folder).split('/').filter(Boolean);
+  const at = folderSegments.findLastIndex(s => s === 'others');
+  const segments = at < 0 ? folderSegments : folderSegments.slice(0, at);
   const problems = [];
   // WAD: the file name's prefix (before its map number) and every folder that is a WAD's name
   // a map number counts only when the letters after it are a category code or none (30uv is D2ALL: 30 maps, UV)

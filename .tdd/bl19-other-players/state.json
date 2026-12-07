@@ -3,7 +3,7 @@
   "slug": "bl19-other-players",
   "status": "building",
   "created": "2026-12-07T20:08:22Z",
-  "updated": "2026-12-07T21:37:27Z",
+  "updated": "2026-12-07T21:56:55Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -128,7 +128,24 @@
         "scripts/lib/category.mjs",
         "test/unit/category.test.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/demo-checks.test.mjs",
+        "test/unit/category-run.test.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/demo-checks.test.mjs": "c739a12387006282f02ad9a3e7d0711656ecd334",
+        "test/unit/category-run.test.mjs": "ac9422000ca63affc3529e27881f576dd1114c13"
+      },
+      "redEvidence": [
+        "5 fail as planned (3 demoChecks, 2 processDemos); 2 guards pass; processDemos WAD test passes the scythe2 registry via run extra (deviation, verified by orchestrator)"
+      ],
+      "testEdit": "demo-checks: map-on-another-map test expects both file-name and strg04 folder clauses, no player04 (user chose option a, 2026-12-07)",
+      "changedFiles": [
+        "scripts/lib/category.mjs"
+      ],
+      "greenEvidence": "unit 1198/1198; integration 66/66",
+      "refactorEvidence": "no changes; unit 1198, integration 66"
     },
     {
       "id": "AC5",
@@ -458,6 +475,28 @@
     {
       "at": "2026-12-07T21:37:27Z",
       "event": "AC3 done"
+    },
+    {
+      "at": "2026-12-07T21:40:58Z",
+      "event": "AC4 test-planned",
+      "detail": "user approved; strg04m-00189.lmp; E1M1 rule left; WAD guard kept; demo-checks.test.mjs"
+    },
+    {
+      "at": "2026-12-07T21:43:55Z",
+      "event": "AC4 red",
+      "detail": "5 failing as planned (verified by orchestrator)"
+    },
+    {
+      "at": "2026-12-07T21:51:16Z",
+      "event": "AC4 test edit (option a)"
+    },
+    {
+      "at": "2026-12-07T21:54:19Z",
+      "event": "AC4 green"
+    },
+    {
+      "at": "2026-12-07T21:56:55Z",
+      "event": "AC4 done"
     }
   ],
   "interviewConfirmed": "2026-12-07T20:29:55Z",

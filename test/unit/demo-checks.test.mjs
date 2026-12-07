@@ -88,3 +88,42 @@ describe('category after replay and complevel (flags)', () => {
     assert.equal(again[2].check, 'complevel 9 (most demos here: 21)', 'rerunning replaces the complevel flag, never repeats it');
   });
 });
+
+// BL19 AC4 (user, 2026-12-07): a player's demo is checked against its map folder. The owner folder (`others/<player>`)
+// is never a WAD or map claim; a user's demo keeps the claims of its own folders.
+describe('demoChecks with an owner folder (BL19 AC4)', () => {
+  const MAP01 = demo({ map: 1, episode: 1 });
+  const SCYTHE2_FOOTER = demo({ cmdline: '-iwad "DOOM2.WAD" -file "SCYTHE2.wad"' });
+  const STRG_FOOTER_MAP04 = demo();
+
+  test('a player\'s demo in an owner folder named like another map does not claim that map', () => {
+    const r = check('strg04m-00189.lmp', 'strg/strg04/others/player02', STRG_FOOTER_MAP04);
+    assert.equal(r.error, null);
+    assert.deepEqual(r.flags, []);
+  });
+
+  test('a player\'s demo in an owner folder named like a WAD does not claim that WAD', () => {
+    const r = check('strg04m-00189.lmp', 'strg/strg04/others/scythe2', STRG_FOOTER_MAP04);
+    assert.equal(r.error, null);
+  });
+
+  test('a player\'s demo on another map is named by its file name and map folder, never its owner folder', () => {
+    const e = check('strg04m-00189.lmp', 'strg/strg04/others/player04', MAP01).error;
+    assert.match(e, /file name strg04m-00189 says MAP04, but the demo is on MAP01/);
+    assert.match(e, /folder strg04 says MAP04, but the demo is on MAP01/);
+    assert.doesNotMatch(e, /player04/);
+  });
+
+  test('a player\'s demo whose WAD differs from the footer is still an error, named by the map folder', () => {
+    const e = check('strg04m-00189.lmp', 'strg/strg04/others/player04', SCYTHE2_FOOTER).error;
+    assert.match(e, /folder strg says strg, but the demo's footer names scythe2/);
+    assert.doesNotMatch(e, /player04/);
+  });
+
+  test('GUARD: a user\'s demo keeps the claims of its own folders', () => {
+    assert.equal(check('strg04m-00189.lmp', 'strg/strg02', STRG_FOOTER_MAP04).error,
+      'folder strg02 says MAP02, but the demo is on MAP04');
+    assert.equal(check('strg04m-00189.lmp', 'scythe2/strg04', STRG_FOOTER_MAP04).error,
+      'folder scythe2 says scythe2, but the demo\'s footer names strg');
+  });
+});

@@ -1206,6 +1206,36 @@ describe('processDemos: identity of a demo (BL19 AC3)', () => {
   });
 });
 
+describe("processDemos: a player's demo is checked against the map folder (BL19 AC4)", () => {
+  const PDIR = (owner) => `${DIR}/others/${owner}`;
+  const indexRows = ctx => readCsv(join(mapDir(ctx.sb), 'index.csv'));
+
+  test("processDemos replays a player's demo whose owner folder is named like another map", async (t) => {
+    const ctx = setup(t, {});
+    ctx.put(F189, { buf: demoBuf({ tics: 400 }), dir: PDIR('player02') });
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH() });
+    const r = await run(ctx, [ctx.demo(F189, PDIR('player02'))]);
+    assert.equal(r.outcomes[0].status, 'finished');
+    assert.equal(fake.launches().length, 1);
+    const row = indexRows(ctx).find(x => x.file === F189);
+    assert.equal(row.owner, 'player02');
+    assert.equal(row.error, '');
+  });
+
+  test("processDemos replays a player's demo whose owner folder is named like a WAD", async (t) => {
+    const ctx = setup(t, {});
+    ctx.put(F189, { buf: demoBuf({ tics: 400 }), dir: PDIR('scythe2') });
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH() });
+    const registry = loadRegistry({ wads: { strg: { files: ['strg.wad'] }, scythe2: { files: ['scythe2.wad'] } } });
+    const r = await run(ctx, [ctx.demo(F189, PDIR('scythe2'))], { registry });
+    assert.equal(r.outcomes[0].status, 'finished');
+    assert.equal(fake.launches().length, 1);
+    const row = indexRows(ctx).find(x => x.file === F189);
+    assert.equal(row.owner, 'scythe2');
+    assert.equal(row.error, '');
+  });
+});
+
 // ---- From the B-15 code review (R4), adapted to the map level ----
 describe('regression: an old demo without an end marker was indexed with an error', () => {
   test('regression: an old incomplete demo got an index row and was never picked up again', async (t) => {
