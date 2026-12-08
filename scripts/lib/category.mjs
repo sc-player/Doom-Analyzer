@@ -124,6 +124,22 @@ export function folderDemos(names) {
   return names.filter(n => /.lmp$/i.test(n));
 }
 
+// The demo files update reads (BL19 AC9): the map folder's own .lmp files, then the .lmp files directly in the
+// others/ folder (strays, reported for processDemos to refuse), then each direct child folder's .lmp files (one
+// level). With rel (a player folder, e.g. 'others/alpha') only that folder's files. list(rel) returns [{ name, file }]
+// for a folder under the map folder ('' = the map folder); paths come back relative to the map folder, '/' separators.
+export function mapDemoFiles(list, rel = '') {
+  const join2 = (a, b) => (a ? `${a}/${b}` : b);
+  const lmps = folder => folderDemos(list(folder).filter(e => e.file).map(e => e.name)).map(n => join2(folder, n));
+  if (rel) return lmps(rel);
+  const out = lmps('');
+  for (const o of list('').filter(e => !e.file && e.name.toLowerCase() === 'others').map(e => e.name)) {
+    out.push(...lmps(o));
+    for (const c of list(o).filter(e => !e.file)) out.push(...lmps(join2(o, c.name)));
+  }
+  return out;
+}
+
 const str = v => v == null ? '' : String(v);
 
 // index.csv row for a demo file, before replay. Every value is a string so rows survive a CSV round trip.

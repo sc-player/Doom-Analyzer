@@ -2,9 +2,11 @@
 //   node scripts/category.mjs add <demo...> [--jobs N] [--retrace]     process these demos (a new demo is a list of one)
 //   node scripts/category.mjs update <path> [--jobs N] [--retrace]     process a map folder, e.g. update strg/strg04
 // --retrace (BL1): replay demos that are already indexed too (after a trace build change), refreshing their data.
-// A map is a folder under the demo dir: update reads the .lmp files directly in it (no subfolders) and refreshes
-// its views (e.g. after editing intent.csv).
-// One report line per demo on stdout; exit 1 when any demo failed (retried on the next run).
+// A map is a folder under the demo dir: update reads the map's own .lmp files and each player folder's direct .lmp
+// files under others/ (one level; BL19 AC9), and refreshes its views (e.g. after editing intent.csv).
+// update <map>/others/<player> reads that player's demos only (the map's views are refreshed).
+// A .lmp directly in others/, or a player folder whose name is not [a-z0-9-]+, is an error: one report line, no row.
+// One report line per demo on stdout; exit 1 when any demo failed or was refused (retried on the next run).
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +15,7 @@ import { cpus } from 'node:os';
 import { parseArgs } from 'node:util';
 
 import { getConfig } from './lib/config.mjs';
-import { folderDemos, folderKey, reportLine } from './lib/category.mjs';
+import { folderKey, mapDemoFiles, reportLine, splitOwner } from './lib/category.mjs';
 import { processDemos } from './lib/category-run.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,7 +43,8 @@ function traceBuild() {
 }
 
 const isDir = p => existsSync(p) && statSync(p).isDirectory();
-const files = dir => (isDir(dir) ? readdirSync(dir).filter(f => statSync(join(dir, f)).isFile()) : []);
+// The entries of a folder for mapDemoFiles ({ name, file }); [] for a missing folder
+const entriesOf = dir => (isDir(dir) ? readdirSync(dir).map(name => ({ name, file: statSync(join(dir, name)).isFile() })) : []);
 
 async function main() {
   let parsed;
@@ -55,7 +58,7 @@ async function main() {
     if (!Number.isInteger(jobs) || jobs < 1) usage(`--jobs must be a positive integer (got ${parsed.values.jobs})`);
   }
 
-  let paths, maps = [];
+  let paths, maps = [], refused = [];
   if (command === 'add') {
     if (!args.length) usage('add: no demo files given');
     paths = args.map(p => resolve(p));
@@ -67,6 +70,12 @@ async function main() {
     if (isAbsolute(arg) || /^[a-z]:/i.test(arg)) fail(`update takes a path relative to the demo folder, not ${arg}`);
     const parts = arg.split(/[\\/]+/).filter(Boolean);
     if (!parts.length || parts.includes('..')) fail(`${arg} is not a folder under ${demoDir}`);
+    // a player folder (<map>/others/<player>) reads that player only; the map is the folder before 'others'
+    const at = parts.findLastIndex(p => p.toLowerCase() === 'others');
+    if (at >= 0 && (at === 0 || parts.length !== at + 2)) fail(`${arg} is not a map folder or a player folder (<map>/others/<player>)`);
+    if (at >= 0 && !/^[a-z0-9-]+$/.test(parts[at + 1].toLowerCase())) fail(`owner folder ${parts[at + 1]} is not [a-z0-9-]+`);
+    const mapParts = at >= 0 ? parts.slice(0, at) : parts;
+    const rel = at >= 0 ? parts.slice(at).join('/') : '';
     const dir = join(demoDir, ...parts);
     if (!existsSync(dir)) {
       fail(parts.length === 1
@@ -74,18 +83,27 @@ async function main() {
         : `no demo folder ${arg} under ${demoDir}`);
     }
     if (!isDir(dir)) fail(`${arg} is not a folder`);
-    paths = folderDemos(files(dir)).map(f => join(dir, f));
-    maps = [folderKey(parts.join('/'))];
+    const mapDir = join(demoDir, ...mapParts);
+    const found = mapDemoFiles(r => entriesOf(r ? join(mapDir, ...r.split('/')) : mapDir), rel);
+    paths = [];
+    for (const f of found) {
+      const full = [...mapParts, ...f.split('/')];
+      const split = splitOwner(full.join('/'));
+      if (split.error) refused.push({ file: full.at(-1), owner: '', status: 'error', failed: true, message: split.error });
+      else paths.push(join(demoDir, ...full));
+    }
+    maps = [folderKey(mapParts.join('/'))];
   } else {
     usage(command ? `unknown subcommand: ${command}` : '');
   }
 
   const result = await processDemos(paths, { jobs, traceBuild: traceBuild(), maps, retrace: !!parsed.values.retrace });
-  for (const o of result.outcomes) console.log(reportLine(o));
+  const outcomes = [...result.outcomes, ...refused];
+  for (const o of outcomes) console.log(reportLine(o));
   // warnings (an invalid category.json, intent.csv lines) never change the exit code
   for (const w of result.warnings ?? []) console.error(`warning: ${w}`);
   buildFightData(result.maps ?? []);
-  process.exit(result.failed ? 1 : 0);
+  process.exit(result.failed || refused.length ? 1 : 0);
 }
 
 // Fight data (user, 2026-12-06): rebuilt after processing for every map written that has a fights.json, once per category

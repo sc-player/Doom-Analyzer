@@ -3,7 +3,7 @@
   "slug": "bl19-other-players",
   "status": "building",
   "created": "2026-12-07T20:08:22Z",
-  "updated": "2026-12-08T00:22:21Z",
+  "updated": "2026-12-08T02:18:56Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -293,7 +293,25 @@
         "scripts/category.mjs",
         "scripts/lib/category.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/category-cli.test.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/category.test.mjs": "11fa83394e91c30eac35f5e3de250e93b295ec46",
+        "test/unit/category-cli.test.mjs": "e2506066fc0ee0fb85b546ec35a671a04b1b3490"
+      },
+      "redEvidence": [
+        "12 fail (7 mapDemoFiles, 5 CLI incl. refresh and exit-code tests); 3 guards pass (verified by orchestrator)"
+      ],
+      "redNote": "implementer reported the refresh test as GREEN; orchestrator run shows it failing, so it is RED. Exit-code tests need a code-plan decision: scripts/lib/category-run.mjs returns failed:false for split errors (exit 0 today).",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/category.mjs"
+      ],
+      "greenEvidence": "unit 1248/1248; integration 66/66",
+      "refactorEvidence": "no changes; unit 1248, integration 66"
     },
     {
       "id": "AC10",
@@ -659,6 +677,29 @@
     {
       "at": "2026-12-08T00:22:21Z",
       "event": "AC8 done"
+    },
+    {
+      "at": "2026-12-08T01:46:09Z",
+      "event": "AC9 test-planned",
+      "detail": "user approved: CLI-level test only; stray .lmp in others/ is an error; invalid player folder is an error; refresh key fix in this AC"
+    },
+    {
+      "at": "2026-12-08T01:50:13Z",
+      "event": "AC9 red",
+      "detail": "12 failing (verified by orchestrator)"
+    },
+    {
+      "at": "2026-12-08T02:12:36Z",
+      "event": "AC9 code plan approved",
+      "detail": "add unchanged (AC6 pins); bad folder name on update is a usage-style exit 1"
+    },
+    {
+      "at": "2026-12-08T02:15:55Z",
+      "event": "AC9 green"
+    },
+    {
+      "at": "2026-12-08T02:18:56Z",
+      "event": "AC9 done"
     }
   ],
   "interviewConfirmed": "2026-12-07T20:29:55Z",

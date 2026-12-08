@@ -14,7 +14,7 @@ const {
   ATTEMPT_COLUMNS, RUN_KEYS, PROGRESS_COLUMNS, attemptSummary, attemptRow, runFolderName, runJson, pickPb,
   attemptCutoff, progressRows, reportLine, countsFor, mapViews,
   satisfiedCategories, CODE_ORDER,
-  folderReference, mismatchOf, checkCategory, applyIntent,
+  folderReference, mismatchOf, checkCategory, applyIntent, mapDemoFiles,
 } = category;
 
 const REG = loadRegistry({
@@ -1902,5 +1902,67 @@ describe("applyIntent: a player's rows and intent lines (BL19 AC7)", () => {
     assert.equal(index.find(r => r.owner === '').intended, 'o');
     assert.equal(index.find(r => r.owner === 'someplayer').intended, 'm');
     assert.deepEqual(warnings, []);
+  });
+});
+
+// BL19 AC9: the demos `update` lists for a map folder: the map's own .lmp files, then each player folder's direct .lmp
+// files under others/ (one level). list(rel) is a fake folder listing keyed by the folder as listed; calls records them.
+describe('mapDemoFiles (BL19 AC9)', () => {
+  const f = name => ({ name, file: true });
+  const d = name => ({ name, file: false });
+  const fakeList = (tree, calls = []) => rel => {
+    calls.push(rel);
+    return tree[rel] ?? [];
+  };
+  const sampleTree = () => ({
+    '': [f('strg04m-00189.lmp'), f('notes.txt'), d('others')],
+    others: [d('alpha'), d('beta')],
+    'others/alpha': [f('a.lmp'), f('b.lmp'), d('sub')],
+    'others/beta': [f('notes.txt')],
+    'others/alpha/sub': [f('x.lmp')],
+  });
+
+  test('mapDemoFiles lists the map\'s own .lmp files and each player folder\'s, one level deep', () => {
+    assert.deepEqual(mapDemoFiles(fakeList(sampleTree())),
+      ['strg04m-00189.lmp', 'others/alpha/a.lmp', 'others/alpha/b.lmp']);
+  });
+
+  test('mapDemoFiles never lists a folder nested below a player folder', () => {
+    const calls = [];
+    const r = mapDemoFiles(fakeList(sampleTree(), calls));
+    assert.ok(!calls.includes('others/alpha/sub'), `listed: ${calls.join(', ')}`);
+    assert.deepEqual(r, ['strg04m-00189.lmp', 'others/alpha/a.lmp', 'others/alpha/b.lmp']);
+    assert.ok(!r.some(p => p.endsWith('x.lmp')), r.join(', '));
+  });
+
+  test('mapDemoFiles gives a map with no others folder its own .lmp files, as folderDemos did', () => {
+    const tree = { '': [f('a.lmp'), f('B.LMP'), f('notes.txt'), d('Success')], Success: [f('x.lmp')] };
+    const calls = [];
+    const r = mapDemoFiles(fakeList(tree, calls));
+    assert.deepEqual(r, ['a.lmp', 'B.LMP']);
+    assert.deepEqual(r, category.folderDemos(['a.lmp', 'B.LMP', 'notes.txt']));
+    assert.ok(!calls.includes('Success'), `listed: ${calls.join(', ')}`);
+  });
+
+  test('mapDemoFiles finds the others folder in any case', () => {
+    const tree = { '': [d('Others')], Others: [d('alpha')], 'Others/alpha': [f('a.lmp')] };
+    assert.deepEqual(mapDemoFiles(fakeList(tree)), ['Others/alpha/a.lmp']);
+  });
+
+  test('mapDemoFiles reports a .lmp directly in others as others/<name>, for processDemos to refuse', () => {
+    const tree = { '': [d('others')], others: [f('stray.lmp'), d('alpha')], 'others/alpha': [] };
+    assert.deepEqual(mapDemoFiles(fakeList(tree)), ['others/stray.lmp']);
+  });
+
+  test('mapDemoFiles of a player folder gives that player\'s .lmp files and no map file', () => {
+    const tree = { '': [f('a.lmp'), d('others')], 'others/alpha': [f('b.lmp'), d('sub')] };
+    const calls = [];
+    assert.deepEqual(mapDemoFiles(fakeList(tree, calls), 'others/alpha'), ['others/alpha/b.lmp']);
+    assert.ok(!calls.includes(''), `listed: ${calls.join(', ')}`);
+  });
+
+  test('mapDemoFiles of a player folder with no .lmp files gives an empty list', () => {
+    const tree = { '': [d('others')], 'others/beta': [f('notes.txt')] };
+    assert.deepEqual(mapDemoFiles(fakeList(tree), 'others/beta'), []);
   });
 });

@@ -2,7 +2,7 @@
 // with the fake dsda-doom (test/helpers/fake-dsda.mjs) as DRA_TRACE_EXE. DRA_DSDA_EXE stays at the sandbox's missing
 // exe, so the real dsda-doom is never launched. Indexing, replays, run folders, views, PB and progress are covered
 // in-process by category-run.test.mjs; these tests cover argument parsing, the update demo list (the .lmp files directly in
-// the folder given, relative to the demo dir), its path errors, traceBuild, the stdout report lines and the exit code.
+// the folder given and each player folder's direct .lmp files under others/, relative to the demo dir), its path errors, traceBuild, the stdout report lines and the exit code.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { rmSync } from 'node:fs';
 
 import { defaultCategory } from '../../scripts/lib/category.mjs';
 import { parseCsv, formatTics } from '../../scripts/lib/demo.mjs';
@@ -495,5 +496,114 @@ describe('scripts/category.mjs --retrace (BL1 AC5)', () => {
     assert.equal(r.code, 1);
     const u = cli(sb, ['bogus'], { scenarioPath: fake(sb).scenarioPath });
     assert.match(u.stderr, /--retrace/);
+  });
+});
+
+// BL19 AC9: update of a map folder also reads each player folder's direct .lmp files under others/ (one level); update of
+// a player folder reads that player's demos only. Owners come from the path (AC5); the refresh key is the map's.
+describe('scripts/category.mjs update reads one level of others/ (BL19 AC9)', () => {
+  const ALPHA_A100 = `${DIR}/others/alpha/${A100}`;
+  const ALPHA_S002 = `${DIR}/others/alpha/${S002}`;
+  const ALPHA_F189 = `${DIR}/others/alpha/${F189}`;
+  const F200_DEEP = `${DIR}/others/alpha/sub/${F200}`;
+  const MIXED = {
+    [`${DIR}/${F189}`]: demoBuf({ tics: 400 }),
+    [ALPHA_A100]: demoBuf({ tics: 401 }),
+    [ALPHA_S002]: demoBuf({ tics: 100 }),
+    [`${DIR}/others/beta/notes.txt`]: 'notes\n',
+    [F200_DEEP]: demoBuf({ tics: 402 }),
+  };
+  const MIXED_SCENARIO = { [F189]: FINISH(), [A100]: FINISH({ time: '7:00.00' }), [S002]: ATTEMPT(), [F200]: FINISH() };
+
+  test('update strg/strg04 replays the map\'s own demos and each player\'s direct demos, and nothing deeper', (t) => {
+    const { sb, mapDir } = setup(t, MIXED);
+    const f = fake(sb, MIXED_SCENARIO);
+    const r = cli(sb, ['update', DIR], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(f.launches(), [A100, F189, S002].sort());
+    const rows = readCsv(join(mapDir, 'index.csv'));
+    const src = rows.map(x => x.source);
+    assert.ok(src.includes(ALPHA_A100), src.join(', '));
+    assert.ok(src.includes(ALPHA_S002), src.join(', '));
+    assert.ok(!src.some(s => s.endsWith(F200)), src.join(', '));
+    assert.equal(rows.find(x => x.file === A100)?.owner, 'alpha');
+  });
+
+  test('update strg/strg04 reads a player\'s demos under the same map as the user\'s, and a same-named player demo does not replace the user\'s', (t) => {
+    const { sb, mapDir } = setup(t, { ...MIXED, [ALPHA_F189]: demoBuf({ tics: 401 }) });
+    const f = fake(sb, MIXED_SCENARIO);
+    const r = cli(sb, ['update', DIR], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(f.launches(), [A100, F189, F189, S002].sort());
+    const owners = readCsv(join(mapDir, 'index.csv')).filter(x => x.file === F189).map(x => x.owner).sort();
+    assert.deepEqual(owners, ['', 'alpha']);
+  });
+
+  test('update strg/strg04/others/alpha replays that player\'s demos only', (t) => {
+    const { sb, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }), [ALPHA_A100]: demoBuf({ tics: 401 }) });
+    const f = fake(sb, { [F189]: FINISH(), [A100]: FINISH({ time: '7:00.00' }) });
+    const r = cli(sb, ['update', 'strg/strg04/others/alpha'], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(f.launches(), [A100]);
+    const lines = outLines(r.stdout);
+    assert.equal(lines.length, 1, r.stdout);
+    assert.ok(lines[0].includes(A100), lines[0]);
+    const src = readCsv(join(mapDir, 'index.csv')).map(x => x.source);
+    assert.ok(!src.includes(`${DIR}/${F189}`), src.join(', '));
+    assert.ok(src.includes(ALPHA_A100), src.join(', '));
+  });
+
+  test('update strg/strg04/others/alpha refreshes the map\'s views, not a folder named after the player', (t) => {
+    // alpha has no .lmp files, so the update has no demo to process and only the refresh can build the view
+    const { sb, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }), [`${DIR}/others/alpha/notes.txt`]: 'notes\n' });
+    const f = fake(sb, { [F189]: FINISH() });
+    const first = cli(sb, ['update', DIR], { scenarioPath: f.scenarioPath });
+    assert.equal(first.code, 0, first.stderr);
+    // the refresh must rebuild the view itself, so remove the one the first run wrote
+    rmSync(join(mapDir, 'strg04m'), { recursive: true, force: true });
+    writeFileSync(join(mapDir, 'intent.csv'), 'file,code\n' + `${F189},m\n`);
+    const r = cli(sb, ['update', 'strg/strg04/others/alpha'], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    assert.ok(existsSync(join(mapDir, 'strg04m', 'category.json')), 'strg04m view refreshed from the map');
+    assert.ok(!existsSync(join(sb.paths.runs, 'strg', 'strg04', 'others')), 'no folder named others under the map');
+    assert.ok(!existsSync(join(mapDir, 'alpha')), 'no folder named after the player under the map');
+  });
+
+  test('update strg/strg04/others/beta with no .lmp files prints nothing, exits 0 and writes nothing', (t) => {
+    const { sb } = setup(t, { [`${DIR}/others/beta/notes.txt`]: 'notes\n', [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
+    const f = fake(sb);
+    const r = cli(sb, ['update', 'strg/strg04/others/beta'], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.stdout, '');
+    nothingWritten(sb);
+    assert.deepEqual(f.launches(), []);
+  });
+
+  test('update strg/strg04 refuses a .lmp directly in others/ as an error and replays nothing of it', (t) => {
+    const { sb, mapDir } = setup(t, { [`${DIR}/others/stray.lmp`]: demoBuf({ tics: 402 }), [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
+    const f = fake(sb, { [F189]: FINISH() });
+    const r = cli(sb, ['update', DIR], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 1, `stdout: ${r.stdout}; stderr: ${r.stderr}`);
+    assert.deepEqual(f.launches(), [F189]);
+    assert.ok(outLines(r.stdout).some(l => l.includes('stray.lmp') && l.includes('error')), r.stdout);
+    assert.deepEqual(sources(join(mapDir, 'index.csv')), [`${DIR}/${F189}`]);
+  });
+
+  test('update strg/strg04 reports a player folder whose name is not [a-z0-9-]+ as an error', (t) => {
+    const { sb } = setup(t, { [`${DIR}/others/some player/${A100}`]: demoBuf({ tics: 401 }), [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
+    const f = fake(sb, { [F189]: FINISH() });
+    const r = cli(sb, ['update', DIR], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 1, `stdout: ${r.stdout}; stderr: ${r.stderr}`);
+    assert.deepEqual(f.launches(), [F189]);
+    assert.ok(outLines(r.stdout).some(l => l.includes('some player') && l.includes('error')), r.stdout);
+  });
+
+  test('update strg/strg04 with no others folder works as before', (t) => {
+    const { sb } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }), [`${DIR}/other/${S002}`]: demoBuf({ tics: 100 }) });
+    const f = fake(sb, { [F189]: FINISH() });
+    const r = cli(sb, ['update', DIR], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(f.launches(), [F189]);
+    assert.deepEqual(outLines(r.stdout), [NEW_PB_189]);
   });
 });
