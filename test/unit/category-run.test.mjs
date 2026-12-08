@@ -1590,6 +1590,27 @@ describe("processDemos: a player's demo leaves the user's run folders and rows a
       sameFiles(userSnap, only(snapshot(runsOf(ctx)), userRunOnly), 'user run folder');
     });
   });
+
+  describe('an owner-qualified intent line names a player\'s demo (BL19 AC11)', () => {
+    const intentFor = (ctx, text) => {
+      mkdirSync(mapDir(ctx.sb), { recursive: true });
+      writeFileSync(join(mapDir(ctx.sb), 'intent.csv'), text);
+    };
+
+    test("an owner-qualified intent line sets the player's index row and run.json and leaves the user's run.json", async (t) => {
+      const { ctx, fake, userPath, playerPath } = bothFinished(t);
+      await run(ctx, [userPath, playerPath]);
+
+      intentFor(ctx, `file,code\n${PLAYER}/strg04m-00189,o\n`);
+      const r = await run(ctx, [], { maps: [MAP] });
+
+      assert.equal(indexRows(ctx).find(x => x.owner === PLAYER).intended, 'o', "the player's index row");
+      assert.equal(readJson(join(runsOf(ctx), PLAYER_RUN, 'run.json')).intended, 'o', "the player's run.json");
+      assert.equal(readJson(join(runsOf(ctx), USER_RUN, 'run.json')).intended, 'm', "the user's run.json");
+      assert.deepEqual(r.warnings, []);
+      assert.equal(fake.launches().length, 2, 'no replay');
+    });
+  });
 });
 
 // ---- From the B-15 code review (R4), adapted to the map level ----

@@ -303,26 +303,28 @@ export function mismatchOf(row, reference) {
 }
 
 // Index rows with intent.csv overrides ({ file, code } rows): every row's intended is recomputed from its file name,
-// then the last valid line for the file wins (code '' = UV Speed). A line matches a file case-insensitively, with or
-// without '.lmp'. Returns { index, warnings }; inputs are not mutated.
+// then the last valid line for each owner's file wins (code '' = UV Speed). A plain line ('strg04m-00189') names the
+// user's demo; an owner-qualified line ('someplayer/strg04m-00189') names that player's demo (owner matched
+// case-insensitively). A line matches a file case-insensitively, with or without '.lmp'. Returns { index, warnings };
+// inputs are not mutated.
 export function applyIntent(index, intentRows) {
-  // intent lines apply to the user's rows only (owner-qualified lines come later)
-  const user = r => str(r.owner) === '';
-  const keys = new Set(index.filter(user).map(r => demoKey(r.file)));
   const override = new Map(), warnings = [];
   for (const line of intentRows) {
-    const file = str(line.file).trim(), code = str(line.code).trim().toLowerCase();
-    // an owner-qualified line ('someplayer/strg04m-00189') names a player's demo: not applied yet (BL19 AC11)
-    if (file.includes('/')) { warnings.push(`owner-qualified intent line not applied yet: ${file}`); continue; }
+    const raw = str(line.file).trim(), code = str(line.code).trim().toLowerCase();
+    const slash = raw.indexOf('/');
+    const owner = slash < 0 ? '' : raw.slice(0, slash).trim().toLowerCase();
+    const file = slash < 0 ? raw : raw.slice(slash + 1).trim();
+    // a malformed owner ('/x', 'a/b/x') names no demo; checked before any lookup so it never matches by basename
+    if (slash >= 0 && (owner === '' || file.includes('/'))) { warnings.push(`no demo named ${raw}`); continue; }
+    const keys = new Set(index.filter(r => str(r.owner) === owner).map(r => demoKey(r.file)));
     const key = [demoKey(file), demoKey(file + '.lmp')].find(k => keys.has(k));
-    if (key === undefined) { warnings.push(`no demo named ${file}`); continue; }
-    if (!isCategory(code)) { warnings.push(`unknown category code "${code}" for ${file} (ignored)`); continue; }
-    override.set(key, code);
+    if (key === undefined) { warnings.push(`no demo named ${raw}`); continue; }
+    if (!isCategory(code)) { warnings.push(`unknown category code "${code}" for ${raw} (ignored)`); continue; }
+    override.set(`${owner}|${key}`, code);
   }
   const out = index.map(r => {
-    const k = demoKey(r.file);
-    const overridden = user(r) && override.has(k);
-    return { ...r, intended: overridden ? override.get(k) : intendedCode(r.file) ?? '?' };
+    const k = `${str(r.owner)}|${demoKey(r.file)}`;
+    return { ...r, intended: override.has(k) ? override.get(k) : intendedCode(r.file) ?? '?' };
   });
   return { index: out, warnings };
 }

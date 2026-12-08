@@ -109,3 +109,19 @@ export function routeTree(input) {
     : a.finished ? a.best - b.best : b.attempts.length - a.attempts.length || b.units.length - a.units.length);
   return { routes: routeList.sort(order), branches, none };
 }
+
+// BL19 AC12: each route against one run's unit keys. A route matches when its keys are the run's, in the same order and
+// count, compared as whole strings. A route that does not match reports its first differing index, the route's unit
+// there and the run's (null past that list's end). Returns { routes (input order), none (no route matches) }; pure.
+export function matchRoutes(routes, units) {
+  const entries = routes.map(route => {
+    const want = route.units;
+    let at = null;
+    for (let i = 0; i < Math.max(want.length, units.length); i++) {
+      if (want[i] !== units[i]) { at = i; break; }
+    }
+    if (at === null) return { route, match: true, at: null, routeUnit: null, runUnit: null };
+    return { route, match: false, at, routeUnit: want[at] ?? null, runUnit: units[at] ?? null };
+  });
+  return { routes: entries, none: !entries.some(e => e.match) };
+}

@@ -1905,6 +1905,67 @@ describe("applyIntent: a player's rows and intent lines (BL19 AC7)", () => {
   });
 });
 
+describe("applyIntent: an owner-qualified line names a player's demo (BL19 AC11)", () => {
+  const userRow = () => row({ file: 'strg04m-00189.lmp', owner: '', intended: 'm', sha1: 'u' });
+  const playerRow = () => row({ file: 'strg04m-00189.lmp', owner: 'someplayer', intended: 'm', sha1: 'p' });
+
+  test('an owner-qualified intent line sets that player\'s row and the plain line still sets the user\'s', () => {
+    const { index, warnings } = applyIntent([userRow(), playerRow()], [
+      { file: 'strg04m-00189', code: 'o' },
+      { file: 'someplayer/strg04m-00189', code: 'os' },
+    ]);
+    assert.equal(index.find(r => r.owner === '').intended, 'o');
+    assert.equal(index.find(r => r.owner === 'someplayer').intended, 'os');
+    assert.deepEqual(warnings, []);
+  });
+
+  test('an owner-qualified line sets only the named owner\'s row in either row order', () => {
+    const line = [{ file: 'someplayer/strg04m-00189', code: 'o' }];
+    const playerFirst = applyIntent([playerRow(), userRow()], line);
+    assert.equal(playerFirst.index.find(r => r.owner === 'someplayer').intended, 'o');
+    assert.equal(playerFirst.index.find(r => r.owner === '').intended, 'm');
+    const userFirst = applyIntent([userRow(), playerRow()], line);
+    assert.equal(userFirst.index.find(r => r.owner === 'someplayer').intended, 'o');
+    assert.equal(userFirst.index.find(r => r.owner === '').intended, 'm');
+  });
+
+  test('an owner-qualified line matches the owner and the file case-insensitively, with or without .lmp', () => {
+    const { index, warnings } = applyIntent([playerRow()], [{ file: 'SomePlayer/STRG04M-00189.LMP', code: 'o' }]);
+    assert.equal(index[0].intended, 'o');
+    assert.deepEqual(warnings, []);
+  });
+
+  test('an owner-qualified line for a file the named owner lacks warns and changes no row', () => {
+    const user = userRow();
+    const player = row({ file: 'strg04m-00190.lmp', owner: 'someplayer', intended: 'm', sha1: 'p' });
+    const { index, warnings } = applyIntent([user, player], [{ file: 'someplayer/strg04m-00189', code: 'o' }]);
+    assert.deepEqual(warnings, ['no demo named someplayer/strg04m-00189']);
+    assert.deepEqual(index.map(r => r.intended), ['m', 'm']);
+  });
+
+  test('an owner-qualified line for a file that exists for no owner warns and changes no row', () => {
+    const user = userRow();
+    const { index, warnings } = applyIntent([user], [{ file: 'nobody/strg04m-00189', code: 'o' }]);
+    assert.deepEqual(warnings, ['no demo named nobody/strg04m-00189']);
+    assert.equal(index[0].intended, 'm');
+  });
+
+  test('an owner-qualified line with an unknown code warns and changes no row', () => {
+    const { index, warnings } = applyIntent([playerRow()], [{ file: 'someplayer/strg04m-00189', code: 'zz' }]);
+    assert.deepEqual(warnings, ['unknown category code "zz" for someplayer/strg04m-00189 (ignored)']);
+    assert.equal(index[0].intended, 'm');
+  });
+
+  test('a malformed owner-qualified line warns and changes no row', () => {
+    const { index, warnings } = applyIntent([userRow(), playerRow()], [
+      { file: 'a/b/strg04m-00189', code: 'o' },
+      { file: '/strg04m-00189', code: 'o' },
+    ]);
+    assert.deepEqual(warnings, ['no demo named a/b/strg04m-00189', 'no demo named /strg04m-00189']);
+    assert.deepEqual(index.map(r => r.intended), ['m', 'm']);
+  });
+});
+
 // BL19 AC9: the demos `update` lists for a map folder: the map's own .lmp files, then each player folder's direct .lmp
 // files under others/ (one level). list(rel) is a fake folder listing keyed by the folder as listed; calls records them.
 describe('mapDemoFiles (BL19 AC9)', () => {

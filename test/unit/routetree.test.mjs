@@ -118,3 +118,103 @@ describe('routeTree', () => {
     assert.deepEqual(t.branches, []);
   });
 });
+
+// BL19 AC12: a run matches a route when its unit keys are the route's, in the same order and count (no prefix, no case
+// folding). Each route reports its first difference: the index, the route's unit there (null past its end), the run's.
+describe('matchRoutes (BL19 AC12)', () => {
+  // a route is what routeTree gives: an object whose units are the keys in order (other fields pass through)
+  const routesOf = lists => lists.map(units => ({ units }));
+  // [match, at, routeUnit, runUnit] of one entry, for compact assertions
+  const shape = e => [e.match, e.at, e.routeUnit, e.runUnit];
+
+  test('a route with the run\'s exact unit sequence matches, with no position', async () => {
+    const { matchRoutes } = await load();
+    const t = matchRoutes(routesOf([['a', 'b', 'c']]), ['a', 'b', 'c']);
+    assert.deepEqual(t.routes.map(shape), [[true, null, null, null]]);
+    assert.equal(t.none, false);
+  });
+
+  test('a run that differs from a route in the middle does not match, at the first differing unit', async () => {
+    const { matchRoutes } = await load();
+    const t = matchRoutes(routesOf([['a', 'b', 'c']]), ['a', 'x', 'c']);
+    assert.deepEqual(t.routes.map(shape), [[false, 1, 'b', 'x']]);
+  });
+
+  test('a run that stops short of a route does not match, at the route\'s next unit', async () => {
+    const { matchRoutes } = await load();
+    const t = matchRoutes(routesOf([['a', 'b']]), ['a']);
+    assert.deepEqual(t.routes.map(shape), [[false, 1, 'b', null]]);
+  });
+
+  test('a run that goes past the end of a route does not match, at the run\'s extra unit', async () => {
+    const { matchRoutes } = await load();
+    const t = matchRoutes(routesOf([['a']]), ['a', 'b']);
+    assert.deepEqual(t.routes.map(shape), [[false, 1, null, 'b']]);
+  });
+
+  test('a run that differs from the route\'s first unit does not match at position 0', async () => {
+    const { matchRoutes } = await load();
+    const t = matchRoutes(routesOf([['a', 'b']]), ['z', 'b']);
+    assert.deepEqual(t.routes.map(shape), [[false, 0, 'a', 'z']]);
+  });
+
+  test('an empty run matches only an empty route', async () => {
+    const { matchRoutes } = await load();
+    assert.deepEqual(matchRoutes(routesOf([[]]), []).routes.map(shape), [[true, null, null, null]]);
+    assert.deepEqual(matchRoutes(routesOf([['a']]), []).routes.map(shape), [[false, 0, 'a', null]]);
+  });
+
+  test('unit keys compare as whole strings: a prefix key or other case is a difference', async () => {
+    const { matchRoutes } = await load();
+    assert.deepEqual(matchRoutes(routesOf([['a+b']]), ['a']).routes.map(shape), [[false, 0, 'a+b', 'a']]);
+    assert.deepEqual(matchRoutes(routesOf([['A']]), ['a']).routes.map(shape), [[false, 0, 'A', 'a']]);
+  });
+
+  test('no route matches: none is true and each route gives its own first difference', async () => {
+    const { matchRoutes } = await load();
+    const t = matchRoutes(routesOf([['a', 'b'], ['a', 'c']]), ['a', 'd']);
+    assert.deepEqual(t.routes.map(shape), [[false, 1, 'b', 'd'], [false, 1, 'c', 'd']]);
+    assert.equal(t.none, true);
+  });
+
+  test('a matching route makes none false and the others still report their difference', async () => {
+    const { matchRoutes } = await load();
+    const t = matchRoutes(routesOf([['a', 'b'], ['a', 'c']]), ['a', 'c']);
+    assert.deepEqual(t.routes.map(shape), [[false, 1, 'b', 'c'], [true, null, null, null]]);
+    assert.equal(t.none, false);
+  });
+
+  test('route order is kept whichever route matches', async () => {
+    const { matchRoutes } = await load();
+    const routes = routesOf([['z'], ['a'], ['m']]);
+    const t = matchRoutes(routes, ['a']);
+    assert.equal(t.routes.length, routes.length);
+    assert.ok(t.routes.every((e, i) => e.route === routes[i]), 'each entry holds the input route object, in input order');
+    assert.deepEqual(t.routes.map(e => e.match), [false, true, false]);
+  });
+
+  test('an empty route list gives no routes and none', async () => {
+    const { matchRoutes } = await load();
+    const t = matchRoutes([], ['a']);
+    assert.deepEqual(t.routes, []);
+    assert.equal(t.none, true);
+  });
+
+  test('matchRoutes does not change its inputs', async () => {
+    const { matchRoutes } = await load();
+    const routes = routesOf([['a', 'b'], ['a', 'c']]);
+    const units = ['a', 'c'];
+    const before = structuredClone([routes, units]);
+    matchRoutes(routes, units);
+    assert.deepEqual([routes, units], before);
+  });
+
+  test('a route routeTree built from a finished run matches that run\'s units', async () => {
+    const { matchRoutes, routeTree } = await load();
+    const built = routeTree([{ name: 'r1', end: 'exit', units: [{ key: 'a', tic: 10 }, { key: 'b', tic: 20 }] }]).routes;
+    const t = matchRoutes(built, ['a', 'b']);
+    assert.equal(t.routes[0].match, true);
+    assert.equal(t.routes[0].at, null);
+    assert.equal(t.none, false);
+  });
+});

@@ -3,7 +3,7 @@
   "slug": "bl19-other-players",
   "status": "building",
   "created": "2026-12-07T20:08:22Z",
-  "updated": "2026-12-08T05:42:30Z",
+  "updated": "2026-12-08T07:20:06Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -365,7 +365,7 @@
         "scripts/lib/category-run.mjs",
         "test/unit/category.test.mjs"
       ],
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC12",
@@ -379,7 +379,7 @@
         "scripts/lib/routetree.mjs",
         "test/unit/routetree.test.mjs"
       ],
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC13",
@@ -749,6 +749,26 @@
     {
       "at": "2026-12-08T05:42:30Z",
       "event": "AC10 done"
+    },
+    {
+      "at": "2026-12-08T06:23:07Z",
+      "event": "group G1 started",
+      "detail": "AC11 + AC12"
+    },
+    {
+      "at": "2026-12-08T06:53:56Z",
+      "event": "G1 red",
+      "detail": "21 failing as planned"
+    },
+    {
+      "at": "2026-12-08T07:13:48Z",
+      "event": "G1 code plan approved by user",
+      "detail": "AC11 applyIntent owner-qualified lines; AC12 matchRoutes export"
+    },
+    {
+      "at": "2026-12-08T07:20:06Z",
+      "event": "G1 done",
+      "detail": "AC11, AC12"
     }
   ],
   "interviewConfirmed": "2026-12-07T20:29:55Z",
@@ -787,6 +807,24 @@
       "at": "2026-12-08T03:35:07Z",
       "by": "user",
       "text": "Analysis of another player with zero user runs must work for a map (a later goal: community runs will be analysed with none of our own). No code path may require a user run to exist (complevel majority, PB, routes, views, brief)."
+    }
+  ],
+  "groups": [
+    {
+      "id": "G1",
+      "acs": [
+        "AC11",
+        "AC12"
+      ],
+      "status": "done",
+      "note": "user approved grouping (2026-12-07); one plan per AC, one RED/GREEN cycle for the group, one commit per group",
+      "testFileHashes": {
+        "test/unit/category.test.mjs": "2e2815aa1c92394df0a297d799a7c163d9873dc0",
+        "test/unit/category-run.test.mjs": "f149dbea6e901c1582a0c9832c05a975fba79776",
+        "test/unit/routetree.test.mjs": "deaf60e31d800d6f58d49de3583c145137e30b45"
+      },
+      "redEvidence": "21 new tests fail (7 AC11 + 1 AC11 run-level + 13 AC12), 1272 existing pass (verified by orchestrator)",
+      "refactorEvidence": "no changes; unit 1293, integration 66"
     }
   ]
 }
