@@ -13,8 +13,8 @@ import { gzipSync } from 'node:zlib';
 
 import {
   demoTarget, demoChecks, complevelCheck, groupByMap, defaultCategory, indexRow, withReplay, mergeIndex, stillRecording, attemptSummary, splitOwner,
-  attemptRow, attemptsFile, runFolderName, runJson, pickPb, progressRows, countsFor, mapViews, attemptCutoff, demoKey, identityOf, isUserRun,
-  recordedOrder, folderKey, folderReference, mismatchOf, checkCategory, applyIntent,
+  attemptRow, attemptsFile, runFolderName, runJson, pickPb, progressRows, countsFor, mapViews, attemptCutoff, demoKey, identityOf,
+  ownerClashes, recordedOrder, folderKey, folderReference, mismatchOf, checkCategory, applyIntent,
   INDEX_COLUMNS, ATTEMPT_COLUMNS, PROGRESS_COLUMNS, CODE_ORDER,
 } from './category.mjs';
 import { parseDemo, parseCsv, toCsv, formatTics, parseHeader, findEndMarker } from './demo.mjs';
@@ -28,7 +28,9 @@ const json = obj => JSON.stringify(obj, null, 2) + '\n';
 const readCsvFile = p => existsSync(p) ? parseCsv(readFileSync(p, 'utf8')) : [];
 const VIEW_CODES = ['', ...CODE_ORDER];
 const lastSegment = key => key.split('/').pop();
-const viewName = (g, code) => lastSegment(g.dir) + code;
+// a view's folder and name: the map folder + code for the user ('' owner), the owner + code for a player (BL19 AC10)
+const viewName = (g, code, owner = '') => (owner || lastSegment(g.dir)) + code;
+const ownerOf = r => r.owner ?? '';
 
 // Write via a temp file + rename, so an interrupted run never leaves a half-written file. A file whose bytes would
 // not change is left alone (its mtime is kept).
@@ -92,6 +94,9 @@ function inspect(path, i, { registry, now, cfg }) {
   // error with no index row and no group (never owner '', never a group named others)
   if (split.error) return { outcome: { ...base, status: 'error', failed: false, message: split.error } };
   const key = split.key;
+  // a player whose view names clash with the map's folders or views: indexed with the error, never replayed (BL19 AC10)
+  const clash = split.owner && key ? ownerClashes([split.owner], lastSegment(key)).get(split.owner) : null;
+  if (clash) return { item: { ...item, dir: key, map: { dir: key, mapFolder: lastSegment(key), wad: '', map: '' }, problem: clash } };
   const target = demoTarget(abs, buf, registry, { folder: relative });
   // BL18: what the file and folder names say against the demo; a WAD or map that differs is an error like the others
   const checks = target.error ? { error: null, flags: [] } : demoChecks(abs, buf, registry, { folder: key });
@@ -116,11 +121,11 @@ function groupLump(g, cfg) {
 
 // A view's category.json as written, else its default (written later by writeMap). A file that is not valid JSON or
 // fails checkCategory gives warnings; the view then uses the default and the file is left as it is.
-function loadView(dir, g, code, warnings) {
-  const name = viewName(g, code);
+function loadView(dir, g, code, warnings, owner = '') {
+  const name = viewName(g, code, owner);
   const path = join(dir, name, 'category.json');
   const ref = folderReference(g.merged ?? g.index) ?? g.demos.find(d => d.map.wad)?.map ?? { wad: '', map: '' };
-  const view = defaultCategory({ wad: ref.wad, mapFolder: lastSegment(g.dir), map: ref.map, code, dir: g.dir });
+  const view = defaultCategory({ wad: ref.wad, mapFolder: lastSegment(g.dir), map: ref.map, code, dir: g.dir, owner });
   if (!existsSync(path)) return { view, path, exists: false };
   const at = `${g.dir}/${name}/category.json`;
   let obj;
@@ -204,7 +209,6 @@ function writeMap(g, cfg, { traceBuild, timeZone }) {
   const attDir = join(dir, 'attempts');
   // a player's traces sit in attempts/<owner>/ (BL19 AC8); the user's in attempts/
   const stemOf = file => basename(file).replace(/.lmp$/i, '').toLowerCase();
-  const ownerOf = r => r.owner ?? '';
   const attDirOf = owner => owner ? join(attDir, owner) : attDir;
   const attTrace = row => join(attDirOf(ownerOf(row)), `${stemOf(row.file)}.csv.gz`);
   const attDetail = row => join(attDirOf(ownerOf(row)), `${stemOf(row.file)}.detail.csv.gz`);
@@ -256,21 +260,42 @@ function writeMap(g, cfg, { traceBuild, timeZone }) {
 
   writeFile(join(dir, 'index.csv'), toCsv(g.merged, INDEX_COLUMNS));
 
-  for (const code of mapViews(g.merged)) {
-    const { view, path, exists } = g.viewOf(code);
-    const anDir = join(dir, viewName(g, code), 'analysis');
-    mkdirSync(anDir, { recursive: true });
-    if (!exists) writeFile(path, json(view));
-    writeFile(join(anDir, 'pb.json'), json(pickPb(g.merged, view)));
-    writeFile(join(anDir, 'progress.csv'), toCsv(progressRows(g.merged, view, { timeZone }), PROGRESS_COLUMNS));
+  // each owner's view set: the user's views (map folder + code), a player's <owner><code> beside them (BL19 AC10)
+  for (const o of ownersOf(g)) {
+    const rowsOk = g.merged.some(r => ownerOf(r) === o && r.error === '');
+    if (o !== '' && !rowsOk) {
+      // a player with no error-free row has no views (stale ones are removed); the user's are never removed here
+      for (const c of VIEW_CODES) { const p = join(dir, viewName(g, c, o)); if (existsSync(p)) rmSync(p, RM_OPTS); }
+      continue;
+    }
+    for (const code of mapViews(g.merged, o)) {
+      const { view, path, exists } = g.viewOf(code, o);
+      const anDir = join(dir, viewName(g, code, o), 'analysis');
+      mkdirSync(anDir, { recursive: true });
+      if (!exists) writeFile(path, json(view));
+      writeFile(join(anDir, 'pb.json'), json(pickPb(g.merged, view, o)));
+      writeFile(join(anDir, 'progress.csv'), toCsv(progressRows(g.merged, view, { timeZone, owner: o }), PROGRESS_COLUMNS));
+    }
   }
+}
+
+// The owners whose views a map writes, in order: the user ('') first, then each player by name. A player whose view
+// names clash (g.clashes) has no views (BL19 AC10).
+function ownersOf(g) {
+  const clashes = g.clashes ?? new Map();
+  const players = [...new Set(g.merged.map(ownerOf))].filter(o => o !== '' && !clashes.has(o)).sort();
+  return ['', ...players];
 }
 
 // A map group: its dir, demos (items) and existing index.csv; views are loaded on first use.
 function mapGroup(g, cfg, warnings) {
   const dir = join(cfg.runsDir, ...g.dir.split('/'));
   const views = new Map();
-  g.viewOf = code => views.get(code) ?? views.set(code, loadView(dir, g, code, warnings)).get(code);
+  // one view per owner and code ('' = the user)
+  g.viewOf = (code, owner = '') => {
+    const k = `${owner}|${code}`;
+    return views.get(k) ?? views.set(k, loadView(dir, g, code, warnings, owner)).get(k);
+  };
   g.index = readCsvFile(join(dir, 'index.csv'));
   return Object.assign(g, { newRows: [], finished: [], unfinished: [], attempts: [], retraced: new Set() });
 }
@@ -381,40 +406,55 @@ export async function processDemos(paths, opts = {}) {
     for (const w of applied.warnings) warnings.push(`${g.dir}/intent.csv: ${w}`);
     // BL18: complevel per map folder, the WAD's COMPLVL lump (read from this batch's first demo's footer WADs) first
     g.merged = complevelCheck(applied.index, groupLump(g, cfg));
+    // BL19 AC10: an owner whose view names clash is refused; each of its error-free rows gets the clash as its error
+    g.clashes = ownerClashes(g.merged.map(ownerOf), lastSegment(g.dir));
+    g.merged = g.merged.map(r => g.clashes.has(ownerOf(r)) && r.error === '' ? { ...r, error: g.clashes.get(ownerOf(r)) } : r);
     const byKey = new Map(g.merged.map(r => [identityOf(r), r]));
     for (const job of [...g.finished, ...g.unfinished]) job.row = byKey.get(identityOf(job.row)) ?? job.row;
+    // a refused player's replayed demos get no run folder and no attempt: their outcome is the error
+    const refused = job => g.clashes.has(ownerOf(job.row));
+    for (const job of [...g.finished, ...g.unfinished].filter(refused)) {
+      outcomes[job.item.i] = { ...job.base, status: 'error', failed: false, message: job.row.error };
+    }
+    g.finished = g.finished.filter(job => !refused(job));
+    g.unfinished = g.unfinished.filter(job => !refused(job));
     const ref = folderReference(g.merged);
     const mismatch = row => { const m = mismatchOf(row, ref); return m ? { mismatch: m } : {}; };
     // every unfinished demo goes into attempts.csv; 'attempt' only from its intended view's cutoff on (an unknown
-    // intent has no view, so it is always an attempt, counted nowhere)
+    // intent has no view, so it is always an attempt, counted nowhere). Each owner's attempt takes that owner's cutoff.
     for (const job of g.unfinished) {
       const { row, summary, base, item } = job;
       // every owner's attempt: writeMap puts it in that owner's attempts file (the owner is not an ATTEMPT_COLUMNS column)
-      g.attempts.push({ owner: row.owner ?? '', row: attemptRow(row, summary) });
+      const owner = ownerOf(row);
+      g.attempts.push({ owner, row: attemptRow(row, summary) });
       const tics = Number(row.tics);
       const attempt = row.intended === '?'
-        || (row.tics !== '' && tics >= attemptCutoff(g.merged, g.viewOf(row.intended).view));
+        || (row.tics !== '' && tics >= attemptCutoff(g.merged, g.viewOf(row.intended, owner).view, owner));
       job.keepTrace = attempt;
       outcomes[item.i] = attempt
         ? { ...base, status: 'attempt', failed: false, intended: row.intended, ...summary, ...mismatch(row) }
         : { ...base, status: 'short', failed: false, time: formatTics(tics), ...mismatch(row) };
     }
     // newPb: views whose PB changed to a demo of this batch (compared by file: two names may share a SHA1);
-    // intended view first, then view code order
-    // (by identity: a player's demo of a PB's file name is not the PB, and pickPb only ever names the user's runs)
-    const pbs = [];
-    for (const code of mapViews(g.merged)) {
-      const { view } = g.viewOf(code);
-      const before = pickPb(g.index, view), after = pickPb(g.merged, view);
-      if (after.pb && (!before.pb || demoKey(after.file) !== demoKey(before.file))) pbs.push([code, demoKey(after.file)]);
+    // intended view first, then view code order. Per owner: a player's PB is the PB of the player's own view
+    // (BL19 AC10), so it names that view (player4m); the user's names the map's views.
+    const pbs = [];   // [owner, code, file key]
+    for (const o of ownersOf(g)) {
+      if (o !== '' && !g.merged.some(r => ownerOf(r) === o && r.error === '')) continue;
+      for (const code of mapViews(g.merged, o)) {
+        const { view } = g.viewOf(code, o);
+        const before = pickPb(g.index, view, o), after = pickPb(g.merged, view, o);
+        if (after.pb && (!before.pb || demoKey(after.file) !== demoKey(before.file))) pbs.push([o, code, demoKey(after.file)]);
+      }
     }
     for (const { row, play, base, item } of g.finished) {
-      const hits = pbs.filter(([, file]) => file === demoKey(row.file) && isUserRun(row)).map(([c]) => c)
+      const owner = ownerOf(row);
+      const hits = pbs.filter(([o, , file]) => o === owner && file === demoKey(row.file)).map(([, c]) => c)
         .sort((a, b) => (b === row.intended) - (a === row.intended) || rank(a) - rank(b));
       outcomes[item.i] = {
         ...base, status: 'finished', failed: false, time: play.time, timeTics: play.timeTics, category: play.category,
         intended: row.intended, counts: VIEW_CODES.filter(c => countsFor(row, c)),
-        newPb: hits.map(c => viewName(g, c)), run: `runs/${runFolderName(play.time, row.file, row.owner)}`, sha1: row.sha1,
+        newPb: hits.map(c => viewName(g, c, owner)), run: `runs/${runFolderName(play.time, row.file, row.owner)}`, sha1: row.sha1,
         ...mismatch(row),
       };
     }

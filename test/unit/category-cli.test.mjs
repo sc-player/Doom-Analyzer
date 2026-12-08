@@ -165,6 +165,42 @@ describe('scripts/category.mjs add (BL11 AC16)', () => {
     assert.match(r.stdout, /fight data: wrote .*fight-data\.json/);
   });
 
+  // BL19 AC10: a player's folder gets its own fight data (the player's runs only); the user's file is not rebuilt differently
+  test("update of a player's folder builds the player's fight data beside the user's and leaves the user's bytes unchanged", (t) => {
+    const { sb, demo, mapDir } = setup(t, {
+      [`${DIR}/${F189}`]: demoBuf({ tics: 400 }), [`${DIR}/${A100}`]: demoBuf({ tics: 401 }),
+      [`${DIR}/others/player4/${F200}`]: demoBuf({ tics: 402 }), [`${DIR}/others/player4/${A100}`]: demoBuf({ tics: 403 }),
+    });
+    mkdirSync(mapDir, { recursive: true });
+    writeFileSync(join(mapDir, 'fights.json'), JSON.stringify({ fights: [{ id: 'all', name: 'all', from: 'start', to: 'exit' }],
+      routes: [{ id: 'r', cat: 'm', units: ['exit'], fights: ['all'] }] }));
+    const f = fake(sb, { [F189]: FINISH(), [A100]: ATTEMPT(), [F200]: FINISH({ time: '5:00.00' }) });
+    const r0 = cli(sb, ['add', demo(`${DIR}/${F189}`), demo(`${DIR}/${A100}`)], { scenarioPath: f.scenarioPath });
+    assert.equal(r0.code, 0, r0.stderr);
+    const userFd = join(mapDir, 'strg04m', 'analysis', 'fight-data.json');
+    const userBytes = readFileSync(userFd);
+    const r = cli(sb, ['update', `${DIR}/others/player4`], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(readFileSync(userFd), userBytes, "the user's fight data unchanged");
+    const pfd = join(mapDir, 'player4m', 'analysis', 'fight-data.json');
+    assert.ok(existsSync(pfd), 'player4m/analysis/fight-data.json');
+    const data = JSON.parse(readFileSync(pfd, 'utf8'));
+    assert.deepEqual([data.summary.runs, data.summary.attempts], [1, 1]);
+    assert.ok(!readFileSync(pfd, 'utf8').includes('strg04m-00189'), 'the player\'s file names no user view');
+  });
+
+  test("update of a map with only a player's demos builds the player's fight data and exits 0", (t) => {
+    const { sb, mapDir } = setup(t, { [`${DIR}/others/player4/${F200}`]: demoBuf({ tics: 402 }) });
+    mkdirSync(mapDir, { recursive: true });
+    writeFileSync(join(mapDir, 'fights.json'), JSON.stringify({ fights: [{ id: 'all', name: 'all', from: 'start', to: 'exit' }],
+      routes: [{ id: 'r', cat: 'm', units: ['exit'], fights: ['all'] }] }));
+    const f = fake(sb, { [F200]: FINISH({ time: '5:00.00' }) });
+    const r = cli(sb, ['update', `${DIR}/others/player4`], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    assert.ok(existsSync(join(mapDir, 'player4m', 'analysis', 'fight-data.json')), 'player4m/analysis/fight-data.json');
+    assert.ok(!existsSync(join(mapDir, 'strg04m', 'analysis', 'fight-data.json')), 'no user fight data');
+  });
+
   test('add exits 1 when a replay fails, after recording the demos that worked', (t) => {
     const { sb, demo, mapDir } = setup(t, {
       [`${DIR}/${F189}`]: demoBuf({ tics: 400 }),

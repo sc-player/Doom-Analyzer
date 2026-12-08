@@ -1634,6 +1634,9 @@ describe("processDemos: a player's attempts go to their own file and trace folde
   test("processDemos writes a player's short unfinished demo a row in attempts/<player>/attempts.csv but keeps no trace", async (t) => {
     const { ctx, userPath } = userPb(t, { byDemo: { [S002]: ATTEMPT({ health: 50, lastTic: 99 }) } });
     await run(ctx, [userPath]);
+    // the player's own finish first (BL19 AC10): the player's cutoff is 25% of its own PB (350 tics), so the 100-tic
+    // demo is short; with no player PB it would be judged by the 25-tic cutoff of its own length and be an attempt
+    await run(ctx, [playerDemo(ctx, F189, demoBuf({ tics: 400 }))]);
     const r = await run(ctx, [playerDemo(ctx, S002, demoBuf({ tics: 100 }))]);
     assert.equal(r.outcomes[0].status, 'short');
     assert.deepEqual(readCsv(playerFile(ctx)).map(x => x.file), [S002]);
@@ -1705,10 +1708,12 @@ describe("processDemos: a player's attempts go to their own file and trace folde
     const playerInAttempts = () => only(snapshot(attDir(ctx)), inPlayer);
     const beforePlayer = playerInAttempts();
     assert.ok(beforePlayer.has(`${PLAYER}/attempts.csv`), `missing ${PLAYER}/attempts.csv`);
-    const outsideBefore = snapshot(mapDir(ctx.sb), rel => rel.startsWith(`attempts/${PLAYER}/`));
+    // the player's own view folders (player4m/, ...) change with the player's PB and progress: skipped too (BL19 AC10)
+    const skipPlayer = rel => rel.startsWith(`attempts/${PLAYER}/`) || rel.split('/')[0].startsWith(PLAYER);
+    const outsideBefore = snapshot(mapDir(ctx.sb), skipPlayer);
     fake.set({ [F189]: FINISH(), [A100]: ATTEMPT({ lastTic: 320 }) });
     await run(ctx, [p], { retrace: true });
-    sameFiles(outsideBefore, snapshot(mapDir(ctx.sb), rel => rel.startsWith(`attempts/${PLAYER}/`)), "the map folder outside the player's attempts");
+    sameFiles(outsideBefore, snapshot(mapDir(ctx.sb), skipPlayer), "the map folder outside the player's attempts");
     assert.notDeepEqual(playerInAttempts(), beforePlayer, "the player's attempts file and trace changed");
   });
 
@@ -2219,5 +2224,151 @@ describe('retrace regressions (BL1 review)', () => {
     g.fake.set({ ...RETRACE_SCENARIOS, [F189]: FAIL });
     await run(g, g.paths, { retrace: true });
     assert.ok(lsSorted(runs).includes('0610.17_strg04m-00189'));
+  });
+});
+
+describe("processDemos: a player's view set beside the user's (BL19 AC10)", () => {
+  const PDIR = (owner) => `${DIR}/others/${owner}`;
+  const P4 = 'player4';
+  const P5 = 'player5';
+  const NOMO_OFF = 0;
+  const mapPath = ctx => mapDir(ctx.sb);
+  const views = ctx => lsSorted(mapPath(ctx)).filter(n => existsSync(join(mapPath(ctx), n, 'category.json'))).sort();
+  const idxRows = ctx => readCsv(join(mapPath(ctx), 'index.csv'));
+  const inView = (ctx, view, rel) => join(mapPath(ctx), view, ...rel.split('/'));
+  // a player's demo in its own folder; returns its path
+  const pdemo = (ctx, owner, name, buf) => {
+    ctx.put(name, { buf, dir: PDIR(owner) });
+    return ctx.demo(name, PDIR(owner));
+  };
+  // the user's outputs that a player's demo must not change: view analysis files and the user's attempts.csv
+  const keepUser = k => /^strg04m?\/analysis\//.test(k) || k === 'attempts.csv';
+  const userBytes = ctx => {
+    const out = {};
+    for (const rel of walk(mapPath(ctx)).filter(keepUser).sort()) {
+      out[rel] = sha1hex(readFileSync(join(mapPath(ctx), ...rel.split('/'))));
+    }
+    return out;
+  };
+  const userRows = ctx => idxRows(ctx).filter(r => r.owner === '');
+  // the user's F189 finish (PB 6:10.17, cutoff 350) and A100 attempt, processed as the user's own batch
+  const userBatch = (t) => {
+    const ctx = setup(t, { [F189]: { buf: demoBuf({ tics: 400 }) }, [A100]: { buf: demoBuf({ tics: 401 }) } });
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH(), [A100]: ATTEMPT() });
+    return { ctx, fake };
+  };
+
+  test("processDemos leaves the user's pb.json, progress.csv, attempts.csv and view list unchanged when a player's faster finish and attempt are added", async (t) => {
+    const { ctx, fake } = userBatch(t);
+    await run(ctx, [ctx.demo(F189), ctx.demo(A100)]);
+    const before = userBytes(ctx);
+    const rowsBefore = userRows(ctx);
+    fake.set({ [F189]: FINISH(), [A100]: ATTEMPT(), 'strg04m-00190.lmp': FINISH({ time: '5:00.00' }), 'strg04m-00191.lmp': ATTEMPT() });
+    await run(ctx, [pdemo(ctx, P4, 'strg04m-00190.lmp', demoBuf({ tics: 402 })), pdemo(ctx, P4, 'strg04m-00191.lmp', demoBuf({ tics: 401 }))]);
+    assert.deepEqual(userBytes(ctx), before, "the user's pb.json, progress.csv and attempts.csv bytes");
+    assert.deepEqual(userRows(ctx), rowsBefore, "the user's index rows");
+    assert.deepEqual(views(ctx), ['player4', 'player4m', 'strg04', 'strg04m'], 'the views: the user\'s two and the player\'s own');
+    assert.ok(!existsSync(join(mapPath(ctx), 'strg04o')), 'no strg04o view');
+  });
+
+  test("processDemos creates no user view for a player's NoMo attempt; the player's own view holds it", async (t) => {
+    const { ctx, fake } = userBatch(t);
+    await run(ctx, [ctx.demo(F189)]);
+    fake.set({ [F189]: FINISH(), 'strg04o-00007.lmp': ATTEMPT() });
+    await run(ctx, [pdemo(ctx, P4, 'strg04o-00007.lmp', demoBuf({ tics: 400, nomonsters: 1 }))]);
+    assert.ok(!existsSync(join(mapPath(ctx), 'strg04o')), 'no strg04o/ view');
+    const v = inView(ctx, 'player4o', 'category.json');
+    assert.ok(existsSync(v), 'player4o/category.json');
+    assert.deepEqual(readJson(inView(ctx, 'player4o', 'analysis/pb.json')), { pb: null });
+    const prog = readCsv(inView(ctx, 'player4o', 'analysis/progress.csv'));
+    assert.equal(prog.length, 1);
+    assert.equal(prog[0].attempts, '1');
+    assert.equal(prog[0].finishes, '0');
+    assert.deepEqual(readCsv(join(mapPath(ctx), 'attempts', P4, 'attempts.csv')).map(r => r.file), ['strg04o-00007.lmp']);
+  });
+
+  test("processDemos gives a player's finished NoMo run its own view's PB and reports it there", async (t) => {
+    const { ctx, fake } = userBatch(t);
+    await run(ctx, [ctx.demo(F189)]);
+    const userPbBefore = readFileSync(inView(ctx, 'strg04', 'analysis/pb.json'));
+    fake.set({ [F189]: FINISH(), 'strg04o-00007.lmp': FINISH({ time: '7:00.00', analysis: NOMO }) });
+    const r = await run(ctx, [pdemo(ctx, P4, 'strg04o-00007.lmp', demoBuf({ tics: 420, nomonsters: 1 }))]);
+    assert.equal(readJson(inView(ctx, 'player4o', 'analysis/pb.json')).pb, 'runs/player4_0700.00_strg04o-00007');
+    assert.deepEqual(readFileSync(inView(ctx, 'strg04', 'analysis/pb.json')), userPbBefore, "the user's UV Speed pb.json unchanged");
+    assert.deepEqual(r.outcomes[0].newPb, ['player4o']);
+    assert.ok(reportLine(r.outcomes[0]).includes('NEW PB: player4o'), reportLine(r.outcomes[0]));
+  });
+
+  test("processDemos keeps two players' views apart: each PB is that player's fastest", async (t) => {
+    const { ctx, fake } = userBatch(t);
+    await run(ctx, [ctx.demo(F189)]);
+    fake.set({ [F189]: FINISH(), 'strg04m-00190.lmp': FINISH({ time: '6:00.00' }), 'strg04m-00191.lmp': FINISH({ time: '5:00.00' }) });
+    await run(ctx, [pdemo(ctx, P4, 'strg04m-00190.lmp', demoBuf({ tics: 402 })), pdemo(ctx, P5, 'strg04m-00191.lmp', demoBuf({ tics: 401 }))]);
+    assert.equal(readJson(inView(ctx, 'player4m', 'analysis/pb.json')).pb, 'runs/player4_0600.00_strg04m-00190');
+    assert.equal(readJson(inView(ctx, 'player5m', 'analysis/pb.json')).pb, 'runs/player5_0500.00_strg04m-00191');
+    assert.equal(readJson(inView(ctx, 'strg04m', 'analysis/pb.json')).pb, `runs/${'0610.17_strg04m-00189'}`);
+  });
+
+  test("regression: a player's demo at another complevel adds no complevel note to the user's index row", async (t) => {
+    const ctx = setup(t, { [F189]: { buf: demoBuf({ tics: 400 }) } });
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH(), 'strg04m-00190.lmp': FINISH({ time: '6:00.00' }), 'strg04m-00191.lmp': ATTEMPT() });
+    await run(ctx, [ctx.demo(F189)]);
+    const before = userRows(ctx).map(r => r.check);
+    assert.deepEqual(before, ['']);
+    const boom = CMD.replace('"STRG.wad" ', '"STRG.wad" -complevel 9 ');
+    await run(ctx, [pdemo(ctx, P4, 'strg04m-00190.lmp', demoBuf({ tics: 402, cmdline: boom })),
+      pdemo(ctx, P4, 'strg04m-00191.lmp', demoBuf({ tics: 401, cmdline: boom }))]);
+    assert.deepEqual(userRows(ctx).map(r => r.check), before, "the user's check unchanged");
+    const playerChecks = idxRows(ctx).filter(r => r.owner === P4).map(r => r.check);
+    assert.equal(playerChecks.length, 2);
+    for (const c of playerChecks) assert.ok(c.includes('complevel 9'), c);
+    assert.ok(fake.launches().length >= 3);
+  });
+
+  test("processDemos of only a player's demos builds the player's view set and does not fail (no user demo in the map)", async (t) => {
+    const ctx = setup(t, {});
+    useFake(t, ctx.sb, { 'strg04m-00190.lmp': FINISH({ time: '5:00.00' }), 'strg04o-00007.lmp': ATTEMPT() });
+    const r = await run(ctx, [pdemo(ctx, P4, 'strg04m-00190.lmp', demoBuf({ tics: 402 })),
+      pdemo(ctx, P4, 'strg04o-00007.lmp', demoBuf({ tics: 400, nomonsters: 1 }))]);
+    assert.equal(r.failed, false);
+    assert.deepEqual(r.outcomes.map(o => o.status), ['finished', 'attempt']);
+    assert.deepEqual(views(ctx), ['player4', 'player4m', 'player4o']);
+    for (const v of ['player4m', 'player4o']) {
+      assert.ok(existsSync(inView(ctx, v, 'category.json')), `${v}/category.json`);
+      assert.ok(existsSync(inView(ctx, v, 'analysis/pb.json')), `${v}/analysis/pb.json`);
+      assert.ok(existsSync(inView(ctx, v, 'analysis/progress.csv')), `${v}/analysis/progress.csv`);
+    }
+    const cat = readJson(inView(ctx, 'player4m', 'category.json'));
+    assert.equal(cat.wad, 'strg');
+    assert.equal(cat.map, 'MAP04');
+    assert.ok(readJson(inView(ctx, 'player4m', 'analysis/pb.json')).pb.startsWith('runs/player4_0500.00_'));
+    for (const d of ['strg04', 'strg04m', 'strg04o']) assert.ok(!existsSync(join(mapPath(ctx), d)), `no ${d} directory`);
+    assert.deepEqual(readCsv(join(mapPath(ctx), 'attempts.csv')), [], "the user's attempts.csv holds no rows");
+    const rows = idxRows(ctx);
+    assert.equal(rows.length, 2);
+    assert.ok(rows.every(x => x.owner === P4));
+  });
+
+  test("processDemos of only a player's attempts (no finish of any owner) builds their views with no PB and does not fail", async (t) => {
+    const ctx = setup(t, {});
+    useFake(t, ctx.sb, { 'strg04o-00007.lmp': ATTEMPT() });
+    const r = await run(ctx, [pdemo(ctx, P4, 'strg04o-00007.lmp', demoBuf({ tics: 400, nomonsters: 1 }))]);
+    assert.equal(r.failed, false);
+    assert.deepEqual(readJson(inView(ctx, 'player4o', 'analysis/pb.json')), { pb: null });
+    assert.ok(!existsSync(join(mapPath(ctx), 'strg04o')), 'no strg04o/ view');
+  });
+
+  test("regression: a player's view folder is not written over a folder the map keeps", async (t) => {
+    // owner 'runs' with a UV Speed demo: its view would be the map's runs/ folder
+    const { ctx, fake } = userBatch(t);
+    await run(ctx, [ctx.demo(F189)]);
+    const before = userBytes(ctx);
+    fake.set({ [F189]: FINISH(), 'strg04-00190.lmp': FINISH({ time: '6:00.00' }) });
+    await run(ctx, [pdemo(ctx, 'runs', 'strg04-00190.lmp', demoBuf({ tics: 402 }))]);
+    const row = idxRows(ctx).find(r => r.owner === 'runs');
+    assert.ok(row, "the player's row is indexed");
+    assert.match(row.error, /runs/, 'the error names the clash');
+    assert.ok(!existsSync(join(mapPath(ctx), 'runs', 'category.json')), 'no view written over runs/');
+    assert.deepEqual(userBytes(ctx), before, "the user's files unchanged");
   });
 });

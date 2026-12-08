@@ -1966,3 +1966,95 @@ describe('mapDemoFiles (BL19 AC9)', () => {
     assert.deepEqual(mapDemoFiles(fakeList(tree), 'others/beta'), []);
   });
 });
+
+// BL19 AC10: a player's rows feed the player's own view set and never the user's views. Owner names: 'player4'.
+describe('views, PB and progress by owner (BL19 AC10)', () => {
+  const P = 'player4';
+  const pFin = ({ n, ...over }) => fin({ n, owner: P, ...over });
+  const pUnf = ({ n, ...over }) => unf({ n, owner: P, ...over });
+  const DAY = '2026-11-23T12:00:00.000Z';
+  const dayRow = (date, attempts, finishes, finishRate, bestTime, pbSoFar) =>
+    ({ date, attempts, finishes, finishRate, bestTime, pbSoFar });
+
+  test('mapViews lists only the user\'s codes when no owner is named', () => {
+    const rows = [fin({ n: 189 }), pUnf({ intended: 'o', n: 2 }), pFin({ intended: 'o', n: 3, category: 'NoMo', satisfied: 'o' })];
+    assert.deepEqual(category.mapViews(rows), ['', 'm']);
+  });
+
+  test('mapViews of an owner lists the codes of that owner\'s rows only', () => {
+    const rows = [fin({ n: 189 }), pUnf({ intended: 'o', n: 2 }), pFin({ intended: 'o', n: 3, category: 'NoMo', satisfied: 'o' })];
+    assert.deepEqual(category.mapViews(rows, P), ['o']);
+  });
+
+  test('countsFor counts a player\'s finished run for the code it satisfies', () => {
+    assert.strictEqual(category.countsFor(pFin({ n: 190 }), 'm'), true);
+  });
+
+  test('pickPb of an owner names only that owner\'s run', () => {
+    const rows = [fin({ n: 189, time: '6:10.17', timeTics: '12956' }), pFin({ n: 190, time: '5:00.00', timeTics: '10500' })];
+    const pb = category.pickPb(rows, { category: 'm' }, P);
+    assert.equal(pb.file, 'strg04m-00190.lmp');
+    assert.equal(pb.pb, 'runs/player4_0500.00_strg04m-00190');
+  });
+
+  test('pickPb without an owner still names only the user\'s run', () => {
+    const rows = [fin({ n: 189, time: '6:10.17', timeTics: '12956' }), pFin({ n: 190, time: '5:00.00', timeTics: '10500' })];
+    const pb = category.pickPb(rows, { category: 'm' });
+    assert.equal(pb.file, 'strg04m-00189.lmp');
+    assert.equal(pb.pb, 'runs/0610.17_strg04m-00189');
+  });
+
+  test('attemptCutoff of an owner uses that owner\'s rows only', () => {
+    // the user's PB (6:10.17) would give 350; the player's own 100-tic attempt with no PB gives 25
+    const rows = [fin({ n: 189, time: '6:10.17', timeTics: '12956' }), pUnf({ n: 7, tics: '100' })];
+    assert.equal(category.attemptCutoff(rows, { category: 'm' }, P), 25);
+    assert.equal(category.attemptCutoff(rows, { category: 'm' }), 350);
+  });
+
+  test('progressRows of an owner counts that owner\'s runs only', () => {
+    const rows = [
+      { ...fin({ n: 189, time: '6:10.17', timeTics: '12956' }), recorded: DAY },
+      { ...pFin({ n: 190, time: '5:00.00', timeTics: '10500' }), recorded: DAY },
+    ];
+    assert.deepEqual(category.progressRows(rows, { category: 'm' }, { timeZone: 'UTC', owner: P }),
+      [dayRow('2026-11-23', '1', '1', '1.000', '5:00.00', '5:00.00')]);
+  });
+
+  test('progressRows of the user is unchanged by a player\'s rows', () => {
+    const user = [{ ...fin({ n: 189, time: '6:10.17', timeTics: '12956' }), recorded: DAY }];
+    const both = [...user, { ...pFin({ n: 190, time: '5:00.00', timeTics: '10500' }), recorded: DAY }];
+    assert.deepEqual(category.progressRows(both, { category: 'm' }, { timeZone: 'UTC' }),
+      category.progressRows(user, { category: 'm' }, { timeZone: 'UTC' }));
+  });
+
+  test('folderReference prefers the user\'s rows', () => {
+    const at = (n, wad, map, over = {}) => row({ file: `d${n}.lmp`, sha1: `s${n}`, recorded: `2026-11-2${n}T12:00:00.000Z`, wad, map, ...over });
+    const rows = [at(1, 'strg', 'MAP04'), at(2, 'strg2', 'MAP04', { owner: P }), at(3, 'strg2', 'MAP04', { owner: P })];
+    assert.deepEqual(category.folderReference(rows), { wad: 'strg', map: 'MAP04' });
+  });
+
+  test('folderReference uses the player rows when there are no user rows', () => {
+    const at = (n, wad, map, over = {}) => row({ file: `d${n}.lmp`, sha1: `s${n}`, recorded: `2026-11-2${n}T12:00:00.000Z`, wad, map, ...over });
+    const rows = [at(2, 'strg2', 'MAP04', { owner: P }), at(3, 'strg2', 'MAP04', { owner: P })];
+    assert.deepEqual(category.folderReference(rows), { wad: 'strg2', map: 'MAP04' });
+  });
+
+  test('complevelCheck takes the expected complevel from the user\'s rows', () => {
+    const rows = [
+      fin({ n: 189, complevel: '9' }),
+      pFin({ n: 190, complevel: '2' }), pFin({ n: 191, complevel: '2' }),
+    ];
+    const out = category.complevelCheck(rows, null);
+    assert.equal(out[0].check, '');
+    assert.ok(out[1].check.includes('complevel 2'), out[1].check);
+    assert.ok(out[2].check.includes('complevel 2'), out[2].check);
+  });
+
+  test('complevelCheck with no user rows takes the players\' majority', () => {
+    const rows = [pFin({ n: 190, complevel: '9' }), pFin({ n: 191, complevel: '9' }), pFin({ n: 192, complevel: '2' })];
+    const out = category.complevelCheck(rows, null);
+    assert.equal(out[0].check, '');
+    assert.equal(out[1].check, '');
+    assert.ok(out[2].check.startsWith('complevel 2 ('), out[2].check);
+  });
+});

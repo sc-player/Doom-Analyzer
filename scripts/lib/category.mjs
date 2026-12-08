@@ -110,10 +110,10 @@ export const groupByMap = groupByDir;
 // Default view category.json for a map and a code (other keys are ignored).
 // attemptMinTics null = automatic cutoff (attemptCutoff); a number written by the user overrides it.
 // source = the map key (dir) when given, else '<wad>/<mapFolder>'.
-export function defaultCategory({ wad, mapFolder, map, code, dir }) {
+export function defaultCategory({ wad, mapFolder, map, code, dir, owner = '' }) {
   if (!isCategory(code)) return { error: `unsupported category '${code}'` };
   return {
-    name: mapFolder + code, wad, mapFolder, map, category: code, categoryName: CATEGORIES[code].name,
+    name: (owner || mapFolder) + code, wad, mapFolder, map, category: code, categoryName: CATEGORIES[code].name,
     skill: CATEGORIES[code].skill, source: dir ?? `${wad}/${mapFolder}`, attemptMinTics: null,
   };
 }
@@ -244,11 +244,16 @@ export function demoChecks(fileName, buf, registry, { folder } = {}) {
 // earlier complevel note is replaced, so rerunning never repeats it); rows without a complevel are left alone.
 export function complevelCheck(rows, lump = null) {
   let expected = lump, by = `the WAD's COMPLVL: ${lump}`;
-  if (expected == null) {
+  // the user's rows decide when they have a unique majority (BL19 AC10); else every row
+  const majority = rs => {
     const n = new Map();
-    for (const r of rows) if (r.complevel !== '' && r.complevel != null) n.set(String(r.complevel), (n.get(String(r.complevel)) ?? 0) + 1);
+    for (const r of rs) if (r.complevel !== '' && r.complevel != null) n.set(String(r.complevel), (n.get(String(r.complevel)) ?? 0) + 1);
     const top = [...n].sort((a, b) => b[1] - a[1]);
-    if (top.length && (top.length === 1 || top[0][1] > top[1][1])) { expected = top[0][0]; by = `most demos here: ${expected}`; }
+    return top.length && (top.length === 1 || top[0][1] > top[1][1]) ? top[0][0] : null;
+  };
+  if (expected == null) {
+    const m = majority(rows.filter(r => str(r.owner) === '')) ?? majority(rows);
+    if (m != null) { expected = m; by = `most demos here: ${expected}`; }
   }
   return rows.map(r => {
     const rest = String(r.check ?? '').split('; ').filter(x => x && !x.startsWith('complevel '));
@@ -270,7 +275,12 @@ export const recordedOrder = (a, b) => cmpStr(str(a.recorded), str(b.recorded)) 
 
 // The folder's reference recorded WAD/map: the most common (wad, map) among error-free rows that have both; a tie
 // goes to the pair recorded earliest. null when no row qualifies. Does not mutate.
+// The user's rows first (BL19 AC10): a unique reference among them wins; else the reference of every row.
 export function folderReference(rows) {
+  return referenceOf(rows.filter(r => str(r.owner) === '')) ?? referenceOf(rows);
+}
+
+function referenceOf(rows) {
   const pairs = new Map();
   for (const r of rows) {
     if (r.error !== '' || !r.wad || !r.map) continue;
@@ -404,6 +414,39 @@ export function runFolderName(time, stemOrFile, owner = '') {
   return `${owner ? `${owner}_` : ''}${m.padStart(2, '0')}${s.padStart(5, '0')}_${fileStem(stemOrFile)}`;
 }
 
+// The owner of a run folder name ('<owner>_mmss.cc_<stem>' or 'mmss.cc_<stem>') and its stem. null for another name.
+export function parseRunFolder(name) {
+  const m = /^(?:([a-z0-9-]+)_)?\d+\.\d{2}_(.+)$/.exec(String(name));
+  return m ? { owner: m[1] ?? '', stem: m[2] } : null;
+}
+
+// Folders the map folder holds besides its views (a view named like one of them would be written over it).
+const MAP_ENTRIES = ['attempts', 'map', 'others', 'runs'];
+
+// Owners whose view names clash (BL19 AC10, choice 2; the name is the key, no owner wins by sort order). An owner is
+// refused when one of its view names (owner + code) is a folder of the map, is one of the map's own views (the map
+// folder + code), or is also a view name of another owner. A refused owner names no view. -> Map(owner → message).
+// The user ('') is never refused.
+export function ownerClashes(owners, mapFolder) {
+  const out = new Map();
+  const candidates = [...new Set(owners.map(str).filter(o => o !== ''))];
+  const codes = viewCodes();
+  const claimedBy = new Map();   // view name → the owners that would name it
+  for (const o of candidates) for (const c of codes) claimedBy.set(o + c, [...(claimedBy.get(o + c) ?? []), o]);
+  for (const o of candidates) {
+    for (const c of codes) {
+      const name = o + c;
+      const others = claimedBy.get(name).filter(x => x !== o);
+      let why = null;
+      if (MAP_ENTRIES.includes(name)) why = `a folder of the map`;
+      else if (name.startsWith(mapFolder) && codes.includes(name.slice(mapFolder.length))) why = `the map's own view`;
+      else if (others.length) why = `also the view of owner ${others[0]}`;
+      if (why) { out.set(o, `owner ${o} would name a view ${name}, ${why}`); break; }
+    }
+  }
+  return out;
+}
+
 // run.json: standard keys in RUN_KEYS order (fresh values win over the existing file), then the existing
 // file's own (user) keys in their original order. Only tags survive from the standard keys; a legacy 'number' key
 // (a standard key before BL12) is dropped.
@@ -437,10 +480,10 @@ export function countsFor(row, code) {
 
 // The map's views in view code order: every intended code, every satisfied code of a finished run, and UV Speed
 // when any run counts for it; rows with an error add nothing. Unknown codes are ignored. Does not mutate the index.
-export function mapViews(index) {
+export function mapViews(index, owner = '') {
   const set = new Set();
   for (const r of index) {
-    if (r.error !== '') continue;
+    if (r.error !== '' || str(r.owner) !== owner) continue;
     set.add(r.intended);
     if (r.finished === 'true') for (const c of satisfiedOf(r)) set.add(c);
     if (countsFor(r, '')) set.add('');
@@ -454,37 +497,39 @@ const faster = (a, b) => Number(a.timeTics) - Number(b.timeTics) || recordedOrde
 // The user's runs have no owner; a player's demo is not one of them (BL19 AC5).
 export const isUserRun = r => !r.owner;
 
-// The view's PB: the fastest error-free run with a time that counts for the view (any intent). Only the user's runs
-// count: a player's run is never the PB (user, 2026-12-07).
-export function pickPb(index, view) {
-  const best = index.filter(r => isUserRun(r) && r.error === '' && r.timeTics !== '' && countsFor(r, view.category)).sort(faster)[0];
+// The view's PB: the fastest error-free run of the owner ('' = the user) with a time that counts for the view (any
+// intent). An owner's run is never the user's PB, and a player's run is never the user's (user, 2026-12-07; BL19 AC10).
+export function pickPb(index, view, owner = '') {
+  const best = index.filter(r => str(r.owner) === owner && r.error === '' && r.timeTics !== '' && countsFor(r, view.category))
+    .sort(faster)[0];
   if (!best) return { pb: null };
   return {
-    pb: `runs/${runFolderName(best.time, best.file, best.owner)}`, file: best.file, sha1: best.sha1,
+    pb: `runs/${runFolderName(best.time, best.file, str(best.owner))}`, file: best.file, sha1: best.sha1,
     time: best.time, timeTics: Number(best.timeTics),
   };
 }
 
 // Minimum length (tics) of an unfinished demo to count as an attempt of the view. A number in category.json
-// (attemptMinTics) wins; else 25% of the view's PB or, without a PB, of the longest error-free demo intended for
-// the view (0 when there is none), capped at 10 s.
-export function attemptCutoff(index, view) {
+// (attemptMinTics) wins; else 25% of the view's PB or, without a PB, of the longest error-free demo of the owner
+// intended for the view (0 when there is none), capped at 10 s. The owner's own rows only (BL19 AC10).
+export function attemptCutoff(index, view, owner = '') {
   if (typeof view.attemptMinTics === 'number') return view.attemptMinTics;
-  const pb = pickPb(index, view);
+  const pb = pickPb(index, view, owner);
   const reference = pb.pb !== null ? pb.timeTics : Math.max(0, ...index
-    .filter(r => isUserRun(r) && r.intended === view.category && r.error === '' && r.tics !== '').map(r => Number(r.tics)));
+    .filter(r => str(r.owner) === owner && r.intended === view.category && r.error === '' && r.tics !== '').map(r => Number(r.tics)));
   return Math.min(ATTEMPT_MIN_TICS, Math.floor(reference * 0.25));
 }
 
 // One progress.csv row per local day (in timeZone) with at least one counted run. A run counts when it has no
 // error and counts for the view (a finish of any intent), or was intended for the view and finished or lasted at
-// least the attempt cutoff (computed once from the whole index). finishes = runs counting for the view.
-export function progressRows(index, view, { timeZone } = {}) {
+// least the attempt cutoff (computed once from the whole index). finishes = runs counting for the view. Only the
+// rows of the owner ('' = the user) count (BL19 AC10).
+export function progressRows(index, view, { timeZone, owner = '' } = {}) {
   const code = view.category;
-  const cutoff = attemptCutoff(index, view);
+  const cutoff = attemptCutoff(index, view, owner);
   const day = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
-  // the user's runs only: a player's demo adds no progress row (user, 2026-12-07)
-  const counted = index.filter(r => isUserRun(r) && r.error === '' && (countsFor(r, code) || (r.intended === code
+  // the owner's runs only: a player's demo adds no progress row to the user's view (user, 2026-12-07)
+  const counted = index.filter(r => str(r.owner) === owner && r.error === '' && (countsFor(r, code) || (r.intended === code
     && (r.finished === 'true' || (r.tics !== '' && Number(r.tics) >= cutoff)))));
   const byDate = new Map();
   for (const r of counted) {

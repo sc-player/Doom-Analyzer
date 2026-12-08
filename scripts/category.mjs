@@ -16,6 +16,7 @@ import { parseArgs } from 'node:util';
 
 import { getConfig } from './lib/config.mjs';
 import { folderKey, mapDemoFiles, reportLine, splitOwner } from './lib/category.mjs';
+import { parseCsv } from './lib/demo.mjs';
 import { processDemos } from './lib/category-run.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -58,7 +59,7 @@ async function main() {
     if (!Number.isInteger(jobs) || jobs < 1) usage(`--jobs must be a positive integer (got ${parsed.values.jobs})`);
   }
 
-  let paths, maps = [], refused = [];
+  let paths, maps = [], refused = [], onlyOwner;
   if (command === 'add') {
     if (!args.length) usage('add: no demo files given');
     paths = args.map(p => resolve(p));
@@ -76,6 +77,7 @@ async function main() {
     if (at >= 0 && !/^[a-z0-9-]+$/.test(parts[at + 1].toLowerCase())) fail(`owner folder ${parts[at + 1]} is not [a-z0-9-]+`);
     const mapParts = at >= 0 ? parts.slice(0, at) : parts;
     const rel = at >= 0 ? parts.slice(at).join('/') : '';
+    if (at >= 0) onlyOwner = parts[at + 1].toLowerCase();
     const dir = join(demoDir, ...parts);
     if (!existsSync(dir)) {
       fail(parts.length === 1
@@ -102,25 +104,42 @@ async function main() {
   for (const o of outcomes) console.log(reportLine(o));
   // warnings (an invalid category.json, intent.csv lines) never change the exit code
   for (const w of result.warnings ?? []) console.error(`warning: ${w}`);
-  buildFightData(result.maps ?? []);
+  buildFightData(result.maps ?? [], onlyOwner);
   process.exit(result.failed || refused.length ? 1 : 0);
 }
 
 // Fight data (user, 2026-12-06): rebuilt after processing for every map written that has a fights.json, once per category
 // its routes are declared for (a route's cat, default m). A failure is a warning: the demos are processed either way.
-function buildFightData(maps) {
+// Per owner (BL19 AC10): the user's (when the map has an error-free user row) and each player's with an error-free row
+// and a view folder for the category; onlyOwner (update <map>/others/<player>) builds that player's only.
+function buildFightData(maps, onlyOwner) {
   const QUERY = join(dirname(fileURLToPath(import.meta.url)), 'query.mjs');
   for (const key of maps) {
     const fj = join(getConfig().runsDir, ...key.split('/'), 'fights.json');
     if (!existsSync(fj)) continue;
     let doc;
     try { doc = JSON.parse(readFileSync(fj, 'utf8')); } catch (e) { console.error(`warning: ${fj}: not valid JSON (${e.message}); fight data not built`); continue; }
+    const mapDir = join(getConfig().runsDir, ...key.split('/'));
+    const owners = onlyOwner !== undefined ? [onlyOwner] : ownersWithRows(mapDir);
     for (const cat of [...new Set((doc.routes ?? []).map(r => r.cat ?? 'm'))]) {
-      const r = spawnSync(process.execPath, [QUERY, key, 'fights', '--build', '--cat', cat], { encoding: 'utf8' });
-      if (r.status === 0) console.log(`fight data: ${r.stdout.trim()}`);
-      else console.error(`warning: fight data for ${key} (${cat}) not built: ${(r.stderr || '').trim()}`);
+      for (const owner of owners) {
+        if (owner && !isDir(join(mapDir, owner + cat))) continue;
+        const r = spawnSync(process.execPath, [QUERY, key, 'fights', '--build', '--cat', cat, ...(owner ? ['--owner', owner] : [])], { encoding: 'utf8' });
+        if (r.status === 0) console.log(`fight data: ${r.stdout.trim()}`);
+        else console.error(`warning: fight data for ${key} (${cat}${owner ? `, ${owner}` : ''}) not built: ${(r.stderr || '').trim()}`);
+      }
     }
   }
+}
+
+// The owners of a map with an error-free row: the user ('') when it has one, then each player by name. A map with no
+// user row (only players' demos) gets no user fight data.
+function ownersWithRows(mapDir) {
+  const fi = join(mapDir, 'index.csv');
+  const rows = existsSync(fi) ? parseCsv(readFileSync(fi, 'utf8')) : [];
+  const ok = rows.filter(r => r.error === '');
+  const players = [...new Set(ok.map(r => r.owner ?? '').filter(o => o !== ''))].sort();
+  return [...(ok.some(r => !r.owner) ? [''] : []), ...players];
 }
 
 main().catch(e => { console.error(e.stack || String(e)); process.exit(1); });

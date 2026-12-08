@@ -48,7 +48,7 @@ import { join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { getConfig } from './lib/config.mjs';
-import { countsFor, runFolderName, mapViews, CATEGORIES, folderDemos, isUserRun } from './lib/category.mjs';
+import { countsFor, runFolderName, mapViews, CATEGORIES, folderDemos, attemptsFile } from './lib/category.mjs';
 import { parseCsv, toCsv, formatTics } from './lib/demo.mjs';
 import {
   timeline, milestones, compareRuns, sectionTable, routeGroups, killBursts, pickupDiff, sectorDeltas, ticPositions,
@@ -75,7 +75,7 @@ const USAGE = 'usage: node scripts/query.mjs <map path> <command> [args] [--cat 
   '  commands: runs | milestones <run> | compare <a> [b] | sections [--all] | routes | bursts [--n N]\n' +
   '            | pickups <run> [b] [--all] | sectors <a> [b] [--from M] [--to M] | regions | route <run> | groups [<run>]\n' +
   '            | routes --by regions | deaths | ammo <run> | herding <run> | herding --all [--things a,b]\n' +
-  '            | brief [--cat c] | weapons [<run>] | fights [--propose [run]] [--write] [--route R] [--min-kills N] [--build] [--describe] | outline <run> [--weapons] [--route R] | attempts\n' +
+  '            | brief [--cat c] | weapons [<run>] | fights [--propose [run]] [--write] [--route R] [--min-kills N] [--build [--owner <player>]] [--describe] | outline <run> [--weapons] [--route R] | attempts\n' +
   '            (b defaults to the PB)';
 
 const fail = msg => { console.error(msg); process.exit(1); };
@@ -89,7 +89,9 @@ function table(rows, cols) {
   return [line(Object.fromEntries(cols.map(c => [c, c]))), ...rows.map(line)].join('\n');
 }
 
-function load(mapPath, code, { detail = false } = {}) {
+// owner: '' = the user's runs and attempts; a player's (BL19 AC10) are the rows of that owner, read from the player's
+// attempts file and trace folder, and their view is <owner><code>.
+function load(mapPath, code, { detail = false, owner = '' } = {}) {
   const { runsDir } = getConfig();
   const parts = mapPath.split(/[\\/]+/).filter(Boolean);
   const dir = join(runsDir, ...parts);
@@ -98,7 +100,7 @@ function load(mapPath, code, { detail = false } = {}) {
   const lines = existsSync(join(dir, 'map', 'lines.json')) ? JSON.parse(readFileSync(join(dir, 'map', 'lines.json'), 'utf8')) : [];
   const thingsRaw = existsSync(join(dir, 'map', 'things.json')) ? JSON.parse(readFileSync(join(dir, 'map', 'things.json'), 'utf8')) : [];
   const things = Array.isArray(thingsRaw) ? thingsRaw : thingsRaw.things ?? [];
-  const view = parts.at(-1) + code;
+  const view = (owner || parts.at(-1)) + code;
   const pbPath = join(dir, view, 'analysis', 'pb.json');
   const pbFile = existsSync(pbPath) ? JSON.parse(readFileSync(pbPath, 'utf8')).file : null;
   const regions = loadRegions(dir, lines);
@@ -124,7 +126,7 @@ function load(mapPath, code, { detail = false } = {}) {
   const indexByFile = new Map(index.map(r => [r.file.toLowerCase(), r]));
   const complevelOf = file => { const v = indexByFile.get(file.toLowerCase())?.complevel; return v === '' || v == null ? null : Number(v); };
   const runs = index
-    .filter(r => isUserRun(r) && r.time !== '' && countsFor(r, code))
+    .filter(r => (r.owner ?? '') === owner && r.time !== '' && countsFor(r, code))
     .map(r => {
       const folder = join(dir, 'runs', runFolderName(r.time, r.file, r.owner));
       if (!existsSync(join(folder, 'trace.csv'))) return null;
@@ -141,9 +143,11 @@ function load(mapPath, code, { detail = false } = {}) {
   let attemptRuns = null;
   const attempts = () => {
     if (attemptRuns) return attemptRuns;
-    const rows = existsSync(join(dir, 'attempts.csv')) ? parseCsv(readFileSync(join(dir, 'attempts.csv'), 'utf8')) : [];
+    const af = join(dir, ...attemptsFile(owner).split('/'));
+    const rows = existsSync(af) ? parseCsv(readFileSync(af, 'utf8')) : [];
+    const attDir = owner ? join(dir, 'attempts', owner) : join(dir, 'attempts');
     attemptRuns = rows.filter(a => a.intended === code).map(a => {
-      const tp = join(dir, 'attempts', `${stem(a.file).toLowerCase()}${detail ? '.detail' : ''}.csv.gz`);
+      const tp = join(attDir, `${stem(a.file).toLowerCase()}${detail ? '.detail' : ''}.csv.gz`);
       if (!existsSync(tp)) return null;
       const endTic = Number(a.endTic);
       return makeRun(readText(tp), { name: stem(a.file).toLowerCase(), file: a.file, wad: parts[0],
@@ -387,16 +391,19 @@ function main() {
       cat: { type: 'string', default: '' }, json: { type: 'boolean' }, csv: { type: 'boolean' }, all: { type: 'boolean' },
       n: { type: 'string', default: '5' }, things: { type: 'string' }, from: { type: 'string', default: 'start' }, to: { type: 'string' },
       by: { type: 'string', default: 'milestones' }, propose: { type: 'boolean' }, build: { type: 'boolean' }, describe: { type: 'boolean' }, write: { type: 'boolean' }, route: { type: 'string' },
+      owner: { type: 'string', default: '' },
       weapons: { type: 'boolean' }, 'min-kills': { type: 'string', default: '0' }, finished: { type: 'boolean' }, detail: { type: 'boolean' },
     } });
   } catch (e) { usage(e.message); }
   const { values: o, positionals: [mapPath, command, ...args] } = parsed;
   if (!mapPath || !command) usage('');
+  // --owner is for fights --build only (BL19 AC10): the player's fight data goes to that player's view
+  if (o.owner && !(command === 'fights' && o.build && /^[a-z0-9-]+$/.test(o.owner))) usage('--owner: only fights --build, with a player name [a-z0-9-]+');
   if (command === 'brief') return brief(mapPath, o);
   const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'groups', 'deaths',
     'ammo', 'herding', 'weapons', 'fights', 'outline', 'attempts'];
   if (!COMMANDS.includes(command)) usage(`unknown command: ${command}`);
-  const { runs, attempts: loadAttempts, things, pbRun, regions, dir, lines, wad } = load(mapPath, o.cat, { detail: o.detail });
+  const { runs, attempts: loadAttempts, things, pbRun, regions, dir, lines, wad } = load(mapPath, o.cat, { detail: o.detail, owner: o.owner });
   // attempts as runs (user, 2026-12-05): a run that ends in a death or reset; none with --finished
   const attempts = () => (o.finished ? [] : loadAttempts());
   const all = () => [...runs, ...attempts()];
@@ -887,7 +894,7 @@ function main() {
           break;
         }
         const data = { map: mapPath, category: o.cat, ...fightData({ doc, runs: input }) };   // no timestamp: unchanged data, unchanged file
-        const outDir = join(dir, mapPath.split(/[\\/]+/).filter(Boolean).at(-1) + o.cat, 'analysis');
+        const outDir = join(dir, (o.owner || mapPath.split(/[\\/]+/).filter(Boolean).at(-1)) + o.cat, 'analysis');
         mkdirSync(outDir, { recursive: true });
         const outPath = join(outDir, 'fight-data.json');
         writeFileSync(outPath, JSON.stringify(data, null, 1) + '\n');

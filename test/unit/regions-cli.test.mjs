@@ -187,6 +187,27 @@ describe('scripts/regions.mjs: playable areas (BL5 follow-up)', () => {
     assert.doesNotMatch(r.stdout, /strg04m-00003/);
   });
 
+  test("--check-runs lists a player's run and attempt that enter an unreachable area, labelled with the owner", (t) => {
+    const { sb, md, rj } = setup(t, { closet: true });
+    assert.equal(cli(sb, ['strg/strg04']).code, 0);
+    withRuns(md);
+    const pRun = 'player4_0001.00_strg04m-00004';
+    mkdirSync(join(md, 'runs', pRun), { recursive: true });
+    writeFileSync(join(md, 'runs', pRun, 'trace.csv'), trace([[0, 100, 0], [3, 2300, 4]]));
+    mkdirSync(join(md, 'attempts', 'player4'), { recursive: true });
+    writeFileSync(join(md, 'attempts', 'player4', 'strg04m-00005.csv.gz'), gzipSync(trace([[0, 100, 0], [9, 2300, 4]])));
+    const before = [rj, join(md, 'map', 'region-map.json')].map(p => readFileSync(p, 'utf8'));
+    const r = cli(sb, ['strg/strg04', '--check-runs']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual([rj, join(md, 'map', 'region-map.json')].map(p => readFileSync(p, 'utf8')), before);
+    assert.match(r.stdout, /5 runs checked \(2 finished, 3 attempts\)/);
+    assert.match(r.stdout, /area 4 \(sector 4\): 4 runs/);
+    assert.match(r.stdout, new RegExp(`player4/${pRun} at tic 3`));
+    assert.match(r.stdout, /player4\/strg04m-00005 at tic 9/);
+    // the user's entry is unlabelled: its name is not preceded by an owner
+    assert.match(r.stdout, /(?:^|[:,] )strg04m-00001 at tic 1/m);
+  });
+
   // BL17 (user, 2026-12-06): reachability questions use the access layer (doors from the side they open, keys, triggers,
   // openings the player fits through); the fixture's rooms step down 32 each, so they can be dropped into but not climbed
   test('--reach <region> [--from <region>] [--without ...] answers whether the player can get there, and writes nothing', (t) => {

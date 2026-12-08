@@ -20,6 +20,7 @@ import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 
 import { getConfig } from './lib/config.mjs';
+import { parseRunFolder } from './lib/category.mjs';
 import {
   sectorGraph, placeThings, triggerTable, autoSeeds, createRegionsConfig, resolveRegionsConfig,
   reachable, areaAt, pressArea, passabilitySections, regionsFromSections, regionOpenings,
@@ -438,10 +439,22 @@ function main() {
   }
   if (check) {
     const runsDir = join(dir, 'runs'), attDir = join(dir, 'attempts');
+    // a player's run (its folder starts with the owner) and a player's attempt (attempts/<owner>/) are labelled with the
+    // owner: '<owner>/<run folder>' and '<owner>/<stem>' (BL19 AC10); the user's are labelled as before
     const finished = !existsSync(runsDir) ? [] : readdirSync(runsDir).filter(r => existsSync(join(runsDir, r, 'trace.csv')))
-      .map(r => ({ name: r.replace(/^[^_]*_/, ''), text: readFileSync(join(runsDir, r, 'trace.csv'), 'utf8') }));
-    const attempts = !existsSync(attDir) ? [] : readdirSync(attDir).filter(f => /.csv.gz$/.test(f) && !/.detail.csv.gz$/.test(f))
-      .map(f => ({ name: f.replace(/.csv.gz$/, ''), text: gunzipSync(readFileSync(join(attDir, f))).toString('utf8') }));
+      .map(r => {
+        const p = parseRunFolder(r);
+        const name = p?.owner ? `${p.owner}/${r}` : p ? p.stem : r.replace(/^[^_]*_/, '');
+        return { name, text: readFileSync(join(runsDir, r, 'trace.csv'), 'utf8') };
+      });
+    const attemptsIn = (d, prefix) => readdirSync(d, { withFileTypes: true })
+      .filter(e => e.isFile() && /.csv.gz$/.test(e.name) && !/.detail.csv.gz$/.test(e.name))
+      .map(e => ({ name: prefix + e.name.replace(/.csv.gz$/, ''), text: gunzipSync(readFileSync(join(d, e.name))).toString('utf8') }));
+    const attempts = !existsSync(attDir) ? [] : [
+      ...attemptsIn(attDir, ''),
+      ...readdirSync(attDir, { withFileTypes: true }).filter(e => e.isDirectory())
+        .flatMap(e => attemptsIn(join(attDir, e.name), `${e.name}/`)),
+    ];
     const found = checkRuns(map, res.graph, res.out.clipped, [...finished, ...attempts]);
     console.log(`${plural(finished.length + attempts.length, 'run')} checked (${finished.length} finished, ${plural(attempts.length, 'attempt')})`);
     if (!found.length) console.log('no run entered an area outside the regions');

@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { INDEX_COLUMNS } from '../../scripts/lib/category.mjs';
-import { toCsv } from '../../scripts/lib/demo.mjs';
+import { parseCsv, toCsv } from '../../scripts/lib/demo.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
 
 const CLI = fileURLToPath(new URL('../../scripts/query.mjs', import.meta.url));
@@ -334,5 +334,40 @@ describe('query fights: routes', () => {
     const d = JSON.parse(q('attempts', '--json').stdout);
     assert.deepEqual(d.routes.map(x => [x.id, x.runs]), [['route', 1], ['again', 1]]);
     assert.deepEqual(d.fights.map(f => [f.id, f.through]), [['fight-1', 1], ['fight-2', 1]]);
+  });
+});
+
+// BL19 AC10: fight data per owner. A player's run is built into the player's own view (<owner><code>) from the player's
+// runs only; the user's fight data is not touched.
+describe("query fights: a player's fight data (BL19 AC10)", () => {
+  test("fights --build --owner player4 reads that player's runs only, and the user's file is untouched", (t) => {
+    const { sb, md, q } = setup(t);
+    assert.equal(q('fights', '--propose', '--write', '--min-kills', '3').status, 0);
+    assert.equal(q('fights', '--build').status, 0);
+    const userFd = join(md, 't01m', 'analysis', 'fight-data.json');
+    const userBytes = readFileSync(userFd);
+    // a player's finished run of the same map and code, with its own trace folder and index row
+    const idx = join(md, 'index.csv');
+    const userRow = parseCsv(readFileSync(idx, 'utf8'))[0];
+    const playerRow = { ...userRow, file: 't01m-00002.lmp', owner: 'player4', source: 'test/t01/others/player4/t01m-00002.lmp',
+      time: '0:50.00', timeTics: '1800', tics: '1800' };
+    writeFileSync(idx, toCsv([userRow, playerRow], INDEX_COLUMNS));
+    mkdirSync(join(md, 'runs', 'player4_0050.00_t01m-00002'), { recursive: true });
+    writeFileSync(join(md, 'runs', 'player4_0050.00_t01m-00002', 'trace.csv'), runTrace());
+    const r = q('fights', '--build', '--owner', 'player4');
+    assert.equal(r.status, 0, r.stderr);
+    const pfd = join(md, 'player4m', 'analysis', 'fight-data.json');
+    assert.ok(existsSync(pfd), 'player4m/analysis/fight-data.json');
+    const text = readFileSync(pfd, 'utf8');
+    const data = JSON.parse(text);
+    assert.deepEqual([data.summary.runs, data.summary.attempts], [1, 0]);
+    // the map's route reference is the user's run and is copied into every view; the player's runs are what counts here
+    const names = data.runs.map(r => r.name);
+    assert.equal(names.length, 1, `the player's one run (${names})`);
+    assert.ok(names[0].includes('t01m-00002'), `the player's own run is in its fight data (${names[0]})`);
+    assert.ok(data.routes.length > 0 && data.routes.every(r => r.runs.length === 1 && r.runs[0] === names[0]),
+      `each route lists only the player's run (${JSON.stringify(data.routes.map(r => r.runs))})`);
+    assert.ok(!data.attempts.some(a => a.name.includes('t01m-00001')), "the user's run is not an attempt of the player");
+    assert.deepEqual(readFileSync(userFd), userBytes, "the user's fight data unchanged");
   });
 });

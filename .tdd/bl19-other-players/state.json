@@ -3,7 +3,7 @@
   "slug": "bl19-other-players",
   "status": "building",
   "created": "2026-12-07T20:08:22Z",
-  "updated": "2026-12-08T02:18:56Z",
+  "updated": "2026-12-08T05:42:30Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -327,7 +327,27 @@
       "touches": [
         "scripts/lib/category.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category.test.mjs",
+        "test/unit/category-run.test.mjs",
+        "test/unit/category-cli.test.mjs",
+        "test/unit/query-fights.test.mjs",
+        "test/unit/regions-cli.test.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/category.test.mjs": "02a36a4df6de54c9f9e08eff73b268aedcb38eed",
+        "test/unit/category-run.test.mjs": "429965261ce37bbdd61ee7377b39d276f31acf0a",
+        "test/unit/category-cli.test.mjs": "fc88ff53e594f0f8bbf1dbd542f800d575f13853",
+        "test/unit/query-fights.test.mjs": "9d16b1ef7b45b24eb060fd69cfb950656a03d10d",
+        "test/unit/regions-cli.test.mjs": "1b90a6826130fa11a413c5e686e22c78270ba286"
+      },
+      "redEvidence": [
+        "19 new AC10 tests fail (verified by orchestrator: npm test 1272 total, 19 fail); no unplanned failures"
+      ],
+      "testEdit": "category-run AC8 short-unfinished test: player finishes F189 first; it is a GREEN guard, not RED (implementer note)",
+      "greenEvidence": "unit 1272/1272; integration 66/66",
+      "refactorEvidence": "owner-clash check calls viewCodes once; unit 1272, integration 66"
     },
     {
       "id": "AC11",
@@ -700,6 +720,35 @@
     {
       "at": "2026-12-08T02:18:56Z",
       "event": "AC9 done"
+    },
+    {
+      "at": "2026-12-08T03:35:07Z",
+      "event": "AC10 plan revised",
+      "detail": "user answers recorded; AC10 plan to be rewritten"
+    },
+    {
+      "at": "2026-12-08T03:40:34Z",
+      "event": "AC10 test-planned",
+      "detail": "user approved per-player views plan (all recommendations; 3 and 5 OK); may need tweaks later"
+    },
+    {
+      "at": "2026-12-08T03:47:15Z",
+      "event": "AC10 red",
+      "detail": "19 failing as planned"
+    },
+    {
+      "at": "2026-12-08T05:09:02Z",
+      "event": "AC10 code plan approved",
+      "detail": "user: owner name that clashes with a map folder or view name is an error (no later-sorted loser rule); name is the key; rest approved incl. the two test fixes"
+    },
+    {
+      "at": "2026-12-08T05:38:45Z",
+      "event": "AC10 green",
+      "detail": "after two approved test fixes"
+    },
+    {
+      "at": "2026-12-08T05:42:30Z",
+      "event": "AC10 done"
     }
   ],
   "interviewConfirmed": "2026-12-07T20:29:55Z",
@@ -718,5 +767,26 @@
     "Q12": "recommended: a .lmp directly in others/ is an error and not replayed",
     "Q13": "recommended: attempts-<player>.csv created with its header once the player has a processed demo"
   },
-  "planApproved": "2026-12-07T20:40:24Z"
+  "planApproved": "2026-12-07T20:40:24Z",
+  "decisions": [
+    {
+      "at": "2026-12-08T03:35:07Z",
+      "by": "user",
+      "topic": "AC10 answers",
+      "text": "complevel check flags player demos against the map complevel (map complevel from user rows); demos are the source of truth (no stored overrides, a changed demo replaces its row); per-player view sets <owner><code> beside the user views (e.g. strg04/player4m), built from that player only; --check-runs includes player runs; comparisons read both sets; the code is figured out as we build it"
+    },
+    {
+      "at": "2026-12-08T05:38:45Z",
+      "by": "user",
+      "topic": "route references",
+      "text": "Routes are player-agnostic. The reference run stays in every view (fight-data, summary). Prefer the user's run as a route reference when the user ran that route; fall back to a player's run only when the user never did. Affects AC15 (fights --propose currently refuses player runs; the refusal must allow reference-only use)."
+    }
+  ],
+  "constraints": [
+    {
+      "at": "2026-12-08T03:35:07Z",
+      "by": "user",
+      "text": "Analysis of another player with zero user runs must work for a map (a later goal: community runs will be analysed with none of our own). No code path may require a user run to exist (complevel majority, PB, routes, views, brief)."
+    }
+  ]
 }
