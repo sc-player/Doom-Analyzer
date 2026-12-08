@@ -370,6 +370,15 @@ export function attemptRow(row, summary) {
   return Object.fromEntries(ATTEMPT_COLUMNS.map(c => [c, str(ROW_FIELDS.has(c) ? row[c] : summary[c])]));
 }
 
+// The attempts file of an owner, relative to the map folder (BL19 AC8): 'attempts.csv' for the user, 'attempts/<owner>/
+// attempts.csv' for a player. Forward slashes; split on '/' before joining. A bad owner is refused (as runFolderName).
+export function attemptsFile(owner) {
+  const o = str(owner);
+  if (o === '') return 'attempts.csv';
+  if (!/^[a-z0-9-]+$/.test(o)) throw new Error(`owner ${o} is not [a-z0-9-]+`);
+  return `attempts/${o}/attempts.csv`;
+}
+
 // runs/ folder name: 'm:ss.cc' + demo stem → 'mmss.cc_<stem>' (time padded, never truncated). The second argument
 // may be a stem, a file name or a path; the stem is the name as written, lower case, without '.lmp'.
 // An owner (a player, [a-z0-9-]) goes first: '<owner>_<mmss.cc>_<stem>'. The user's runs have no owner.

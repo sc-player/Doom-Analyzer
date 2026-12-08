@@ -3,7 +3,7 @@
   "slug": "bl19-other-players",
   "status": "building",
   "created": "2026-12-07T20:08:22Z",
-  "updated": "2026-12-07T23:11:28Z",
+  "updated": "2026-12-08T00:22:21Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -259,7 +259,25 @@
       "touches": [
         "scripts/lib/category-run.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/category-run.test.mjs",
+        "test/unit/category.test.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/category-run.test.mjs": "5b3661c0094879cc23a5f6ac247df074809433a0",
+        "test/unit/category.test.mjs": "54578996aacffaf9ca3d0f8e75be2cd748fce44d"
+      },
+      "redEvidence": [
+        "11 fail: 9 new processDemos + 3 attemptsFile (incl. the edited AC5 trace-name test); 1 guard passes (verified by orchestrator)"
+      ],
+      "testEdit": "AC5 trace-name test repointed to attempts/<player>/<stem> (approved by AC8 text); case 7 retrace uses lastTic 320 so the player file changes (implementer fixture change)",
+      "changedFiles": [
+        "scripts/lib/category.mjs",
+        "scripts/lib/category-run.mjs"
+      ],
+      "greenEvidence": "unit 1233/1233; integration 66/66; no old owner-prefixed traces found",
+      "refactorEvidence": "ownerOf helper, rename; unit 1233, integration 66"
     },
     {
       "id": "AC9",
@@ -618,6 +636,29 @@
     {
       "at": "2026-12-07T23:11:28Z",
       "event": "AC7 done"
+    },
+    {
+      "at": "2026-12-07T23:44:19Z",
+      "event": "AC8 test-planned",
+      "detail": "user approved; player attempts file moved to attempts/<player>/attempts.csv (was attempts-<player>.csv beside attempts.csv); choices 2 and 3 accepted"
+    },
+    {
+      "at": "2026-12-07T23:49:04Z",
+      "event": "AC8 red",
+      "detail": "11 failing as planned (verified by orchestrator)"
+    },
+    {
+      "at": "2026-12-08T00:11:48Z",
+      "event": "AC8 code plan approved",
+      "detail": "user: remove old owner-prefixed trace files; delete a player file when its error-free rows vanish"
+    },
+    {
+      "at": "2026-12-08T00:18:37Z",
+      "event": "AC8 green"
+    },
+    {
+      "at": "2026-12-08T00:22:21Z",
+      "event": "AC8 done"
     }
   ],
   "interviewConfirmed": "2026-12-07T20:29:55Z",

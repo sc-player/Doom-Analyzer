@@ -1301,7 +1301,7 @@ describe("processDemos: a player's demo is replayed and indexed under its owner 
     assert.ok(existsSync(join(runsOf(ctx), PLAYER_RUN, 'demo.lmp')));
   });
 
-  test("processDemos keeps a player's attempt trace under the owner's name, not over the user's", async (t) => {
+  test("processDemos keeps a player's attempt trace in its own folder, not over the user's", async (t) => {
     const ctx = setup(t, { [A100]: { buf: demoBuf({ tics: 401 }) } });
     const fake = useFake(t, ctx.sb, { [A100]: ATTEMPT() });
     await run(ctx, [ctx.demo(A100)]);
@@ -1315,10 +1315,11 @@ describe("processDemos: a player's demo is replayed and indexed under its owner 
     await run(ctx, [ctx.demo(A100, PDIR(PLAYER))]);
 
     assert.deepEqual([userGz, userDetail].map(p => sha1hex(readFileSync(p))), userSha, "the user's traces unchanged");
-    const pGz = join(attDir, `${PLAYER}_strg04m-00100.csv.gz`);
-    const pDetail = join(attDir, `${PLAYER}_strg04m-00100.detail.csv.gz`);
-    assert.ok(existsSync(pGz), `missing ${PLAYER}_strg04m-00100.csv.gz`);
-    assert.ok(existsSync(pDetail), `missing ${PLAYER}_strg04m-00100.detail.csv.gz`);
+    const pGz = join(attDir, PLAYER, 'strg04m-00100.csv.gz');
+    const pDetail = join(attDir, PLAYER, 'strg04m-00100.detail.csv.gz');
+    assert.ok(existsSync(pGz), `missing ${PLAYER}/strg04m-00100.csv.gz`);
+    assert.ok(existsSync(pDetail), `missing ${PLAYER}/strg04m-00100.detail.csv.gz`);
+    assert.ok(!lsSorted(attDir).some(f => f.startsWith(`${PLAYER}_`)), 'no owner-prefixed trace file');
     const { gunzipSync } = await import('node:zlib');
     const userText = gunzipSync(readFileSync(userGz)).toString('utf8');
     const playerText = gunzipSync(readFileSync(pGz)).toString('utf8');
@@ -1592,6 +1593,154 @@ describe("processDemos: a player's demo leaves the user's run folders and rows a
 });
 
 // ---- From the B-15 code review (R4), adapted to the map level ----
+describe("processDemos: a player's attempts go to their own file and trace folder (BL19 AC8)", () => {
+  const PDIR = (owner) => `${DIR}/others/${owner}`;
+  const PLAYER = 'someplayer';
+  const playerDir = ctx => join(mapDir(ctx.sb), 'attempts', PLAYER);
+  const playerFile = ctx => join(playerDir(ctx), 'attempts.csv');
+  const userFile = ctx => join(mapDir(ctx.sb), 'attempts.csv');
+  const attDir = ctx => join(mapDir(ctx.sb), 'attempts');
+  const present = p => assert.ok(existsSync(p), `missing ${shortPath(p)}`);
+  const gunzip = async p => {
+    present(p);
+    const { gunzipSync } = await import('node:zlib');
+    return gunzipSync(readFileSync(p)).toString('utf8');
+  };
+  // the user's F189 finished (the PB, so the cutoff is 350 tics); demos and byDemo add to it
+  const userPb = (t, { demos = {}, byDemo = {} } = {}) => {
+    const ctx = setup(t, { [F189]: { buf: demoBuf({ tics: 400 }) }, ...demos });
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH(), ...byDemo });
+    return { ctx, fake, userPath: ctx.demo(F189) };
+  };
+  // a player's demo in its own folder; returns its path
+  const playerDemo = (ctx, name, buf) => {
+    ctx.put(name, { buf, dir: PDIR(PLAYER) });
+    return ctx.demo(name, PDIR(PLAYER));
+  };
+
+  test("processDemos writes a player's attempt past the cutoff to attempts/<player>/attempts.csv, not to attempts.csv", async (t) => {
+    const { ctx, userPath } = userPb(t, { byDemo: { [A100]: ATTEMPT() } });
+    await run(ctx, [userPath]);
+    const buf = demoBuf({ tics: 400 });
+    await run(ctx, [playerDemo(ctx, A100, buf)]);
+    const rows = readCsv(playerFile(ctx));
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].file, A100);
+    assert.equal(rows[0].sha1, sha1hex(buf));
+    assert.equal(firstLine(playerFile(ctx)), ATTEMPT_COLUMNS.join(','));
+    assert.ok(!readCsv(userFile(ctx)).some(r => r.sha1 === sha1hex(buf)), "the user's attempts.csv has no row for the player's demo");
+  });
+
+  test("processDemos writes a player's short unfinished demo a row in attempts/<player>/attempts.csv but keeps no trace", async (t) => {
+    const { ctx, userPath } = userPb(t, { byDemo: { [S002]: ATTEMPT({ health: 50, lastTic: 99 }) } });
+    await run(ctx, [userPath]);
+    const r = await run(ctx, [playerDemo(ctx, S002, demoBuf({ tics: 100 }))]);
+    assert.equal(r.outcomes[0].status, 'short');
+    assert.deepEqual(readCsv(playerFile(ctx)).map(x => x.file), [S002]);
+    assert.deepEqual(lsSorted(playerDir(ctx)), ['attempts.csv']);
+  });
+
+  test("processDemos keeps a player's attempt trace in attempts/<player>/<stem>.csv.gz and .detail.csv.gz", async (t) => {
+    const { ctx, userPath } = userPb(t, { byDemo: { [A100]: ATTEMPT() } });
+    await run(ctx, [userPath]);
+    await run(ctx, [playerDemo(ctx, A100, demoBuf({ tics: 400 }))]);
+    const gz = join(playerDir(ctx), 'strg04m-00100.csv.gz');
+    const detail = join(playerDir(ctx), 'strg04m-00100.detail.csv.gz');
+    present(gz);
+    present(detail);
+    assert.ok((await gunzip(gz)).startsWith('tic,type,'), 'the trace is the event log');
+    assert.ok(!lsSorted(attDir(ctx)).some(f => f.startsWith(`${PLAYER}_`)), 'no owner-prefixed trace file');
+  });
+
+  test("processDemos keeps a user's and a player's attempt of the same file name in separate files and traces", async (t) => {
+    const { ctx, fake, userPath } = userPb(t, {
+      demos: { [A100]: { buf: demoBuf({ tics: 401 }) } }, byDemo: { [A100]: ATTEMPT() },
+    });
+    await run(ctx, [userPath, ctx.demo(A100)]);
+    const userBytes = readFileSync(userFile(ctx));
+    const userText = await gunzip(join(attDir(ctx), 'strg04m-00100.csv.gz'));
+    const playerPath = playerDemo(ctx, A100, demoBuf({ tics: 401 }));
+    fake.set({ [F189]: FINISH(), [A100]: ATTEMPT({ lastTic: 300 }) });
+    await run(ctx, [playerPath]);
+    assert.deepEqual(readFileSync(userFile(ctx)), userBytes, "the user's attempts.csv unchanged");
+    assert.deepEqual(readCsv(userFile(ctx)).map(r => r.file), [A100]);
+    assert.deepEqual(readCsv(playerFile(ctx)).map(r => r.file), [A100]);
+    const playerText = await gunzip(join(playerDir(ctx), 'strg04m-00100.csv.gz'));
+    assert.notEqual(playerText, userText, "the player's trace differs from the user's");
+  });
+
+  test("processDemos writes a player with only finished runs an attempts/<player>/attempts.csv holding just its header", async (t) => {
+    const { ctx, fake, userPath } = userPb(t);
+    await run(ctx, [userPath]);
+    fake.set({ [F189]: FINISH({ time: '6:10.20' }) });
+    await run(ctx, [playerDemo(ctx, F189, demoBuf({ tics: 402 }))]);
+    assert.deepEqual(readCsv(playerFile(ctx)), []);
+    assert.equal(firstLine(playerFile(ctx)), ATTEMPT_COLUMNS.join(','));
+  });
+
+  test("processDemos rerun of a player's attempt replays nothing and keeps its file and trace bytes", async (t) => {
+    const { ctx, fake, userPath } = userPb(t, { byDemo: { [A100]: ATTEMPT() } });
+    await run(ctx, [userPath]);
+    const p = playerDemo(ctx, A100, demoBuf({ tics: 400 }));
+    await run(ctx, [p]);
+    const inPlayer = k => k.startsWith(`${PLAYER}/`);
+    const before = only(snapshot(attDir(ctx)), inPlayer);
+    assert.ok(before.has(`${PLAYER}/attempts.csv`), `missing ${PLAYER}/attempts.csv`);
+    fake.clear();
+    const r = await run(ctx, [p]);
+    assert.equal(r.outcomes[0].status, 'indexed');
+    assert.deepEqual(fake.launches(), []);
+    sameFiles(before, only(snapshot(attDir(ctx)), inPlayer), "the player's attempts folder");
+  });
+
+  test("processDemos retrace of a player's attempt rewrites only that player's attempts file and trace", async (t) => {
+    const { ctx, fake, userPath } = userPb(t, {
+      demos: { [A100]: { buf: demoBuf({ tics: 401 }) } }, byDemo: { [A100]: ATTEMPT() },
+    });
+    await run(ctx, [userPath, ctx.demo(A100)]);
+    const p = playerDemo(ctx, A100, demoBuf({ tics: 401 }));
+    fake.set({ [F189]: FINISH(), [A100]: ATTEMPT({ lastTic: 300 }) });
+    await run(ctx, [p]);
+    const inPlayer = k => k.startsWith(`${PLAYER}/`);
+    const playerInAttempts = () => only(snapshot(attDir(ctx)), inPlayer);
+    const beforePlayer = playerInAttempts();
+    assert.ok(beforePlayer.has(`${PLAYER}/attempts.csv`), `missing ${PLAYER}/attempts.csv`);
+    const outsideBefore = snapshot(mapDir(ctx.sb), rel => rel.startsWith(`attempts/${PLAYER}/`));
+    fake.set({ [F189]: FINISH(), [A100]: ATTEMPT({ lastTic: 320 }) });
+    await run(ctx, [p], { retrace: true });
+    sameFiles(outsideBefore, snapshot(mapDir(ctx.sb), rel => rel.startsWith(`attempts/${PLAYER}/`)), "the map folder outside the player's attempts");
+    assert.notDeepEqual(playerInAttempts(), beforePlayer, "the player's attempts file and trace changed");
+  });
+
+  test("processDemos drops a player's attempts row and trace when its retrace finishes, and keeps the user's", async (t) => {
+    const { ctx, fake, userPath } = userPb(t, {
+      demos: { [A100]: { buf: demoBuf({ tics: 401 }) } }, byDemo: { [A100]: ATTEMPT() },
+    });
+    await run(ctx, [userPath, ctx.demo(A100)]);
+    const userBytes = readFileSync(userFile(ctx));
+    const userGz = readFileSync(join(attDir(ctx), 'strg04m-00100.csv.gz'));
+    const p = playerDemo(ctx, A100, demoBuf({ tics: 401 }));
+    fake.set({ [F189]: FINISH(), [A100]: ATTEMPT({ lastTic: 300 }) });
+    await run(ctx, [p]);
+    fake.set({ [F189]: FINISH(), [A100]: FINISH({ time: '6:10.20' }) });
+    await run(ctx, [p], { retrace: true });
+    assert.deepEqual(readCsv(playerFile(ctx)), []);
+    assert.deepEqual(lsSorted(playerDir(ctx)).filter(f => f.startsWith('strg04m-00100')), []);
+    assert.deepEqual(readFileSync(userFile(ctx)), userBytes, "the user's attempts.csv unchanged");
+    assert.deepEqual(readFileSync(join(attDir(ctx), 'strg04m-00100.csv.gz')), userGz, "the user's trace unchanged");
+  });
+
+  test("processDemos leaves the user's attempts.csv bytes unchanged when a player's attempt is added", async (t) => {
+    const { ctx, userPath } = userPb(t, {
+      demos: { [A100]: { buf: demoBuf({ tics: 401 }) } }, byDemo: { [A100]: ATTEMPT() },
+    });
+    await run(ctx, [userPath, ctx.demo(A100)]);
+    const before = readFileSync(userFile(ctx));
+    await run(ctx, [playerDemo(ctx, A100, demoBuf({ tics: 401 }))]);
+    assert.deepEqual(readFileSync(userFile(ctx)), before, "the user's attempts.csv bytes unchanged");
+  });
+});
+
 describe('regression: an old demo without an end marker was indexed with an error', () => {
   test('regression: an old incomplete demo got an index row and was never picked up again', async (t) => {
     const bufT = demoBuf({ tics: 410, marker: false, footer: false });

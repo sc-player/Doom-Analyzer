@@ -9,6 +9,7 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 ### Added
 - BL19 (AC3): a demo's identity is its owner and file name (`identityOf`): the user's and a player's demo of one file name are
   two rows; `intent.csv` lines apply to the user's demos only (user, 2026-12-07).
+- BL19 (AC8): each player has their own attempts file, attempts/<player>/attempts.csv, and trace folder attempts/<player>/; the file is removed when a player has no error-free row; the user's attempts.csv is unchanged (user, 2026-12-07).
 - BL19 (AC6): a failing player demo is an error under its owner, in the map folder; an invalid owner folder is an error with no row (user, 2026-12-07).
 - BL19 (AC7): a retrace or intent change touches only the owner's folders: a player's same-named demo no longer removes the user's attempts row; owner-qualified intent lines are skipped with a warning until BL19 AC11 (user, 2026-12-07).
 - BL19 (AC5): a player's demo is replayed and indexed under its owner: run folders <owner>_<mmss.cc>_<stem>, owner in run.json,

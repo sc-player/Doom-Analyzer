@@ -1066,6 +1066,19 @@ describe("runFolderName: a player's run folder (BL19 AC5)", () => {
   });
 });
 
+describe('attemptsFile (BL19 AC8)', () => {
+  test("attemptsFile names the user's file attempts.csv and a player's attempts/<player>/attempts.csv", () => {
+    assert.equal(category.attemptsFile(''), 'attempts.csv');
+    assert.equal(category.attemptsFile('someplayer'), 'attempts/someplayer/attempts.csv');
+  });
+
+  test('attemptsFile refuses an owner that is not [a-z0-9-]+', () => {
+    assert.throws(() => category.attemptsFile('some_player'), /owner some_player is not \[a-z0-9-\]\+/);
+    assert.throws(() => category.attemptsFile('some player'), /owner some player is not \[a-z0-9-\]\+/);
+    assert.throws(() => category.attemptsFile('Some.Player'), /owner Some\.Player is not \[a-z0-9-\]\+/);
+  });
+});
+
 describe('runFolderName / runJson (BL11 AC8)', () => {
   const R = row({
     file: 'strg04m-00189.lmp', intended: 'm', source: 'strg/strg04/strg04m-00189.lmp', sha1: 'c0ffee',

@@ -7,13 +7,13 @@
 import {
   existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
-import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { gzipSync } from 'node:zlib';
 
 import {
   demoTarget, demoChecks, complevelCheck, groupByMap, defaultCategory, indexRow, withReplay, mergeIndex, stillRecording, attemptSummary, splitOwner,
-  attemptRow, runFolderName, runJson, pickPb, progressRows, countsFor, mapViews, attemptCutoff, demoKey, identityOf, isUserRun,
+  attemptRow, attemptsFile, runFolderName, runJson, pickPb, progressRows, countsFor, mapViews, attemptCutoff, demoKey, identityOf, isUserRun,
   recordedOrder, folderKey, folderReference, mismatchOf, checkCategory, applyIntent,
   INDEX_COLUMNS, ATTEMPT_COLUMNS, PROGRESS_COLUMNS, CODE_ORDER,
 } from './category.mjs';
@@ -202,14 +202,24 @@ function writeMap(g, cfg, { traceBuild, timeZone }) {
   // attempt traces, gzipped (attempts/<stem>.csv.gz, the event log, and <stem>.detail.csv.gz, the detail trace): kept for
   // every attempt so attempts can be analysed like runs; a demo that is short now or has finished (retraced) loses them
   const attDir = join(dir, 'attempts');
-  // a player's files carry the owner first: attempts/<owner>_<stem>.csv.gz (the user's stay attempts/<stem>.csv.gz)
+  // a player's traces sit in attempts/<owner>/ (BL19 AC8); the user's in attempts/
   const stemOf = file => basename(file).replace(/.lmp$/i, '').toLowerCase();
-  const attName = row => `${row.owner ? `${row.owner}_` : ''}${stemOf(row.file)}`;
-  const attTrace = row => join(attDir, `${attName(row)}.csv.gz`);
-  const attDetail = row => join(attDir, `${attName(row)}.detail.csv.gz`);
+  const ownerOf = r => r.owner ?? '';
+  const attDirOf = owner => owner ? join(attDir, owner) : attDir;
+  const attTrace = row => join(attDirOf(ownerOf(row)), `${stemOf(row.file)}.csv.gz`);
+  const attDetail = row => join(attDirOf(ownerOf(row)), `${stemOf(row.file)}.detail.csv.gz`);
+  // traces of earlier builds named attempts/<owner>_<stem>.csv.gz (before BL19 AC8) are removed, for the owners this map
+  // has rows of; the user's traces are never named that way
+  const owners = new Set(['', ...g.merged.map(ownerOf), ...g.newRows.map(ownerOf)]);
+  if (existsSync(attDir)) {
+    for (const name of readdirSync(attDir)) {
+      const legacy = /\.csv\.gz$/.test(name) && [...owners].some(x => x !== '' && name.startsWith(`${x}_`));
+      if (legacy && statSync(join(attDir, name)).isFile()) rmSync(join(attDir, name), RM_OPTS);
+    }
+  }
   for (const job of g.unfinished) {
     if (!job.keepTrace) continue;
-    mkdirSync(attDir, { recursive: true });
+    mkdirSync(attDirOf(ownerOf(job.row)), { recursive: true });
     writeFile(attTrace(job.row), gzipSync(job.traceText));
     if (job.detailText) writeFile(attDetail(job.row), gzipSync(job.detailText));
     else if (existsSync(attDetail(job.row))) rmSync(attDetail(job.row), RM_OPTS);
@@ -219,21 +229,30 @@ function writeMap(g, cfg, { traceBuild, timeZone }) {
   }
   syncRunIntents(dir, g.merged);
 
-  // attempts.csv: always present. One row per file (intended as in the merged index), ordered by the recorded time
-  // of the file's index row, then file.
-  const attPath = join(dir, 'attempts.csv');
-  // this batch's attempts replace older rows of the same file; a retraced demo that now finished loses its row
-  // g.attempts holds the user's attempts only (see processDemos); a retraced or replayed demo of any owner drops its own
-  // row (identity), never a row of another owner with the same file name
-  const byFile = new Map(readCsvFile(attPath).map(r => [identityOf(r), r]));
-  for (const r of g.newRows) byFile.delete(identityOf(r));
-  for (const r of g.attempts) byFile.set(identityOf(r), r);
-  const rows = new Map(g.merged.map(r => [identityOf(r), r]));
-  const keyed = [...byFile.values()].map(r => {
-    const m = rows.get(identityOf(r));
-    return { r: m ? { ...r, intended: m.intended } : r, recorded: m?.recorded ?? '', file: r.file };
-  });
-  writeFile(attPath, toCsv(keyed.sort(recordedOrder).map(k => k.r), ATTEMPT_COLUMNS));
+  // attempts.csv (the user's) and attempts/<owner>/attempts.csv (a player's): one row per file (intended as in the merged
+  // index), ordered by the recorded time of the file's index row, then file. A player's file is written while the player
+  // has an error-free row in the index, else removed; the user's is always written.
+  for (const o of owners) {
+    const path = join(dir, ...attemptsFile(o).split('/'));
+    const ownerRows = g.merged.filter(r => ownerOf(r) === o);
+    if (o !== '' && !ownerRows.some(r => r.error === '')) {
+      if (existsSync(path)) rmSync(path, RM_OPTS);
+      continue;
+    }
+    mkdirSync(dirname(path), { recursive: true });
+    // this batch's attempts replace older rows of the same file; a retraced demo that now finished loses its row. The
+    // file has no owner column, so its key is the owner's folder plus the file name; g.attempts holds every owner's
+    const key = r => `${o}/${demoKey(r.file)}`;
+    const byFile = new Map(readCsvFile(path).map(r => [key(r), r]));
+    for (const r of g.newRows) if (ownerOf(r) === o) byFile.delete(key(r));
+    for (const a of g.attempts) if (a.owner === o) byFile.set(key(a.row), a.row);
+    const rows = new Map(ownerRows.map(r => [key(r), r]));
+    const keyed = [...byFile.values()].map(r => {
+      const m = rows.get(key(r));
+      return { r: m ? { ...r, intended: m.intended } : r, recorded: m?.recorded ?? '', file: r.file };
+    });
+    writeFile(path, toCsv(keyed.sort(recordedOrder).map(k => k.r), ATTEMPT_COLUMNS));
+  }
 
   writeFile(join(dir, 'index.csv'), toCsv(g.merged, INDEX_COLUMNS));
 
@@ -370,9 +389,8 @@ export async function processDemos(paths, opts = {}) {
     // intent has no view, so it is always an attempt, counted nowhere)
     for (const job of g.unfinished) {
       const { row, summary, base, item } = job;
-      // attempts.csv is the user's (no owner column): a player's attempt keeps its trace under its owner's name only,
-      // until BL19 AC8 writes attempts-<owner>.csv
-      if (isUserRun(row)) g.attempts.push(attemptRow(row, summary));
+      // every owner's attempt: writeMap puts it in that owner's attempts file (the owner is not an ATTEMPT_COLUMNS column)
+      g.attempts.push({ owner: row.owner ?? '', row: attemptRow(row, summary) });
       const tics = Number(row.tics);
       const attempt = row.intended === '?'
         || (row.tics !== '' && tics >= attemptCutoff(g.merged, g.viewOf(row.intended).view));
