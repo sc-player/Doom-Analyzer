@@ -151,10 +151,10 @@ describe('attempts as runs: outline', () => {
       rows.push(`${t},tic,0,0,0,90,0,${t < 25 ? 1 : 2},100,0,1,${t < 30 ? 0 : 1},0,0,0,0,0,0,50,0,0,0,`);
     }
     writeFileSync(join(md, 'attempts', 'strg04m-00001.csv.gz'), gzipSync([head, ...rows].join('\n') + '\n'));
-    const steps = json(cli(sb, ['strg/strg04', 'outline', '00001', '--cat', 'm', '--json']));
+    const steps = json(cli(sb, ['strg/strg04', 'run', 'outline', '00001', '--cat', 'm', '--json']));
     const last = steps.at(-1);
     assert.deepEqual([last.kind, last.id, last.start, last.end, last.ended, last.stats.kills.length], ['fight', 'f2', 25, 45, 'death', 1]);
-    assert.match(cli(sb, ['strg/strg04', 'outline', '00001', '--cat', 'm']).stdout, /\[hall fight\]\s+died after 0\.57 s, 1 kills/);
+    assert.match(cli(sb, ['strg/strg04', 'run', 'outline', '00001', '--cat', 'm']).stdout, /\[hall fight\]\s+died after 0\.57 s, 1 kills/);
   });
 });
 
@@ -182,7 +182,7 @@ describe('which trace is read (user, 2026-12-06: both are always written; the ev
     writeFileSync(join(md, 'runs', '0002.86_strg04m-00189', 'trace-detail.csv.gz'), gzipSync(trace({ t3: 33, t4: 60, end: 100 })));
     writeFileSync(join(md, 'runs', '0003.43_strg04m-00239', 'trace-detail.csv.gz'), gzipSync(trace({ t3: 30, t4: 70, end: 120 })));
     writeFileSync(join(md, 'attempts', 'strg04m-00001.detail.csv.gz'), gzipSync(trace({ t3: 40, t4: 999, end: 45, finished: false })));
-    const tag3 = args => json(cli(sb, ['strg/strg04', 'milestones', ...args, '--cat', 'm', '--json'])).find(m => m.id === 'tag:3').tic;
+    const tag3 = args => json(cli(sb, ['strg/strg04', 'run', 'milestones', ...args, '--cat', 'm', '--json'])).find(m => m.id === 'tag:3').tic;
     assert.equal(tag3(['pb']), 20);
     assert.equal(tag3(['pb', '--detail']), 33);
     assert.equal(tag3(['00001']), 25);
@@ -191,7 +191,7 @@ describe('which trace is read (user, 2026-12-06: both are always written; the ev
 
   test('--detail without a detail trace for a run is an error that says how to make one', (t) => {
     const sb = setup(t);
-    const r = cli(sb, ['strg/strg04', 'milestones', 'pb', '--cat', 'm', '--detail']);
+    const r = cli(sb, ['strg/strg04', 'run', 'milestones', 'pb', '--cat', 'm', '--detail']);
     assert.notEqual(r.code, 0);
     assert.match(r.stderr, /no detail trace .*--retrace/);
   });
@@ -216,12 +216,12 @@ describe('attempts as runs: loading and runs', () => {
 
   test('a run name may be an attempt: milestones <attempt> lists what it reached before it ended', (t) => {
     const sb = setup(t);
-    assert.deepEqual(json(cli(sb, ['strg/strg04', 'milestones', '00001', '--cat', 'm', '--json'])).map(m => [m.id, m.tic]), [['tag:3', 25]]);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'run', 'milestones', '00001', '--cat', 'm', '--json'])).map(m => [m.id, m.tic]), [['tag:3', 25]]);
   });
 
   test('compare <attempt> <run> compares as far as the attempt got (no trailing stretch for what it never reached)', (t) => {
     const sb = setup(t);
-    const c = json(cli(sb, ['strg/strg04', 'compare', '00001', 'pb', '--cat', 'm', '--json']));
+    const c = json(cli(sb, ['strg/strg04', 'run', 'compare', '00001', 'pb', '--cat', 'm', '--json']));
     assert.deepEqual(c.segments.map(x => [x.from, x.to, x.a.tics, x.b.tics]), [['start', 'tag:3', 25, 20]]);
     assert.deepEqual(c.total, { a: 25, b: 20, delta: -5 });
   });
@@ -299,10 +299,10 @@ describe('attempts as runs: loading and runs', () => {
 
   test('an attempt of another category, or without a kept trace, is no run of this one', (t) => {
     const sb = setup(t);
-    const r = cli(sb, ['strg/strg04', 'milestones', '00004', '--cat', 'm', '--json']);
+    const r = cli(sb, ['strg/strg04', 'run', 'milestones', '00004', '--cat', 'm', '--json']);
     assert.notEqual(r.code, 0);
     assert.match(r.stderr, /no run matching 00004/);
-    assert.match(cli(sb, ['strg/strg04', 'milestones', '00003', '--cat', 'm']).stderr, /no run matching 00003/);
+    assert.match(cli(sb, ['strg/strg04', 'run', 'milestones', '00003', '--cat', 'm']).stderr, /no run matching 00003/);
   });
 });
 

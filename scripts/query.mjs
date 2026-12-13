@@ -1,5 +1,8 @@
 // Run queries (BL6): answer questions about a map's finished runs from their stored traces.
-//   node scripts/query.mjs <map path> <command> [args] [--cat <code>] [--json | --csv]
+//   node scripts/query.mjs <map path> <group> <command> [args] [--cat <code>] [--json | --csv]
+// Groups (BL22): map, routes, stats, run. Only `run` has commands so far (milestones, compare, pickups, sectors, route, ammo,
+// outline); the other commands below are still flat and move group by group (the old flat names of moved commands are a
+// usage error saying where they went). The command list below names them by their flat names.
 // <map path>: the map's folder under data/ (same as the demo folder), e.g. strg/strg04. --cat: a category code (m, o,
 // os, ...); default UV Speed (every finished run). Runs are named by file stem; a unique part of it (189) or 'pb' works.
 // Commands:
@@ -71,12 +74,38 @@ import { groupSpans } from './lib/groups.mjs';
 import { accessGraph, reachableWith } from './lib/access.mjs';
 import { briefText } from './lib/brief.mjs';
 
-const USAGE = 'usage: node scripts/query.mjs <map path> <command> [args] [--cat <code>] [--json | --csv]\n' +
-  '  commands: runs | milestones <run> | compare <a> [b] | sections [--all] | routes [--match <run>] | bursts [--n N]\n' +
-  '            | pickups <run> [b] [--all] | sectors <a> [b] [--from M] [--to M] | regions | route <run> | groups [<run>]\n' +
-  '            | routes --by regions | deaths | ammo <run> | herding <run> | herding --all [--things a,b]\n' +
-  '            | brief [--cat c] | weapons [<run>] | fights [--propose [run]] [--write] [--route R] [--min-kills N] [--build [--owner <player>]] [--describe] | outline <run> [--weapons] [--route R] | attempts\n' +
-  '            (b defaults to the PB)';
+const USAGE = [
+  'usage: node scripts/query.mjs <map path> <group> <command> [args] [--cat <code>] [--json | --csv]',
+  '  groups: map | routes | stats | run',
+  "  run <command> (one run; another player's run is named <player>/<run>):",
+  '    run milestones <run> | run compare <a> [b] [--by regions] | run pickups <run> [b] [--all] | run sectors <a> [b] [--from M] [--to M]',
+  '    | run route <run> | run ammo <run> | run outline <run> [--weapons] [--route R]',
+  '  still flat for now (moving group by group): runs | sections [--all] | routes [--match <run>] [--by regions] | bursts [--n N] | regions',
+  '    | groups [<run>] | deaths | herding <run> | herding --all [--things a,b] | brief [--cat c] | weapons [<run>]',
+  '    | fights [--propose [run]] [--write] [--route R] [--min-kills N] [--build [--owner <player>]] [--describe] | attempts',
+  '  (b defaults to the PB)',
+].join('\n');
+
+// BL22: <map> <group> <command>. GROUPS: group -> { command -> the internal case name of the switch in main() }. A later AC
+// that moves a command adds it here and removes its flat name from LEGACY_FLAT.
+const GROUPS = {
+  map: {},
+  routes: {},
+  stats: {},
+  run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline'].map(c => [c, c])),
+};
+// Where each old flat command went (the final places, for the usage error).
+const MOVED = {
+  brief: 'map brief and stats brief', runs: 'map runs', attempts: 'map attempts and stats attempts', deaths: 'map deaths',
+  sections: 'stats sections', routes: 'routes list', bursts: 'stats bursts',
+  fights: 'routes fights (--propose, --write, --route) and stats fights',
+  regions: 'map regions and stats regions', milestones: 'run milestones <run>', compare: 'run compare <a> [<b>]',
+  pickups: 'run pickups <run>', sectors: 'run sectors <a> [<b>]', route: 'run route <run>', ammo: 'run ammo <run>',
+  outline: 'run outline <run>', groups: 'stats groups and run groups <run>', herding: 'stats herding and run herding <run>',
+  weapons: 'map weapons, stats weapons and run weapons <run>',
+};
+// Temporary (BL22 AC15 deletes it): flat names that still work because the AC that moves them has not landed.
+const LEGACY_FLAT = ['brief', 'runs', 'attempts', 'deaths', 'sections', 'routes', 'bursts', 'weapons', 'herding', 'groups', 'fights', 'regions'];
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);
@@ -465,13 +494,25 @@ function main() {
       weapons: { type: 'boolean' }, 'min-kills': { type: 'string', default: '0' }, finished: { type: 'boolean' }, detail: { type: 'boolean' },
     } });
   } catch (e) { usage(e.message); }
-  const { values: o, positionals: [mapPath, command, ...args] } = parsed;
-  if (!mapPath || !command) usage('');
+  const { values: o, positionals: [mapPath, first, ...rest] } = parsed;
+  if (!mapPath || !first) usage('');
+  let command = first, args = rest, group = null;
+  if (!LEGACY_FLAT.includes(first)) {
+    if (MOVED[first] && !GROUPS[first]) usage(`${first} moved: query.mjs <map> ${MOVED[first]}`);
+    if (!GROUPS[first]) usage(`unknown command: ${first} (groups: ${Object.keys(GROUPS).join(', ')})`);
+    group = first;
+    const [name, ...more] = rest;
+    const names = Object.keys(GROUPS[group]);
+    if (!name) usage(names.length ? `${group} needs a command: ${names.join(', ')}` : `${group} needs a command (the group has no commands yet)`);
+    if (!GROUPS[group][name]) usage(names.length ? `unknown command: ${group} ${name} (${group} commands: ${names.join(', ')})` : `unknown command: ${group} ${name} (the ${group} group has no commands yet)`);
+    command = GROUPS[group][name]; args = more;
+    if (group === 'run' && o.owner) usage('--owner: not for run commands, a run is named <player>/<run>');
+  }
   // --owner (BL19 AC10, AC13): a player's aggregates (the statistics commands), and fights --build's view. Per-run commands
   // take <player>/<run> instead, and regions is map-level.
   const OWNER_COMMANDS = ['brief', 'runs', 'attempts', 'deaths', 'sections', 'routes', 'bursts', 'weapons', 'herding', 'groups'];
   const ownerOk = OWNER_COMMANDS.includes(command) || (command === 'fights' && o.build);
-  if (o.owner && !(ownerOk && /^[a-z0-9-]+$/.test(o.owner))) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
+  if (o.owner && !group && !(ownerOk && /^[a-z0-9-]+$/.test(o.owner))) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
   if (command === 'brief') return brief(mapPath, o);
   const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'groups', 'deaths',
     'ammo', 'herding', 'weapons', 'fights', 'outline', 'attempts'];

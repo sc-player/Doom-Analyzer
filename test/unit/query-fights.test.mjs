@@ -116,7 +116,7 @@ describe('query fights', () => {
 describe('query outline', () => {
   test('without fights.json it says how to make one', (t) => {
     const { q } = setup(t);
-    const r = q('outline', 'pb');
+    const r = q('run', 'outline', 'pb');
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /fights --propose --write/);
   });
@@ -124,12 +124,12 @@ describe('query outline', () => {
   test('the route as milestones and fights, with kills, damage and attacks per fight', (t) => {
     const { q } = setup(t);
     q('fights', '--propose', '--write', '--min-kills', '3');
-    const steps = JSON.parse(q('outline', 'pb', '--json').stdout);
+    const steps = JSON.parse(q('run', 'outline', 'pb', '--json').stdout);
     assert.deepEqual(steps.map(s => s.kind === 'fight' ? `[${s.name}]` : s.id), ['start', 'got:shotgun', '[fight 1]', 'got:chaingun', '[fight 2]', 'tag:3', 'line:12', 'exit']);   // the exit switch is an S1 line
     const f2 = steps.find(s => s.name === 'fight 2');
     assert.deepEqual([f2.stats.kills.length, f2.stats.damage, f2.stats.attacks['3']], [3, 12, 60]);
     assert.deepEqual(steps.find(s => s.name === 'fight 1').stats.attacks, { 1: 18 });
-    const text = q('outline', 'pb').stdout;
+    const text = q('run', 'outline', 'pb').stdout;
     assert.match(text, /fight 2/);
   });
 
@@ -143,7 +143,7 @@ describe('query outline', () => {
     doc.fights.push({ id: 'other', name: 'other category stretch', from: 'start', to: 'got:shotgun' });
     doc.routes.unshift({ id: 'other', cat: 'o', reference: null, fights: ['other', ...doc.routes[0].fights] });
     writeFileSync(p, JSON.stringify(doc));
-    const r = q('outline', 'pb');
+    const r = q('run', 'outline', 'pb');
     assert.equal(r.status, 0, r.stderr);
     assert.doesNotMatch(r.stdout, /other category stretch/);
     assert.match(r.stdout, /fight 2/);
@@ -152,7 +152,7 @@ describe('query outline', () => {
   test('--weapons: the RNG model follows the run\'s own recorded complevel (a run at the wrong complevel is analysed as it played)', (t) => {
     const { q } = setup(t, { complevel: '9' });
     q('fights', '--propose', '--write', '--min-kills', '3');
-    const r = q('outline', 'pb', '--weapons', '--json');
+    const r = q('run', 'outline', 'pb', '--weapons', '--json');
     assert.equal(r.status, 0, r.stderr);
     const out = JSON.parse(r.stdout);
     assert.deepEqual([out.model, out.complevel], ['boom', 9]);
@@ -161,7 +161,7 @@ describe('query outline', () => {
   test('--weapons: per fight what you did, the model of it, efficiency, alternatives and flags (vanilla by complevel)', (t) => {
     const { q } = setup(t);
     q('fights', '--propose', '--write', '--min-kills', '3');
-    const r = q('outline', 'pb', '--weapons', '--json');
+    const r = q('run', 'outline', 'pb', '--weapons', '--json');
     assert.equal(r.status, 0, r.stderr);
     const out = JSON.parse(r.stdout);
     const f1 = out.steps.find(s => s.name === 'fight 1'), f2 = out.steps.find(s => s.name === 'fight 2');
@@ -175,14 +175,14 @@ describe('query outline', () => {
     assert.ok(f2.weapons.efficiency < 0.3, String(f2.weapons.efficiency));
     assert.ok(f2.weapons.alternatives.some(a => a.weapon === 'chaingun' && a.switchTics === 0));
     assert.deepEqual(f2.weapons.flags, []);
-    const text = q('outline', 'pb', '--weapons').stdout;
+    const text = q('run', 'outline', 'pb', '--weapons').stdout;
     assert.match(text, /faster: shotgun/);
   });
 
   test('a WAD with DEHACKED gets a warning that the numbers are Doom II defaults', (t) => {
     const { q } = setup(t, { dehacked: true });
     q('fights', '--propose', '--write', '--min-kills', '3');
-    const r = q('outline', 'pb', '--weapons');
+    const r = q('run', 'outline', 'pb', '--weapons');
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stderr, /DEHACKED/);
   });
@@ -196,7 +196,7 @@ describe('query outline --weapons: the WAD\'s own game data', () => {
       copyFileSync(join(GAME, f), join(sb.paths.data, 'game', 'test', f));
     }
     q('fights', '--propose', '--write', '--min-kills', '3');
-    const r = q('outline', 'pb', '--weapons', '--json');
+    const r = q('run', 'outline', 'pb', '--weapons', '--json');
     assert.equal(r.status, 0, r.stderr);
     assert.doesNotMatch(r.stderr, /DEHACKED/);
     assert.equal(JSON.parse(r.stdout).gameData, 'test');
@@ -267,10 +267,10 @@ describe('query weapons on the game data (BL16)', () => {
   test('outline --weapons: a fight with no attacks gets no weapon lines; --json carries each fight\'s initial state', (t) => {
     const { q } = setup(t);
     q('fights', '--propose', '--write');
-    const r = q('outline', 'pb', '--weapons');
+    const r = q('run', 'outline', 'pb', '--weapons');
     assert.equal(r.status, 0, r.stderr);
     assert.doesNotMatch(r.stdout, /you: 0\.00 s/);
-    const steps = JSON.parse(q('outline', 'pb', '--weapons', '--json').stdout).steps;
+    const steps = JSON.parse(q('run', 'outline', 'pb', '--weapons', '--json').stdout).steps;
     const f2 = steps.find(s => s.kind === 'fight' && s.from === 'got:chaingun');
     assert.deepEqual(f2.stats.stateIn.player, { health: 100, armor: 0, weapon: 1 });   // the chaingun comes up on the fight's first tic
     assert.ok(f2.stats.stateIn.monsters.some(m => m.thing === 'SARG' && m.health === 150 && m.killed));
@@ -280,7 +280,7 @@ describe('query weapons on the game data (BL16)', () => {
     const { sb, q } = setup(t);
     balance(sb, { weapons: { 1: { name: '9mm pistol' }, 2: { name: 'boomstick' }, 3: { name: 'dual-wield' } } });
     q('fights', '--propose', '--write', '--min-kills', '3');
-    const r = q('outline', 'pb', '--weapons');
+    const r = q('run', 'outline', 'pb', '--weapons');
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /9mm pistol 18/);
     assert.match(r.stdout, /dual-wield 60/);
@@ -398,7 +398,7 @@ describe('query fights: other players\' runs (BL19 AC13, AC14, AC15)', () => {
       mkdirSync(join(sb.paths.data, 'game', 'doom2'), { recursive: true });
       copyFileSync(join(GAME, f), join(sb.paths.data, 'game', 'doom2', f));
     }
-    const r = runCli(sb, ['outline', 'someplayer/st04m603', '--weapons', '--json', '--cat', 'm']);
+    const r = runCli(sb, ['run', 'outline', 'someplayer/st04m603', '--weapons', '--json', '--cat', 'm']);
     assert.equal(r.status, 0, r.stderr);
     const out = JSON.parse(r.stdout);
     // complevel 9 is boom (the model is vanilla only below 7); the user's 21 would be boom too, so the complevel is what tells

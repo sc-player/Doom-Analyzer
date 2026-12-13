@@ -40,7 +40,7 @@ describe('BL6: query CLI on the real strg04 runs', () => {
     if (!ready(t)) return;
     const runs = q(['runs', '--cat', 'm']);
     assert.deepEqual(runs.filter(r => r.pb).map(r => r.name), ['strg04m-01114']);
-    const ms = q(['milestones', '189', '--cat', 'm']);
+    const ms = q(['run', 'milestones', '189', '--cat', 'm']);
     // (with region-map.json present each milestone also names its region)
     const { id, tic, kind, label } = ms.at(-1);
     assert.deepEqual({ id, tic, kind, label }, { id: 'exit', tic: 12955, kind: 'exit', label: 'exit' });
@@ -51,7 +51,7 @@ describe('BL6: query CLI on the real strg04 runs', () => {
 
   test('compare: 239 is 13.46 s faster than 189 from secret 2 to the blue key', (t) => {
     if (!ready(t)) return;
-    const c = q(['compare', '189', '239', '--cat', 'm']);
+    const c = q(['run', 'compare', '189', '239', '--cat', 'm']);
     const s = c.segments.find(x => x.from === 'secret:103' && x.to === 'key:blue-card');
     assert.ok(s, 'no secret:103 -> key:blue-card segment');
     assert.deepEqual([s.kind, s.a.tics, s.b.tics, s.delta], ['same', 3376, 2905, -471]);
@@ -92,7 +92,7 @@ describe('BL7+BL8: routes and deaths by region on the real strg04 data', () => {
 
   test('route 189 starts in the start region and ends in the exit region; its route group includes it at 12,955', (t) => {
     if (!ready(t)) return;
-    const r = q(['route', '189', '--cat', 'm']);
+    const r = q(['run', 'route', '189', '--cat', 'm']);
     assert.equal(r[0].region, 'start');
     assert.equal(r.at(-1).region, 'exit:5874');
     const g = q(['routes', '--by', 'regions', '--cat', 'm']);
@@ -132,7 +132,7 @@ describe('BL16: ammo on the real strg04 runs', () => {
 
   test('ammo 189: visits chain, ammo balances per type, every fire and tic row counted once', (t) => {
     if (!ready(t)) return;
-    const a = q(['ammo', '189', '--cat', 'm']);
+    const a = q(['run', 'ammo', '189', '--cat', 'm']);
     assert.equal(a.visits[0].enter, 0);
     for (let i = 1; i < a.visits.length; i++) {
       assert.deepEqual(a.visits[i - 1].exit, a.visits[i].entry, `visit ${i}`);
@@ -150,7 +150,7 @@ describe('BL16: ammo on the real strg04 runs', () => {
 
   test('compare 189 239 --by regions: ammo spent on both sides of every stretch', (t) => {
     if (!ready(t)) return;
-    const c = q(['compare', '189', '239', '--by', 'regions', '--cat', 'm']);
+    const c = q(['run', 'compare', '189', '239', '--by', 'regions', '--cat', 'm']);
     for (const s of c.segments) for (const side of [s.a, s.b]) assert.deepEqual(Object.keys(side.ammo), ['clip', 'shell', 'misl', 'cell']);
     assert.ok(c.segments.some(s => s.a.ammo.clip > 100), 'no stretch where 189 spends 100+ bullets');
   });

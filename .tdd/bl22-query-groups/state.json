@@ -1,0 +1,145 @@
+{
+  "feature": "Query commands grouped by data type",
+  "slug": "bl22-query-groups",
+  "status": "building",
+  "created": "2026-12-13T12:18:03.097Z",
+  "updated": "2026-12-13T13:16:41.013Z",
+  "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
+  "testCommand": "npm test",
+  "testSingleCommand": "node --test {file}",
+  "settings": {
+    "commitPerAC": true,
+    "approveEachStep": false,
+    "autoAdvanceOnGates": true,
+    "autoAdvanceNote": "User, 2026-12-07 (carried from BL19): after RED, GREEN and refactor, move on when the orchestrator checks match; plan approvals still wait for the user. 2026-12-13: move at a faster pace, implement docs and tests without asking, discuss feature plans.",
+    "cowboyNote": "User, 2026-12-13: develop all ACs in order without step approvals (cowboy coder mode, as in BL19); the feature plan is still shown first; stop on a test problem or an ambiguous AC."
+  },
+  "backlogId": "BL22",
+  "backlogFile": "docs/backlog.html",
+  "followUps": [],
+  "openQuestions": [],
+  "acceptanceCriteria": [
+    {
+      "id": "AC1",
+      "title": "Dispatcher and the run group",
+      "status": "done",
+      "evidence": "RED 73 unit + 5 integration failing; GREEN 1388 unit, 66 integration, 3 slow; tests unchanged by implementer; refactor batched to AC15"
+    },
+    {
+      "id": "AC2",
+      "title": "routes group: list, --match, --by regions",
+      "status": "pending"
+    },
+    {
+      "id": "AC3",
+      "title": "routes fights: --propose, --write, --route",
+      "status": "pending"
+    },
+    {
+      "id": "AC4",
+      "title": "map group: runs, deaths, attempts rows",
+      "status": "pending"
+    },
+    {
+      "id": "AC5",
+      "title": "map regions: listing without a PB",
+      "status": "pending"
+    },
+    {
+      "id": "AC6",
+      "title": "stats regions: time per region",
+      "status": "pending"
+    },
+    {
+      "id": "AC7",
+      "title": "brief split: map brief and stats brief",
+      "status": "pending"
+    },
+    {
+      "id": "AC8",
+      "title": "stats sections and stats bursts",
+      "status": "pending"
+    },
+    {
+      "id": "AC9",
+      "title": "stats herding/groups and run herding/groups",
+      "status": "pending"
+    },
+    {
+      "id": "AC10",
+      "title": "stats fights: PB view and --describe",
+      "status": "pending"
+    },
+    {
+      "id": "AC11",
+      "title": "stats fights --build and the category.mjs caller",
+      "status": "pending"
+    },
+    {
+      "id": "AC12",
+      "title": "stats attempts: per-fight counts",
+      "status": "pending"
+    },
+    {
+      "id": "AC13",
+      "title": "map weapons: game data and balance only",
+      "status": "pending"
+    },
+    {
+      "id": "AC14",
+      "title": "stats weapons and run weapons",
+      "status": "pending"
+    },
+    {
+      "id": "AC15",
+      "title": "Flat commands gone, LEGACY_FLAT removed",
+      "status": "pending"
+    },
+    {
+      "id": "AC16",
+      "title": "Docs use the new syntax",
+      "status": "pending"
+    },
+    {
+      "id": "AC17",
+      "title": "Full suite and end-to-end pass on the real map",
+      "status": "pending"
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-13T12:18:03.097Z",
+      "note": "started from the backlog; order agreed: BL22, BL23, then BL24 last (user, 2026-12-13)"
+    },
+    {
+      "at": "2026-12-13T12:39:54.311Z",
+      "note": "interview: grouping, mapping (deaths in map), no aliases, same output, commit per AC agreed"
+    },
+    {
+      "at": "2026-12-13T12:49:19.408Z",
+      "note": "interview confirmed; approveEachStep off for the build; feature plan next"
+    },
+    {
+      "at": "2026-12-13T13:01:30.379Z",
+      "note": "feature plan approved (17 ACs, nine open questions answered per recommendations); build starts; baseline outputs saved"
+    },
+    {
+      "at": "2026-12-13T13:16:41.013Z",
+      "note": "AC1 done: RED 73 unit + 5 integration failing; GREEN 1388 unit, 66 integration, 3 slow; tests unchanged by implementer; refactor batched to AC15"
+    }
+  ],
+  "decisions": [
+    "Syntax: query.mjs <map> <group> <command> [args]; groups map, routes, stats, run (user, 2026-12-13; the group formerly called runs is map)",
+    "stats = one owner statistics (--owner, default you): brief, sections, bursts, weapons, herding, groups, fights --build, attempts (per-fight counts)",
+    "map = the map own data, filters by --owner: runs, attempts rows, deaths (a full analysis of deaths by region), regions; room to grow",
+    "routes = the shared catalogue: routes, routes --match, routes --by regions, fights --propose/--write",
+    "run = one run, no player option: milestones, compare, pickups, sectors, route, ammo, outline",
+    "the old flat commands are removed (no aliases); tests, docs and CLAUDE.md move in the same change; text and JSON output of every command unchanged (recommendations accepted by the user, 2026-12-13)",
+    "commit after each finished AC (recommendation accepted)",
+    "splits: brief (map/stats), regions (map listing / stats times), fights (routes catalogue / stats PB view and build), weapons (map reference / stats+run measured with engine columns kept) (user, 2026-12-13)",
+    "deaths in map; attempts in stats",
+    "open questions 1-9 answered per feature-plan.md Decisions section"
+  ],
+  "interviewConfirmed": true,
+  "planApproved": true
+}
