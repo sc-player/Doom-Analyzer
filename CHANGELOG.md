@@ -35,6 +35,7 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   (2026-12-07).
 
 ### Changed
+- Backlog: BL26 added (monster sprites from the map data, a follow-up of BL22); BL23 in progress (user, 2026-12-13).
 - Backlog: BL22 done; BL25 (cross commands between the query groups) added (user, 2026-12-13).
 - Backlog: BL19 done. BL21 is now BX2 (misc tools); new BL22 (query commands grouped by data type), BL23 (routes built during analysis, read from the catalogue) and BL24 (audit the query command surface) (user, 2026-12-13).
 - BL19: other players' demos go in <map folder>/others/<player>/ (user, 2026-12-07). The build is not started: it

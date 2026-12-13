@@ -87,7 +87,7 @@
     <div class="frame"><table>
       <thead><tr><th class="n">#</th><th>Phase and items</th><th>Goal</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL23</span> routes built during analysis<br><span class="id">BL25</span> cross commands between the query groups<br><span class="id">BL24</span> audit the query command surface (last)</td>
+        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL23</span> routes built during analysis<br><span class="id">BL25</span> cross commands between the query groups<br><span class="id">BL26</span> monster sprites from the map data<br><span class="id">BL24</span> audit the query command surface (last)</td>
           <td>Finish the core analysis loop so it gives useful, trustworthy results on a real map: Phase 1 finishes every open BL item,
           and BL items found along the way join it (user, 2026-12-06). BL16 (ammo and
           weapon efficiency) is done. The weapon simulator items (BE) are not blockers.</td></tr>
@@ -120,13 +120,13 @@
     (6) <s>routes and deaths per region BL7+BL8</s> done; (7) <s>map briefing BL9</s> done (brief and notes, context for Claude).</p>
     <ol class="items">
       <li><span class="id">BL23</span><div class="body"><span class="title">Routes built during analysis, read from the catalogue</span>
-        <span class="why">User, 2026-12-13 (BL19): the <code>routes</code> listing is still built on the fly from the runs
+        <span class="why">User, 2026-12-13 (BL19): the <code>routes list</code> listing is still built on the fly from the runs
         (<code>routeTree</code> in <code>scripts/query.mjs</code>) and never stored, while <code>fights.json</code> (the catalogue) holds only the
-        routes written by <code>fights --propose --write</code>. Build the routes during analysis (<code>category.mjs update</code>) and store
-        them in the catalogue, so every command, <code>routes</code> and <code>routes --match</code> included, reads one list that is the same for all
+        routes written by <code>routes fights --propose --write</code>. Build the routes during analysis (<code>category.mjs update</code>) and store
+        them in the catalogue, so every command, <code>routes list</code> and <code>routes list --match</code> included, reads one list that is the same for all
         owners. Work everything over to the catalogue gradually. To settle: what a route's id and name are when it's built automatically, how a
         route that no finished run follows (attempts only) is kept, and what happens to the catalogue when runs are added or removed.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+        <div class="chips"><span class="chip progress">In progress</span> <a href="../.tdd/bl23-routes-catalogue/">.tdd/bl23-routes-catalogue</a> <span class="chip size">M</span></div></li>
       <li><span class="id">BL25</span><div class="body"><span class="title">Cross commands between the query groups</span>
         <span class="why">User, 2026-12-13: with the commands grouped (BL22: map, routes, stats, run) the topics form a table, topic by group, and its empty
         cells are possible new commands (for example <code>run ammo</code> exists, but no <code>map ammo</code> or <code>stats ammo</code>; whether
@@ -135,6 +135,13 @@
         worth having. Also look at whether <code>map</code> should take on more of the map-level data (regions first). BL22 is done. BL24
         (the audit) follows it, last, to catch what BL22, BL23 and BL25 introduced.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BL26</span><div class="body"><span class="title">Monster sprites from the map data, not a hand-kept table</span>
+        <span class="why">From BL22 (user, 2026-12-13): <code>map weapons</code> needs each placed monster's sprite to find its health and advice, and
+        <code>things.json</code> carries only the editor number, so <code>scripts/query.mjs</code> keeps a hand-written table (<code>MONSTER_SPRITE</code>,
+        18 vanilla Doom II monsters). A monster outside it (an MBF dog, a custom monster) is skipped without a word. Have <code>prepare-map</code> write the
+        sprite into <code>things.json</code> from the engine's <code>info.c</code> (it already reads it), delete the table, and warn about a placed monster with
+        no sprite. Regenerating the map data changes what the trace test compares.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
       <li><span class="id">BL24</span><div class="body"><span class="title">Audit the query command surface</span>
         <span class="why">User, 2026-12-13: audit every command of <code>query.mjs</code> (and the other entry points that overlap it) for
         redundancy and refactors, in the same vein as BL22. Known candidates: commands that give a run-level and a bulk answer
