@@ -13,7 +13,7 @@ const MAP = 'strg/strg04';
 
 const TABLES = {
   map: ['runs', 'deaths', 'attempts', 'regions', 'brief', 'weapons'],
-  routes: ['list', 'fights'],
+  routes: ['list', 'fights', 'build'],
   stats: ['regions', 'brief', 'sections', 'bursts', 'herding', 'groups', 'fights', 'attempts', 'weapons'],
   run: ['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline', 'herding', 'groups', 'weapons'],
 };

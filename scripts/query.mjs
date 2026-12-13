@@ -76,6 +76,7 @@ import { attemptProgress, bestRoute } from './lib/attempts.mjs';
 import { groupSpans } from './lib/groups.mjs';
 import { accessGraph, reachableWith } from './lib/access.mjs';
 import { briefMapText, briefStatsText } from './lib/brief.mjs';
+import { buildCatalogue } from './lib/routecatalogue.mjs';
 
 const USAGE = [
   'usage: node scripts/query.mjs <map path> <group> <command> [args] [--cat <code>] [--json | --csv]',
@@ -86,6 +87,7 @@ const USAGE = [
   '    | map weapons   (the WAD\'s weapons, ammo worth and caps, and this map\'s monsters with advice; map-level: no --owner, needs no runs)',
   '  routes <command>: routes list [--match <run>] [--by regions] [--owner <player>]',
   '    | routes fights --propose [<run>] [--write] [--route R] [--min-kills N]',
+  '    | routes build [--cat <code>]   (writes the catalogue routes into fights.json from the runs and attempts of every owner)',
   '  stats <command>: stats regions [--owner <player>]   (time per region, from the PB)',
   '    | stats sections [--all] [--owner <player>]   (per-section PB / best / median)',
   '    | stats bursts [--n N] [--owner <player>]   (fastest kills per section by a non-PB run)',
@@ -110,7 +112,7 @@ const USAGE = [
 // the old flat command went.
 const GROUPS = {
   map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions', brief: 'map-brief', weapons: 'map-weapons' },
-  routes: { list: 'routes', fights: 'fights' },
+  routes: { list: 'routes', fights: 'fights', build: 'routes-build' },
   stats: { regions: 'regions', brief: 'stats-brief', sections: 'sections', bursts: 'bursts', herding: 'herding', groups: 'groups', fights: 'fights', attempts: 'attempts', weapons: 'weapons' },
   run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline', 'herding', 'groups', 'weapons'].map(c => [c, c])),
 };
@@ -133,6 +135,7 @@ const OWNER_REFUSED = {
   'map regions': 'not for map regions, the listing is map-level',
   'map weapons': 'not for map weapons, the reference is map-level',
   'routes fights': 'not for routes fights, a run is named <player>/<run>',
+  'routes build': 'not for routes build, the catalogue is built from every owner',
 };
 
 const fail = msg => { console.error(msg); process.exit(1); };
@@ -604,6 +607,53 @@ function mapRegions(mapPath, o) {
   else console.log(table(rows.map(r => ({ region: r.name, group: r.group, sectors: r.sectors, monsters: r.monsters })), ['region', 'group', 'sectors', 'monsters']));
 }
 
+// routes build (BL23 AC5): the catalogue routes of fights.json from every owner's runs and attempts, one category or all
+function routesBuild(mapPath, o, catGiven) {
+  const L0 = load(mapPath, '');
+  const { dir, lines } = L0;
+  const index = parseCsv(readFileSync(join(dir, 'index.csv'), 'utf8'));
+  const owners = ['', ...L0.owners()];
+  // the categories to build, in view-code order: the intended codes of every owner's index rows and attempts files (a UV Max
+  // run that also counts for UV Speed does not make a UV Speed catalogue); each is then loaded with its view's runs
+  const rows = index.map(r => ({ error: r.error ?? '', owner: '', intended: r.intended, finished: 'false' }));
+  for (const who of owners) {
+    const af = join(dir, ...attemptsFile(who).split('/'));
+    if (existsSync(af)) for (const a of parseCsv(readFileSync(af, 'utf8'))) rows.push({ error: '', owner: '', intended: a.intended, finished: 'false' });
+  }
+  const unitsOf = r => {
+    const us = milestoneUnits(routeMilestones(r.tl, lines), { within: 70 })
+      .map(u => ({ key: [...u.ids].sort().join('+'), tic: u.start, end: u.end }));
+    if (r.kind === 'attempt' && us.length && r.endTic - us.at(-1).end < 70) us.pop();
+    return us;
+  };
+  const groups = [];
+  for (const code of mapViews(rows, '')) {
+    if (catGiven && code !== o.cat) continue;
+    const L = load(mapPath, code);
+    const runs = owners.flatMap(who => {
+      const w = L.ownerRuns(who);
+      return [...w.runs, ...w.attempts()].map(r => ({ name: r.name, end: r.end, units: unitsOf(r), owner: who }));
+    });
+    if (runs.length) groups.push({ cat: code, runs });
+  }
+  if (!groups.length) fail(catGiven ? `no processed runs for category '${o.cat}' in ${mapPath}` : `no processed runs for ${mapPath} to build routes from`);
+  const file = join(dir, 'fights.json');
+  let before = { map: mapPath, fights: [], routes: [] };
+  if (existsSync(file)) {
+    try { before = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { fail(`${file}: not valid JSON (${e.message})`); }
+  }
+  const { doc, categories } = buildCatalogue(before, groups, { milestoneName: k => before.milestones?.[k] });
+  const written = !existsSync(file) || JSON.stringify(doc) !== JSON.stringify(before);
+  if (written) writeFileSync(file, JSON.stringify(doc, null, 2) + String.fromCharCode(10));
+  const named = categories.map(c => ({ cat: c.cat, name: CATEGORIES[c.cat]?.name ?? c.cat, added: c.added, removed: c.removed, kept: c.kept, changed: c.changed, routes: c.routes }));
+  if (o.json) { console.log(JSON.stringify({ map: mapPath, file, written, categories: named }, null, 2)); return; }
+  const text = named.map(c => (!c.added.length && !c.removed.length && !c.changed.length
+    ? `routes ${c.name} [${c.cat}]: unchanged (${c.routes} route${c.routes === 1 ? '' : 's'})`
+    : `routes ${c.name} [${c.cat}]: ${c.added.length} added, ${c.removed.length} removed, ${c.kept.length} kept, ${c.changed.length} changed`));
+  if (written) text.push(`wrote ${file}`);
+  console.log(text.join(String.fromCharCode(10)));
+}
+
 function main() {
   let parsed;
   try {
@@ -639,6 +689,10 @@ function main() {
     if (!/^[a-z0-9-]+$/.test(o.owner)) usage('--owner: a player name [a-z0-9-]+ (a folder under others/)');
     if (key === 'stats fights' && !o.build) usage('--owner: stats fights takes it only with --build (the player\'s fight data)');
     if (key === 'routes list' && o.match !== undefined) usage('routes --owner and --match cannot be combined: --match names its run (<player>/<run>)');
+  }
+  if (command === 'routes-build') {
+    if (args.length) usage('routes build takes no run: it builds from every run');
+    return routesBuild(mapPath, o, process.argv.some(a => a === '--cat' || a.startsWith('--cat=')));
   }
   if (command === 'map-brief') return brief(mapPath, o, 'map');
   if (command === 'stats-brief') return brief(mapPath, o, 'stats');

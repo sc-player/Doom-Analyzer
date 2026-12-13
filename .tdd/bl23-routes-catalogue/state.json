@@ -3,7 +3,7 @@
   "slug": "bl23-routes-catalogue",
   "status": "building",
   "created": "2026-12-13T20:28:59.206Z",
-  "updated": "2026-12-13T21:25:21.552Z",
+  "updated": "2026-12-13T21:38:33.733Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -109,7 +109,8 @@
         "scripts/query.mjs",
         "scripts/lib/routecatalogue.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "GREEN 1614 unit, 66 integration, 3 slow; tests unchanged (query-groups TABLES.routes gained 'build' by the orchestrator before GREEN)"
     },
     {
       "id": "AC6",
@@ -373,6 +374,14 @@
     {
       "at": "2026-12-13T21:25:21.552Z",
       "note": "AC4b done: GREEN 1595 unit, 66 integration, 3 slow; tests unchanged"
+    },
+    {
+      "at": "2026-12-13T21:31:42.926Z",
+      "note": "AC5 red: 19 failing (routes build unknown command)"
+    },
+    {
+      "at": "2026-12-13T21:38:33.733Z",
+      "note": "AC5 done: GREEN 1614 unit, 66 integration, 3 slow; tests unchanged (query-groups TABLES.routes gained 'build' by the orchestrator before GREEN)"
     }
   ]
 }

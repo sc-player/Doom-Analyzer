@@ -138,3 +138,32 @@ export function autoNames(routes, { milestoneName, regionOf } = {}) {
     return p <= 1 || before.length > 40 ? `${label(mine)} first` : before;
   }
 }
+
+// BL23 AC5: build the catalogue routes of several categories into a fights.json doc (pure; the doc is not changed).
+// groups: [{ cat, runs }] in report order (runs as buildRoutes takes them, every owner's). Each category is built, merged
+// (mergeRoutes, that category authoritative) and its unnamed routes get auto names (autoNames; typed names stay). Other
+// categories' routes are left alone. Returns { doc, categories: [{ cat, added, removed, kept, changed, routes }] } (ids; routes
+// = how many routes the category has in the result; a report line counts its own category's ids only).
+export function buildCatalogue(doc, groups, { milestoneName } = {}) {
+  const catOf = new Map((doc.routes ?? []).map(r => [r.id, r.cat ?? '']));
+  const origById = new Map((doc.routes ?? []).map(r => [r.id, r]));
+  let cur = doc;
+  const reports = [];
+  for (const { cat, runs } of groups) {
+    const m = mergeRoutes(cur, buildRoutes(runs, { cat }), { cats: [cat] });
+    cur = m.doc;
+    reports.push({ cat, added: m.added, removed: m.removed, kept: m.kept.filter(id => catOf.get(id) === cat) });
+  }
+  const cats = new Set(groups.map(g => g.cat));
+  const names = autoNames(catalogueRoutes(cur).filter(r => cats.has(r.cat) && !r.noUnits), { milestoneName });
+  const routes = (cur.routes ?? []).map(r => (names.has(r.id) ? { ...r, name: names.get(r.id), autoName: true } : r));
+  const final = { ...cur, routes };
+  const finalById = new Map(routes.map(r => [r.id, r]));
+  const same = (a, b) => ['finished', 'furthest', 'owners', 'name', 'autoName'].every(k => JSON.stringify(a?.[k]) === JSON.stringify(b?.[k]));
+  const categories = reports.map(r => ({
+    ...r,
+    changed: r.kept.filter(id => !same(origById.get(id), finalById.get(id))),
+    routes: routes.filter(x => (x.cat ?? '') === r.cat).length,
+  }));
+  return { doc: final, categories };
+}
