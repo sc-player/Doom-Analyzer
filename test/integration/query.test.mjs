@@ -38,7 +38,7 @@ describe('BL6: query CLI on the real strg04 runs', () => {
   // the PB moved from 189 (6:10.17) to 01114 (6:02.94, a record) on 2026-12-01, on a new route
   test('01114 is the strg04m PB; 189 milestones end with the exit at tic 12,955', (t) => {
     if (!ready(t)) return;
-    const runs = q(['runs', '--cat', 'm']);
+    const runs = q(['map', 'runs', '--cat', 'm']);
     assert.deepEqual(runs.filter(r => r.pb).map(r => r.name), ['strg04m-01114']);
     const ms = q(['run', 'milestones', '189', '--cat', 'm']);
     // (with region-map.json present each milestone also names its region)
@@ -113,7 +113,7 @@ describe('BL7+BL8: routes and deaths by region on the real strg04 data', () => {
 
   test('deaths: every region row names its region and adds up', (t) => {
     if (!ready(t)) return;
-    const rows = q(['deaths', '--cat', 'm']);
+    const rows = q(['map', 'deaths', '--cat', 'm']);
     assert.ok(rows.length > 5);
     for (const r of rows) {
       assert.equal(r.attempts, r.deaths + r.resets, JSON.stringify(r));

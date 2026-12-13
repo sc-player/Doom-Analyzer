@@ -113,8 +113,8 @@ describe('slow: BL19 AC18, the owner split on STRG MAP04 with a real player demo
     fd2 = cli(sb, QUERY_CLI, ['strg/strg04', 'fights', '--build', '--owner', 'someplayer', '--cat', 'm']);
     userAfter = userSnapshot(mapDir);
     indexAfter = readCsv(join(mapDir, 'index.csv'));
-    runsUser = cli(sb, QUERY_CLI, ['strg/strg04', 'runs', '--cat', 'm', '--json']);
-    runsPlayer = cli(sb, QUERY_CLI, ['strg/strg04', 'runs', '--owner', 'someplayer', '--cat', 'm', '--json']);
+    runsUser = cli(sb, QUERY_CLI, ['strg/strg04', 'map', 'runs', '--cat', 'm', '--json']);
+    runsPlayer = cli(sb, QUERY_CLI, ['strg/strg04', 'map', 'runs', '--owner', 'someplayer', '--cat', 'm', '--json']);
     compareOut = cli(sb, QUERY_CLI, ['strg/strg04', 'run', 'compare', 'pb', `someplayer/${PLAYER_STEM}`, '--cat', 'm']);
     snapAfter = snapshotUserDsda(dirs);
   });

@@ -200,7 +200,7 @@ describe('which trace is read (user, 2026-12-06: both are always written; the ev
 describe('attempts as runs: loading and runs', () => {
   test('runs lists finished runs (fastest first) then the category\'s attempts with a kept trace, each with how it ended', (t) => {
     const sb = setup(t);
-    assert.deepEqual(json(cli(sb, ['strg/strg04', 'runs', '--cat', 'm', '--json'])), [
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'map', 'runs', '--cat', 'm', '--json'])), [
       { name: 'strg04m-00189', time: '0:02.86', timeTics: 100, end: 'exit', milestones: 4, pb: true },
       { name: 'strg04m-00239', time: '0:03.43', timeTics: 120, end: 'exit', milestones: 4, pb: false },
       { name: 'strg04m-00001', time: '0:01.29', timeTics: 45, end: 'death', milestones: 1, pb: false },
@@ -210,7 +210,7 @@ describe('attempts as runs: loading and runs', () => {
 
   test('--finished keeps the finished runs only', (t) => {
     const sb = setup(t);
-    assert.deepEqual(json(cli(sb, ['strg/strg04', 'runs', '--cat', 'm', '--finished', '--json'])).map(r => r.name),
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'map', 'runs', '--cat', 'm', '--finished', '--json'])).map(r => r.name),
       ['strg04m-00189', 'strg04m-00239']);
   });
 
@@ -312,7 +312,7 @@ describe('query attempts: other players\' runs (BL19 AC13)', () => {
   test('attempts --json and deaths --json list the user\'s attempts only (the player\'s attempt is not in them)', (t) => {
     const withSb = withSandbox(t, {}); mapWithOthers(withSb);
     const withoutSb = withSandbox(t, {}); mapWithOthers(withoutSb, { others: false });
-    for (const args of [['attempts', '--cat', 'm', '--json'], ['deaths', '--cat', 'm', '--json']]) {
+    for (const args of [['attempts', '--cat', 'm', '--json'], ['map', 'deaths', '--cat', 'm', '--json']]) {
       const a = cli(withSb, ['strg/strg04', ...args]);
       const b = cli(withoutSb, ['strg/strg04', ...args]);
       assert.equal(a.code, 0, `${args[0]}: ${a.stderr}`);

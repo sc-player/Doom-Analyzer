@@ -82,8 +82,9 @@ const USAGE = [
   '    | run route <run> | run ammo <run> | run outline <run> [--weapons] [--route R]',
   '  routes <command>: routes list [--match <run>] [--by regions] [--owner <player>]',
   '    | routes fights --propose [<run>] [--write] [--route R] [--min-kills N]',
-  '  still flat for now (moving group by group): runs | sections [--all] | bursts [--n N] | regions',
-  '    | groups [<run>] | deaths | herding <run> | herding --all [--things a,b] | brief [--cat c] | weapons [<run>]',
+  '  map <command>: map runs | map deaths | map attempts   (all take [--owner <player>]; attempts lists the attempts.csv rows)',
+  '  still flat for now (moving group by group): sections [--all] | bursts [--n N] | regions',
+  '    | groups [<run>] | herding <run> | herding --all [--things a,b] | brief [--cat c] | weapons [<run>]',
   '    | fights [--build [--owner <player>]] [--describe] | attempts',
   '  (b defaults to the PB)',
 ].join('\n');
@@ -91,7 +92,7 @@ const USAGE = [
 // BL22: <map> <group> <command>. GROUPS: group -> { command -> the internal case name of the switch in main() }. A later AC
 // that moves a command adds it here and removes its flat name from LEGACY_FLAT.
 const GROUPS = {
-  map: {},
+  map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts' },
   routes: { list: 'routes', fights: 'fights' },
   stats: {},
   run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline'].map(c => [c, c])),
@@ -107,7 +108,7 @@ const MOVED = {
   weapons: 'map weapons, stats weapons and run weapons <run>',
 };
 // Temporary (BL22 AC15 deletes it): flat names that still work because the AC that moves them has not landed.
-const LEGACY_FLAT = ['brief', 'runs', 'attempts', 'deaths', 'sections', 'bursts', 'weapons', 'herding', 'groups', 'fights', 'regions'];
+const LEGACY_FLAT = ['brief', 'attempts', 'sections', 'bursts', 'weapons', 'herding', 'groups', 'fights', 'regions'];
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);
@@ -508,6 +509,7 @@ function main() {
     if (!name) usage(names.length ? `${group} needs a command: ${names.join(', ')}` : `${group} needs a command (the group has no commands yet)`);
     if (!GROUPS[group][name]) usage(names.length ? `unknown command: ${group} ${name} (${group} commands: ${names.join(', ')})` : `unknown command: ${group} ${name} (the ${group} group has no commands yet)`);
     command = GROUPS[group][name]; args = more;
+    if (group === 'map' && o.owner && !/^[a-z0-9-]+$/.test(o.owner)) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
     if (group === 'run' && o.owner) usage('--owner: not for run commands, a run is named <player>/<run>');
     if (group === 'routes' && command === 'fights') {
       if (!o.propose) usage(`routes fights drafts the catalogue: add --propose [<run>] [--write] [--route R]; the fights with their PB spans are query.mjs ${mapPath} stats fights`);
@@ -518,11 +520,11 @@ function main() {
   }
   // --owner (BL19 AC10, AC13): a player's aggregates (the statistics commands), and fights --build's view. Per-run commands
   // take <player>/<run> instead, and regions is map-level.
-  const OWNER_COMMANDS = ['brief', 'runs', 'attempts', 'deaths', 'sections', 'routes', 'bursts', 'weapons', 'herding', 'groups'];
+  const OWNER_COMMANDS = ['brief', 'attempts', 'sections', 'routes', 'bursts', 'weapons', 'herding', 'groups'];
   const ownerOk = OWNER_COMMANDS.includes(command) || (command === 'fights' && o.build);
   if (o.owner && !group &&!(ownerOk && /^[a-z0-9-]+$/.test(o.owner))) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
   if (command === 'brief') return brief(mapPath, o);
-  const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'groups', 'deaths',
+  const COMMANDS = ['runs', 'map-attempts', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'groups', 'deaths',
     'ammo', 'herding', 'weapons', 'fights', 'outline', 'attempts'];
   if (!COMMANDS.includes(command)) usage(`unknown command: ${command}`);
   const L = load(mapPath, o.cat, { detail: o.detail, owner: o.owner });
@@ -574,7 +576,7 @@ function main() {
   };
   const rc = regions ? ['region'] : [];
   // any owner's finished run in the category (a zero-user map still answers; BL19 AC13)
-  if (!L.hasRuns()) fail(`no finished runs for category '${o.cat}' in ${mapPath}`);
+  if (command !== 'map-attempts' && !L.hasRuns()) fail(`no finished runs for category '${o.cat}' in ${mapPath}`);
   // things by name (things.json, DEHACKED renames included; sprites paired with types by the runs' kill/pickup rows)
   let names = thingNamer({ things, events: runs.flatMap(r => r.events) });
 
@@ -587,6 +589,21 @@ function main() {
     case 'runs': {
       const data = all().map(r => ({ name: r.name, time: r.time, timeTics: r.timeTics, end: r.end, milestones: r.milestones.length, pb: r.pb }));
       out(data, data, ['name', 'time', 'timeTics', 'end', 'milestones', 'pb']);
+      break;
+    }
+    case 'map-attempts': {
+      // the category's attempts.csv rows (the owner's file), each with whether a kept trace exists (no fights.json, PB or regions)
+      const af = join(dir, ...attemptsFile(o.owner).split('/'));
+      const attDir = o.owner ? join(dir, 'attempts', o.owner) : join(dir, 'attempts');
+      const rows = (existsSync(af) ? parseCsv(readFileSync(af, 'utf8')) : []).filter(x => x.intended === o.cat);
+      const data = rows.map(x => ({ ...x, file: qualify(o.owner, x.file),
+        trace: existsSync(join(attDir, `${stem(x.file).toLowerCase()}${o.detail ? '.detail' : ''}.csv.gz`)) }));
+      if (!data.length) {
+        const note = existsSync(af) ? `no attempts in category '${o.cat}'` : `no attempts file for ${o.owner || 'you'} on this map`;
+        if (o.json) console.log(JSON.stringify({ note, attempts: [] }, null, 2)); else console.log(note);
+        break;
+      }
+      out({ attempts: data }, data.map(a => ({ ...a, killer: a.killer ?? '', trace: a.trace ? 'yes' : 'no' })), ['file', 'endTime', 'cause', 'killer', 'trace']);
       break;
     }
     case 'milestones': {
