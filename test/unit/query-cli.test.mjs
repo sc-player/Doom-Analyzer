@@ -911,7 +911,7 @@ describe('query CLI: every per-run command takes <player>/<run> (BL19 AC15)', ()
     assert.equal(w.code, 0, w.stderr);
     const doc = JSON.parse(readFileSync(join(md, 'fights.json'), 'utf8'));
     assert.equal(doc.routes[0].reference, 'someplayer/st04m602');
-    const b = cli(sb, ['strg/strg04', 'fights', '--build', '--owner', 'someplayer', '--cat', 'm']);
+    const b = cli(sb, ['strg/strg04', 'stats', 'fights', '--build', '--owner', 'someplayer', '--cat', 'm']);
     assert.equal(b.code, 0, b.stderr);
     assert.ok(existsSync(join(md, 'someplayerm', 'analysis', 'fight-data.json')), 'someplayerm/analysis/fight-data.json');
     assert.ok(!existsSync(join(md, 'strg04m', 'analysis', 'fight-data.json')), 'no user fight-data on a zero-user map');

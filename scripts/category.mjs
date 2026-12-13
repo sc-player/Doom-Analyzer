@@ -124,7 +124,7 @@ function buildFightData(maps, onlyOwner) {
     for (const cat of [...new Set((doc.routes ?? []).map(r => r.cat ?? 'm'))]) {
       for (const owner of owners) {
         if (owner && !isDir(join(mapDir, owner + cat))) continue;
-        const r = spawnSync(process.execPath, [QUERY, key, 'fights', '--build', '--cat', cat, ...(owner ? ['--owner', owner] : [])], { encoding: 'utf8' });
+        const r = spawnSync(process.execPath, [QUERY, key, 'stats', 'fights', '--build', '--cat', cat, ...(owner ? ['--owner', owner] : [])], { encoding: 'utf8' });
         if (r.status === 0) console.log(`fight data: ${r.stdout.trim()}`);
         else console.error(`warning: fight data for ${key} (${cat}${owner ? `, ${owner}` : ''}) not built: ${(r.stderr || '').trim()}`);
       }

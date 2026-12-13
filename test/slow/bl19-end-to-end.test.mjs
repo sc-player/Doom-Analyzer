@@ -29,7 +29,7 @@ const PLAYER_STEM = PLAYER_DEMO.replace('.lmp', '');
 const ATTEMPT_DEMO = 'strg04m-00037.lmp';
 const MAP_REL = ['strg', 'strg04'];
 const RUN_189 = 'runs/0610.17_strg04m-00189';
-// the user's outputs (paths under the map folder); the user's fight data is built by `query fights --build --cat m`
+// the user's outputs (paths under the map folder); the user's fight data is built by `query stats fights --build --cat m`
 const USER_FILES = [
   'strg04m/category.json',
   'strg04m/analysis/pb.json',
@@ -100,7 +100,7 @@ describe('slow: BL19 AC18, the owner split on STRG MAP04 with a real player demo
 
     // (a) the map-level update without the player's demo, then the user's fight data
     up1 = cli(sb, CATEGORY_CLI, ['update', 'strg/strg04', '--jobs', '2']);
-    fd1 = cli(sb, QUERY_CLI, ['strg/strg04', 'fights', '--build', '--cat', 'm']);
+    fd1 = cli(sb, QUERY_CLI, ['strg/strg04', 'stats', 'fights', '--build', '--cat', 'm']);
     userBefore = userSnapshot(mapDir);
 
     // (b) one real demo under another player's folder
@@ -110,7 +110,7 @@ describe('slow: BL19 AC18, the owner split on STRG MAP04 with a real player demo
 
     // (c) the map-level update again, the player's fight data, and the user's views and runs
     up2 = cli(sb, CATEGORY_CLI, ['update', 'strg/strg04', '--jobs', '2']);
-    fd2 = cli(sb, QUERY_CLI, ['strg/strg04', 'fights', '--build', '--owner', 'someplayer', '--cat', 'm']);
+    fd2 = cli(sb, QUERY_CLI, ['strg/strg04', 'stats', 'fights', '--build', '--owner', 'someplayer', '--cat', 'm']);
     userAfter = userSnapshot(mapDir);
     indexAfter = readCsv(join(mapDir, 'index.csv'));
     runsUser = cli(sb, QUERY_CLI, ['strg/strg04', 'map', 'runs', '--cat', 'm', '--json']);

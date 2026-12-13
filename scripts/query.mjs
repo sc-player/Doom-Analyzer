@@ -93,9 +93,10 @@ const USAGE = [
   '    | stats herding [--things a,b] [--owner <player>]   (big fights and the herded strays, per run and fight region)',
   '    | stats groups [--owner <player>]   (every run: first entry and time per region group)',
   '    | stats fights [<run>] [--describe]   (the catalogue\'s fights with their PB spans, or one run\'s; --describe: what naming needs)',
+  '    | stats fights --build [--cat c] [--owner <player>]   (writes the view\'s analysis/fight-data.json from every run and attempt)',
   '  run herding <run> | run groups <run>   (one run: its fights and strays; its stretches in each region group)',
   '  still flat for now (moving group by group): weapons [<run>]',
-  '    | fights --build [--owner <player>] | attempts',
+  '    | attempts',
   '  (b defaults to the PB)',
 ].join('\n');
 
@@ -118,7 +119,7 @@ const MOVED = {
   weapons: 'map weapons, stats weapons and run weapons <run>',
 };
 // Temporary (BL22 AC15 deletes it): flat names that still work because the AC that moves them has not landed.
-const LEGACY_FLAT = ['attempts', 'weapons', 'fights'];
+const LEGACY_FLAT = ['attempts', 'weapons'];
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);
@@ -549,21 +550,16 @@ function main() {
       if (!o.propose) usage(`routes fights drafts the catalogue: add --propose [<run>] [--write] [--route R]; the fights with their PB spans are query.mjs ${mapPath} stats fights`);
       if (o.owner) usage('--owner: not for routes fights, a run is named <player>/<run>');
     }
-  } else if (command === 'fights') {
-    if (o.propose || o.write || o.route !== undefined) usage(`fights: moved to query.mjs ${mapPath} routes fights --propose [<run>] [--write] [--route R]`);
-    // flat fights stays only for --build (AC11 moves it; category.mjs spawns it)
-    if (!o.build) usage(`fights moved: query.mjs ${mapPath} stats fights [<run>] [--describe]`);
   }
   if (group === 'stats' && command === 'fights') {
     if (o.propose || o.write || o.route !== undefined) usage(`stats fights shows the PB view; drafting is query.mjs ${mapPath} routes fights --propose [<run>] [--write] [--route R]`);
-    if (o.build) usage(`stats fights has no --build yet: use query.mjs ${mapPath} fights --build [--owner <player>]`);
-    if (o.owner) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]; stats fights takes none');
+    if (o.owner && !o.build) usage('--owner: stats fights takes it only with --build (the player\'s fight data)');
   }
-  // --owner (BL19 AC10, AC13): a player's aggregates (the statistics commands), and fights --build's view. Per-run commands
+  // --owner (BL19 AC10, AC13): a player's aggregates (the statistics commands), and stats fights --build's view. Per-run commands
   // take <player>/<run> instead, and regions is map-level.
   const OWNER_COMMANDS = ['attempts', 'routes', 'weapons'];
-  const ownerOk = OWNER_COMMANDS.includes(command) || (command === 'fights' && o.build);
-  if (o.owner && !group &&!(ownerOk && /^[a-z0-9-]+$/.test(o.owner))) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
+  const ownerOk = OWNER_COMMANDS.includes(command);
+  if (o.owner && !group &&!(ownerOk && /^[a-z0-9-]+$/.test(o.owner))) usage('--owner: only the statistics commands and stats fights --build, with a player name [a-z0-9-]+');
   if (command === 'map-brief') return brief(mapPath, o, 'map');
   if (command === 'stats-brief') return brief(mapPath, o, 'stats');
   if (command === 'map-regions') return mapRegions(mapPath, o);

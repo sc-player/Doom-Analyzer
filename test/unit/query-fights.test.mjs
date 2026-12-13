@@ -344,7 +344,7 @@ describe("query fights: a player's fight data (BL19 AC10)", () => {
   test("fights --build --owner player4 reads that player's runs only, and the user's file is untouched", (t) => {
     const { sb, md, q } = setup(t);
     assert.equal(q('routes', 'fights', '--propose', '--write', '--min-kills', '3').status, 0);
-    assert.equal(q('fights', '--build').status, 0);
+    assert.equal(q('stats', 'fights', '--build').status, 0);
     const userFd = join(md, 't01m', 'analysis', 'fight-data.json');
     const userBytes = readFileSync(userFd);
     // a player's finished run of the same map and code, with its own trace folder and index row
@@ -355,7 +355,7 @@ describe("query fights: a player's fight data (BL19 AC10)", () => {
     writeFileSync(idx, toCsv([userRow, playerRow], INDEX_COLUMNS));
     mkdirSync(join(md, 'runs', 'player4_0050.00_t01m-00002'), { recursive: true });
     writeFileSync(join(md, 'runs', 'player4_0050.00_t01m-00002', 'trace.csv'), runTrace());
-    const r = q('fights', '--build', '--owner', 'player4');
+    const r = q('stats', 'fights', '--build', '--owner', 'player4');
     assert.equal(r.status, 0, r.stderr);
     const pfd = join(md, 'player4m', 'analysis', 'fight-data.json');
     assert.ok(existsSync(pfd), 'player4m/analysis/fight-data.json');
@@ -384,7 +384,7 @@ describe('query fights: other players\' runs (BL19 AC13, AC14, AC15)', () => {
     // not fights --propose --write: the fixture already has fights.json (the route --build needs), which --write refuses to replace
     const outputs = [true, false].map(others => {
       const sb = withSandbox(t, {}); mapWithOthers(sb, { others });
-      const r = spawnSync(process.execPath, [CLI, 'strg/strg04', 'fights', '--build', '--cat', 'm'], { env: { ...process.env, ...sb.env }, encoding: 'utf8' });
+      const r = spawnSync(process.execPath, [CLI, 'strg/strg04', 'stats', 'fights', '--build', '--cat', 'm'], { env: { ...process.env, ...sb.env }, encoding: 'utf8' });
       assert.equal(r.status, 0, r.stderr);
       const dir = join(sb.paths.runs, 'strg', 'strg04');
       return [readFileSync(join(dir, 'strg04m', 'analysis', 'fight-data.json'), 'utf8'), readFileSync(join(dir, 'fights.json'), 'utf8')];
@@ -414,8 +414,8 @@ describe('query fights: other players\' runs (BL19 AC13, AC14, AC15)', () => {
 
   test('fights --build --owner someplayer writes that player\'s fight-data with the same keys as the user\'s, and the player\'s stats for each route they used', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    assert.equal(runCli(sb, ['fights', '--build', '--owner', 'someplayer', '--cat', 'm']).status, 0);
-    assert.equal(runCli(sb, ['fights', '--build', '--cat', 'm']).status, 0);
+    assert.equal(runCli(sb, ['stats', 'fights', '--build', '--owner', 'someplayer', '--cat', 'm']).status, 0);
+    assert.equal(runCli(sb, ['stats', 'fights', '--build', '--cat', 'm']).status, 0);
     const userText = readFileSync(join(mapDir(sb), 'strg04m', 'analysis', 'fight-data.json'), 'utf8');
     const user = JSON.parse(userText);
     const player = JSON.parse(readFileSync(join(mapDir(sb), 'someplayerm', 'analysis', 'fight-data.json'), 'utf8'));
@@ -432,7 +432,7 @@ describe('query fights: other players\' runs (BL19 AC13, AC14, AC15)', () => {
 
   test('a route the user never followed has no user counts: the user\'s fight-data lists its route with zero runs and no reference from a player', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb, { record2: true });
-    const b = runCli(sb, ['fights', '--build', '--cat', 'm', '--json']);
+    const b = runCli(sb, ['stats', 'fights', '--build', '--cat', 'm', '--json']);
     assert.equal(b.status, 0, b.stderr);
     const text = readFileSync(join(mapDir(sb), 'strg04m', 'analysis', 'fight-data.json'), 'utf8');
     const rec2 = JSON.parse(text).routes.find(r => r.id === 'record2');
@@ -446,8 +446,8 @@ describe('query fights: other players\' runs (BL19 AC13, AC14, AC15)', () => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     rmSync(join(mapDir(sb), 'fights.json'));
     assert.equal(runCli(sb, ['routes', 'fights', '--propose', '--write', '--route', 'record', '--cat', 'm']).status, 0);
-    assert.equal(runCli(sb, ['fights', '--build', '--cat', 'm']).status, 0);
-    assert.equal(runCli(sb, ['fights', '--build', '--owner', 'someplayer', '--cat', 'm']).status, 0);
+    assert.equal(runCli(sb, ['stats', 'fights', '--build', '--cat', 'm']).status, 0);
+    assert.equal(runCli(sb, ['stats', 'fights', '--build', '--owner', 'someplayer', '--cat', 'm']).status, 0);
     const ref = JSON.parse(readFileSync(join(mapDir(sb), 'fights.json'), 'utf8')).routes.find(r => r.id === 'record').reference;
     assert.equal(typeof ref, 'string', 'fights.json names a reference for record');
     const refIn = dir => JSON.parse(readFileSync(join(mapDir(sb), dir, 'analysis', 'fight-data.json'), 'utf8')).routes.find(r => r.id === 'record').reference;
@@ -459,7 +459,7 @@ describe('query fights: other players\' runs (BL19 AC13, AC14, AC15)', () => {
 describe('query fights: a player\'s run names in fight-data stay bare (BL19 AC19)', () => {
   test('fights --build --owner someplayer writes bare run names in someplayerm/analysis/fight-data.json', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const b = spawnSync(process.execPath, [CLI, 'strg/strg04', 'fights', '--build', '--owner', 'someplayer', '--cat', 'm'], { env: { ...process.env, ...sb.env }, encoding: 'utf8' });
+    const b = spawnSync(process.execPath, [CLI, 'strg/strg04', 'stats', 'fights', '--build', '--owner', 'someplayer', '--cat', 'm'], { env: { ...process.env, ...sb.env }, encoding: 'utf8' });
     assert.equal(b.status, 0, b.stderr);
     const text = readFileSync(join(sb.paths.runs, 'strg', 'strg04', 'someplayerm', 'analysis', 'fight-data.json'), 'utf8');
     const doc = JSON.parse(text);
@@ -596,4 +596,39 @@ describe('query fights: stats fights (BL22 AC10)', () => {
     const line = r.stderr.split(/\r?\n/).find(l => /^stats needs a command/.test(l)) || '';
     assert.match(line, /\bfights\b/);
   });
+});
+
+// BL22 AC11: stats fights --build (the flat fights --build, moved; category.mjs spawns it). The flat fights is gone.
+describe('query fights: stats fights --build (BL22 AC11)', () => {
+  test('stats fights --build prints the one-line report and writes the view\'s fight-data.json', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = runCli(sb, ['stats', 'fights', '--build', '--cat', 'm']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout.trim(), /^wrote .*fight-data\.json: \d+ runs, \d+ attempts \(.*\)$/);
+    assert.ok(existsSync(join(mapDir(sb), 'strg04m', 'analysis', 'fight-data.json')));
+  });
+
+  test('stats fights --build --owner someplayer writes that player\'s fight-data.json', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    rmSync(join(mapDir(sb), 'someplayerm', 'analysis', 'fight-data.json'), { force: true });
+    const r = runCli(sb, ['stats', 'fights', '--build', '--owner', 'someplayer', '--cat', 'm']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /someplayerm.analysis.fight-data\.json: \d+ runs, \d+ attempts/);
+    assert.ok(existsSync(join(mapDir(sb), 'someplayerm', 'analysis', 'fight-data.json')));
+  });
+
+  for (const flags of [[], ['--build'], ['--build', '--cat', 'm'], ['--build', '--owner', 'someplayer', '--cat', 'm'], ['--describe']]) {
+    test(`the flat fights ${flags.join(' ')} is gone: a usage error naming stats fights and routes fights`, (t) => {
+      const sb = withSandbox(t, {}); mapWithOthers(sb);
+      const before = existsSync(join(mapDir(sb), 'strg04m', 'analysis', 'fight-data.json')) ? readFileSync(join(mapDir(sb), 'strg04m', 'analysis', 'fight-data.json'), 'utf8') : null;
+      const r = runCli(sb, ['fights', ...flags]);
+      assert.equal(r.status, 1);
+      assert.match(r.stderr, /moved/);
+      assert.ok(r.stderr.includes('stats fights'), r.stderr);
+      assert.ok(r.stderr.includes('routes fights'), r.stderr);
+      assert.equal(r.stdout, '');
+      const after = existsSync(join(mapDir(sb), 'strg04m', 'analysis', 'fight-data.json')) ? readFileSync(join(mapDir(sb), 'strg04m', 'analysis', 'fight-data.json'), 'utf8') : null;
+      assert.equal(after, before, 'nothing written');
+    });
+  }
 });

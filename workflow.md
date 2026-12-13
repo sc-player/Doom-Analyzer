@@ -40,7 +40,7 @@ every region.
 |---|------|---------|-----|--------|
 | 11 | Routes | `node scripts/query.mjs <map> routes list --cat <code>` | auto, user names and declares routes | report |
 | 12 | Fights | `query.mjs <map> routes fights --propose <ref> --write --route <name> --cat <code>` for every route of step 11 (reference: a finished route's fastest run, an attempts-only route's furthest attempt) | auto drafts, Claude and user rename and match | `fights.json` |
-| 12b | Fight data | `query.mjs <map> fights --build --cat <code>` (also automatic after step 10 once fights.json exists) | auto | `<view>/analysis/fight-data.json` |
+| 12b | Fight data | `query.mjs <map> stats fights --build --cat <code>` (also automatic after step 10 once fights.json exists) | auto | `<view>/analysis/fight-data.json` |
 | 13 | Attempts | `query.mjs <map> attempts` | auto | report (funnel per fight) |
 | 14 | Analysis | first `query.mjs <map> map brief` and `query.mjs <map> stats brief --cat <code>` (it warns about unprocessed demos: process them first), then the map's `notes.md` and the category's `<view>/notes.md`; then `query.mjs` commands (`stats sections`, `stats regions`, `stats groups`, `compare`, `outline --weapons`, `stats herding`, `weapons`, `deaths`, `ammo`) | Claude, by the analysis principles | reports (HTML artifacts); last, the findings into the notes |
 

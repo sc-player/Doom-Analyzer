@@ -163,7 +163,7 @@ the user's PB, progress, counts or brief. A player's run is named `<player>/<run
 (`pick`: case-insensitive player, `<player>/pb` = their fastest finished run; a bare name never matches a player's run; a
 name with a player that has no demos on the map says `no player <name> on this map`; `<player>/<prefix>` that matches
 several lists the candidates). `--owner <player>` on `map brief`, `stats brief`, `runs`, `attempts`, `deaths`, `stats sections`, `routes`, `stats bursts`,
-`weapons`, `stats herding`, `stats groups` and `fights --build` gives that player's own aggregates from their rows alone (not `regions`;
+`weapons`, `stats herding`, `stats groups` and `stats fights --build` gives that player's own aggregates from their rows alone (not `regions`;
 `routes --match` takes no `--owner`: name the run `<player>/<run>`). Nothing pools the two. A map with no runs of the user's
 works from the players' alone: the commands that need the user's PB (`stats sections`, `routes`, `stats bursts`, `fights`) print a note
 and exit 0. `fights --propose <player>/<run>` may take a player's run as a route's reference only when the user has no run
@@ -249,7 +249,7 @@ Commands:
   share a name, the milestone that ends the fight tells them apart; a stretch with no real fight is named for the
   movement; pieces of a split stretch take their own regions. Lower case, unique, reviewed by the user. A boundary in the
   wrong place is fixed in the region map, not by the fight rule.
-- `fights --build` (`scripts/lib/fightdata.mjs`; user, 2026-12-06): generates the view's fight data,
+- `stats fights --build [--cat c] [--owner p]` (`scripts/lib/fightdata.mjs`; user, 2026-12-06): generates the view's fight data,
   `<view>/analysis/fight-data.json` (not tracked: rebuilt from the traces, which are not tracked either), from every run and attempt of the category and the routes fights.json
   declares for it (a route's `cat`, default m). It is data for analysis, not analysis: `milestones` (reached, best,
   median), `fights` (the catalogue, each counted once per attempt: entered, through, died, reset, undecided, best,

@@ -280,7 +280,7 @@ describe('attempts as runs: loading and runs', () => {
     assert.equal(w.code, 0, w.stderr);
     const doc = JSON.parse(readFileSync(join(md, 'fights.json'), 'utf8'));
     assert.deepEqual([doc.routes[0].cat, doc.routes[0].units], ['m', ['tag:3', 'tag:4', 'exit+line:12']]);
-    const b = cli(sb, ['strg/strg04', 'fights', '--build', '--cat', 'm']);
+    const b = cli(sb, ['strg/strg04', 'stats', 'fights', '--build', '--cat', 'm']);
     assert.equal(b.code, 0, b.stderr);
     const data = JSON.parse(readFileSync(join(md, 'strg04m', 'analysis', 'fight-data.json'), 'utf8'));
     assert.deepEqual(data.summary, { runs: 2, attempts: 3, onRoutes: 3, noRoute: 0, undecided: 0, pastRoute: 0 });

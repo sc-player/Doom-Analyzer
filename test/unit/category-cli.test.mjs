@@ -10,7 +10,7 @@ import {
   existsSync, mkdirSync, readFileSync, readdirSync, statSync, utimesSync, writeFileSync,
 } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { rmSync } from 'node:fs';
 
 import { defaultCategory } from '../../scripts/lib/category.mjs';
@@ -163,6 +163,38 @@ describe('scripts/category.mjs add (BL11 AC16)', () => {
     const data = JSON.parse(readFileSync(join(mapDir, 'strg04m', 'analysis', 'fight-data.json'), 'utf8'));
     assert.deepEqual([data.category, data.summary.runs, data.summary.attempts], ['m', 1, 1]);
     assert.match(r.stdout, /fight data: wrote .*fight-data\.json/);
+  });
+
+  // BL22 AC11: category.mjs builds the fight data through `stats fights --build` (the flat form is gone); a preload logs the
+  // arguments of every query.mjs child
+  test('add spawns query.mjs with stats fights --build, once per owner and category', (t) => {
+    const { sb, demo, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }), [`${DIR}/${A100}`]: demoBuf({ tics: 401 }) });
+    mkdirSync(mapDir, { recursive: true });
+    const logFile = join(sb.root, 'query-spawns.jsonl');
+    const preload = join(sb.root, 'log-query-spawns.mjs');
+    writeFileSync(preload, `import { appendFileSync } from 'node:fs';` + String.fromCharCode(10) +
+      `if (/query[.]mjs$/.test(process.argv[1] ?? '')) appendFileSync(${JSON.stringify(logFile)}, JSON.stringify(process.argv.slice(2)) + String.fromCharCode(10));`);
+    const env = { NODE_OPTIONS: `--import ${pathToFileURL(preload).href}` };
+    writeFileSync(join(mapDir, 'fights.json'), JSON.stringify({ fights: [{ id: 'all', name: 'all', from: 'start', to: 'exit' }],
+      routes: [{ id: 'r', cat: 'm', units: ['exit'], fights: ['all'] }] }));
+    const f = fake(sb, { [F189]: FINISH(), [A100]: ATTEMPT() });
+    const r = cli(sb, ['add', demo(`${DIR}/${F189}`), demo(`${DIR}/${A100}`)], { scenarioPath: f.scenarioPath, env });
+    assert.equal(r.code, 0, r.stderr);
+    const spawns = readFileSync(logFile, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
+    assert.deepEqual(spawns, [['strg/strg04', 'stats', 'fights', '--build', '--cat', 'm']]);
+    assert.match(r.stdout, /fight data: wrote .*fight-data\.json/);
+  });
+
+  test('a failing fight data build is a warning with the reason, and add still exits 0', (t) => {
+    const { sb, demo, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
+    mkdirSync(mapDir, { recursive: true });
+    writeFileSync(join(mapDir, 'fights.json'), JSON.stringify({ fights: [{ id: 'all', name: 'all', from: 'start', to: 'exit' }],
+      routes: [{ id: 'r', cat: 'm', units: ['exit'], fights: ['missing-fight'] }] }));
+    const f = fake(sb, { [F189]: FINISH() });
+    const r = cli(sb, ['add', demo(`${DIR}/${F189}`)], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stderr, /warning: fight data for strg\/strg04 \(m\) not built: /);
+    assert.ok(!existsSync(join(mapDir, 'strg04m', 'analysis', 'fight-data.json')));
   });
 
   // BL19 AC10: a player's folder gets its own fight data (the player's runs only); the user's file is not rebuilt differently

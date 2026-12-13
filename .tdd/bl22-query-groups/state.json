@@ -3,7 +3,7 @@
   "slug": "bl22-query-groups",
   "status": "building",
   "created": "2026-12-13T12:18:03.097Z",
-  "updated": "2026-12-13T14:42:53.607Z",
+  "updated": "2026-12-13T14:54:49.907Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -82,7 +82,8 @@
     {
       "id": "AC11",
       "title": "stats fights --build and the category.mjs caller",
-      "status": "pending"
+      "status": "done",
+      "evidence": "RED 14 unit + 1 slow; GREEN 1486 unit, 66 integration, 3 slow; tests unchanged"
     },
     {
       "id": "AC12",
@@ -171,6 +172,10 @@
     {
       "at": "2026-12-13T14:42:53.607Z",
       "note": "AC10 done: RED 15 unit; GREEN 1477 unit, 66 integration, 3 slow; tests unchanged"
+    },
+    {
+      "at": "2026-12-13T14:54:49.907Z",
+      "note": "AC11 done: RED 14 unit + 1 slow; GREEN 1486 unit, 66 integration, 3 slow; tests unchanged"
     }
   ],
   "decisions": [
