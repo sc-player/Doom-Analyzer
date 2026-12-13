@@ -1,6 +1,6 @@
 // Run queries (BL6): answer questions about a map's finished runs from their stored traces.
 //   node scripts/query.mjs <map path> <group> <command> [args] [--cat <code>] [--json | --csv]
-// Groups (BL22): map, routes, stats, run. Only `run` has commands so far (milestones, compare, pickups, sectors, route, ammo,
+// Groups (BL22): map, routes, stats, run. `run`, `routes`, `map` and `stats` have commands so far (milestones, compare, pickups, sectors, route, ammo,
 // outline); the other commands below are still flat and move group by group (the old flat names of moved commands are a
 // usage error saying where they went). The command list below names them by their flat names.
 // <map path>: the map's folder under data/ (same as the demo folder), e.g. strg/strg04. --cat: a category code (m, o,
@@ -72,7 +72,7 @@ import { ownedWeapons, compareFightWeapons, SLOT_TO_ID } from './lib/fightweapon
 import { attemptProgress, bestRoute } from './lib/attempts.mjs';
 import { groupSpans } from './lib/groups.mjs';
 import { accessGraph, reachableWith } from './lib/access.mjs';
-import { briefText } from './lib/brief.mjs';
+import { briefMapText, briefStatsText } from './lib/brief.mjs';
 
 const USAGE = [
   'usage: node scripts/query.mjs <map path> <group> <command> [args] [--cat <code>] [--json | --csv]',
@@ -83,10 +83,12 @@ const USAGE = [
   '  routes <command>: routes list [--match <run>] [--by regions] [--owner <player>]',
   '    | routes fights --propose [<run>] [--write] [--route R] [--min-kills N]',
   '  map <command>: map runs | map deaths | map attempts   (all take [--owner <player>]; attempts lists the attempts.csv rows)',
+  '    | map brief [--owner <player>]   (the map part of the briefing, for Claude: regions, keys, milestones, notes)',
   '    | map regions   (the regions with group, sectors, monsters; map-level: no --owner, needs no runs)',
   '  stats <command>: stats regions [--owner <player>]   (time per region, from the PB)',
+  '    | stats brief [--cat c] [--owner <player>]   (a line per category; with --cat that category: routes, PB per group, fights, funnel)',
   '  still flat for now (moving group by group): sections [--all] | bursts [--n N]',
-  '    | groups [<run>] | herding <run> | herding --all [--things a,b] | brief [--cat c] | weapons [<run>]',
+  '    | groups [<run>] | herding <run> | herding --all [--things a,b] | weapons [<run>]',
   '    | fights [--build [--owner <player>]] [--describe] | attempts',
   '  (b defaults to the PB)',
 ].join('\n');
@@ -94,9 +96,9 @@ const USAGE = [
 // BL22: <map> <group> <command>. GROUPS: group -> { command -> the internal case name of the switch in main() }. A later AC
 // that moves a command adds it here and removes its flat name from LEGACY_FLAT.
 const GROUPS = {
-  map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions' },
+  map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions', brief: 'map-brief' },
   routes: { list: 'routes', fights: 'fights' },
-  stats: { regions: 'regions' },
+  stats: { regions: 'regions', brief: 'stats-brief' },
   run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline'].map(c => [c, c])),
 };
 // Where each old flat command went (the final places, for the usage error).
@@ -110,7 +112,7 @@ const MOVED = {
   weapons: 'map weapons, stats weapons and run weapons <run>',
 };
 // Temporary (BL22 AC15 deletes it): flat names that still work because the AC that moves them has not landed.
-const LEGACY_FLAT = ['brief', 'attempts', 'sections', 'bursts', 'weapons', 'herding', 'groups', 'fights'];
+const LEGACY_FLAT = ['attempts', 'sections', 'bursts', 'weapons', 'herding', 'groups', 'fights'];
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);
@@ -380,7 +382,7 @@ function resolveOwned(L, name, { finishedOnly = false } = {}) {
 // produced (index.csv, region-map.json, the access layer, fights.json, each view's pb.json and fight data) and names the
 // notes to read next: the map's notes.md and, with --cat, the category's (<view>/notes.md). Parts whose data is missing are
 // left out. Nothing is written.
-function brief(mapPath, o) {
+function brief(mapPath, o, part) {
   const { runsDir, gameDir } = getConfig();
   const dir = join(runsDir, ...mapPath.split(/[\\/]+/).filter(Boolean));
   const readJson = p => (existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null);
@@ -457,8 +459,12 @@ function brief(mapPath, o) {
   const unprocessedOthers = [...others].map(([owner, count]) => ({ owner, count })).sort((x, y) => x.owner.localeCompare(y.owner));
   const mapData = { map: mapPath, ...(who ? { owner: who } : {}), mapName: most('map'), wad, complevels, unprocessed, unprocessedOthers, gameData: existsSync(join(gameDir, wad, 'weapons.json')) ? wad : null,
     weaponNames, regions: rm?.regions?.length ?? 0, groups: (rm?.regionGroups ?? []).map(gr => ({ name: gr.name, regions: gr.regions.map(id => nameOf.get(id) ?? id) })),
-    keys, milestones: fights?.milestones ?? {}, categories,
+    keys, milestones: fights?.milestones ?? {},
     notes: { map: shown(join(dir, 'notes.md')), mapExists: existsSync(join(dir, 'notes.md')) } };
+  if (part === 'map') {
+    if (o.json) console.log(JSON.stringify({ map: mapData }, null, 2)); else console.log(briefMapText(mapData));
+    return;
+  }
   let cat = null;
   if (o.cat !== undefined && process.argv.includes('--cat')) {
     const code = o.cat, view = join(dir, (who || folder) + code);
@@ -484,8 +490,8 @@ function brief(mapPath, o) {
     cat = { ...c, routes, pbGroups, fights: fightRows, funnel,
       notes: { path: shown(join(view, 'notes.md')), exists: existsSync(join(view, 'notes.md')) } };
   }
-  if (o.json) { console.log(JSON.stringify({ map: mapData, cat }, null, 2)); return; }
-  console.log(briefText(mapData, cat));
+  if (o.json) { console.log(JSON.stringify({ categories, cat }, null, 2)); return; }
+  console.log(briefStatsText(categories, cat));
 }
 
 // map regions (BL22 AC5): the region listing from map/region-map.json alone: no runs, no PB, no index.csv
@@ -538,10 +544,11 @@ function main() {
   }
   // --owner (BL19 AC10, AC13): a player's aggregates (the statistics commands), and fights --build's view. Per-run commands
   // take <player>/<run> instead, and regions is map-level.
-  const OWNER_COMMANDS = ['brief', 'attempts', 'sections', 'routes', 'bursts', 'weapons', 'herding', 'groups'];
+  const OWNER_COMMANDS = ['attempts', 'sections', 'routes', 'bursts', 'weapons', 'herding', 'groups'];
   const ownerOk = OWNER_COMMANDS.includes(command) || (command === 'fights' && o.build);
   if (o.owner && !group &&!(ownerOk && /^[a-z0-9-]+$/.test(o.owner))) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
-  if (command === 'brief') return brief(mapPath, o);
+  if (command === 'map-brief') return brief(mapPath, o, 'map');
+  if (command === 'stats-brief') return brief(mapPath, o, 'stats');
   if (command === 'map-regions') return mapRegions(mapPath, o);
   const COMMANDS = ['runs', 'map-attempts', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'groups', 'deaths',
     'ammo', 'herding', 'weapons', 'fights', 'outline', 'attempts'];

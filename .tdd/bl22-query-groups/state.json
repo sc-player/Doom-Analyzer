@@ -3,7 +3,7 @@
   "slug": "bl22-query-groups",
   "status": "building",
   "created": "2026-12-13T12:18:03.097Z",
-  "updated": "2026-12-13T14:03:52.041Z",
+  "updated": "2026-12-13T14:17:33.398Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -58,7 +58,8 @@
     {
       "id": "AC7",
       "title": "brief split: map brief and stats brief",
-      "status": "pending"
+      "status": "done",
+      "evidence": "RED 25 failing; GREEN 1450 unit, 66 integration, 3 slow; three test assertions fixed by the orchestrator (sorted key order; no-PB line regex)"
     },
     {
       "id": "AC8",
@@ -151,6 +152,10 @@
     {
       "at": "2026-12-13T14:03:52.041Z",
       "note": "AC6 done: RED 14 unit + 1 integration; GREEN 1436 unit, 66 integration, 3 slow; two test regexes fixed by the orchestrator (stray backspace characters)"
+    },
+    {
+      "at": "2026-12-13T14:17:33.398Z",
+      "note": "AC7 done: RED 25 failing; GREEN 1450 unit, 66 integration, 3 slow; three test assertions fixed by the orchestrator (sorted key order; no-PB line regex)"
     }
   ],
   "decisions": [

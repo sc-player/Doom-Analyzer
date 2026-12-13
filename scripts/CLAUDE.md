@@ -162,7 +162,7 @@ Other players (BL19; user, 2026-12-12): every statistic is computed from the use
 the user's PB, progress, counts or brief. A player's run is named `<player>/<run>` wherever a run is given or printed
 (`pick`: case-insensitive player, `<player>/pb` = their fastest finished run; a bare name never matches a player's run; a
 name with a player that has no demos on the map says `no player <name> on this map`; `<player>/<prefix>` that matches
-several lists the candidates). `--owner <player>` on `brief`, `runs`, `attempts`, `deaths`, `sections`, `routes`, `bursts`,
+several lists the candidates). `--owner <player>` on `map brief`, `stats brief`, `runs`, `attempts`, `deaths`, `sections`, `routes`, `bursts`,
 `weapons`, `herding`, `groups` and `fights --build` gives that player's own aggregates from their rows alone (not `regions`;
 `routes --match` takes no `--owner`: name the run `<player>/<run>`). Nothing pools the two. A map with no runs of the user's
 works from the players' alone: the commands that need the user's PB (`sections`, `routes`, `bursts`, `fights`) print a note
@@ -175,7 +175,7 @@ Commands:
 - `compare <a> [b] [--by regions]`, `sections` (PB/best/median, sum of best), `regions` (time per region), `route <run>`,
   `routes [--by regions]` (named regions only unless `--all`), `bursts`, `pickups`, `sectors`, `deaths` (where attempts
   end, per region), `outline <run> [--weapons]`, `attempts`.
-- `brief [--cat <code>]` (BL9, `scripts/lib/brief.mjs`; user, 2026-12-06): the briefing, Claude's context before an
+- `map brief` and `stats brief [--cat <code>]` (BL9, split in two by BL22 AC7; the map part and the statistics part of one briefing, `scripts/lib/brief.mjs`; user, 2026-12-06): the briefing, Claude's context before an
   analysis (not a page for the user). Condenses what exists: the map (WAD, complevel, game data and weapon names, regions
   by group, what each key is needed for from the access layer, milestone names), a line per category (PB, finished,
   attempts); with --cat, that category's routes, the PB per region group, fights by deaths, the funnel per route. Ends with

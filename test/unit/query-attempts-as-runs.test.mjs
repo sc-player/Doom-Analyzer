@@ -325,7 +325,7 @@ describe('query attempts: other players\' runs (BL19 AC13)', () => {
     const withSb = withSandbox(t, {}); mapWithOthers(withSb);
     const withoutSb = withSandbox(t, {}); mapWithOthers(withoutSb, { others: false });
     for (const sb of [withSb, withoutSb]) {
-      const m = json(cli(sb, ['strg/strg04', 'brief', '--cat', 'm', '--json'])).map.categories.find(c => c.code === 'm');
+      const m = json(cli(sb, ['strg/strg04', 'stats', 'brief', '--cat', 'm', '--json'])).categories.find(c => c.code === 'm');
       assert.equal(m.attempts, 1);
     }
   });

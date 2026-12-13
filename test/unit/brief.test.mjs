@@ -1,10 +1,10 @@
-// BL9 (user, 2026-12-06): the map briefing is context for Claude, not a page for the user. `query <map> brief [--cat c]`
-// condenses what the other steps already produce: the map (WAD, game data, regions, groups, what needs which key,
+// BL9 (user, 2026-12-06): the map briefing is context for Claude, not a page for the user. `query <map> map brief` and `stats brief [--cat c]` (BL22 AC7: the flat brief split in two)
+// condense what the other steps already produce: the map (WAD, game data, regions, groups, what needs which key,
 // milestones), one line per category, and with --cat that category's detail; and it names the notes files to read next
 // (the map's notes.md, the category's notes.md) and where the detail lives. Nothing new is computed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { briefText } from '../../scripts/lib/brief.mjs';
+import { briefMapText, briefStatsText } from '../../scripts/lib/brief.mjs';
 
 const MAP = {
   map: 'strg/strg04', mapName: 'MAP04', wad: 'strg', complevels: ['2'], gameData: 'strg', weaponNames: { 3: 'dual-wield', 4: 'grenade launcher' },
@@ -24,35 +24,62 @@ const CAT = {
   notes: { path: 'data/runs/strg/strg04/strg04m/notes.md', exists: false },
 };
 
-test('the map part: WAD and game data, regions and groups, what needs which key, milestones, a line per category, notes', () => {
-  const t = briefText(MAP);
+test('briefMapText: WAD and game data, regions and groups, what needs which key, milestones, the map notes; none of the statistics', () => {
+  const t = briefMapText(MAP);
   assert.match(t, /^# strg\/strg04 \(MAP04, strg, complevel 2\)/m);
   assert.match(t, /game data: data\/game\/strg \(weapons: 3 dual-wield, 4 grenade launcher\)/);
   assert.match(t, /^- lower base \(2\): start room, central hall$/m);
   assert.match(t, /^- red key \(red key pool\): needed for soulsphere room, final arena$/m);
   assert.match(t, /^- blue key \(north gorge\): needed for nothing$/m);
   assert.match(t, /tag:7 hell knight switch/);
-  assert.match(t, /^- m UV Max: PB 6:02\.94 \(strg04m-01114\), 24 finished, 927 attempts$/m);
   assert.match(t, /read next: data\/runs\/strg\/strg04\/notes\.md/);
   assert.match(t, /brief --cat <code>/);
   assert.doesNotMatch(t, /not processed/);
-  const w = briefText({ ...MAP, unprocessed: { folder: 'strg/strg04', count: 65 } });
+  assert.doesNotMatch(t, /## Categories/);
+  assert.doesNotMatch(t, /UV Max: PB|NoMo: PB/);
+  const w = briefMapText({ ...MAP, unprocessed: { folder: 'strg/strg04', count: 65 } });
   assert.match(w.split('\n')[1], /^warning: 65 demos in strg\/strg04 are not processed yet: run node scripts\/category\.mjs update strg\/strg04 first \(workflow step 10\)$/);
 });
 
-test('with a category: its routes, the PB per group, fights by deaths, the funnel per route, and its notes file', () => {
-  const t = briefText(MAP, CAT);
+test('briefMapText works from a map without a categories field', () => {
+  const { categories, ...bare } = MAP;
+  assert.match(briefMapText(bare), /^# strg\/strg04 \(MAP04/m);
+});
+
+test('briefMapText: the title line carries the owner', () => {
+  const t = briefMapText({ ...MAP, owner: 'alpha' });
+  assert.equal(t.split('\n')[1], '(runs of player alpha)');
+  assert.doesNotMatch(briefMapText(MAP), /runs of player/);
+});
+
+test('briefStatsText: a line per category (PB, finished, attempts) and nothing of the map part', () => {
+  const t = briefStatsText(MAP.categories, null);
+  assert.match(t, /^## Categories$/m);
+  assert.match(t, /^- m UV Max: PB 6:02\.94 \(strg04m-01114\), 24 finished, 927 attempts$/m);
+  assert.match(t, /^- o NoMo: PB 1:37\.20 \(strg04o-00049\), 3 finished, 0 attempts$/m);
+  assert.doesNotMatch(t, /^## UV Max/m);
+  assert.doesNotMatch(t, /^# strg\/strg04|## Regions|## Keys|## Milestones|game data:/m);
+});
+
+test('briefStatsText with a category: its routes, the PB per group, fights by deaths, the funnel per route, and its notes file', () => {
+  const t = briefStatsText(MAP.categories, CAT);
+  assert.match(t, /^## Categories$/m);
   assert.match(t, /^## UV Max \(m\)/m);
   assert.match(t, /^- record: 3 finished, 242 attempts, best 6:02\.94$/m);
   assert.match(t, /^- lower base 0:00\.00-2:08\.71 \(128\.71\)$/m);
   assert.match(t, /^- hell knight switch cave: 421 entered, 144 died \(34%\), 276 through, best 14\.9, median 22\.1$/m);
   assert.match(t, /^- record: start 245 > hell knight switch 55 \(22%\) > exit 3 \(1%\)$/m);
   assert.match(t, /no notes yet: data\/runs\/strg\/strg04\/strg04m\/notes\.md \(write it at the end of the analysis\)/);
+  assert.doesNotMatch(briefMapText(MAP), /^## UV Max/m);
+});
+
+test('briefStatsText with no categories still prints the heading', () => {
+  assert.match(briefStatsText([], null), /^## Categories$/m);
 });
 
 // BL19 AC17: a player's unprocessed demos are named under the owner, with the map folder (the command names no player folder)
-test('briefText names the owner of a player\'s unprocessed demos', () => {
-  const t = briefText({ ...MAP, unprocessedOthers: [{ owner: 'alpha', count: 1 }] });
+test('briefMapText names the owner of a player\'s unprocessed demos', () => {
+  const t = briefMapText({ ...MAP, unprocessedOthers: [{ owner: 'alpha', count: 1 }] });
   const w = t.split('\n').filter(l => /not processed/.test(l));
   assert.equal(w.length, 1, `expected one warning line, got: ${JSON.stringify(w)}`);
   assert.match(w[0], /^warning: 1 demos? of player alpha are not processed yet: run node scripts\/category\.mjs update strg\/strg04 first \(workflow step 10\)$/);
