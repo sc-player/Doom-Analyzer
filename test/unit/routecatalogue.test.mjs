@@ -835,3 +835,87 @@ describe('autoNames (BL23 AC4b)', () => {
     assert.deepEqual(E, before);
   });
 });
+
+describe('pickRoute (BL23 AC7)', () => {
+  const R = (id, cat, finished, name) => ({ id, cat, finished, name: name ?? id, units: ['a'], furthest: 'a', owners: [], fights: [] });
+  const deepFreeze = o => { for (const v of Object.values(o)) if (v && typeof v === 'object') deepFreeze(v); return Object.freeze(o); };
+  const mk = () => deepFreeze([R('a1b2c3d4', 'm', true), R('a1ffee00', 'm', false, 'chaingun first'), R('record', 'm', true), R('record2', 'm', true), R('0b0b0b0b', 'o', false, 'skips key')]);
+  const UNKNOWN = id => ({ message: `no route ${id} in fights.json (routes: a1b2c3d4, a1ffee00 (chaingun first), record, record2, 0b0b0b0b (skips key))` });
+
+  test('returns a finished route by its exact id', () => {
+    const routes = mk();
+    assert.strictEqual(catalogue.pickRoute(routes, 'a1b2c3d4'), routes[0]);
+  });
+  test('returns an unfinished route', () => {
+    const routes = mk();
+    const r = catalogue.pickRoute(routes, 'a1ffee00');
+    assert.strictEqual(r, routes[1]);
+    assert.equal(r.finished, false);
+  });
+  test('returns a route of another category', () => {
+    const routes = mk();
+    assert.strictEqual(catalogue.pickRoute(routes, '0b0b0b0b'), routes[4]);
+  });
+  test('no id returns null', () => {
+    const routes = mk();
+    assert.equal(catalogue.pickRoute(routes, undefined), null);
+    assert.equal(catalogue.pickRoute(routes, null), null);
+    assert.equal(catalogue.pickRoute([], undefined), null);
+  });
+  test('an unknown id throws listing the ids with names beside them', () => {
+    assert.throws(() => catalogue.pickRoute(mk(), 'nope'), UNKNOWN('nope'));
+  });
+  test('an unknown id with no routes says none', () => {
+    assert.throws(() => catalogue.pickRoute([], 'nope'), { message: 'no route nope in fights.json (routes: none)' });
+  });
+  test('an exact id wins over a longer id sharing its start', () => {
+    const routes = mk();
+    assert.strictEqual(catalogue.pickRoute(routes, 'record'), routes[2]);
+  });
+  test('a unique id prefix of 3 or more characters picks the route', () => {
+    const routes = mk();
+    assert.strictEqual(catalogue.pickRoute(routes, 'a1b'), routes[0]);
+    assert.strictEqual(catalogue.pickRoute(routes, 'a1f'), routes[1]);
+    assert.strictEqual(catalogue.pickRoute(routes, 'record2'), routes[3]);
+  });
+  test('an ambiguous prefix throws naming the candidates', () => {
+    const routes2 = deepFreeze([R('abc12345', 'm', true), R('abc99999', 'm', true)]);
+    assert.throws(() => catalogue.pickRoute(routes2, 'abc'), { message: 'route abc is ambiguous: abc12345, abc99999' });
+  });
+  test('a prefix under 3 characters is not matched', () => {
+    const routes = mk();
+    assert.throws(() => catalogue.pickRoute(routes, 'a1'), UNKNOWN('a1'));
+    assert.throws(() => catalogue.pickRoute(routes, 're'), UNKNOWN('re'));
+  });
+  test('a route is picked by its name', () => {
+    const routes = mk();
+    assert.strictEqual(catalogue.pickRoute(routes, 'chaingun first'), routes[1]);
+    assert.strictEqual(catalogue.pickRoute(routes, 'skips key'), routes[4]);
+  });
+  test('a name is not prefix-matched and is case-sensitive', () => {
+    const routes = mk();
+    assert.throws(() => catalogue.pickRoute(routes, 'chaingun'), UNKNOWN('chaingun'));
+    assert.throws(() => catalogue.pickRoute(routes, 'Chaingun first'), UNKNOWN('Chaingun first'));
+  });
+  test('a name shared by two routes is ambiguous', () => {
+    const routes3 = deepFreeze([R('id000001', 'm', true, 'twin'), R('id000002', 'o', false, 'twin')]);
+    assert.throws(() => catalogue.pickRoute(routes3, 'twin'), { message: 'route twin is ambiguous: id000001 (twin), id000002 (twin)' });
+    assert.strictEqual(catalogue.pickRoute(routes3, 'id000001'), routes3[0]);
+    assert.strictEqual(catalogue.pickRoute(routes3, 'id000002'), routes3[1]);
+  });
+  test('an id beats another route\'s name', () => {
+    const routes4 = deepFreeze([R('xyz00001', 'm', true, 'abc'), R('abc', 'm', true)]);
+    assert.strictEqual(catalogue.pickRoute(routes4, 'abc'), routes4[1]);
+  });
+  test('an empty string is an unknown id, not "no id"', () => {
+    assert.throws(() => catalogue.pickRoute(mk(), ''), e => e instanceof Error && e.message.startsWith('no route  in fights.json'));
+  });
+  test('pickRoute does not change its input', () => {
+    const routes = mk();
+    const before = structuredClone(routes);
+    catalogue.pickRoute(routes, 'a1b');
+    catalogue.pickRoute(routes, 'chaingun first');
+    assert.throws(() => catalogue.pickRoute(routes, 'nope'));
+    assert.deepEqual(routes, before);
+  });
+});

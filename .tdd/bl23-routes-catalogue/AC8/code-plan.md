@@ -1,0 +1,3 @@
+# AC8 code plan
+- `scripts/lib/routecatalogue.mjs`: add pure `listRoutes(routes, rows, { onlyFollowed })`: merges each row's units with the `+` keys of the catalogue's finished routes, puts finished runs on the route with equal units, attempts on every finished route they start else every unfinished one (rest in `none`), computes runs, attempts, best, furthest, furthestRun, orders (finished by best, no-best after; unfinished by attempts then units; stable), returns `noUnits` ids.
+- `scripts/query.mjs` `routes list` (not --match / --by regions): rows from `listRoutes(catalogueRoutes(readFights(dir), o.cat), ...)`; branch table still `routeTree(...).branches`; new columns `id`, `owners`; note line for routes without units; JSON adds `noUnits`.

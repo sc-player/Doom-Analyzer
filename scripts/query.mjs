@@ -76,7 +76,7 @@ import { attemptProgress, bestRoute } from './lib/attempts.mjs';
 import { groupSpans } from './lib/groups.mjs';
 import { accessGraph, reachableWith } from './lib/access.mjs';
 import { briefMapText, briefStatsText } from './lib/brief.mjs';
-import { buildCatalogue } from './lib/routecatalogue.mjs';
+import { buildCatalogue, catalogueRoutes, listRoutes } from './lib/routecatalogue.mjs';
 
 const USAGE = [
   'usage: node scripts/query.mjs <map path> <group> <command> [args] [--cat <code>] [--json | --csv]',
@@ -911,14 +911,25 @@ function main() {
           (brows.length ? NL + NL + 'where routes differ (* = the PB)' + NL + table(brows, ['block', 'pb', 'best', 'median', 'runs', 'via']) : ''));
         break;
       }
+      // BL23 AC8, AC9: one row per catalogue route of the category, counts live from this owner's rows; no catalogue: a hint
+      const catRoutes = catalogueRoutes(readFights(dir), o.cat);
+      if (!catRoutes.length) {
+        const note = `no routes catalogue for ${CATEGORIES[o.cat]?.name ?? o.cat} [${o.cat}] in ${mapPath}: build it with node scripts/query.mjs ${mapPath} routes build (node scripts/category.mjs update ${mapPath} builds it too)`;
+        if (o.json) console.log(JSON.stringify({ note, routes: [], branches: [], none: [], noUnits: [] }, null, 2));
+        else console.log(note);
+        break;
+      }
       const list = all();
-      const tree = routeTree(list.map(r => ({ name: r.name, end: r.end, units: unitsOf(r) })));
+      const input = list.map(r => ({ name: r.name, end: r.end, units: unitsOf(r) }));
+      const listed = listRoutes(catRoutes, input, { onlyFollowed: !!o.owner });
+      const tree = { routes: listed.routes, branches: routeTree(input).branches, none: listed.none, noUnits: listed.noUnits };
       const nAtt = list.filter(r => r.kind === 'attempt').length, nFin = list.length - nAtt;
       const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-      // furthest: a finished route's best; an attempts-only route's fastest time to its last unit (and its share of the units)
-      const rcols = ['route', 'finished', 'attempts', 'best', 'furthest', 'fastest', 'units'];
-      const rrows = tree.routes.map((x, i) => ({ route: `route ${i + 1}`, finished: x.runs.length, attempts: x.attempts.length, best: sec(x.best),
-        furthest: x.finished ? 'exit' : `${sec(x.furthest)} (${x.units.length} units)`, fastest: x.runs[0] ?? '-', units: x.units.map(lbl).join(' > ') }));
+      // furthest: a finished route's best; an unfinished route's fastest time to its last unit (and its share of the units)
+      const rcols = ['route', 'id', 'finished', 'attempts', 'best', 'furthest', 'fastest', 'owners', 'units'];
+      const rrows = tree.routes.map(x => ({ route: x.name, id: x.id, finished: x.runs.length, attempts: x.attempts.length, best: sec(x.best),
+        furthest: x.finished ? 'exit' : `${sec(x.furthest)} (${x.units.length} units)`, fastest: x.runs[0] ?? '-',
+        owners: x.owners.length ? x.owners.map(w => w || 'you').join(', ') : '-', units: x.units.map(lbl).join(' > ') }));
       const bcols = ['after', 'next', 'route', 'reached', 'finished', 'ended there', 'best'];
       const brows = tree.branches.flatMap(b => b.sides.map((sd, i) => ({ after: i ? '' : (b.after.length ? lbl(b.after.at(-1)) : 'start'),
         next: lbl(sd.key), route: sd.route ? 'yes' : '-', reached: sd.reached, finished: sd.finished, 'ended there': sd.endedHere, best: sec(sd.best) })));
@@ -926,12 +937,14 @@ function main() {
       const onFinished = new Set(tree.routes.filter(x => x.finished).flatMap(x => x.attempts));
       const onOthers = new Set(tree.routes.filter(x => !x.finished).flatMap(x => x.attempts));
       const nDone = tree.routes.filter(x => x.finished).length;
+      const nNo = tree.noUnits.length;
       out(tree, rrows, rcols,
         `${plural(tree.routes.length, 'route')}: ${nDone} finished (${plural(nFin, 'finished run')}), ${tree.routes.length - nDone} from attempts only; ` +
         `${plural(nAtt, 'attempt')}: ${onFinished.size} on a finished route, ${onOthers.size} on attempts-only routes, ${tree.none.length} early resets` +
         NL + '(an attempt counts on every route its milestones so far match)' + NL + table(rrows, rcols) +
         (brows.length ? NL + NL + 'where runs split (route: a finished run went that way; ended there: attempts that died or reset after reaching it)' +
-          NL + table(brows, bcols) : ''));
+          NL + table(brows, bcols) : '') +
+        (nNo ? NL + `${nNo} route${nNo === 1 ? '' : 's'} without units left out (re-propose them to keep their units)` : ''));
       break;
     }
     case 'bursts': {

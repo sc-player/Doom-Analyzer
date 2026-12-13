@@ -1,6 +1,6 @@
 // BL23 routes catalogue (see .tdd/bl23-routes-catalogue/feature-plan.md). Pure functions, no I/O.
 import { createHash } from 'node:crypto';
-import { routeTree } from './routetree.mjs';
+import { routeTree, mergeUnits } from './routetree.mjs';
 
 // Stable route id: 8 lower case hex characters, sha1 of the JSON of [category, ordered unit keys].
 // JSON keeps boundaries between the category and the keys unambiguous.
@@ -166,4 +166,84 @@ export function buildCatalogue(doc, groups, { milestoneName } = {}) {
     routes: routes.filter(x => (x.cat ?? '') === r.cat).length,
   }));
   return { doc: final, categories };
+}
+
+// A route as <id> or <id> (<name>) when the name differs, for messages.
+const routeLabel = (r) => (r.name !== undefined && r.name !== r.id ? `${r.id} (${r.name})` : r.id);
+
+// Select one catalogue route (BL23 AC7). id undefined or null: null (the caller keeps its default). Else the first hit of:
+// exact id; exact name (one route only); unique id prefix of 3+ characters. Any category, finished or not. Throws Error
+// when nothing matches or several do. Pure; returns the route object itself.
+export function pickRoute(routes, id) {
+  if (id === undefined || id === null) return null;
+  const byId = routes.find((r) => r.id === id);
+  if (byId) return byId;
+  const ambiguous = (list) => new Error(`route ${id} is ambiguous: ${list.map(routeLabel).join(', ')}`);
+  const named = routes.filter((r) => r.name === id);
+  if (named.length === 1) return named[0];
+  if (named.length > 1) throw ambiguous(named);
+  if (id.length >= 3) {
+    const pre = routes.filter((r) => typeof r.id === 'string' && r.id.startsWith(id));
+    if (pre.length === 1) return pre[0];
+    if (pre.length > 1) throw ambiguous(pre);
+  }
+  throw new Error(`no route ${id} in fights.json (routes: ${routes.length ? routes.map(routeLabel).join(', ') : 'none'})`);
+}
+
+// The routes list rows (BL23 AC8): each catalogue route with the runs and attempts of one owner's rows that follow it, counted
+// live. routes: catalogueRoutes output; rows: [{ name, end: 'exit' | other, units: [{ key, tic }] }] in the order they are
+// shown (finished runs fastest first). Routes without units go to noUnits. A finished run is on the route whose units equal
+// its (merged) unit keys; an attempt on every finished route its units start, else on every unfinished route they start;
+// the rest of the attempts are in none. onlyFollowed drops routes with no run and no attempt. Pure.
+// Returns { routes (ordered: finished by best, then unfinished by attempts and units), none, noUnits }.
+export function listRoutes(routes, rows, { onlyFollowed = false } = {}) {
+  const noUnits = routes.filter((r) => r.noUnits).map((r) => r.id);
+  const usable = routes.filter((r) => !r.noUnits);
+  const known = new Set(usable.filter((r) => r.finished).flatMap((r) => r.units).filter((k) => k.includes('+')));
+  const merged = rows.map((r) => ({ ...r, units: mergeUnits(r.units, known) }));
+  const keysOf = (r) => r.units.map((u) => u.key);
+  const same = (a, b) => a.length === b.length && a.every((k, i) => k === b[i]);
+  const entries = usable.map((route) => ({ route, runs: [], attempts: [], best: null, furthest: null, furthestRun: null }));
+  const lastTic = (r, n) => r.units[n - 1]?.tic ?? 0;
+  for (const r of merged) {
+    if (r.end !== 'exit') continue;
+    const k = keysOf(r);
+    for (const e of entries) {
+      if (!e.route.finished || !same(e.route.units, k)) continue;
+      e.runs.push(r.name);
+      const t = lastTic(r, k.length);
+      if (e.best === null || t < e.best) e.best = t;
+    }
+  }
+  const none = [];
+  for (const r of merged) {
+    if (r.end === 'exit') continue;
+    const k = keysOf(r);
+    if (!k.length) { none.push(r.name); continue; }
+    const starts = (e) => k.length <= e.route.units.length && k.every((x, i) => e.route.units[i] === x);
+    const fin = entries.filter((e) => e.route.finished && starts(e));
+    const on = fin.length ? fin : entries.filter((e) => !e.route.finished && starts(e));
+    if (!on.length) none.push(r.name);
+    for (const e of on) {
+      e.attempts.push(r.name);
+      if (!e.route.finished && same(e.route.units, k)) {
+        const t = lastTic(r, k.length);
+        if (e.furthest === null || t < e.furthest) { e.furthest = t; e.furthestRun = r.name; }
+      }
+    }
+  }
+  for (const e of entries) if (e.route.finished && e.best !== null) { e.furthest = e.best; e.furthestRun = e.runs[0] ?? null; }
+  const rank = (e) => (e.route.finished ? 0 : 1);
+  const shown = entries.filter((e) => !onlyFollowed || e.runs.length || e.attempts.length).sort((a, b) => {
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+    if (a.route.finished) return (a.best === null) - (b.best === null) || (a.best ?? 0) - (b.best ?? 0);
+    return b.attempts.length - a.attempts.length || b.route.units.length - a.route.units.length;
+  });
+  return {
+    routes: shown.map(({ route, runs, attempts, best, furthest, furthestRun }) => {
+      const { hasName, noUnits: _n, ...stored } = route;
+      return { ...stored, furthestUnit: route.furthest, runs, attempts, best, furthest, furthestRun };
+    }),
+    none, noUnits,
+  };
 }

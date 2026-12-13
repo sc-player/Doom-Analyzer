@@ -126,6 +126,7 @@ describe('scripts/query.mjs (BL6 AC7)', () => {
     const s = json(cli(sb, ['strg/strg04', 'stats', 'sections', '--cat', 'm', '--json']));
     assert.deepEqual(s.pbRoute, { pb: 100, sumOfBest: 100, loss: 0 });
     // routes by milestone units: the two switches are under 2 s apart in every run, so the swapped order is the same route
+    assert.equal(cli(sb, ['strg/strg04', 'routes', 'build', '--cat', 'm']).code, 0);
     const r = json(cli(sb, ['strg/strg04', 'routes', 'list', '--cat', 'm', '--json']));
     assert.deepEqual(r.routes.map(x => x.runs), [['strg04m-00189', 'strg04m-00300', 'strg04m-00239']]);
     assert.deepEqual(r.branches, []);
@@ -1370,6 +1371,7 @@ describe('scripts/query.mjs groups: the run group (BL22 AC1)', () => {
 describe('scripts/query.mjs groups: the routes group, list (BL22 AC2)', () => {
   test('routes list prints the route listing: text and --json (same values the flat routes gave)', (t) => {
     const sb = setup(t);
+    assert.equal(cli(sb, ['strg/strg04', 'routes', 'build', '--cat', 'm']).code, 0);
     const text = cli(sb, ['strg/strg04', 'routes', 'list', '--cat', 'm']);
     assert.equal(text.code, 0, text.stderr);
     assert.match(text.stdout, /1 route/);

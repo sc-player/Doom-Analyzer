@@ -3,7 +3,7 @@
   "slug": "bl23-routes-catalogue",
   "status": "building",
   "created": "2026-12-13T20:28:59.206Z",
-  "updated": "2026-12-13T23:36:47.224Z",
+  "updated": "2026-12-13T23:51:38.529Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -156,7 +156,8 @@
         "scripts/lib/routecatalogue.mjs",
         "scripts/query.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "GREEN 1677 unit, 66 integration, 3 slow; tests unchanged"
     },
     {
       "id": "AC8",
@@ -172,7 +173,8 @@
         "scripts/query.mjs",
         "scripts/lib/routecatalogue.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "GREEN 1677 unit, 66 integration, 3 slow; tests unchanged"
     },
     {
       "id": "AC9",
@@ -187,7 +189,8 @@
       "touches": [
         "scripts/query.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "GREEN 1677 unit, 66 integration, 3 slow; tests unchanged"
     },
     {
       "id": "AC10",
@@ -413,6 +416,30 @@
     {
       "at": "2026-12-13T23:36:47.224Z",
       "note": "AC6b done: intersection rule + no rewrite when identical; auto-named routes show their id as name in fight-data (stable bytes)"
+    },
+    {
+      "at": "2026-12-13T23:46:35.997Z",
+      "note": "AC7 red: failing as planned (pickRoute missing; routes list prints the tree listing)"
+    },
+    {
+      "at": "2026-12-13T23:46:36.070Z",
+      "note": "AC8 red: failing as planned (pickRoute missing; routes list prints the tree listing)"
+    },
+    {
+      "at": "2026-12-13T23:46:36.143Z",
+      "note": "AC9 red: failing as planned (pickRoute missing; routes list prints the tree listing)"
+    },
+    {
+      "at": "2026-12-13T23:51:38.385Z",
+      "note": "AC7 done: GREEN 1677 unit, 66 integration, 3 slow; tests unchanged"
+    },
+    {
+      "at": "2026-12-13T23:51:38.455Z",
+      "note": "AC8 done: GREEN 1677 unit, 66 integration, 3 slow; tests unchanged"
+    },
+    {
+      "at": "2026-12-13T23:51:38.529Z",
+      "note": "AC9 done: GREEN 1677 unit, 66 integration, 3 slow; tests unchanged"
     }
   ]
 }
