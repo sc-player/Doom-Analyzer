@@ -29,7 +29,7 @@ export function briefMapText(map) {
   if (ms.length) L.push('', '## Milestones', ms.map(([id, n]) => `${id} ${n}`).join('; '));
   L.push('', '## Read next');
   L.push(map.notes.mapExists ? `read next: ${map.notes.map} (the map's notes)` : `no notes yet: ${map.notes.map} (write it at the end of the analysis)`);
-  L.push('detail: stats brief --cat <code> for a category; query routes list | map attempts | stats groups | regions.mjs --reach');
+  L.push('detail: stats brief --cat <code> for a category; query routes list | stats attempts | stats groups | regions.mjs --reach');
   return L.join('\n');
 }
 
@@ -57,7 +57,7 @@ export function briefStatsText(categories, cat = null) {
   if (cat) {
     L.push('', '## Read next');
     L.push(cat.notes.exists ? `read next: ${cat.notes.path} (${cat.name} notes)` : `no notes yet: ${cat.notes.path} (write it at the end of the analysis)`);
-    L.push('detail: query routes list | map attempts | run outline <run> --weapons | stats groups | map deaths | run compare <a> <b>');
+    L.push('detail: query routes list | stats attempts | run outline <run> --weapons | stats groups | map deaths | run compare <a> <b>');
   }
   return L.join('\n');
 }

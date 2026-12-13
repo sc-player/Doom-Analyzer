@@ -7,6 +7,8 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Added
+- BL22 (AC1-AC15): the query commands are grouped by data type: `query.mjs <map> <group> <command>` with groups `map` (runs, deaths, attempts rows, regions listing, brief, weapons reference), `routes` (list with --match and --by regions, fights --propose/--write/--route), `stats` (regions, brief, sections, bursts, herding, groups, fights, attempts, weapons: one owner's statistics, `--owner` filter) and `run` (milestones, compare, pickups, sectors, route, ammo, outline, herding, groups, weapons: one run, named `<player>/<run>`). The flat names are gone; each gives a usage error naming its new place. New: `map attempts` (the attempts.csv rows with a kept-trace flag), `map regions` (the region listing, needs no PB), `map weapons` (game data and balance only, reads no runs). Split: `brief` into `map brief` and `stats brief`, `regions` into `map regions` and `stats regions`, `fights` into `routes fights` and `stats fights`, `weapons` into `map weapons` and `stats weapons`/`run weapons`. `category.mjs` builds fight data through `stats fights --build`. Output of every command is unchanged (user, 2026-12-13). Data flow of the groups: https://claude.ai/artifact/YGBTsH3kgKhWdtAjj112dT
+- BL22 (AC16): the docs (`scripts/CLAUDE.md`, `workflow.md`, `sim/CLAUDE.md`, `docs/handoff.html`) use the grouped syntax; a test keeps the old flat syntax out of them.
 - BL19 (AC13): `--owner <player>` on brief, runs, attempts, deaths, sections, routes, bursts, weapons, herding, groups and `fights --build` reads that player's runs and attempts; the statistics are the user's alone and never pooled; a map with no demos of yours prints a note and exits 0 (user, 2026-12-13).
 - BL19 (AC14): a player's run is named `<player>/<run>` (the user's stay bare); `<player>/pb` is the player's fastest finished run; the player name is case-insensitive; an ambiguous name lists the candidates; an unknown player says 'no player X on this map' (user, 2026-12-13).
 - BL19 (AC15): `fights --propose` takes a reference run from the user's first, else a player's; each owner has its own `fight-data.json` of the same shape as the user's (user, 2026-12-13).
@@ -33,6 +35,7 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   (2026-12-07).
 
 ### Changed
+- Backlog: BL22 done; BL25 (cross commands between the query groups) added (user, 2026-12-13).
 - Backlog: BL19 done. BL21 is now BX2 (misc tools); new BL22 (query commands grouped by data type), BL23 (routes built during analysis, read from the catalogue) and BL24 (audit the query command surface) (user, 2026-12-13).
 - BL19: other players' demos go in <map folder>/others/<player>/ (user, 2026-12-07). The build is not started: it
   touches the index, run folders, attempts, every view and the queries, so it goes in slices with approval.

@@ -66,6 +66,11 @@
   </header>
 
   <section>
+    <h2>Update, 2026-12-13</h2>
+    <p>This page is the 2026-12-07 snapshot; since then BL19 is done, BL21 became <span class="id">BX2</span>, and Phase 1 now lists <span class="id">BL22</span> (query commands in groups, <code>query.mjs &lt;map&gt; &lt;group&gt; &lt;command&gt;</code>: map, routes, stats, run), <span class="id">BL23</span>, <span class="id">BL25</span> and <span class="id">BL24</span> (last). The command names below are the old flat ones: see <code>scripts/CLAUDE.md</code> for the groups.</p>
+  </section>
+
+  <section>
     <h2>Where things stand</h2>
     <ul>
       <li>All tests pass: <b>1162</b> (<code>npm test</code>). The working tree is clean: the session's work ends at <code>f4d9aa0</code>, and this page is the commit after it.</li>
@@ -98,8 +103,8 @@
       <p>Compare against other players' demos without them ever counting as the user's. Proposed: they live in
         <code>&lt;map folder&gt;/others/&lt;player&gt;/</code>; processing replays and traces them like the user's (BL18 checks apply);
         <code>index.csv</code> gets an owner column. They never count toward PBs, progress, attempts, routes, fight data or the funnel.
-        Query commands take them by name (<code>compare pb someplayer/st04m602</code>, <code>outline --weapons</code>, <code>route</code>,
-        <code>regions</code>), and an option lists which of the user's routes theirs matches.</p>
+        Query commands take them by name (<code>run compare pb someplayer/st04m602</code>, <code>run outline --weapons</code>, <code>run route</code>,
+        <code>map regions</code>), and an option lists which of the user's routes theirs matches.</p>
       <p><b>Ask the user first:</b> the folder name (the one open question in the item).</p>
     </div>
     <div class="card next">
@@ -148,7 +153,7 @@
         <code>CLAUDE.md</code> next to it (<code>scripts/CLAUDE.md</code>, <code>sim/CLAUDE.md</code>).</span></li>
       <li><span>Check the state: <code>git status</code>, <code>git log --oneline -10</code>, <code>npm test</code> (1162 passing).</span></li>
       <li><span>Open the backlog for BL19's and BL21's full text, and ask the user BL19's folder-name question.</span></li>
-      <li><span>For any map analysis: <code>node scripts/query.mjs &lt;map&gt; brief --cat &lt;code&gt;</code> first (it warns about
+      <li><span>For any map analysis: <code>node scripts/query.mjs &lt;map&gt; map brief</code> and <code>stats brief --cat &lt;code&gt;</code> first (it warns about
         unprocessed demos), then the map's and the category's <code>notes.md</code>.</span></li>
     </ol>
   </section>
@@ -178,7 +183,7 @@
       <li><b>DEHACKED</b> support is partial: STRG's game data comes from <code>data/game/strg/</code>; outside it the Doom II numbers are used,
         with a warning.</li>
       <li><b>Categories</b>: <code>--cat</code> defaults to <code>''</code> (UV Speed); a route in <code>fights.json</code> with no
-        <code>cat</code> is UV Max. Always pass <code>--cat</code> to <code>fights --propose --write</code>.</li>
+        <code>cat</code> is UV Max. Always pass <code>--cat</code> to <code>routes fights --propose --write</code>.</li>
     </ul>
   </section>
 </main>

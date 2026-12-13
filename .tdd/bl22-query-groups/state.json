@@ -3,7 +3,7 @@
   "slug": "bl22-query-groups",
   "status": "building",
   "created": "2026-12-13T12:18:03.097Z",
-  "updated": "2026-12-13T15:30:10.794Z",
+  "updated": "2026-12-13T15:34:16.926Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -112,12 +112,14 @@
     {
       "id": "AC16",
       "title": "Docs use the new syntax",
-      "status": "pending"
+      "status": "done",
+      "evidence": "docs, backlog, changelog, doc-grep test (test/unit/query-docs.test.mjs, written by the orchestrator)"
     },
     {
       "id": "AC17",
       "title": "Full suite and end-to-end pass on the real map",
-      "status": "pending"
+      "status": "done",
+      "evidence": "30 real-map outputs: 28 byte-identical to the pre-change outputs; the two brief outputs differ only by the split and the detail hint (all other lines present in map brief or stats brief)"
     }
   ],
   "log": [
@@ -196,6 +198,14 @@
     {
       "at": "2026-12-13T15:30:10.794Z",
       "note": "AC15 done: RED 1 (source check); GREEN 1511 unit, 66 integration, 3 slow; tests unchanged; dispatcher tidied (OWNER_RULES table, usage order)"
+    },
+    {
+      "at": "2026-12-13T15:34:16.866Z",
+      "note": "AC16 done: docs, backlog, changelog, doc-grep test (test/unit/query-docs.test.mjs, written by the orchestrator)"
+    },
+    {
+      "at": "2026-12-13T15:34:16.926Z",
+      "note": "AC17 done: 30 real-map outputs: 28 byte-identical to the pre-change outputs; the two brief outputs differ only by the split and the detail hint (all other lines present in map brief or stats brief)"
     }
   ],
   "decisions": [

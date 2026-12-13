@@ -152,30 +152,42 @@ kept apart from the user's, so the user's statistics never change when a player'
   first, else a player's, written `<player>/<stem>`.
 
 ## query.mjs: analysis
-`node scripts/query.mjs <map path> <command> [--cat <code>] [--json|--csv] [--finished] [--detail]` answers questions
+`node scripts/query.mjs <map path> <group> <command> [args] [--cat <code>] [--json|--csv] [--finished] [--detail]` answers questions
 over a map's runs from their traces (`scripts/lib/timeline.mjs`, pure). Computed on the fly; nothing stored except
 `fights --write`. With `map/region-map.json` the output names regions. Attempts are runs that end at a death or reset
 (user, 2026-12-05): loaded lazily next to the finished runs; any run name may be an attempt; `--finished` = finished
 runs only; `--detail` reads the detail traces (same answers, slower).
 
+Command groups (BL22; user, 2026-12-13): the commands are grouped by what data they read. A command outside its group is a usage
+error that says where it went (the old flat names are gone). `--owner <player>` is the filter on the bulk commands of `map` and `stats`.
+
+| group | reads | commands |
+|-------|-------|----------|
+| `map` | the map's own data: runs, attempts, regions, game data | `runs`, `deaths`, `attempts` (the attempts.csv rows), `regions` (the listing, no PB needed), `brief` (the map part), `weapons` (game data and balance only, reads no runs) |
+| `routes` | the shared catalogue (`fights.json`) | `list [--match <run>] [--by regions]`, `fights --propose [<run>] [--write] [--route R]` |
+| `stats` | one owner's statistics (the user's unless `--owner`) | `regions` (time per region), `brief` (categories; `--cat`: that category), `sections`, `bursts`, `herding`, `groups`, `fights` (PB view, `--describe`, `--build`), `attempts` (per-fight counts), `weapons` |
+| `run` | one run (a player's is `<player>/<run>`, so no `--owner`) | `milestones`, `compare`, `pickups`, `sectors`, `route`, `ammo`, `outline`, `herding`, `groups`, `weapons` |
+
+Data flow of the groups: https://claude.ai/artifact/YGBTsH3kgKhWdtAjj112dT. In the notes below a command is named by its group.
+
 Other players (BL19; user, 2026-12-12): every statistic is computed from the user's rows only, so a player's runs never move
 the user's PB, progress, counts or brief. A player's run is named `<player>/<run>` wherever a run is given or printed
 (`pick`: case-insensitive player, `<player>/pb` = their fastest finished run; a bare name never matches a player's run; a
 name with a player that has no demos on the map says `no player <name> on this map`; `<player>/<prefix>` that matches
-several lists the candidates). `--owner <player>` on `map brief`, `stats brief`, `runs`, `attempts`, `deaths`, `stats sections`, `routes`, `stats bursts`,
-`stats weapons`, `stats herding`, `stats groups` and `stats fights --build` gives that player's own aggregates from their rows alone (not `regions`;
-`routes --match` takes no `--owner`: name the run `<player>/<run>`). Nothing pools the two. A map with no runs of the user's
-works from the players' alone: the commands that need the user's PB (`stats sections`, `routes`, `stats bursts`, `fights`) print a note
-and exit 0. `fights --propose <player>/<run>` may take a player's run as a route's reference only when the user has no run
+several lists the candidates). `--owner <player>` on `map brief`, `map runs`, `map attempts`, `map deaths`, `routes list`, `stats brief`, `stats regions`, `stats sections`, `stats bursts`,
+`stats herding`, `stats groups`, `stats attempts`, `stats weapons` and `stats fights --build` gives that player's own aggregates from their rows alone (not `map regions`, `map weapons`, `routes fights` or the `run` commands;
+`routes list --match` takes no `--owner`: name the run `<player>/<run>`). Nothing pools the two. A map with no runs of the user's
+works from the players' alone: the commands that need the user's PB (`stats regions`, `stats sections`, `routes list`, `stats bursts`, `stats fights`) print a note
+and exit 0. `routes fights --propose <player>/<run>` may take a player's run as a route's reference only when the user has no run
 on that route (a player's `fight-data.json` has the same shape as the user's).
 
 Commands:
-- `milestones <run>`: keys, secrets, first activation of one-shot switches S1 and shoot-switches G1 keyed by tag, exit.
+- `run milestones <run>`: keys, secrets, first activation of one-shot switches S1 and shoot-switches G1 keyed by tag, exit.
   Walk-overs, repeatable switches and exit lines are not milestones ("a specific action you do").
-- `compare <a> [b] [--by regions]`, `stats sections` (PB/best/median, sum of best), `regions` (time per region), `route <run>`,
-  `routes [--by regions]` (named regions only unless `--all`), `stats bursts`, `pickups`, `sectors`, `deaths` (where attempts
-  end, per region), `outline <run> [--weapons]`, `attempts`.
-- `map brief` and `stats brief [--cat <code>]` (BL9, split in two by BL22 AC7; the map part and the statistics part of one briefing, `scripts/lib/brief.mjs`; user, 2026-12-06): the briefing, Claude's context before an
+- `run compare <a> [b] [--by regions]`, `stats sections` (PB/best/median, sum of best), `stats regions` (time per region), `run route <run>`,
+  `routes list [--by regions]` (named regions only unless `--all`), `stats bursts`, `run pickups`, `run sectors`, `map deaths` (where attempts
+  end, per region: a full analysis of deaths by region, read from attempts.csv), `run outline <run> [--weapons]`, `stats attempts`, `map attempts` (the attempts.csv rows with a kept-trace flag).
+- `map brief` and `stats brief [--cat <code>]` (BL9, split in two by BL22 AC7: `stats brief` without `--cat` prints the categories overview, JSON `{categories, cat}`; `map brief` JSON `{map}`; the map part and the statistics part of one briefing, `scripts/lib/brief.mjs`; user, 2026-12-06): the briefing, Claude's context before an
   analysis (not a page for the user). Condenses what exists: the map (WAD, complevel, game data and weapon names, regions
   by group, what each key is needed for from the access layer, milestone names), a line per category (PB, finished,
   attempts); with --cat, that category's routes, the PB per region group, fights by deaths, the funnel per route. Ends with
@@ -195,19 +207,19 @@ Commands:
   upper base, a drop-off into the lower canyon that the canyon can't reach).
 - `stats sections`, `stats regions`: attempts count for what they completed; deaths and resets per section and region; bests show
   the PB's and the best run's kills.
-- `routes`: the route tree over every run (`scripts/lib/routetree.mjs`): routes = every finished milestone-unit order plus
+- `routes list`: the route tree over every run (`scripts/lib/routetree.mjs`): routes = every finished milestone-unit order plus
   every place attempts went that no other run continued past (attempts-only routes, with how far and how fast they got;
   user, 2026-12-06); a route that only splits another's unit is the same route. Attempts on each, and every branch point.
   An attempt is on a route when every milestone unit it completed matches it in order (the stretch it died in does not
   count against it): on every finished route it matches (before routes part, several), else on the attempts-only routes
   it matches. Early resets: attempts that completed no unit, or only a first unit no route has (an attempts-only branch
   of one milestone is no route).
-- `routes --match <run>` (BL19 AC16; the run may be `<player>/<run>`): which routes in `fights.json` (the catalogue, not the
+- `routes list --match <run>` (BL19 AC16; the run may be `<player>/<run>`): which routes in `fights.json` (the catalogue, not the
   routes built from the runs) the run's milestone units follow, in order: a `match` column (yes / -) and, for a route it
   doesn't follow, where it first differs (`differs`: index, the route's unit and the run's unit). Needs no PB of the user's.
-  `--by regions` and `--owner` are usage errors with it. The routes listing without `--match` is built from the runs, the
+  `--by regions` and `--owner` are usage errors with it. The `routes list` without `--match` is built from the runs, the
   catalogue only from `routes fights --propose --write`; moving the listing onto the catalogue is a follow-up.
-- `outline <run> [--weapons]`: per fight time, kills, damage, attacks, on the route the run fits among its category's
+- `run outline <run> [--weapons]`: per fight time, kills, damage, attacks, on the route the run fits among its category's
   routes (`--route <id>` picks any); `--weapons` compares, in trigger time (attack
   cycles x held cycle; the chaingun fires 2 bullets a cycle), what you did, the same kills with every attack hitting
   (efficiency) and every weapon owned used alone (game data by the run's complevel; rockets and the BFG per target),
@@ -221,7 +233,7 @@ Commands:
   kills (2026-12-06): the fight's blasts come from the explosion reader (`stats.blasts`, `scripts/lib/explosions.mjs`),
   and the model charges the rocket/grenade kills the blasts that touched them, each landing (a blast that killed two is
   one attack; `model.blasts`). The alternatives still count rockets per target.
-- `ammo <run>` (BL16; `scripts/lib/ammo.mjs`): per region visit ammo held at entry/exit, spent, picked up, time and
+- `run ammo <run>` (BL16; `scripts/lib/ammo.mjs`): per region visit ammo held at entry/exit, spent, picked up, time and
   attacks per weapon; generic keys clip/shell/misl/cell, labelled per WAD in text.
 - `run herding <run>` / `stats herding [--things 710,711]` (BL14, `scripts/lib/herding.mjs`): big fights (6+ kills, gaps
   <= 3 s; lost souls and `id=-` kills ignored) and the herded strays each collected: killed away from a known spawn
@@ -236,7 +248,8 @@ Commands:
   Measured and engine columns should agree; a gap means the trace or the game data is wrong. A WAD with its own game data
   whose balance has no advice for a monster shows the Doom II advice marked `[Doom II advice]` (`advice: 'doom2'` in
   JSON): its reasons talk about Doom II weapons and numbers, so weigh them, and draft the WAD's own for the user.
-  `outline` names weapons and ammo the same way (the WAD's balance).
+  `map weapons` prints the reference part alone (BL22 AC13: the weapons' engine numbers, ammo worth and caps, the map's own monsters with health and advice; reads no runs).
+  `run outline` names weapons and ammo the same way (the WAD's balance).
 - `stats fights --describe` (`scripts/lib/fightdescribe.mjs`; user, 2026-12-06): what naming needs. Every milestone on the
   category's routes with what the map says about it (a switch: where it is pressed, what it does, the sectors it moves
   and what sits on them; a secret, key or weapon: where it is) and where runs were when it happened; then every fight's
@@ -259,7 +272,7 @@ Commands:
   regions it went through after its last milestone (`decidedBy: 'regions'`), else undecided; one that died after the
   last milestone of an attempts-only route ended `pastRoute`. `category.mjs add` / `update` rebuilds it for every map
   written that has a fights.json; rebuild by hand after editing fights.json.
-- `fights --propose <run> [--route <name>] [--write]` (`scripts/lib/fights.mjs`, `fightweapons.mjs`): drafts the map's
+- `routes fights --propose <run> [--route <name>] [--write]` (`scripts/lib/fights.mjs`, `fightweapons.mjs`): drafts the map's
   `data/runs/<wad>/<map>/fights.json`: a catalogue of every fight (`fights`) + `routes` (id, `cat`, reference run, `units`:
   its milestone units in order, `fights`: fight ids in order); a stretch between two milestone units the catalogue already
   has keeps its fights when another route is added. Previously:
