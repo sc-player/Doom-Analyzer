@@ -21,8 +21,8 @@ Work everything over to the catalogue.
    unfinished route the same as on a finished one. A route ends at its last milestone unit (the exit unit only when finished);
    sections and fights are the stretches between its units; no command may need a finished run to process a route.
 
-## Open questions for the plan
-- `stats sections` is PB-based today (the user's PB's split points). What is the reference for an unfinished route: its fastest run
-  to the furthest unit?
-- `stats fights` and `run outline` pick the category's PB route. Unfinished routes need a way to be named (`--route <id>`).
-- With no catalogue yet, `routes list` should say so and offer the build, or build on the fly as today.
+## Answers to the open questions (user, 2026-12-13)
+- Reference for an unfinished route (sections and the like): the run that got furthest takes priority over the faster run; the
+  PB logic stays where a PB exists (the PB will not be much use on unfinished routes).
+- A route is chosen with `--route <id>` (finished or not); with no `--route` the commands keep the PB route as today.
+- With no catalogue yet, `routes list` says so and names the command that builds it; it does not build on the fly.

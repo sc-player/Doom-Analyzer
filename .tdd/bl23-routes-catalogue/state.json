@@ -1,9 +1,9 @@
 {
   "feature": "Routes built during analysis, stored in the catalogue",
   "slug": "bl23-routes-catalogue",
-  "status": "interviewing",
+  "status": "building",
   "created": "2026-12-13T20:28:59.206Z",
-  "updated": "2026-12-13T20:28:59.206Z",
+  "updated": "2026-12-13T20:44:13.487Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -17,11 +17,317 @@
   "backlogFile": "docs/backlog.html",
   "followUps": [],
   "openQuestions": [],
-  "acceptanceCriteria": [],
+  "acceptanceCriteria": [
+    {
+      "id": "AC1",
+      "title": "Route id from the ordered unit keys",
+      "given": "two unit-key lists",
+      "when": "routeId(cat, units) is called",
+      "then": "same list same short hash id, different order or list different id, stable as other routes change",
+      "tier": "unit",
+      "dependsOn": [],
+      "touches": [
+        "scripts/lib/routecatalogue.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC2",
+      "title": "Build routes from the runs (pure)",
+      "given": "a category's runs and attempts with owners",
+      "when": "buildRoutes is called",
+      "then": "one entry per routeTree route with id, cat, units, finished, furthest, owners; no counts or times",
+      "tier": "unit",
+      "dependsOn": [
+        "AC1"
+      ],
+      "touches": [
+        "scripts/lib/routecatalogue.mjs",
+        "scripts/lib/routetree.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC3",
+      "title": "Merge built routes into the catalogue (pure)",
+      "given": "a fights.json doc and built routes",
+      "when": "mergeRoutes is called",
+      "then": "existing routes matched by units keep id and name; new ones added with no fights; unnamed unsupported routes removed; named or fight-carrying never dropped; other keys survive",
+      "tier": "unit",
+      "dependsOn": [
+        "AC2"
+      ],
+      "touches": [
+        "scripts/lib/routecatalogue.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC4",
+      "title": "Read a catalogue route tolerantly",
+      "given": "routes written before BL23",
+      "when": "catalogueRoutes(doc, cat) is called",
+      "then": "finished and furthest derived from the units, routes without units flagged",
+      "tier": "unit",
+      "dependsOn": [
+        "AC3"
+      ],
+      "touches": [
+        "scripts/lib/routecatalogue.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC4b",
+      "title": "Auto name for a route (from its differences to the rest of the catalogue)",
+      "tier": "unit",
+      "dependsOn": [
+        "AC4"
+      ],
+      "touches": [
+        "scripts/lib/routecatalogue.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC5",
+      "title": "routes build writes the catalogue",
+      "given": "a processed map",
+      "when": "query.mjs routes build runs",
+      "then": "routes merged into fights.json, report of added/removed/kept, second run changes nothing",
+      "tier": "integration",
+      "dependsOn": [
+        "AC3",
+        "AC4"
+      ],
+      "touches": [
+        "scripts/query.mjs",
+        "scripts/lib/routecatalogue.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC6",
+      "title": "category.mjs add/update build the catalogue",
+      "given": "a map written by add or update",
+      "when": "processing ends",
+      "then": "routes build runs before fight data, report printed, failure a warning, maps without fights.json no longer skipped",
+      "tier": "integration",
+      "dependsOn": [
+        "AC5"
+      ],
+      "touches": [
+        "scripts/category.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC7",
+      "title": "A route selector for any route",
+      "given": "the catalogue routes",
+      "when": "pickRoute resolves --route <id>",
+      "then": "returns any route finished or not; unknown id fails listing ids; no id returns null",
+      "tier": "unit",
+      "dependsOn": [
+        "AC4"
+      ],
+      "touches": [
+        "scripts/lib/routecatalogue.mjs",
+        "scripts/query.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC8",
+      "title": "routes list reads the catalogue",
+      "given": "a map with a catalogue",
+      "when": "routes list runs",
+      "then": "one row per catalogue route with finished, furthest, owners; counts and best computed live per owner with the same matching as today",
+      "tier": "integration",
+      "dependsOn": [
+        "AC7"
+      ],
+      "touches": [
+        "scripts/query.mjs",
+        "scripts/lib/routecatalogue.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC9",
+      "title": "routes list with no catalogue, and --owner",
+      "given": "no catalogue, or --owner player",
+      "when": "routes list runs",
+      "then": "says there is no catalogue and names the build command, exits 0; with --owner counts come from that owner's rows only",
+      "tier": "integration",
+      "dependsOn": [
+        "AC8"
+      ],
+      "touches": [
+        "scripts/query.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC10",
+      "title": "Branch points and --match on the catalogue",
+      "given": "a catalogue with finished and unfinished routes",
+      "when": "routes list prints branches and --match runs",
+      "then": "branch table from catalogue units, --match covers unfinished routes and shows the finished flag",
+      "tier": "integration",
+      "dependsOn": [
+        "AC8"
+      ],
+      "touches": [
+        "scripts/query.mjs",
+        "scripts/lib/routetree.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC11",
+      "title": "--route on stats attempts and stats fights --build",
+      "given": "a catalogue with unfinished routes",
+      "when": "stats attempts and stats fights --build run",
+      "then": "both use the category's catalogue routes, --route limits to one, fight data lists unfinished routes with finished:false, routes without fights are not an error",
+      "tier": "integration",
+      "dependsOn": [
+        "AC7",
+        "AC8"
+      ],
+      "touches": [
+        "scripts/query.mjs",
+        "scripts/lib/fightdata.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC12",
+      "title": "Fight proposal for a catalogue route, finished or not",
+      "given": "a catalogue route and a run or attempt on it",
+      "when": "routes fights --propose <run> --route <id> --write runs",
+      "then": "fights proposed up to the run's last unit and stored on that route in place, id, name, units, owners kept",
+      "tier": "integration",
+      "dependsOn": [
+        "AC7"
+      ],
+      "touches": [
+        "scripts/query.mjs",
+        "scripts/lib/fights.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC13",
+      "title": "Reference run of a route (pure)",
+      "given": "a route and the runs on it",
+      "when": "referenceFor is called",
+      "then": "unfinished route: furthest run then fastest; finished route: user's PB where one exists, else fastest finished run",
+      "tier": "unit",
+      "dependsOn": [
+        "AC4"
+      ],
+      "touches": [
+        "scripts/lib/routecatalogue.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC14",
+      "title": "stats sections --route <id>",
+      "given": "a catalogue with an unfinished route",
+      "when": "stats sections --route <id> runs, and without --route",
+      "then": "sections are the stretches between the route's units against the AC13 reference, no exit stretch for unfinished; without --route output unchanged",
+      "tier": "integration",
+      "dependsOn": [
+        "AC13"
+      ],
+      "touches": [
+        "scripts/query.mjs",
+        "scripts/lib/timeline.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC15",
+      "title": "run outline on catalogue routes, unfinished included",
+      "given": "a catalogue with unfinished routes and a run or attempt",
+      "when": "run outline runs with or without --route",
+      "then": "default fit among the category's catalogue routes, --route any route, unfinished route gives milestones, fights and stats up to its last unit; no fights yet gives a message naming the propose command",
+      "tier": "integration",
+      "dependsOn": [
+        "AC12"
+      ],
+      "touches": [
+        "scripts/query.mjs",
+        "scripts/lib/attempts.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC16",
+      "title": "stats fights PB view and --describe on the catalogue",
+      "given": "catalogue routes with fights, finished or not",
+      "when": "stats fights and stats fights --describe run",
+      "then": "cover the category's catalogue routes incl. unfinished, existing named routes give the same rows",
+      "tier": "integration",
+      "dependsOn": [
+        "AC11",
+        "AC12"
+      ],
+      "touches": [
+        "scripts/query.mjs",
+        "scripts/lib/fightdescribe.mjs"
+      ],
+      "status": "pending"
+    },
+    {
+      "id": "AC17",
+      "title": "Docs, changelog and real-map comparison",
+      "given": "AC1-AC16 done",
+      "when": "docs updated and old/new outputs on strg04 compared",
+      "then": "docs, workflow, changelog, backlog updated; doc-grep test; outputs equal for existing named routes and differ only by added routes",
+      "tier": "integration",
+      "dependsOn": [
+        "AC1",
+        "AC2",
+        "AC3",
+        "AC4",
+        "AC5",
+        "AC6",
+        "AC7",
+        "AC8",
+        "AC9",
+        "AC10",
+        "AC11",
+        "AC12",
+        "AC13",
+        "AC14",
+        "AC15",
+        "AC16"
+      ],
+      "touches": [
+        "scripts/CLAUDE.md",
+        "workflow.md",
+        "CHANGELOG.md",
+        "docs/backlog.html",
+        "test/slow/"
+      ],
+      "status": "pending"
+    }
+  ],
   "log": [
     {
       "at": "2026-12-13T20:28:59.206Z",
       "note": "started; interview answered"
+    },
+    {
+      "at": "2026-12-13T20:30:51.009Z",
+      "note": "interview confirmed; planning"
+    },
+    {
+      "at": "2026-12-13T20:44:13.487Z",
+      "note": "plan approved by the user with the ten answers and one addition (AC4b auto naming); building in cowboy mode"
     }
   ]
 }
