@@ -240,13 +240,13 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
     const p = join(sb.paths.runs, 'strg', 'strg04', 'map', 'region-map.json');
     writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, 'utf8')),
       regionGroups: [{ name: 'outside', regions: ['yard'] }, { name: 'building', regions: ['hall', 'exit'] }] }));
-    assert.deepEqual(json(cli(sb, ['strg/strg04', 'groups', '239', '--cat', 'm', '--json'])), [
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'run', 'groups', '239', '--cat', 'm', '--json'])), [
       { group: 'outside', enter: 0, leave: 30, tics: 30 }, { group: 'building', enter: 30, leave: 121, tics: 91 },
     ]);
-    const txt = cli(sb, ['strg/strg04', 'groups', '239', '--cat', 'm']);
+    const txt = cli(sb, ['strg/strg04', 'run', 'groups', '239', '--cat', 'm']);
     assert.equal(txt.code, 0, txt.stderr);
     assert.match(txt.stdout, /^building\s+0:00\.86\s+0:03\.46\s+2\.60/m);
-    const all = json(cli(sb, ['strg/strg04', 'groups', '--cat', 'm', '--json']));
+    const all = json(cli(sb, ['strg/strg04', 'stats', 'groups', '--cat', 'm', '--json']));
     const r239 = all.find(r => r.run === 'strg04m-00239');
     assert.deepEqual(r239.groups.building, { first: 30, tics: 91 });
     assert.deepEqual(r239.groups.outside, { first: 0, tics: 30 });
@@ -255,7 +255,7 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
   test('groups without region groups says how to add them', (t) => {
     const sb = setup(t);
     withRegions(sb);
-    const r = cli(sb, ['strg/strg04', 'groups', '--cat', 'm']);
+    const r = cli(sb, ['strg/strg04', 'stats', 'groups', '--cat', 'm']);
     assert.notEqual(r.code, 0);
     assert.match(r.stderr, /no region groups: add "regionGroups" to regions.json/);
   });
@@ -575,7 +575,7 @@ describe('scripts/query.mjs herding (BL14)', () => {
     const sb = setup(t);
     withRegions(sb);
     withHerding(sb);
-    const h = json(cli(sb, ['strg/strg04', 'herding', '189', '--cat', 'm', '--json']));
+    const h = json(cli(sb, ['strg/strg04', 'run', 'herding', '189', '--cat', 'm', '--json']));
     assert.equal(h.run, 'strg04m-00189');
     assert.equal(h.time, '0:02.86');
     assert.equal(h.params.minFightKills, 6);
@@ -585,7 +585,7 @@ describe('scripts/query.mjs herding (BL14)', () => {
     assert.deepEqual(f.strays.map(s => [s.id, s.name, s.from, s.to, s.moved, s.blow.kind]),
       IMPS.map(t => [t.id, 'imp', 'yard', 'exit room', 418, 'projectile']));
     assert.deepEqual(h.summary, { kills: 6, bigFights: 1, inBigFights: 6, strays: 6, byBlow: { projectile: 6, infight: 0, other: 0 } });
-    const none = json(cli(sb, ['strg/strg04', 'herding', '239', '--cat', 'm', '--json']));
+    const none = json(cli(sb, ['strg/strg04', 'run', 'herding', '239', '--cat', 'm', '--json']));
     assert.equal(none.fights[0].strays.length, 0);
     assert.equal(none.summary.strays, 0);
   });
@@ -594,7 +594,7 @@ describe('scripts/query.mjs herding (BL14)', () => {
     const sb = setup(t);
     withRegions(sb);
     withHerding(sb);
-    const r = cli(sb, ['strg/strg04', 'herding', '189', '--cat', 'm']);
+    const r = cli(sb, ['strg/strg04', 'run', 'herding', '189', '--cat', 'm']);
     assert.equal(r.code, 0, r.stderr);
     assert.match(r.stdout, /exit room/);
     assert.match(r.stdout, /imp\s+1\s+yard/);
@@ -606,16 +606,16 @@ describe('scripts/query.mjs herding (BL14)', () => {
     const sb = setup(t);
     withRegions(sb);
     withHerding(sb);
-    const x = json(cli(sb, ['strg/strg04', 'herding', '--all', '--cat', 'm', '--json']));
+    const x = json(cli(sb, ['strg/strg04', 'stats', 'herding', '--cat', 'm', '--json']));
     assert.deepEqual(x.regions, [{ region: 'exit', name: 'exit room' }]);
     assert.deepEqual(x.runs.map(r => [r.name, r.time, r.strays, r.byRegion.exit]),
       [['strg04m-00189', '0:02.86', 6, 6], ['strg04m-00300', '0:03.14', 0, 0], ['strg04m-00239', '0:03.43', 0, 0]]);
-    const th = json(cli(sb, ['strg/strg04', 'herding', '--all', '--things', '1,2', '--cat', 'm', '--json']));
+    const th = json(cli(sb, ['strg/strg04', 'stats', 'herding', '--things', '1,2', '--cat', 'm', '--json']));
     assert.deepEqual(th.things.filter(k => k.run === 'strg04m-00189').map(k => [k.id, k.tic, k.to, k.stray, k.fight]),
       [[1, 80, 'exit room', true, 'exit room'], [2, 81, 'exit room', true, 'exit room']]);
     assert.deepEqual(th.things.filter(k => k.run === 'strg04m-00239').map(k => [k.id, k.to, k.stray]),
       [[1, 'yard', false], [2, 'yard', false]]);
-    const txt = cli(sb, ['strg/strg04', 'herding', '--all', '--things', '1', '--cat', 'm']);
+    const txt = cli(sb, ['strg/strg04', 'stats', 'herding', '--things', '1', '--cat', 'm']);
     assert.equal(txt.code, 0, txt.stderr);
     assert.match(txt.stdout, /strg04m-00189\s+0:02\.86\s+6\s+6/);
     assert.match(txt.stdout, /thing 1/);
@@ -623,13 +623,13 @@ describe('scripts/query.mjs herding (BL14)', () => {
 
   test('herding needs regions, and a run or --all', (t) => {
     const sb = setup(t);
-    const r = cli(sb, ['strg/strg04', 'herding', '189', '--cat', 'm']);
+    const r = cli(sb, ['strg/strg04', 'run', 'herding', '189', '--cat', 'm']);
     assert.equal(r.code, 1);
     assert.match(r.stderr, /no regions for this map/);
     withRegions(sb);
-    const u = cli(sb, ['strg/strg04', 'herding', '--cat', 'm']);
+    const u = cli(sb, ['strg/strg04', 'run', 'herding', '--cat', 'm']);
     assert.equal(u.code, 1);
-    assert.match(u.stderr, /herding needs a run or --all/);
+    assert.match(u.stderr, /stats herding/);
   });
 });
 
@@ -670,7 +670,7 @@ describe('scripts/query.mjs weapons (BL16 step 3)', () => {
 // BL19 AC13 + AC14 + AC15: other players' runs (fixture: test/helpers/others-fixture.mjs). The user's files are the same bytes
 // with and without the player's rows; paths inside output are read against each sandbox's own root.
 const unrooted = (sb, s) => s.split(sb.root).join('<root>').split(sb.root.replace(/\\/g, '\\\\')).join('<root>');
-const STATS = [['map', 'runs'], ['routes', 'list', '--cat', 'm'], ['stats', 'sections', '--cat', 'm'], ['stats', 'bursts', '--cat', 'm'], ['weapons'], ['herding', '--all'], ['groups', '--cat', 'm']];
+const STATS = [['map', 'runs'], ['routes', 'list', '--cat', 'm'], ['stats', 'sections', '--cat', 'm'], ['stats', 'bursts', '--cat', 'm'], ['weapons'], ['stats', 'herding'], ['stats', 'groups', '--cat', 'm']];
 const twoMaps = (t, opts = {}) => {
   const withSb = withSandbox(t, {}); mapWithOthers(withSb, opts);
   const withoutSb = withSandbox(t, {}); mapWithOthers(withoutSb, { ...opts, others: false });
@@ -760,7 +760,7 @@ describe('query CLI: other players\' runs (BL19 AC13)', () => {
 describe('query CLI: a map with no user runs (BL19 AC13)', () => {
   test('user-level statistics print with no user runs on the map (zero-user map, no --owner): empty results, exit 0', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb, { user: false });
-    for (const args of [['map', 'runs'], ['map', 'deaths', '--cat', 'm'], ['attempts', '--cat', 'm'], ['weapons'], ['herding', '--all'], ['groups', '--cat', 'm'], ['fights'], ['map', 'brief'], ['stats', 'brief']]) {
+    for (const args of [['map', 'runs'], ['map', 'deaths', '--cat', 'm'], ['attempts', '--cat', 'm'], ['weapons'], ['stats', 'herding'], ['stats', 'groups', '--cat', 'm'], ['fights'], ['map', 'brief'], ['stats', 'brief']]) {
       const r = cli(sb, ['strg/strg04', ...args, '--json']);
       assert.equal(r.code, 0, `${args.join(' ')}: ${r.stderr}`);
     }
@@ -887,7 +887,7 @@ describe('query CLI: every per-run command takes <player>/<run> (BL19 AC15)', ()
     const sb = withSandbox(t, {}); mapWithOthers(sb, { ammo: true });
     for (const cmd of ANY_RUN) {
       const args = cmd === 'fights' ? ['--propose', 'someplayer/st04m603'] : ['someplayer/st04m603'];
-      const r = cli(sb, ['strg/strg04', ...(cmd === 'ammo' ? ['run', cmd] : cmd === 'fights' ? ['routes', cmd] : [cmd]), ...args, '--cat', 'm', '--json']);
+      const r = cli(sb, ['strg/strg04', ...(cmd === 'ammo' || cmd === 'herding' ? ['run', cmd] : cmd === 'fights' ? ['routes', cmd] : [cmd]), ...args, '--cat', 'm', '--json']);
       assert.equal(r.code, 0, `${cmd}: ${r.stderr}`);
       assert.match(r.stdout, /someplayer\/st04m603/, cmd);
     }
@@ -997,7 +997,7 @@ describe('query CLI: a player\'s run names are qualified (BL19 AC19)', () => {
 
   test('groups --owner someplayer names each run in a group row qualified', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const rows = json(cli(sb, ['strg/strg04', 'groups', '--owner', 'someplayer', '--cat', 'm', '--json']));
+    const rows = json(cli(sb, ['strg/strg04', 'stats', 'groups', '--owner', 'someplayer', '--cat', 'm', '--json']));
     assert.ok(runNames(rows).length > 0, 'groups has rows');
     assert.deepEqual(bareNames(rows), [], 'bare run names');
   });
@@ -1013,10 +1013,10 @@ describe('query CLI: a player\'s run names are qualified (BL19 AC19)', () => {
 
   test('herding --owner someplayer names the run and the strays\' runs qualified, for herding <run> and herding --all', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb); killsInSecondRun(sb);
-    const one = json(cli(sb, ['strg/strg04', 'herding', 'st04m603', '--owner', 'someplayer', '--cat', 'm', '--json']));
+    const one = json(cli(sb, ['strg/strg04', 'run', 'herding', 'someplayer/st04m603', '--cat', 'm', '--json']));
     assert.ok(runNames(one).length > 0, 'herding <run> names a run');
     assert.deepEqual(bareNames(one), [], 'herding <run>: bare run names');
-    const all = json(cli(sb, ['strg/strg04', 'herding', '--all', '--owner', 'someplayer', '--cat', 'm', '--json']));
+    const all = json(cli(sb, ['strg/strg04', 'stats', 'herding', '--owner', 'someplayer', '--cat', 'm', '--json']));
     assert.ok(runNames(all).length > 0, 'herding --all names a run');
     assert.deepEqual(bareNames(all), [], 'herding --all: bare run names');
   });
@@ -1053,7 +1053,7 @@ describe('query CLI: a player\'s run names are qualified (BL19 AC19)', () => {
 
   test('the user\'s outputs keep bare names when another player\'s runs are on the map (no --owner)', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb); killsInSecondRun(sb);
-    for (const args of [['map', 'runs', '--json'], ['run', 'compare', 'st04m602', 'st04m601', '--json'], ['herding', '--all', '--json'], ['map', 'brief', '--json'], ['stats', 'brief', '--json']]) {
+    for (const args of [['map', 'runs', '--json'], ['run', 'compare', 'st04m602', 'st04m601', '--json'], ['stats', 'herding', '--json'], ['map', 'brief', '--json'], ['stats', 'brief', '--json']]) {
       const r = cli(sb, ['strg/strg04', ...args, '--cat', 'm']);
       assert.equal(r.code, 0, `${args[0]}: ${r.stderr}`);
       const doc = JSON.parse(r.stdout);
@@ -1201,7 +1201,7 @@ describe('query CLI: per-run commands give the player\'s own values (BL19 AC15 g
 
   test('groups someplayer/st04m603 gives the player\'s front span: entered at 0, left at the exit room', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const data = json(cli(sb, ['strg/strg04', 'groups', 'someplayer/st04m603', '--cat', 'm', '--json']));
+    const data = json(cli(sb, ['strg/strg04', 'run', 'groups', 'someplayer/st04m603', '--cat', 'm', '--json']));
     assert.equal(data.length, 1);
     assert.equal(data[0].group, 'front');
     assert.equal(data[0].enter, 0);
@@ -1879,5 +1879,85 @@ describe('query CLI: stats sections and stats bursts (BL22 AC8)', () => {
     assert.match(line, /\bsections\b/, r.stderr);
     assert.match(line, /\bbursts\b/, r.stderr);
     assert.equal(r.stdout, '');
+  });
+});
+
+// BL22 AC9: herding and groups split by scope: stats herding / stats groups (all runs), run herding <run> / run groups <run>.
+describe('query CLI: stats and run herding and groups (BL22 AC9)', () => {
+  const withGroups = sb => {
+    withRegions(sb);
+    const p = join(sb.paths.runs, 'strg', 'strg04', 'map', 'region-map.json');
+    writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, 'utf8')),
+      regionGroups: [{ name: 'outside', regions: ['yard'] }, { name: 'building', regions: ['hall', 'exit'] }] }));
+  };
+  const READY = { herding: withHerding, groups: withGroups };
+
+  for (const command of ['herding', 'groups']) {
+    const stats = `stats ${command}`, run = `run ${command} <run>`;
+
+    test(`${stats} with a run is a usage error pointing to ${run}`, (t) => {
+      const sb = setup(t); READY[command](sb);
+      const r = cli(sb, ['strg/strg04', 'stats', command, '239', '--cat', 'm']);
+      assert.equal(r.code, 1);
+      assert.ok(r.stderr.includes(`run ${command}`), r.stderr);
+      assert.doesNotMatch(r.stderr, /unknown command/);
+      assert.equal(r.stdout, '');
+    });
+
+    test(`run ${command} with no run is a usage error pointing to ${stats}`, (t) => {
+      const sb = setup(t); READY[command](sb);
+      const r = cli(sb, ['strg/strg04', 'run', command, '--cat', 'm']);
+      assert.equal(r.code, 1);
+      assert.ok(r.stderr.includes(`stats ${command}`), r.stderr);
+      assert.doesNotMatch(r.stderr, /unknown command/);
+      assert.equal(r.stdout, '');
+    });
+
+    test(`the flat ${command} (with a run, and without) is a usage error saying it moved to ${stats} and ${run}`, (t) => {
+      const sb = setup(t); READY[command](sb);
+      for (const rest of [['239'], []]) {
+        const r = cli(sb, ['strg/strg04', command, ...rest, '--cat', 'm']);
+        assert.equal(r.code, 1, rest.join(' '));
+        assert.match(r.stderr, /moved/);
+        assert.ok(r.stderr.includes(`stats ${command}`), r.stderr);
+        assert.ok(r.stderr.includes(`run ${command} <run>`), r.stderr);
+        assert.equal(r.stdout, '');
+      }
+    });
+
+    test(`stats ${command} --owner someplayer works`, (t) => {
+      const sb = withSandbox(t, {}); mapWithOthers(sb);
+      const r = cli(sb, ['strg/strg04', 'stats', command, '--owner', 'someplayer', '--cat', 'm', '--json']);
+      assert.equal(r.code, 0, r.stderr);
+      JSON.parse(r.stdout);
+    });
+
+    test(`run ${command} someplayer/st04m603 works (a player's run is named <player>/<run>)`, (t) => {
+      const sb = withSandbox(t, {}); mapWithOthers(sb); killsInSecondRun(sb);
+      const r = cli(sb, ['strg/strg04', 'run', command, 'someplayer/st04m603', '--cat', 'm', '--json']);
+      assert.equal(r.code, 0, r.stderr);
+      JSON.parse(r.stdout);
+    });
+
+    test(`--owner on run ${command} is a usage error saying a run is named <player>/<run>`, (t) => {
+      const sb = withSandbox(t, {}); mapWithOthers(sb);
+      const r = cli(sb, ['strg/strg04', 'run', command, 'st04m602', '--owner', 'someplayer', '--cat', 'm']);
+      assert.equal(r.code, 1);
+      assert.doesNotMatch(r.stderr, /unknown command/);
+      assert.match(r.stderr, /--owner/);
+      assert.match(r.stderr, /<player>\/<run>/);
+    });
+  }
+
+  test('stats with no command lists herding and groups; run with no command lists herding and groups', (t) => {
+    const sb = setup(t);
+    for (const group of ['stats', 'run']) {
+      const r = cli(sb, ['strg/strg04', group, '--cat', 'm']);
+      assert.equal(r.code, 1);
+      const line = r.stderr.split(/\r?\n/).find(l => new RegExp(`^${group} needs a command`).test(l)) || '';
+      assert.match(line, /\bherding\b/, r.stderr);
+      assert.match(line, /\bgroups\b/, r.stderr);
+      assert.equal(r.stdout, '');
+    }
   });
 });

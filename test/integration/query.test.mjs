@@ -166,7 +166,7 @@ describe('BL14: herding on the real strg04 runs', () => {
 
   test('189: both trench cacos are herded strays, killed by splash; closet monsters never are', (t) => {
     if (!ready(t)) return;
-    const h = q(['herding', '189', '--cat', 'm']);
+    const h = q(['run', 'herding', '189', '--cat', 'm']);
     assert.equal(h.summary.kills, 224);
     const strays = h.fights.flatMap(f => f.strays.map(s => ({ ...s, fight: f.name })));
     const caco = id => strays.find(s => s.id === id);
@@ -180,12 +180,12 @@ describe('BL14: herding on the real strg04 runs', () => {
   test('herding --all --things 710,711: 239 kills both in the trench within 2 s; the text shows at most 6 regions + other', (t) => {
     if (!ready(t)) return;
     // finished runs only: with attempts as runs, 927 more (and over the time limit while the suite runs in parallel)
-    const x = q(['herding', '--all', '--things', '710,711', '--cat', 'm', '--finished']);
+    const x = q(['stats', 'herding', '--things', '710,711', '--cat', 'm', '--finished']);
     const r239 = x.things.filter(k => k.run === 'strg04m-00239');
     assert.deepEqual(r239.map(k => [k.id, k.to, k.stray]), [[710, 'north-east water trench', false], [711, 'north-east water trench', false]]);
     assert.ok(Math.abs(r239[0].tic - r239[1].tic) <= 70);
     assert.equal(x.runs[0].name, 'strg04m-01114');   // fastest first: the record since 2026-12-01
-    const r = spawnSync(process.execPath, [CLI, 'strg/strg04', 'herding', '--all', '--cat', 'm', '--finished'], { env, encoding: 'utf8', timeout: 60000 });
+    const r = spawnSync(process.execPath, [CLI, 'strg/strg04', 'stats', 'herding', '--cat', 'm', '--finished'], { env, encoding: 'utf8', timeout: 60000 });
     assert.equal(r.status, 0, r.stderr);
     const header = r.stdout.split(/\r?\n/).find(l => l.startsWith('run '));
     assert.ok(x.regions.length > 6);

@@ -3,7 +3,7 @@
   "slug": "bl22-query-groups",
   "status": "building",
   "created": "2026-12-13T12:18:03.097Z",
-  "updated": "2026-12-13T14:24:57.465Z",
+  "updated": "2026-12-13T14:35:14.464Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -70,7 +70,8 @@
     {
       "id": "AC9",
       "title": "stats herding/groups and run herding/groups",
-      "status": "pending"
+      "status": "done",
+      "evidence": "RED 27 unit + 2 integration; GREEN 1468 unit, 66 integration, 3 slow; one migrated test corrected by the orchestrator (run herding names the run <player>/<run>, no --owner)"
     },
     {
       "id": "AC10",
@@ -161,6 +162,10 @@
     {
       "at": "2026-12-13T14:24:57.465Z",
       "note": "AC8 done: RED 14 unit + 1 integration; GREEN 1455 unit, 66 integration, 3 slow; tests unchanged"
+    },
+    {
+      "at": "2026-12-13T14:35:14.464Z",
+      "note": "AC9 done: RED 27 unit + 2 integration; GREEN 1468 unit, 66 integration, 3 slow; one migrated test corrected by the orchestrator (run herding names the run <player>/<run>, no --owner)"
     }
   ],
   "decisions": [

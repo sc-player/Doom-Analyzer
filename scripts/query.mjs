@@ -22,9 +22,9 @@
 //   deaths                        where attempts of the category end, per region: deaths, resets, killers
 //   ammo <run>                    ammo per region visit: held at entry -> exit, spent, picked up; time and attacks per
 //                                 weapon; run totals (BL16; needs regions and a trace with ammo columns)
-//   herding <run>                 big fights (6+ kills, gaps <= 3 s) and the herded strays each collected: monsters killed
+//   run herding <run>             big fights (6+ kills, gaps <= 3 s) and the herded strays each collected: monsters killed
 //                                 away from their spawn region by splash/projectiles or infighting, not aimed at (BL14)
-//   herding --all [--things a,b]  strays per run and fight region, fastest run first; --things: when, where and how
+//   stats herding [--things a,b]  strays per run and fight region, fastest run first; --things: when, where and how
 //                                 those things (things.json ids) died in each run
 //   weapons [<run>]               weapons measured from the traces (every run of the category, or one): attacks, ammo
 //                                 and tics per attack, damage per attack, dps, damage per ammo and per ammo worth; the
@@ -89,7 +89,10 @@ const USAGE = [
   '    | stats sections [--all] [--owner <player>]   (per-section PB / best / median)',
   '    | stats bursts [--n N] [--owner <player>]   (fastest kills per section by a non-PB run)',
   '    | stats brief [--cat c] [--owner <player>]   (a line per category; with --cat that category: routes, PB per group, fights, funnel)',
-  '  still flat for now (moving group by group): groups [<run>] | herding <run> | herding --all [--things a,b] | weapons [<run>]',
+  '    | stats herding [--things a,b] [--owner <player>]   (big fights and the herded strays, per run and fight region)',
+  '    | stats groups [--owner <player>]   (every run: first entry and time per region group)',
+  '  run herding <run> | run groups <run>   (one run: its fights and strays; its stretches in each region group)',
+  '  still flat for now (moving group by group): weapons [<run>]',
   '    | fights [--build [--owner <player>]] [--describe] | attempts',
   '  (b defaults to the PB)',
 ].join('\n');
@@ -99,8 +102,8 @@ const USAGE = [
 const GROUPS = {
   map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions', brief: 'map-brief' },
   routes: { list: 'routes', fights: 'fights' },
-  stats: { regions: 'regions', brief: 'stats-brief', sections: 'sections', bursts: 'bursts' },
-  run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline'].map(c => [c, c])),
+  stats: { regions: 'regions', brief: 'stats-brief', sections: 'sections', bursts: 'bursts', herding: 'herding', groups: 'groups' },
+  run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline', 'herding', 'groups'].map(c => [c, c])),
 };
 // Where each old flat command went (the final places, for the usage error).
 const MOVED = {
@@ -113,7 +116,7 @@ const MOVED = {
   weapons: 'map weapons, stats weapons and run weapons <run>',
 };
 // Temporary (BL22 AC15 deletes it): flat names that still work because the AC that moves them has not landed.
-const LEGACY_FLAT = ['attempts', 'weapons', 'herding', 'groups', 'fights'];
+const LEGACY_FLAT = ['attempts', 'weapons', 'fights'];
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);
@@ -533,6 +536,10 @@ function main() {
     if (!name) usage(names.length ? `${group} needs a command: ${names.join(', ')}` : `${group} needs a command (the group has no commands yet)`);
     if (!GROUPS[group][name]) usage(names.length ? `unknown command: ${group} ${name} (${group} commands: ${names.join(', ')})` : `unknown command: ${group} ${name} (the ${group} group has no commands yet)`);
     command = GROUPS[group][name]; args = more;
+    if (command === 'herding' || command === 'groups') {
+      if (group === 'stats' && args.length) usage(`stats ${name} takes no run: for one run use run ${name} <run>`);
+      if (group === 'run' && !args.length) usage(`run ${name} needs a run: for every run use stats ${name}`);
+    }
     if (group === 'map' && o.owner && command === 'map-regions') usage('--owner: not for map regions, the listing is map-level');
     if ((group === 'map' || group === 'stats') && o.owner && !/^[a-z0-9-]+$/.test(o.owner)) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
     if (group === 'run' && o.owner) usage('--owner: not for run commands, a run is named <player>/<run>');
@@ -545,7 +552,7 @@ function main() {
   }
   // --owner (BL19 AC10, AC13): a player's aggregates (the statistics commands), and fights --build's view. Per-run commands
   // take <player>/<run> instead, and regions is map-level.
-  const OWNER_COMMANDS = ['attempts', 'routes', 'weapons', 'herding', 'groups'];
+  const OWNER_COMMANDS = ['attempts', 'routes', 'weapons'];
   const ownerOk = OWNER_COMMANDS.includes(command) || (command === 'fights' && o.build);
   if (o.owner && !group &&!(ownerOk && /^[a-z0-9-]+$/.test(o.owner))) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
   if (command === 'map-brief') return brief(mapPath, o, 'map');
@@ -844,7 +851,7 @@ function main() {
       needRegions();
       if (!regions.groups.length) fail('no region groups: add "regionGroups" to regions.json ({ "group name": [region names] }) and run scripts/regions.mjs');
       const spansOf = r => groupSpans(regionRoute(r.regionByTic), regions.groups);
-      if (args[0] !== undefined) {
+      if (group === 'run') {
         const r = pickAny(args[0]);
         const data = spansOf(r);
         const txt = data.map(s => ({ group: s.group, enter: formatTics(s.enter), leave: formatTics(s.leave), time: sec(s.tics) }));
@@ -965,7 +972,7 @@ function main() {
     }
     case 'herding': {
       needRegions();
-      if (!o.all && args[0] === undefined) usage('herding needs a run or --all');
+      const allRuns = group === 'stats';
       const ctx = { things, regionAt: p => regions.at(p) };
       const NL = String.fromCharCode(10);
       const pct = x => Math.round(100 * x);
@@ -981,7 +988,7 @@ function main() {
         blow: k.blow, damage: k.damage, share: k.share });
       const fightOut = f => ({ start: f.start, end: f.end, region: f.region, name: regions.name(f.region),
         regions: f.regions.map(regions.name), kills: f.kills.length, strays: f.strays.map(killOut) });
-      if (!o.all) {
+      if (!allRuns) {
         const r = pickAny(args[0]);
         const h = herding(r.events, ctx);
         const data = { run: r.name, time: r.time, params: h.params, summary: h.summary, fights: h.fights.map(fightOut) };

@@ -163,7 +163,7 @@ the user's PB, progress, counts or brief. A player's run is named `<player>/<run
 (`pick`: case-insensitive player, `<player>/pb` = their fastest finished run; a bare name never matches a player's run; a
 name with a player that has no demos on the map says `no player <name> on this map`; `<player>/<prefix>` that matches
 several lists the candidates). `--owner <player>` on `map brief`, `stats brief`, `runs`, `attempts`, `deaths`, `stats sections`, `routes`, `stats bursts`,
-`weapons`, `herding`, `groups` and `fights --build` gives that player's own aggregates from their rows alone (not `regions`;
+`weapons`, `stats herding`, `stats groups` and `fights --build` gives that player's own aggregates from their rows alone (not `regions`;
 `routes --match` takes no `--owner`: name the run `<player>/<run>`). Nothing pools the two. A map with no runs of the user's
 works from the players' alone: the commands that need the user's PB (`stats sections`, `routes`, `stats bursts`, `fights`) print a note
 and exit 0. `fights --propose <player>/<run>` may take a player's run as a route's reference only when the user has no run
@@ -185,9 +185,9 @@ Commands:
   (step 10) or the analysis runs on stale data (user, 2026-12-06). The demo folder is only read. A player's unprocessed
   demos get their own line naming the owner (JSON `map.unprocessedOthers`: `[{owner, count}]`; `map.unprocessed` is the
   user's folder only); the owner's folder is never named in the warning (BL19 AC17).
-- `groups [<run>]` (BL20, `scripts/lib/groups.mjs`; user, 2026-12-06): region groups, named areas made of regions, kept in
+- `stats groups` / `run groups <run>` (BL20, `scripts/lib/groups.mjs`; user, 2026-12-06): region groups, named areas made of regions, kept in
   regions.json `regionGroups` ({ "group": [region names] }, a region may be in several; unknown names are warned about by
-  regions.mjs) and resolved into region-map.json. With a run: each stretch it spends in a group (enter, leave, time); without:
+  regions.mjs) and resolved into region-map.json. `run groups <run>`: each stretch it spends in a group (enter, leave, time); `stats groups`:
   every finished run's first entry and total time per group. Groups are proposed by Claude from the map and corrected by the
   user, like region names. STRG MAP04: lower base, lower canyon, upper base, upper canyon (the covered bridge is the line
   between the lower base and the lower canyon). A region goes with the group it is reached from: one that can only be
@@ -223,7 +223,7 @@ Commands:
   one attack; `model.blasts`). The alternatives still count rockets per target.
 - `ammo <run>` (BL16; `scripts/lib/ammo.mjs`): per region visit ammo held at entry/exit, spent, picked up, time and
   attacks per weapon; generic keys clip/shell/misl/cell, labelled per WAD in text.
-- `herding <run>` / `herding --all [--things 710,711]` (BL14, `scripts/lib/herding.mjs`): big fights (6+ kills, gaps
+- `run herding <run>` / `stats herding [--things 710,711]` (BL14, `scripts/lib/herding.mjs`): big fights (6+ kills, gaps
   <= 3 s; lost souls and `id=-` kills ignored) and the herded strays each collected: killed away from a known spawn
   region (closet monsters never count), moved 256+, killing blow not the player's direct fire and under 50% of its damage
   direct. Thresholds: `HERDING_DEFAULTS`; decisions in `.tdd/bl14-herding/interview.md`.
