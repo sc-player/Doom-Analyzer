@@ -80,7 +80,8 @@ const USAGE = [
   "  run <command> (one run; another player's run is named <player>/<run>):",
   '    run milestones <run> | run compare <a> [b] [--by regions] | run pickups <run> [b] [--all] | run sectors <a> [b] [--from M] [--to M]',
   '    | run route <run> | run ammo <run> | run outline <run> [--weapons] [--route R]',
-  '  still flat for now (moving group by group): runs | sections [--all] | routes [--match <run>] [--by regions] | bursts [--n N] | regions',
+  '  routes <command>: routes list [--match <run>] [--by regions] [--owner <player>]',
+  '  still flat for now (moving group by group): runs | sections [--all] | bursts [--n N] | regions',
   '    | groups [<run>] | deaths | herding <run> | herding --all [--things a,b] | brief [--cat c] | weapons [<run>]',
   '    | fights [--propose [run]] [--write] [--route R] [--min-kills N] [--build [--owner <player>]] [--describe] | attempts',
   '  (b defaults to the PB)',
@@ -90,7 +91,7 @@ const USAGE = [
 // that moves a command adds it here and removes its flat name from LEGACY_FLAT.
 const GROUPS = {
   map: {},
-  routes: {},
+  routes: { list: 'routes' },
   stats: {},
   run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline'].map(c => [c, c])),
 };
@@ -105,7 +106,7 @@ const MOVED = {
   weapons: 'map weapons, stats weapons and run weapons <run>',
 };
 // Temporary (BL22 AC15 deletes it): flat names that still work because the AC that moves them has not landed.
-const LEGACY_FLAT = ['brief', 'runs', 'attempts', 'deaths', 'sections', 'routes', 'bursts', 'weapons', 'herding', 'groups', 'fights', 'regions'];
+const LEGACY_FLAT = ['brief', 'runs', 'attempts', 'deaths', 'sections', 'bursts', 'weapons', 'herding', 'groups', 'fights', 'regions'];
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);

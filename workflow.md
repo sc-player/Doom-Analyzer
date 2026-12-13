@@ -38,7 +38,7 @@ every region.
 ## Analysis (per category, UV Max first)
 | # | Step | Command | Who | Writes |
 |---|------|---------|-----|--------|
-| 11 | Routes | `node scripts/query.mjs <map> routes --cat <code>` | auto, user names and declares routes | report |
+| 11 | Routes | `node scripts/query.mjs <map> routes list --cat <code>` | auto, user names and declares routes | report |
 | 12 | Fights | `query.mjs <map> fights --propose <ref> --write --route <name> --cat <code>` for every route of step 11 (reference: a finished route's fastest run, an attempts-only route's furthest attempt) | auto drafts, Claude and user rename and match | `fights.json` |
 | 12b | Fight data | `query.mjs <map> fights --build --cat <code>` (also automatic after step 10 once fights.json exists) | auto | `<view>/analysis/fight-data.json` |
 | 13 | Attempts | `query.mjs <map> attempts` | auto | report (funnel per fight) |

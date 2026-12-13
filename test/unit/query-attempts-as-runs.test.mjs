@@ -258,11 +258,11 @@ describe('attempts as runs: loading and runs', () => {
     writeFileSync(join(md, 'attempts', 'strg04m-00001.csv.gz'), gzipSync(trace({ t3: 110, t4: 999, end: 250, finished: false })));
     // 00005 died 30 tics after tag 3: that unit may be incomplete (tag 4 could have joined it), so it counts as not reached
     writeFileSync(join(md, 'attempts', 'strg04m-00005.csv.gz'), gzipSync(trace({ t3: 110, t4: 999, end: 140, finished: false })));
-    const r = json(cli(sb, ['strg/strg04', 'routes', '--cat', 'm', '--json']));
+    const r = json(cli(sb, ['strg/strg04', 'routes', 'list', '--cat', 'm', '--json']));
     assert.deepEqual(r.routes.map(x => [x.units, x.runs, x.attempts]),
       [[['tag:3', 'tag:4', 'exit+line:12'], ['strg04m-00189', 'strg04m-00239'], ['strg04m-00001']]]);
     assert.deepEqual(r.none.sort(), ['strg04m-00002', 'strg04m-00005']);
-    assert.match(cli(sb, ['strg/strg04', 'routes', '--cat', 'm']).stdout, /1 route: 1 finished \(2 finished runs\), 0 from attempts only; 3 attempts: 1 on a finished route, 0 on attempts-only routes, 2 early resets/);
+    assert.match(cli(sb, ['strg/strg04', 'routes', 'list', '--cat', 'm']).stdout, /1 route: 1 finished \(2 finished runs\), 0 from attempts only; 3 attempts: 1 on a finished route, 0 on attempts-only routes, 2 early resets/);
   });
 
   // user, 2026-12-06: fight data is generated for analysis: fights.json routes keep their milestone units, and

@@ -126,7 +126,7 @@ describe('scripts/query.mjs (BL6 AC7)', () => {
     const s = json(cli(sb, ['strg/strg04', 'sections', '--cat', 'm', '--json']));
     assert.deepEqual(s.pbRoute, { pb: 100, sumOfBest: 100, loss: 0 });
     // routes by milestone units: the two switches are under 2 s apart in every run, so the swapped order is the same route
-    const r = json(cli(sb, ['strg/strg04', 'routes', '--cat', 'm', '--json']));
+    const r = json(cli(sb, ['strg/strg04', 'routes', 'list', '--cat', 'm', '--json']));
     assert.deepEqual(r.routes.map(x => x.runs), [['strg04m-00189', 'strg04m-00300', 'strg04m-00239']]);
     assert.deepEqual(r.branches, []);
     const b = json(cli(sb, ['strg/strg04', 'bursts', '--cat', 'm', '--n', '3', '--json']));
@@ -347,7 +347,7 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
   test('routes --by regions groups runs by region route with best time and sum of best', (t) => {
     const sb = setup(t);
     withRegions(sb);
-    const g = json(cli(sb, ['strg/strg04', 'routes', '--by', 'regions', '--cat', 'm', '--json']));
+    const g = json(cli(sb, ['strg/strg04', 'routes', 'list', '--by', 'regions', '--cat', 'm', '--json']));
     assert.deepEqual(g.routes.map(x => [x.regions, x.runs, x.best, x.sumOfBest]),
       [[['yard', 'hall', 'exit'], ['strg04m-00189', 'strg04m-00300', 'strg04m-00239'], 100, 100]]);
     assert.deepEqual(g.blocks, []);
@@ -365,7 +365,7 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
 
   test('route, routes --by regions and deaths need regions; deaths needs attempts.csv; --by takes regions or milestones', (t) => {
     const sb = setup(t);
-    for (const args of [['run', 'route', '239'], ['routes', '--by', 'regions'], ['deaths']]) {
+    for (const args of [['run', 'route', '239'], ['routes', 'list', '--by', 'regions'], ['deaths']]) {
       const r = cli(sb, ['strg/strg04', ...args, '--cat', 'm']);
       assert.equal(r.code, 1, args.join(' '));
       assert.match(r.stderr, /no regions for this map/);
@@ -374,7 +374,7 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
     const d = cli(sb, ['strg/strg04', 'deaths', '--cat', 'm']);
     assert.equal(d.code, 1);
     assert.match(d.stderr, /no attempts\.csv/);
-    const b = cli(sb, ['strg/strg04', 'routes', '--by', 'sectors', '--cat', 'm']);
+    const b = cli(sb, ['strg/strg04', 'routes', 'list', '--by', 'sectors', '--cat', 'm']);
     assert.equal(b.code, 1);
     assert.match(b.stderr, /--by must be regions or milestones/);
   });
@@ -668,7 +668,7 @@ describe('scripts/query.mjs weapons (BL16 step 3)', () => {
 // BL19 AC13 + AC14 + AC15: other players' runs (fixture: test/helpers/others-fixture.mjs). The user's files are the same bytes
 // with and without the player's rows; paths inside output are read against each sandbox's own root.
 const unrooted = (sb, s) => s.split(sb.root).join('<root>').split(sb.root.replace(/\\/g, '\\\\')).join('<root>');
-const STATS = [['runs'], ['routes', '--cat', 'm'], ['sections', '--cat', 'm'], ['bursts', '--cat', 'm'], ['weapons'], ['herding', '--all'], ['groups', '--cat', 'm']];
+const STATS = [['runs'], ['routes', 'list', '--cat', 'm'], ['sections', '--cat', 'm'], ['bursts', '--cat', 'm'], ['weapons'], ['herding', '--all'], ['groups', '--cat', 'm']];
 const twoMaps = (t, opts = {}) => {
   const withSb = withSandbox(t, {}); mapWithOthers(withSb, opts);
   const withoutSb = withSandbox(t, {}); mapWithOthers(withoutSb, { ...opts, others: false });
@@ -701,8 +701,8 @@ describe('query CLI: other players\' runs (BL19 AC13)', () => {
 
   test('routes --json: a route only a player followed adds no count and no PB to the user\'s routes', (t) => {
     const { withSb, withoutSb } = twoMaps(t, { record2: true });
-    const a = cli(withSb, ['strg/strg04', 'routes', '--cat', 'm', '--json']);
-    const b = cli(withoutSb, ['strg/strg04', 'routes', '--cat', 'm', '--json']);
+    const a = cli(withSb, ['strg/strg04', 'routes', 'list', '--cat', 'm', '--json']);
+    const b = cli(withoutSb, ['strg/strg04', 'routes', 'list', '--cat', 'm', '--json']);
     assert.equal(a.code, 0, a.stderr);
     assert.equal(b.code, 0, b.stderr);
     assert.equal(unrooted(withSb, a.stdout), unrooted(withoutSb, b.stdout));
@@ -764,7 +764,7 @@ describe('query CLI: a map with no user runs (BL19 AC13)', () => {
 
   test('sections, routes, bursts and regions with no user PB print no player\'s numbers: exit 0 and a note, no reference', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb, { user: false });
-    for (const args of [['sections'], ['routes'], ['bursts'], ['regions']]) {
+    for (const args of [['sections'], ['routes', 'list'], ['bursts'], ['regions']]) {
       const r = cli(sb, ['strg/strg04', ...args, '--cat', 'm', '--json']);
       assert.equal(r.code, 0, `${args.join(' ')}: ${r.stderr}`);
       const out = JSON.parse(r.stdout);
@@ -962,14 +962,14 @@ describe('query CLI: a player\'s run names are qualified (BL19 AC19)', () => {
 
   test('routes --owner someplayer names every run, attempt and reference in the route tree qualified', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const r = json(cli(sb, ['strg/strg04', 'routes', '--owner', 'someplayer', '--cat', 'm', '--json']));
+    const r = json(cli(sb, ['strg/strg04', 'routes', 'list', '--owner', 'someplayer', '--cat', 'm', '--json']));
     assert.ok(runNames(r).length > 0, 'the route tree names some run');
     assert.deepEqual(bareNames(r), [], 'bare run names');
   });
 
   test('routes --by regions --owner someplayer names fastest, members and runs qualified', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const r = json(cli(sb, ['strg/strg04', 'routes', '--owner', 'someplayer', '--cat', 'm', '--by', 'regions', '--json']));
+    const r = json(cli(sb, ['strg/strg04', 'routes', 'list', '--owner', 'someplayer', '--cat', 'm', '--by', 'regions', '--json']));
     assert.ok(runNames(r).length > 0, 'the region routes name some run');
     assert.deepEqual(bareNames(r), [], 'bare run names');
   });
@@ -1083,7 +1083,7 @@ const matchCell = (stdout, routeName) => {
 describe('query CLI: routes --match <run> (BL19 AC16)', () => {
   test('routes --match someplayer/st04m602 marks the route the player\'s run follows as yes', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const r = cli(sb, ['strg/strg04', 'routes', '--match', 'someplayer/st04m602', '--cat', 'm']);
+    const r = cli(sb, ['strg/strg04', 'routes', 'list', '--match', 'someplayer/st04m602', '--cat', 'm']);
     assert.equal(r.code, 0, r.stderr);
     assert.equal(matchCell(r.stdout, 'record'), 'yes', r.stdout);
     assert.equal(matchCell(r.stdout, 'attempts-only'), '-', r.stdout);
@@ -1091,14 +1091,14 @@ describe('query CLI: routes --match <run> (BL19 AC16)', () => {
 
   test('routes --match someplayer/st04m602 --json: the matched route has match true and no differs', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const d = json(cli(sb, ['strg/strg04', 'routes', '--match', 'someplayer/st04m602', '--cat', 'm', '--json']));
+    const d = json(cli(sb, ['strg/strg04', 'routes', 'list', '--match', 'someplayer/st04m602', '--cat', 'm', '--json']));
     assert.equal(d.routes[0].match, true);
     assert.equal(d.routes[0].differs, null);
   });
 
   test('routes --match someplayer/st04m603 (a run on no user route) marks every route - and gives the first differing unit', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const d = json(cli(sb, ['strg/strg04', 'routes', '--match', 'someplayer/st04m603', '--cat', 'm', '--json']));
+    const d = json(cli(sb, ['strg/strg04', 'routes', 'list', '--match', 'someplayer/st04m603', '--cat', 'm', '--json']));
     assert.ok(d.routes.length > 0, 'a route to compare with');
     for (const x of d.routes) assert.equal(x.match, false);
     // the run's second unit is exit+line:12; the route's is the merged exit+line:12+tag:4 (the user's run had tag:4 with the exit)
@@ -1109,34 +1109,34 @@ describe('query CLI: routes --match <run> (BL19 AC16)', () => {
 
   test('routes --match st04m602 (a bare name) matches the user\'s own run against the same routes', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const d = json(cli(sb, ['strg/strg04', 'routes', '--match', 'st04m602', '--cat', 'm', '--json']));
+    const d = json(cli(sb, ['strg/strg04', 'routes', 'list', '--match', 'st04m602', '--cat', 'm', '--json']));
     assert.equal(d.routes[0].match, true);
   });
 
   test('routes --match st04m601 (the user\'s attempt, no complete unit) is on no route: its differs is the route\'s next unit', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const d = json(cli(sb, ['strg/strg04', 'routes', '--match', 'st04m601', '--cat', 'm', '--json']));
+    const d = json(cli(sb, ['strg/strg04', 'routes', 'list', '--match', 'st04m601', '--cat', 'm', '--json']));
     assert.equal(d.routes[0].match, false);
     assert.deepEqual(d.routes[0].differs, { at: 0, routeUnit: 'tag:3', runUnit: null });
   });
 
   test('routes --match nobody/st04m602 is the player error: no player nobody on this map', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const r = cli(sb, ['strg/strg04', 'routes', '--match', 'nobody/st04m602', '--cat', 'm']);
+    const r = cli(sb, ['strg/strg04', 'routes', 'list', '--match', 'nobody/st04m602', '--cat', 'm']);
     assert.equal(r.code, 1);
     assert.match(r.stderr, /no player nobody on this map/);
   });
 
   test('routes --match with --by regions is a usage error', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const r = cli(sb, ['strg/strg04', 'routes', '--match', 'someplayer/st04m602', '--by', 'regions', '--cat', 'm']);
+    const r = cli(sb, ['strg/strg04', 'routes', 'list', '--match', 'someplayer/st04m602', '--by', 'regions', '--cat', 'm']);
     assert.equal(r.code, 1);
     assert.match(r.stderr, /--match[^\n]*--by regions|--by regions[^\n]*--match/);
   });
 
   test('routes --owner someplayer --match is a usage error: the message names both flags, then the usage', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const r = cli(sb, ['strg/strg04', 'routes', '--owner', 'someplayer', '--match', 'someplayer/st04m602', '--cat', 'm']);
+    const r = cli(sb, ['strg/strg04', 'routes', 'list', '--owner', 'someplayer', '--match', 'someplayer/st04m602', '--cat', 'm']);
     assert.equal(r.code, 1);
     assert.match(r.stderr.split('\n')[0], /--owner[^\n]*--match|--match[^\n]*--owner/);
     assert.match(r.stderr, /usage/);
@@ -1145,7 +1145,7 @@ describe('query CLI: routes --match <run> (BL19 AC16)', () => {
   test('routes --match with no user PB still matches (the PB note is for the normal listing only): no note, a match column', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     rmSync(join(sb.paths.runs, 'strg', 'strg04', 'strg04m', 'analysis', 'pb.json'));
-    const r = cli(sb, ['strg/strg04', 'routes', '--match', 'someplayer/st04m602', '--cat', 'm']);
+    const r = cli(sb, ['strg/strg04', 'routes', 'list', '--match', 'someplayer/st04m602', '--cat', 'm']);
     assert.equal(r.code, 0, r.stderr);
     assert.doesNotMatch(r.stdout, /no PB of yours in this category/);
     assert.equal(matchCell(r.stdout, 'record'), 'yes', r.stdout);
@@ -1153,7 +1153,7 @@ describe('query CLI: routes --match <run> (BL19 AC16)', () => {
 
   test('routes without --match keeps its shape: no match or differs key, and none is the early-reset list', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const d = json(cli(sb, ['strg/strg04', 'routes', '--cat', 'm', '--json']));
+    const d = json(cli(sb, ['strg/strg04', 'routes', 'list', '--cat', 'm', '--json']));
     assert.ok(d.routes.every(x => !('match' in x) && !('differs' in x)), 'no match or differs on a route');
     assert.ok(Array.isArray(d.none), 'none is an array');
   });
@@ -1352,5 +1352,79 @@ describe('scripts/query.mjs groups: the run group (BL22 AC1)', () => {
     assert.deepEqual(rs.map(r => [r.name, r.time, r.pb]), [
       ['strg04m-00189', '0:02.86', true], ['strg04m-00300', '0:03.14', false], ['strg04m-00239', '0:03.43', false],
     ]);
+  });
+});
+
+// BL22 AC2: the routes group holds one command, list (the listing, --match <run>, --by regions); fights comes in AC3.
+// The flat `routes` is now the group name: used flat it is a usage error listing the group's commands.
+describe('scripts/query.mjs groups: the routes group, list (BL22 AC2)', () => {
+  test('routes list prints the route listing: text and --json (same values the flat routes gave)', (t) => {
+    const sb = setup(t);
+    const text = cli(sb, ['strg/strg04', 'routes', 'list', '--cat', 'm']);
+    assert.equal(text.code, 0, text.stderr);
+    assert.match(text.stdout, /1 route/);
+    assert.match(text.stdout, /strg04m-00189/);
+    const d = json(cli(sb, ['strg/strg04', 'routes', 'list', '--cat', 'm', '--json']));
+    assert.deepEqual(d.routes.map(x => x.runs), [['strg04m-00189', 'strg04m-00300', 'strg04m-00239']]);
+    assert.deepEqual(d.branches, []);
+  });
+
+  test('routes list --by regions prints the region routes with best time and sum of best', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const text = cli(sb, ['strg/strg04', 'routes', 'list', '--by', 'regions', '--cat', 'm']);
+    assert.equal(text.code, 0, text.stderr);
+    const g = json(cli(sb, ['strg/strg04', 'routes', 'list', '--by', 'regions', '--cat', 'm', '--json']));
+    assert.deepEqual(g.routes.map(x => [x.regions, x.runs, x.best, x.sumOfBest]),
+      [[['yard', 'hall', 'exit'], ['strg04m-00189', 'strg04m-00300', 'strg04m-00239'], 100, 100]]);
+    assert.deepEqual(g.blocks, []);
+  });
+
+  test('routes list --match <run> marks the matched route, in text and --json', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = cli(sb, ['strg/strg04', 'routes', 'list', '--match', 'someplayer/st04m602', '--cat', 'm']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(matchCell(r.stdout, 'record'), 'yes', r.stdout);
+    const d = json(cli(sb, ['strg/strg04', 'routes', 'list', '--match', 'someplayer/st04m602', '--cat', 'm', '--json']));
+    assert.equal(d.routes[0].match, true);
+    assert.equal(d.routes[0].differs, null);
+  });
+
+  test('routes list --owner someplayer lists a player\'s route tree, qualified names (as the flat routes --owner did)', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const text = cli(sb, ['strg/strg04', 'routes', 'list', '--owner', 'someplayer', '--cat', 'm']);
+    assert.equal(text.code, 0, text.stderr);
+    const r = json(cli(sb, ['strg/strg04', 'routes', 'list', '--owner', 'someplayer', '--cat', 'm', '--json']));
+    assert.ok(runNames(r).length > 0, 'the route tree names some run');
+    assert.deepEqual(bareNames(r), []);
+  });
+
+  test('routes with no command is a usage error listing the group\'s commands', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, ['strg/strg04', 'routes']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /usage/i);
+    assert.match(r.stderr, /\blist\b/);
+    assert.equal(r.stdout, '');
+  });
+
+  test('routes nocommand is a usage error naming it and listing the group\'s commands', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, ['strg/strg04', 'routes', 'nocommand', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /nocommand/);
+    assert.match(r.stderr, /\blist\b/);
+    assert.equal(r.stdout, '');
+  });
+
+  test('the flat forms routes --cat m and routes --by regions are usage errors listing the group\'s commands, not a listing', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    for (const args of [['routes', '--cat', 'm'], ['routes', '--by', 'regions', '--cat', 'm']]) {
+      const r = cli(sb, ['strg/strg04', ...args]);
+      assert.equal(r.code, 1, args.join(' '));
+      assert.match(r.stderr, /\blist\b/, args.join(' '));
+      assert.equal(r.stdout, '', args.join(' '));
+    }
   });
 });

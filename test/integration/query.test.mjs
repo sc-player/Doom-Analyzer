@@ -65,7 +65,7 @@ describe('BL6: query CLI on the real strg04 runs', () => {
     const sec = s.sections.find(x => x.from === 'secret:103' && x.to === 'key:blue-card');
     assert.deepEqual([sec.pb, sec.onPbRoute], [3377, true]);     // no switch between them since repeatable lifts left the milestones
     assert.ok(sec.best <= 2905, `best ${sec.best}`);
-    const r = q(['routes', '--cat', 'm']);
+    const r = q(['routes', 'list', '--cat', 'm']);
     assert.ok(r.routes.some(x => x.runs.includes('strg04m-00189')));
     assert.deepEqual(mtimes(MAP), before189);
   });
@@ -95,7 +95,7 @@ describe('BL7+BL8: routes and deaths by region on the real strg04 data', () => {
     const r = q(['run', 'route', '189', '--cat', 'm']);
     assert.equal(r[0].region, 'start');
     assert.equal(r.at(-1).region, 'exit:5874');
-    const g = q(['routes', '--by', 'regions', '--cat', 'm']);
+    const g = q(['routes', 'list', '--by', 'regions', '--cat', 'm']);
     const mine = g.routes.find(x => x.runs.includes('strg04m-00189'));
     assert.equal(mine.best, 12955);
     assert.ok(mine.sumOfBest <= mine.best);
