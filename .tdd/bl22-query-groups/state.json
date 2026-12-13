@@ -3,7 +3,7 @@
   "slug": "bl22-query-groups",
   "status": "building",
   "created": "2026-12-13T12:18:03.097Z",
-  "updated": "2026-12-13T13:23:53.884Z",
+  "updated": "2026-12-13T13:31:44.665Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -34,7 +34,8 @@
     {
       "id": "AC3",
       "title": "routes fights: --propose, --write, --route",
-      "status": "pending"
+      "status": "done",
+      "evidence": "RED 32 failing; GREEN 1406 unit, 66 integration, 3 slow; tests unchanged"
     },
     {
       "id": "AC4",
@@ -131,6 +132,10 @@
     {
       "at": "2026-12-13T13:23:53.884Z",
       "note": "AC2 done: RED 3 failing (strict dispatch); GREEN 1395 unit, 66 integration, 3 slow; tests unchanged"
+    },
+    {
+      "at": "2026-12-13T13:31:44.665Z",
+      "note": "AC3 done: RED 32 failing; GREEN 1406 unit, 66 integration, 3 slow; tests unchanged"
     }
   ],
   "decisions": [

@@ -86,7 +86,7 @@ function setup(t, { dehacked = false, complevel = '2' } = {}) {
 describe('query fights', () => {
   test('--propose: fights between milestones with 3+ kills, from the PB by default', (t) => {
     const { q } = setup(t);
-    const r = q('fights', '--propose', '--json', '--min-kills', '3');
+    const r = q('routes', 'fights', '--propose', '--json', '--min-kills', '3');
     assert.equal(r.status, 0, r.stderr);
     const p = JSON.parse(r.stdout);
     assert.equal(p.reference, 't01m-00001');
@@ -95,7 +95,7 @@ describe('query fights', () => {
 
   test('--propose by default: every stretch between milestone units is a fight, kills or not', (t) => {
     const { q } = setup(t);
-    const r = q('fights', '--propose', '--json');
+    const r = q('routes', 'fights', '--propose', '--json');
     assert.equal(r.status, 0, r.stderr);
     const p = JSON.parse(r.stdout);
     assert.deepEqual(p.fights.map(f => [f.from, f.to]).slice(0, 3), [['start', 'got:shotgun'], ['got:shotgun', 'got:chaingun'], ['got:chaingun', 'tag:3']]);
@@ -103,9 +103,9 @@ describe('query fights', () => {
 
   test('--write saves fights.json (never over an existing one); fights lists them with their PB spans', (t) => {
     const { md, q } = setup(t);
-    assert.equal(q('fights', '--propose', '--write', '--min-kills', '3').status, 0);
+    assert.equal(q('routes', 'fights', '--propose', '--write', '--min-kills', '3').status, 0);
     assert.ok(existsSync(join(md, 'fights.json')));
-    const again = q('fights', '--propose', '--write', '--min-kills', '3');
+    const again = q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
     assert.notEqual(again.status, 0);
     assert.match(again.stderr, /fights\.json already exists/);
     const list = JSON.parse(q('fights', '--json').stdout);
@@ -123,7 +123,7 @@ describe('query outline', () => {
 
   test('the route as milestones and fights, with kills, damage and attacks per fight', (t) => {
     const { q } = setup(t);
-    q('fights', '--propose', '--write', '--min-kills', '3');
+    q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
     const steps = JSON.parse(q('run', 'outline', 'pb', '--json').stdout);
     assert.deepEqual(steps.map(s => s.kind === 'fight' ? `[${s.name}]` : s.id), ['start', 'got:shotgun', '[fight 1]', 'got:chaingun', '[fight 2]', 'tag:3', 'line:12', 'exit']);   // the exit switch is an S1 line
     const f2 = steps.find(s => s.name === 'fight 2');
@@ -136,7 +136,7 @@ describe('query outline', () => {
   // regression (2026-12-07): outline fitted the run to every category's routes, so a UV Speed attempt got UV Max's fights
   test('regression: outline only uses the routes of the run\'s category', (t) => {
     const { md, q } = setup(t);
-    q('fights', '--propose', '--write', '--min-kills', '3');
+    q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
     const p = join(md, 'fights.json');
     const doc = JSON.parse(readFileSync(p, 'utf8'));
     // the other category's route fits the run further (one more fight), so it would win if it were considered
@@ -151,7 +151,7 @@ describe('query outline', () => {
 
   test('--weapons: the RNG model follows the run\'s own recorded complevel (a run at the wrong complevel is analysed as it played)', (t) => {
     const { q } = setup(t, { complevel: '9' });
-    q('fights', '--propose', '--write', '--min-kills', '3');
+    q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
     const r = q('run', 'outline', 'pb', '--weapons', '--json');
     assert.equal(r.status, 0, r.stderr);
     const out = JSON.parse(r.stdout);
@@ -160,7 +160,7 @@ describe('query outline', () => {
 
   test('--weapons: per fight what you did, the model of it, efficiency, alternatives and flags (vanilla by complevel)', (t) => {
     const { q } = setup(t);
-    q('fights', '--propose', '--write', '--min-kills', '3');
+    q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
     const r = q('run', 'outline', 'pb', '--weapons', '--json');
     assert.equal(r.status, 0, r.stderr);
     const out = JSON.parse(r.stdout);
@@ -181,7 +181,7 @@ describe('query outline', () => {
 
   test('a WAD with DEHACKED gets a warning that the numbers are Doom II defaults', (t) => {
     const { q } = setup(t, { dehacked: true });
-    q('fights', '--propose', '--write', '--min-kills', '3');
+    q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
     const r = q('run', 'outline', 'pb', '--weapons');
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stderr, /DEHACKED/);
@@ -195,7 +195,7 @@ describe('query outline --weapons: the WAD\'s own game data', () => {
       mkdirSync(join(sb.paths.data, 'game', 'test'), { recursive: true });
       copyFileSync(join(GAME, f), join(sb.paths.data, 'game', 'test', f));
     }
-    q('fights', '--propose', '--write', '--min-kills', '3');
+    q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
     const r = q('run', 'outline', 'pb', '--weapons', '--json');
     assert.equal(r.status, 0, r.stderr);
     assert.doesNotMatch(r.stderr, /DEHACKED/);
@@ -266,7 +266,7 @@ describe('query weapons on the game data (BL16)', () => {
 
   test('outline --weapons: a fight with no attacks gets no weapon lines; --json carries each fight\'s initial state', (t) => {
     const { q } = setup(t);
-    q('fights', '--propose', '--write');
+    q('routes', 'fights', '--propose', '--write');
     const r = q('run', 'outline', 'pb', '--weapons');
     assert.equal(r.status, 0, r.stderr);
     assert.doesNotMatch(r.stdout, /you: 0\.00 s/);
@@ -279,7 +279,7 @@ describe('query weapons on the game data (BL16)', () => {
   test('outline names weapons the WAD\'s way (attacks and the faster weapon)', (t) => {
     const { sb, q } = setup(t);
     balance(sb, { weapons: { 1: { name: '9mm pistol' }, 2: { name: 'boomstick' }, 3: { name: 'dual-wield' } } });
-    q('fights', '--propose', '--write', '--min-kills', '3');
+    q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
     const r = q('run', 'outline', 'pb', '--weapons');
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /9mm pistol 18/);
@@ -292,7 +292,7 @@ describe('query attempts', () => {
   test('attempts and finished runs on the declared fights: entered, through, died or reset there, best and median', async (t) => {
     const { gzipSync } = await import('node:zlib');
     const { md, q } = setup(t);
-    q('fights', '--propose', '--write', '--min-kills', '3');
+    q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
     const cut = end => runTrace().split('\n').filter((l, i) => i === 0 || (l && Number(l.split(',')[0]) <= end)).join('\n') + '\n';
     mkdirSync(join(md, 'attempts'), { recursive: true });
     writeFileSync(join(md, 'attempts', 't01m-00002.csv.gz'), gzipSync(cut(1250)));   // dies in fight 2 after 3 kills there
@@ -320,15 +320,15 @@ describe('query attempts', () => {
 describe('query fights: routes', () => {
   test('--route adds a run\'s route to fights.json, reusing catalogue fights with the same boundaries', (t) => {
     const { md, q } = setup(t);
-    q('fights', '--propose', '--write', '--min-kills', '3');
-    const r = q('fights', '--propose', '--write', '--min-kills', '3', '--route', 'again');
+    q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
+    const r = q('routes', 'fights', '--propose', '--write', '--min-kills', '3', '--route', 'again');
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /route again \(2 fights from t01m-00001, 0 new in the catalogue/);
     const doc = JSON.parse(readFileSync(join(md, 'fights.json'), 'utf8'));
     assert.deepEqual(doc.fights.map(f => f.id), ['fight-1', 'fight-2']);
     assert.deepEqual(doc.routes.map(x => [x.id, x.reference, x.fights]),
       [['route', 't01m-00001', ['fight-1', 'fight-2']], ['again', 't01m-00001', ['fight-1', 'fight-2']]]);
-    assert.match(q('fights', '--propose', '--write', '--route', 'again').stderr, /route again already exists/);
+    assert.match(q('routes', 'fights', '--propose', '--write', '--route', 'again').stderr, /route again already exists/);
     const list = JSON.parse(q('fights', '--json').stdout);
     assert.deepEqual(list.map(f => [f.route, f.id]), [['route', 'fight-1'], ['route', 'fight-2'], ['again', 'fight-1'], ['again', 'fight-2']]);
     // user, 2026-12-06: a run counts on every route it matches; the catalogue counts it once per fight
@@ -343,7 +343,7 @@ describe('query fights: routes', () => {
 describe("query fights: a player's fight data (BL19 AC10)", () => {
   test("fights --build --owner player4 reads that player's runs only, and the user's file is untouched", (t) => {
     const { sb, md, q } = setup(t);
-    assert.equal(q('fights', '--propose', '--write', '--min-kills', '3').status, 0);
+    assert.equal(q('routes', 'fights', '--propose', '--write', '--min-kills', '3').status, 0);
     assert.equal(q('fights', '--build').status, 0);
     const userFd = join(md, 't01m', 'analysis', 'fight-data.json');
     const userBytes = readFileSync(userFd);
@@ -407,7 +407,7 @@ describe('query fights: other players\' runs (BL19 AC13, AC14, AC15)', () => {
 
   test('fights --propose someplayer/st04m603 names the player\'s run as the reference when the user never followed that route', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const r = runCli(sb, ['fights', '--propose', 'someplayer/st04m603', '--cat', 'm', '--json']);
+    const r = runCli(sb, ['routes', 'fights', '--propose', 'someplayer/st04m603', '--cat', 'm', '--json']);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(JSON.parse(r.stdout).reference, 'someplayer/st04m603');
   });
@@ -445,7 +445,7 @@ describe('query fights: other players\' runs (BL19 AC13, AC14, AC15)', () => {
   test('the reference of a route is named the same way in fights.json and in every fight-data.json that uses it', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     rmSync(join(mapDir(sb), 'fights.json'));
-    assert.equal(runCli(sb, ['fights', '--propose', '--write', '--route', 'record', '--cat', 'm']).status, 0);
+    assert.equal(runCli(sb, ['routes', 'fights', '--propose', '--write', '--route', 'record', '--cat', 'm']).status, 0);
     assert.equal(runCli(sb, ['fights', '--build', '--cat', 'm']).status, 0);
     assert.equal(runCli(sb, ['fights', '--build', '--owner', 'someplayer', '--cat', 'm']).status, 0);
     const ref = JSON.parse(readFileSync(join(mapDir(sb), 'fights.json'), 'utf8')).routes.find(r => r.id === 'record').reference;
@@ -473,5 +473,74 @@ describe('query fights: a player\'s run names in fight-data stay bare (BL19 AC19
     assert.ok(keyed.length > 0, 'the fight data names some run');
     assert.deepEqual(keyed.filter(s => !/^st04m60\d$/.test(s)), [], 'run/attempt names that are not bare stems');
     assert.doesNotMatch(text, /someplayer\//);
+  });
+});
+
+// BL22 AC3: the fights proposal moved to the routes group (`routes fights --propose [<run>] [--write] [--route R] [--min-kills N]`)
+describe('routes fights (BL22 AC3)', () => {
+  test('routes fights --propose drafts the same fights the flat command did', (t) => {
+    const { q } = setup(t);
+    const r = q('routes', 'fights', '--propose', '--json', '--min-kills', '3');
+    assert.equal(r.status, 0, r.stderr);
+    const p = JSON.parse(r.stdout);
+    assert.equal(p.reference, 't01m-00001');
+    assert.deepEqual(p.fights.map(f => [f.name, f.from, f.to]), [['fight 1', 'got:shotgun', 'got:chaingun'], ['fight 2', 'got:chaingun', 'tag:3']]);
+  });
+
+  test('routes fights --propose <run> --write saves fights.json with the proposed fights and refuses to replace it', (t) => {
+    const { md, q } = setup(t);
+    assert.equal(q('routes', 'fights', '--propose', 'pb', '--write', '--min-kills', '3').status, 0);
+    const doc = JSON.parse(readFileSync(join(md, 'fights.json'), 'utf8'));
+    assert.ok(doc.routes[0].fights.length > 0, 'fights proposed');
+    assert.equal(doc.routes[0].reference, 't01m-00001');
+    const again = q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
+    assert.notEqual(again.status, 0);
+    assert.match(again.stderr, /fights\.json already exists/);
+  });
+
+  test('routes fights --propose --write --route R adds the route to an existing catalogue', (t) => {
+    const { md, q } = setup(t);
+    q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
+    const r = q('routes', 'fights', '--propose', '--write', '--min-kills', '3', '--route', 'again');
+    assert.equal(r.status, 0, r.stderr);
+    const doc = JSON.parse(readFileSync(join(md, 'fights.json'), 'utf8'));
+    assert.ok(doc.routes.some(x => x.id === 'again'), 'route again is in fights.json');
+  });
+
+  test('routes fights without --propose is a usage error naming stats fights', (t) => {
+    const { q } = setup(t);
+    const r = q('routes', 'fights');
+    assert.equal(r.status, 1);
+    assert.ok(r.stderr.includes('stats fights'), r.stderr);
+    assert.equal(r.stdout, '');
+  });
+
+  test('routes fights --propose --owner someplayer is a usage error naming --owner and <player>/<run>', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = runCli(sb, ['routes', 'fights', '--propose', '--owner', 'someplayer', '--cat', 'm']);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /--owner/);
+    assert.match(r.stderr, /<player>\/<run>/);
+    assert.doesNotMatch(r.stderr, /unknown command/);
+    assert.equal(r.stdout, '');
+  });
+
+  for (const flags of [['--propose'], ['--propose', '--write'], ['--propose', '--write', '--route', 'again'], ['--write'], ['--route', 'again']]) {
+    test(`the flat fights ${flags.join(' ')} is a usage error saying it moved to routes fights --propose`, (t) => {
+      const { md, q } = setup(t);
+      const r = q('fights', ...flags);
+      assert.equal(r.status, 1);
+      assert.match(r.stderr, /moved/);
+      assert.ok(r.stderr.includes('routes fights --propose'), r.stderr);
+      assert.equal(r.stdout, '');
+      assert.ok(!existsSync(join(md, 'fights.json')), 'nothing written');
+    });
+  }
+
+  test('plain flat fights still lists the declared fights', (t) => {
+    const { q } = setup(t);
+    q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
+    const list = JSON.parse(q('fights', '--json').stdout);
+    assert.deepEqual(list.map(f => [f.id, f.start, f.end]), [['fight-1', 100, 900], ['fight-2', 900, 1500]]);
   });
 });

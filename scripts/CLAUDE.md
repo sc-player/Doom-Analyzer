@@ -206,7 +206,7 @@ Commands:
   routes built from the runs) the run's milestone units follow, in order: a `match` column (yes / -) and, for a route it
   doesn't follow, where it first differs (`differs`: index, the route's unit and the run's unit). Needs no PB of the user's.
   `--by regions` and `--owner` are usage errors with it. The routes listing without `--match` is built from the runs, the
-  catalogue only from `fights --propose --write`; moving the listing onto the catalogue is a follow-up.
+  catalogue only from `routes fights --propose --write`; moving the listing onto the catalogue is a follow-up.
 - `outline <run> [--weapons]`: per fight time, kills, damage, attacks, on the route the run fits among its category's
   routes (`--route <id>` picks any); `--weapons` compares, in trigger time (attack
   cycles x held cycle; the chaingun fires 2 bullets a cycle), what you did, the same kills with every attack hitting

@@ -81,9 +81,10 @@ const USAGE = [
   '    run milestones <run> | run compare <a> [b] [--by regions] | run pickups <run> [b] [--all] | run sectors <a> [b] [--from M] [--to M]',
   '    | run route <run> | run ammo <run> | run outline <run> [--weapons] [--route R]',
   '  routes <command>: routes list [--match <run>] [--by regions] [--owner <player>]',
+  '    | routes fights --propose [<run>] [--write] [--route R] [--min-kills N]',
   '  still flat for now (moving group by group): runs | sections [--all] | bursts [--n N] | regions',
   '    | groups [<run>] | deaths | herding <run> | herding --all [--things a,b] | brief [--cat c] | weapons [<run>]',
-  '    | fights [--propose [run]] [--write] [--route R] [--min-kills N] [--build [--owner <player>]] [--describe] | attempts',
+  '    | fights [--build [--owner <player>]] [--describe] | attempts',
   '  (b defaults to the PB)',
 ].join('\n');
 
@@ -91,7 +92,7 @@ const USAGE = [
 // that moves a command adds it here and removes its flat name from LEGACY_FLAT.
 const GROUPS = {
   map: {},
-  routes: { list: 'routes' },
+  routes: { list: 'routes', fights: 'fights' },
   stats: {},
   run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline'].map(c => [c, c])),
 };
@@ -508,12 +509,18 @@ function main() {
     if (!GROUPS[group][name]) usage(names.length ? `unknown command: ${group} ${name} (${group} commands: ${names.join(', ')})` : `unknown command: ${group} ${name} (the ${group} group has no commands yet)`);
     command = GROUPS[group][name]; args = more;
     if (group === 'run' && o.owner) usage('--owner: not for run commands, a run is named <player>/<run>');
+    if (group === 'routes' && command === 'fights') {
+      if (!o.propose) usage(`routes fights drafts the catalogue: add --propose [<run>] [--write] [--route R]; the fights with their PB spans are query.mjs ${mapPath} stats fights`);
+      if (o.owner) usage('--owner: not for routes fights, a run is named <player>/<run>');
+    }
+  } else if (command === 'fights' && (o.propose || o.write || o.route !== undefined)) {
+    usage(`fights: moved to query.mjs ${mapPath} routes fights --propose [<run>] [--write] [--route R]`);
   }
   // --owner (BL19 AC10, AC13): a player's aggregates (the statistics commands), and fights --build's view. Per-run commands
   // take <player>/<run> instead, and regions is map-level.
   const OWNER_COMMANDS = ['brief', 'runs', 'attempts', 'deaths', 'sections', 'routes', 'bursts', 'weapons', 'herding', 'groups'];
   const ownerOk = OWNER_COMMANDS.includes(command) || (command === 'fights' && o.build);
-  if (o.owner && !group && !(ownerOk && /^[a-z0-9-]+$/.test(o.owner))) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
+  if (o.owner && !group &&!(ownerOk && /^[a-z0-9-]+$/.test(o.owner))) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
   if (command === 'brief') return brief(mapPath, o);
   const COMMANDS = ['runs', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'groups', 'deaths',
     'ammo', 'herding', 'weapons', 'fights', 'outline', 'attempts'];
@@ -678,7 +685,7 @@ function main() {
         if (o.by === 'regions') fail('routes --match takes the milestone routes only: drop --by regions');
         const r = pickAny(o.match);
         const keys = unitsOf(r).map(u => u.key);
-        const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
+        const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} routes fights --propose --write`);
         const inCat = (doc.routes ?? []).filter(x => (x.cat ?? 'm') === o.cat);
         const cands = inCat.filter(x => Array.isArray(x.units));
         const skipped = inCat.length - cands.length;
@@ -1009,7 +1016,7 @@ function main() {
       }
       if (o.build || o.describe) {
         // the view's fight data (user, 2026-12-06): generated for analysis from every run and attempt of the category
-        const all_ = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
+        const all_ = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} routes fights --propose --write`);
         // the routes declared for this category (a route's cat, default m)
         const doc = { ...all_, routes: (all_.routes ?? []).filter(r => (r.cat ?? 'm') === o.cat) };
         if (!doc.routes.length) fail(`fights.json has no routes for category ${o.cat}`);
@@ -1073,7 +1080,7 @@ function main() {
         console.log(`wrote ${outPath}: ${sm.runs} runs, ${sm.attempts} attempts (${sm.onRoutes} on a route, ${sm.noRoute} on none, ${sm.undecided} undecided, ${sm.pastRoute} past their route)`);
         break;
       }
-      const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
+      const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} routes fights --propose --write`);
       if (args[0] === undefined && !pbRun) { noPb('fights', { spans: [] }); break; }
       const r = pickAny(args[0]);
       const ms = routeMilestones(r.tl, lines);
@@ -1085,7 +1092,7 @@ function main() {
     case 'attempts': {
       // the fight data's view of attempts (user, 2026-12-06): per route, its fights' instances (an attempt counts on every
       // route its completed milestones match), then the catalogue (each attempt once per fight)
-      const all_ = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
+      const all_ = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} routes fights --propose --write`);
       const doc = { ...all_, routes: (all_.routes ?? []).filter(r => (r.cat ?? 'm') === o.cat) };
       if (!doc.routes.length) fail(`fights.json has no routes for category ${o.cat}`);
       const input = all().map(r => ({ name: r.name, kind: r.kind, end: r.end, endTic: r.endTic, ms: routeMilestones(r.tl, lines), units: unitsOf(r),
@@ -1114,7 +1121,7 @@ function main() {
       break;
     }
     case 'outline': {
-      const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} fights --propose --write`);
+      const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} routes fights --propose --write`);
       const r = pickAny(args[0]);
       // the trace's rows (ammo columns when it has them: a trace from before BL16 has none, and the outline still works)
       const rows = ammoRows(r) ?? parseTrace(traceText(r));

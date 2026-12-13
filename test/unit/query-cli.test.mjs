@@ -877,7 +877,7 @@ describe('query CLI: every per-run command takes <player>/<run> (BL19 AC15)', ()
     const sb = withSandbox(t, {}); mapWithOthers(sb, { ammo: true });
     for (const cmd of ANY_RUN) {
       const args = cmd === 'fights' ? ['--propose', 'someplayer/st04m603'] : ['someplayer/st04m603'];
-      const r = cli(sb, ['strg/strg04', ...(cmd === 'ammo' ? ['run', cmd] : [cmd]), ...args, '--cat', 'm', '--json']);
+      const r = cli(sb, ['strg/strg04', ...(cmd === 'ammo' ? ['run', cmd] : cmd === 'fights' ? ['routes', cmd] : [cmd]), ...args, '--cat', 'm', '--json']);
       assert.equal(r.code, 0, `${cmd}: ${r.stderr}`);
       assert.match(r.stdout, /someplayer\/st04m603/, cmd);
     }
@@ -897,7 +897,7 @@ describe('query CLI: every per-run command takes <player>/<run> (BL19 AC15)', ()
     const md = join(sb.paths.runs, 'strg', 'strg04');
     rmSync(join(md, 'fights.json'));
     rmSync(join(md, 'someplayerm', 'analysis', 'fight-data.json'));
-    const w = cli(sb, ['strg/strg04', 'fights', '--propose', 'someplayer/pb', '--write', '--cat', 'm', '--json']);
+    const w = cli(sb, ['strg/strg04', 'routes', 'fights', '--propose', 'someplayer/pb', '--write', '--cat', 'm', '--json']);
     assert.equal(w.code, 0, w.stderr);
     const doc = JSON.parse(readFileSync(join(md, 'fights.json'), 'utf8'));
     assert.equal(doc.routes[0].reference, 'someplayer/st04m602');
@@ -909,7 +909,7 @@ describe('query CLI: every per-run command takes <player>/<run> (BL19 AC15)', ()
 
   test('fights --propose keeps the user\'s run as the reference of a route the user ran, even when a player\'s run follows the same route', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const r = cli(sb, ['strg/strg04', 'fights', '--propose', 'someplayer/st04m602', '--write', '--route', 'record-player', '--cat', 'm']);
+    const r = cli(sb, ['strg/strg04', 'routes', 'fights', '--propose', 'someplayer/st04m602', '--write', '--route', 'record-player', '--cat', 'm']);
     assert.equal(r.code, 0, r.stderr);
     const doc = JSON.parse(readFileSync(join(sb.paths.runs, 'strg', 'strg04', 'fights.json'), 'utf8'));
     assert.equal(doc.routes.find(x => x.id === 'record-player').reference, 'st04m602');

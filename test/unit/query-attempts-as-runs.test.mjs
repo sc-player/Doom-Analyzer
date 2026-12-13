@@ -228,7 +228,7 @@ describe('attempts as runs: loading and runs', () => {
 
   test('every command that takes a run takes an attempt: fights --propose <attempt> drafts its fights', (t) => {
     const sb = setup(t);
-    const f = json(cli(sb, ['strg/strg04', 'fights', '--propose', '00001', '--cat', 'm', '--json']));
+    const f = json(cli(sb, ['strg/strg04', 'routes', 'fights', '--propose', '00001', '--cat', 'm', '--json']));
     assert.equal(f.reference, 'strg04m-00001');
   });
 
@@ -276,7 +276,7 @@ describe('attempts as runs: loading and runs', () => {
       'strg04m-00002.lmp,m,15,0:00.43,reset\nstrg04m-00005.lmp,m,140,0:04.00,death\n');
     writeFileSync(join(md, 'attempts', 'strg04m-00001.csv.gz'), gzipSync(trace({ t3: 110, t4: 999, end: 250, finished: false })));
     writeFileSync(join(md, 'attempts', 'strg04m-00005.csv.gz'), gzipSync(trace({ t3: 110, t4: 999, end: 140, finished: false })));
-    const w = cli(sb, ['strg/strg04', 'fights', '--propose', '189', '--write', '--route', 'record', '--cat', 'm']);
+    const w = cli(sb, ['strg/strg04', 'routes', 'fights', '--propose', '189', '--write', '--route', 'record', '--cat', 'm']);
     assert.equal(w.code, 0, w.stderr);
     const doc = JSON.parse(readFileSync(join(md, 'fights.json'), 'utf8'));
     assert.deepEqual([doc.routes[0].cat, doc.routes[0].units], ['m', ['tag:3', 'tag:4', 'exit+line:12']]);
