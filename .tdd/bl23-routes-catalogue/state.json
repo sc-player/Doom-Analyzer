@@ -3,7 +3,7 @@
   "slug": "bl23-routes-catalogue",
   "status": "building",
   "created": "2026-12-13T20:28:59.206Z",
-  "updated": "2026-12-13T21:00:47.996Z",
+  "updated": "2026-12-13T21:07:13.467Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -62,7 +62,8 @@
       "touches": [
         "scripts/lib/routecatalogue.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "GREEN 1560 unit, 66 integration, 3 slow; tests unchanged"
     },
     {
       "id": "AC4",
@@ -346,6 +347,14 @@
     {
       "at": "2026-12-13T21:00:47.996Z",
       "note": "AC2 done: GREEN 1540 unit, 66 integration, 3 slow; tests unchanged"
+    },
+    {
+      "at": "2026-12-13T21:03:09.437Z",
+      "note": "AC3 red: 20 failing (mergeRoutes is not a function)"
+    },
+    {
+      "at": "2026-12-13T21:07:13.467Z",
+      "note": "AC3 done: GREEN 1560 unit, 66 integration, 3 slow; tests unchanged"
     }
   ]
 }

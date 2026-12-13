@@ -22,3 +22,41 @@ export function buildRoutes(runs, { cat } = {}) {
     };
   });
 }
+
+// Merge built routes into a fights.json doc (pure; inputs are not changed). Routes match on cat + exact units. Routes of
+// the authoritative cats (default: the cats in `built`) that no built route supports are removed when they have no real
+// name (none, or autoName) and no fights, else kept with owners cleared. Routes without units are left alone.
+// Returns { doc, added, removed, kept, changed } (route ids).
+export function mergeRoutes(doc, built, { cats } = {}) {
+  const auth = new Set(cats ?? built.map(b => b.cat));
+  const key = (cat, units) => JSON.stringify([cat ?? '', units]);
+  const byKey = new Map(built.map(b => [key(b.cat, b.units), b]));
+  const used = new Set();
+  const routes = [];
+  const removed = [];
+  const kept = [];
+  const changed = [];
+  for (const old of doc.routes ?? []) {
+    if (!Array.isArray(old.units)) { routes.push(structuredClone(old)); kept.push(old.id); continue; }
+    const b = byKey.get(key(old.cat, old.units));
+    let next;
+    if (b) {
+      used.add(b);
+      next = { ...structuredClone(old), finished: b.finished, furthest: b.furthest, owners: [...b.owners] };
+    } else if (auth.has(old.cat ?? '')) {
+      const named = old.name !== undefined && old.autoName !== true;
+      if (!named && !(old.fights?.length)) { removed.push(old.id); continue; }
+      next = { ...structuredClone(old), owners: [] };
+    } else { routes.push(structuredClone(old)); kept.push(old.id); continue; }
+    routes.push(next);
+    kept.push(old.id);
+    if (['finished', 'furthest', 'owners'].some(k => JSON.stringify(old[k]) !== JSON.stringify(next[k]))) changed.push(old.id);
+  }
+  const added = [];
+  for (const b of built) {
+    if (used.has(b)) continue;
+    routes.push({ ...structuredClone(b), fights: [] });
+    added.push(b.id);
+  }
+  return { doc: { ...structuredClone({ ...doc, routes: undefined }), routes }, added, removed, kept, changed };
+}

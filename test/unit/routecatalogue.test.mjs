@@ -224,3 +224,261 @@ describe('buildRoutes (BL23 AC2)', () => {
     assert.deepEqual(out[0].owners, ['', 'player']);
   });
 });
+
+describe('mergeRoutes (BL23 AC3)', () => {
+  const merge = (doc, built, opts) => catalogue.mergeRoutes(doc, built, opts);
+  const mk = (cat, u, extra = {}) => ({
+    id: routeId(cat, u), cat, units: u, finished: u.at(-1) === 'exit', furthest: u.at(-1), owners: [''], ...extra,
+  });
+  const stored = (id, cat, u, extra = {}) => ({ id, cat, units: u, ...extra });
+  const deepFreeze = (o) => {
+    if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); Object.values(o).forEach(deepFreeze); }
+    return o;
+  };
+  const clone = (o) => structuredClone(o);
+
+  const U1 = ['a', 'b', 'c', 'exit'];
+  const U2 = ['a', 'c', 'b', 'exit'];
+  const F1 = { id: 'f1', name: 'fight one' };
+  const F2 = { id: 'f2', name: 'fight two' };
+
+  // real-shape pre-BL23 routes (no finished, furthest or owners)
+  const recordUnits = ['got:shotgun', 'got:chaingun', 'key:blue', 'got:rocket launcher+got:shotgun+secret:73', 'secret:12',
+    'key:yellow', 'got:plasma gun', 'secret:40', 'key:red', 'got:supercharge', 'secret:55', 'got:bfg9000', 'exit'];
+  const oldCgUnits = ['got:shotgun', 'got:chaingun', 'key:blue', 'got:rocket launcher+got:shotgun+secret:73', 'secret:12',
+    'key:yellow', 'got:plasma gun', 'secret:40', 'key:red', 'got:supercharge', 'secret:55', 'got:bfg9000'];
+  const speedUnits = ['got:rocket launcher+got:shotgun+secret:73', 'key:blue', 'key:yellow', 'got:chaingun'];
+  const realRoutes = () => [
+    { id: 'record', name: 'record', cat: 'm', units: [...recordUnits], reference: 'strg04m-01114', fights: ['f1', 'f2', 'f3'] },
+    { id: 'old-cg-before-ssg', name: 'old chaingun before ssg', cat: 'm', units: [...oldCgUnits], fights: ['f4'] },
+    { id: 'speed-rl-first', name: 'speed rl first', cat: '', units: [...speedUnits], fights: ['f5'] },
+  ];
+
+  test('merge into a doc with no routes adds every built route with empty fights', () => {
+    const doc = { map: 'x', fights: [F1] };
+    const built = [mk('m', U1), mk('m', U2)];
+    const r = merge(doc, built);
+    assert.deepEqual(r.doc.routes, built.map((b) => ({ ...b, fights: [] })));
+    assert.ok(r.doc.routes.every((x) => !('name' in x)));
+    assert.deepEqual(r.added, built.map((b) => b.id));
+    assert.deepEqual(r.removed, []);
+    assert.deepEqual(r.kept, []);
+    assert.deepEqual(r.changed, []);
+  });
+
+  test('a built route with the same units and cat is the existing route: id, name and fights stay, state is refreshed', () => {
+    const doc = { routes: [stored('r1', 'm', U1, { name: 'record', fights: ['f1', 'f2'], reference: 'd-1', finished: false, owners: [] })] };
+    const r = merge(doc, [mk('m', U1, { owners: ['', 'player'] })]);
+    assert.equal(r.doc.routes.length, 1);
+    const x = r.doc.routes[0];
+    assert.equal(x.id, 'r1');
+    assert.equal(x.name, 'record');
+    assert.deepEqual(x.fights, ['f1', 'f2']);
+    assert.equal(x.reference, 'd-1');
+    assert.equal(x.finished, true);
+    assert.equal(x.furthest, 'exit');
+    assert.deepEqual(x.owners, ['', 'player']);
+    assert.deepEqual(r.kept, ['r1']);
+    assert.deepEqual(r.changed, ['r1']);
+    assert.deepEqual(r.added, []);
+  });
+
+  test('an existing route that already has the refreshed values is kept but not changed', () => {
+    const route = stored('r1', 'm', U1, { name: 'record', fights: ['f1'], finished: true, furthest: 'exit', owners: ['', 'player'] });
+    const doc = { routes: [route] };
+    const r = merge(doc, [mk('m', U1, { owners: ['', 'player'] })]);
+    assert.deepEqual(r.kept, ['r1']);
+    assert.deepEqual(r.changed, []);
+    assert.deepEqual(r.doc.routes[0], route);
+  });
+
+  test('the hand-written routes of the real file keep their id, order and fights and gain finished, furthest, owners', () => {
+    const input = realRoutes();
+    const doc = { routes: realRoutes() };
+    const built = [
+      mk('m', recordUnits, { owners: [''] }),
+      mk('m', oldCgUnits, { finished: false, furthest: oldCgUnits.at(-1), owners: ['player'] }),
+    ];
+    const r = merge(doc, built);
+    assert.deepEqual(r.doc.routes.map((x) => x.id), input.map((x) => x.id));
+    r.doc.routes.forEach((x, i) => {
+      assert.equal(x.reference, input[i].reference);
+      assert.deepEqual(x.fights, input[i].fights);
+    });
+    assert.equal(r.doc.routes[0].finished, true);
+    assert.equal(r.doc.routes[0].furthest, 'exit');
+    assert.deepEqual(r.doc.routes[0].owners, ['']);
+    assert.equal(r.doc.routes[1].finished, false);
+    assert.equal(r.doc.routes[1].furthest, oldCgUnits.at(-1));
+    assert.deepEqual(r.doc.routes[1].owners, ['player']);
+    assert.deepEqual(r.doc.routes[2], input[2]);
+    assert.deepEqual(r.added, []);
+    assert.deepEqual(r.removed, []);
+  });
+
+  test('a built route with other units than any stored route is added after the existing routes', () => {
+    const doc = { routes: [stored('r1', 'm', U1, { fights: [] })] };
+    const b2 = mk('m', U2);
+    const r = merge(doc, [mk('m', U1), b2]);
+    assert.deepEqual(r.doc.routes.map((x) => x.id), ['r1', b2.id]);
+    assert.deepEqual(r.added, [b2.id]);
+    assert.deepEqual(r.kept, ['r1']);
+  });
+
+  test('the same units in another category are another route', () => {
+    const doc = { routes: [stored('r1', 'm', U1, { name: 'named', fights: [] })] };
+    const before = clone(doc.routes[0]);
+    const r = merge(doc, [mk('', U1)]);
+    assert.deepEqual(r.added, [routeId('', U1)]);
+    assert.deepEqual(r.doc.routes[0], before);
+  });
+
+  test('an unnamed route with no fights that no run supports is removed', () => {
+    const doc = { routes: [stored('a', 'm', U2, { fights: [] }), stored('b', 'm', U1, { fights: [] })] };
+    const r = merge(doc, [mk('m', U1)]);
+    assert.deepEqual(r.doc.routes.map((x) => x.id), ['b']);
+    assert.deepEqual(r.removed, ['a']);
+    assert.deepEqual(r.kept, ['b']);
+  });
+
+  test('a route with an auto name and no fights that no run supports is removed', () => {
+    const doc = { routes: [stored('a', 'm', U2, { name: 'chaingun first', autoName: true, fights: [] })] };
+    const r = merge(doc, [mk('m', U1)]);
+    assert.deepEqual(r.removed, ['a']);
+    assert.ok(!r.doc.routes.some((x) => x.id === 'a'));
+  });
+
+  test('a route with a name the user typed is never removed, its owners are cleared and finished stays', () => {
+    const doc = { routes: [stored('a', 'm', U2, { name: 'old', fights: [], finished: true, furthest: 'exit', owners: ['', 'player'] })] };
+    const r = merge(doc, [mk('m', U1)]);
+    const a = r.doc.routes.find((x) => x.id === 'a');
+    assert.ok(a);
+    assert.deepEqual(a.owners, []);
+    assert.equal(a.finished, true);
+    assert.equal(a.furthest, 'exit');
+    assert.equal(a.name, 'old');
+    assert.deepEqual(r.removed, []);
+    assert.deepEqual(r.kept, ['a']);
+    assert.deepEqual(r.changed, ['a']);
+  });
+
+  test('a route with fights is never removed, named or not', () => {
+    const doc = { routes: [
+      stored('a', 'm', U2, { fights: ['f1'], owners: [''] }),
+      stored('b', 'm', ['x', 'y'], { name: 'auto', autoName: true, fights: ['f2'], owners: ['player'] }),
+    ] };
+    const r = merge(doc, [mk('m', U1)]);
+    assert.deepEqual(r.removed, []);
+    assert.deepEqual(r.doc.routes.map((x) => x.id).slice(0, 2), ['a', 'b']);
+    assert.deepEqual(r.doc.routes[0].owners, []);
+    assert.deepEqual(r.doc.routes[1].owners, []);
+  });
+
+  test('a route without units is left untouched', () => {
+    const doc = { routes: [{ id: 'a', name: 'x' }, { id: 'b' }] };
+    const before = clone(doc.routes);
+    const r = merge(doc, [mk('m', U1)]);
+    assert.deepEqual(r.doc.routes.slice(0, 2), before);
+    assert.deepEqual(r.kept, ['a', 'b']);
+    assert.deepEqual(r.changed, []);
+    assert.deepEqual(r.removed, []);
+  });
+
+  test('an unfinished route that a run later finishes: the attempts-only route goes and a new finished route is added', () => {
+    const open = ['a', 'd', 'e'];
+    const done = ['a', 'd', 'e', 'exit'];
+    const doc = { routes: [stored('old', 'm', open, { finished: false, furthest: 'e', owners: ['player'] })] };
+    const b = mk('m', done);
+    const r = merge(doc, [b]);
+    assert.deepEqual(r.removed, ['old']);
+    assert.deepEqual(r.added, [b.id]);
+    assert.notEqual(b.id, 'old');
+    const added = r.doc.routes.find((x) => x.id === b.id);
+    assert.ok(added);
+    assert.equal(added.finished, true);
+  });
+
+  test('the same, when the attempts-only route has a name: it stays', () => {
+    const open = ['a', 'd', 'e'];
+    const done = ['a', 'd', 'e', 'exit'];
+    const doc = { routes: [stored('old', 'm', open, { name: 'deep', finished: false, furthest: 'e', owners: ['player'] })] };
+    const b = mk('m', done);
+    const r = merge(doc, [b]);
+    const old = r.doc.routes.find((x) => x.id === 'old');
+    assert.ok(old);
+    assert.deepEqual(old.owners, []);
+    assert.ok(r.doc.routes.some((x) => x.id === b.id));
+    assert.deepEqual(r.removed, []);
+  });
+
+  test('routes of a category the build did not cover are untouched', () => {
+    const doc = { routes: [stored('m1', 'm', U2, { fights: [] }), stored('o1', '', U2, { fights: [] })] };
+    const keep = clone(doc.routes[1]);
+    const r = merge(doc, [mk('m', U1)]);
+    assert.deepEqual(r.doc.routes.find((x) => x.id === 'o1'), keep);
+    assert.deepEqual(r.removed, ['m1']);
+  });
+
+  test('cats makes a category authoritative even when the build has no route in it', () => {
+    const doc = { routes: [stored('m1', 'm', U2, { fights: [] }), stored('o1', '', U2, { fights: [] })] };
+    const r = merge(doc, [mk('m', U1)], { cats: ['m', ''] });
+    assert.deepEqual(r.removed, ['m1', 'o1']);
+  });
+
+  test('fights, milestones, map and other keys survive and the key order is kept', () => {
+    const doc = {
+      map: 'strg04', milestones: [{ id: 'k' }], fights: [F1, F2],
+      routes: [stored('r1', 'm', U1, { fights: [] })], extra: { k: 1 },
+    };
+    const input = clone(doc);
+    const r = merge(doc, [mk('m', U1), mk('m', U2)]);
+    for (const k of ['map', 'milestones', 'fights', 'extra']) assert.deepEqual(r.doc[k], input[k]);
+    assert.deepEqual(Object.keys(r.doc), Object.keys(input));
+    const noRoutes = { map: 'strg04', fights: [F1], extra: { k: 1 } };
+    const r2 = merge(noRoutes, [mk('m', U1)]);
+    assert.deepEqual(Object.keys(r2.doc), ['map', 'fights', 'extra', 'routes']);
+  });
+
+  test('merging the same build twice changes nothing', () => {
+    const built = [mk('m', recordUnits), mk('m', oldCgUnits, { finished: false, furthest: oldCgUnits.at(-1), owners: ['player'] }), mk('m', U2)];
+    const first = merge({ routes: realRoutes() }, built);
+    const second = merge(first.doc, built);
+    assert.deepEqual(second.added, []);
+    assert.deepEqual(second.removed, []);
+    assert.deepEqual(second.changed, []);
+    assert.deepEqual(second.kept, first.doc.routes.map((x) => x.id));
+    assert.deepEqual(second.doc, first.doc);
+  });
+
+  test('merge does not change its inputs and returns a new doc', () => {
+    const doc = deepFreeze({ map: 'x', routes: [stored('r1', 'm', U1, { name: 'n', fights: [] }), stored('r2', 'm', U2, { fights: [] })] });
+    const built = deepFreeze([mk('m', U1), mk('m', ['q', 'exit'])]);
+    let r;
+    assert.doesNotThrow(() => { r = merge(doc, built); });
+    assert.notEqual(r.doc, doc);
+    assert.notEqual(r.doc.routes, doc.routes);
+  });
+
+  test('existing routes keep their file order, added ones follow in built order', () => {
+    const n1 = mk('m', ['n1', 'exit']);
+    const n2 = mk('m', ['n2', 'exit']);
+    const doc = { routes: [stored('r2', 'm', U2, { fights: [] }), stored('r1', 'm', U1, { fights: [] })] };
+    const r = merge(doc, [mk('m', U1), n1, mk('m', U2), n2]);
+    assert.deepEqual(r.doc.routes.map((x) => x.id), ['r2', 'r1', n1.id, n2.id]);
+  });
+
+  test('an empty built list removes only unnamed routes without fights, in the given cats', () => {
+    const doc = { routes: [
+      stored('gone', 'm', U1, { fights: [] }),
+      stored('named', 'm', U2, { name: 'keep', fights: [], owners: ['player'] }),
+    ] };
+    const r = merge(doc, [], { cats: ['m'] });
+    assert.deepEqual(r.removed, ['gone']);
+    const named = r.doc.routes.find((x) => x.id === 'named');
+    assert.ok(named);
+    assert.deepEqual(named.owners, []);
+    const none = merge(doc, []);
+    assert.deepEqual(none.removed, []);
+    assert.deepEqual(none.doc, doc);
+  });
+});
