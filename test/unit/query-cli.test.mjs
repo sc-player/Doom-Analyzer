@@ -123,13 +123,13 @@ describe('scripts/query.mjs (BL6 AC7)', () => {
 
   test('sections, routes, bursts give the library results as --json', (t) => {
     const sb = setup(t);
-    const s = json(cli(sb, ['strg/strg04', 'sections', '--cat', 'm', '--json']));
+    const s = json(cli(sb, ['strg/strg04', 'stats', 'sections', '--cat', 'm', '--json']));
     assert.deepEqual(s.pbRoute, { pb: 100, sumOfBest: 100, loss: 0 });
     // routes by milestone units: the two switches are under 2 s apart in every run, so the swapped order is the same route
     const r = json(cli(sb, ['strg/strg04', 'routes', 'list', '--cat', 'm', '--json']));
     assert.deepEqual(r.routes.map(x => x.runs), [['strg04m-00189', 'strg04m-00300', 'strg04m-00239']]);
     assert.deepEqual(r.branches, []);
-    const b = json(cli(sb, ['strg/strg04', 'bursts', '--cat', 'm', '--n', '3', '--json']));
+    const b = json(cli(sb, ['strg/strg04', 'stats', 'bursts', '--cat', 'm', '--n', '3', '--json']));
     assert.deepEqual(b.map(x => [x.best.run, x.best.tics, x.pb.tics, x.gain]), [['strg04m-00239', 2, 4, 2]]);
   });
 
@@ -388,10 +388,10 @@ describe('scripts/query.mjs names things (BL15 a)', () => {
     const sb = setup(t);
     writeFileSync(join(sb.paths.runs, 'strg', 'strg04', 'map', 'things.json'),
       JSON.stringify([...THINGS, { id: 1, x: 0, y: 0, type: 3001, name: 'Fire Imp', mtIndex: 11 }]));
-    const b = json(cli(sb, ['strg/strg04', 'bursts', '--cat', 'm', '--n', '3', '--json']));
+    const b = json(cli(sb, ['strg/strg04', 'stats', 'bursts', '--cat', 'm', '--n', '3', '--json']));
     assert.deepEqual(b[0].best.things, ['TROO', 'TROO', 'TROO']);
     assert.deepEqual(b[0].best.names, ['fire imp', 'fire imp', 'fire imp']);
-    const txt = cli(sb, ['strg/strg04', 'bursts', '--cat', 'm', '--n', '3']);
+    const txt = cli(sb, ['strg/strg04', 'stats', 'bursts', '--cat', 'm', '--n', '3']);
     assert.equal(txt.code, 0, txt.stderr);
     assert.match(txt.stdout, /fire imp/);
     assert.doesNotMatch(txt.stdout, /TROO/);
@@ -670,7 +670,7 @@ describe('scripts/query.mjs weapons (BL16 step 3)', () => {
 // BL19 AC13 + AC14 + AC15: other players' runs (fixture: test/helpers/others-fixture.mjs). The user's files are the same bytes
 // with and without the player's rows; paths inside output are read against each sandbox's own root.
 const unrooted = (sb, s) => s.split(sb.root).join('<root>').split(sb.root.replace(/\\/g, '\\\\')).join('<root>');
-const STATS = [['map', 'runs'], ['routes', 'list', '--cat', 'm'], ['sections', '--cat', 'm'], ['bursts', '--cat', 'm'], ['weapons'], ['herding', '--all'], ['groups', '--cat', 'm']];
+const STATS = [['map', 'runs'], ['routes', 'list', '--cat', 'm'], ['stats', 'sections', '--cat', 'm'], ['stats', 'bursts', '--cat', 'm'], ['weapons'], ['herding', '--all'], ['groups', '--cat', 'm']];
 const twoMaps = (t, opts = {}) => {
   const withSb = withSandbox(t, {}); mapWithOthers(withSb, opts);
   const withoutSb = withSandbox(t, {}); mapWithOthers(withoutSb, { ...opts, others: false });
@@ -774,7 +774,7 @@ describe('query CLI: a map with no user runs (BL19 AC13)', () => {
 
   test('sections, routes, bursts and regions with no user PB print no player\'s numbers: exit 0 and a note, no reference', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb, { user: false });
-    for (const args of [['sections'], ['routes', 'list'], ['bursts'], ['stats', 'regions']]) {
+    for (const args of [['stats', 'sections'], ['routes', 'list'], ['stats', 'bursts'], ['stats', 'regions']]) {
       const r = cli(sb, ['strg/strg04', ...args, '--cat', 'm', '--json']);
       assert.equal(r.code, 0, `${args.join(' ')}: ${r.stderr}`);
       const out = JSON.parse(r.stdout);
@@ -964,7 +964,7 @@ describe('query CLI: a player\'s run names are qualified (BL19 AC19)', () => {
 
   test('sections --owner someplayer names the best run of each stretch someplayer/<stem>', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const s = json(cli(sb, ['strg/strg04', 'sections', '--owner', 'someplayer', '--cat', 'm', '--json'])).sections;
+    const s = json(cli(sb, ['strg/strg04', 'stats', 'sections', '--owner', 'someplayer', '--cat', 'm', '--json'])).sections;
     const best = s.map(x => x.bestRun).filter(x => x != null);
     assert.ok(best.length > 0, 'some stretch has a best run');
     for (const b of best) assert.match(b, /^someplayer\//);
@@ -986,10 +986,10 @@ describe('query CLI: a player\'s run names are qualified (BL19 AC19)', () => {
 
   test('bursts --owner someplayer names the run in each row and in best.run qualified', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb); killsInSecondRun(sb);
-    const rows = json(cli(sb, ['strg/strg04', 'bursts', '--owner', 'someplayer', '--cat', 'm', '--json']));
+    const rows = json(cli(sb, ['strg/strg04', 'stats', 'bursts', '--owner', 'someplayer', '--cat', 'm', '--json']));
     assert.ok(runNames(rows).length > 0, 'bursts has rows with run names');
     assert.deepEqual(bareNames(rows), [], 'bare run names');
-    const text = cli(sb, ['strg/strg04', 'bursts', '--owner', 'someplayer', '--cat', 'm']);
+    const text = cli(sb, ['strg/strg04', 'stats', 'bursts', '--owner', 'someplayer', '--cat', 'm']);
     assert.equal(text.code, 0, text.stderr);
     assert.match(text.stdout, /someplayer\/st04m603/);
     assert.doesNotMatch(text.stdout, BARE_IN_TEXT);
@@ -1254,7 +1254,7 @@ describe('query CLI: pinned current behaviour (BL19 AC15)', () => {
   test('sections with a user who has runs but no PB prints the PB note and exits 0', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     rmSync(join(sb.paths.runs, 'strg', 'strg04', 'strg04m', 'analysis', 'pb.json'));
-    const d = json(cli(sb, ['strg/strg04', 'sections', '--cat', 'm', '--json']));
+    const d = json(cli(sb, ['strg/strg04', 'stats', 'sections', '--cat', 'm', '--json']));
     assert.match(String(d.note), /no PB of yours in this category/);
     assert.deepEqual(d.sections, []);
   });
@@ -1848,5 +1848,36 @@ describe('query CLI: map brief and stats brief (BL22 AC7)', () => {
       assert.equal(r.code, 1);
       assert.match(r.stderr, /\bbrief\b/, `${g}: ${r.stderr}`);
     }
+  });
+});
+
+// BL22 AC8: sections and bursts moved to the stats group (same outputs as the flat commands).
+describe('query CLI: stats sections and stats bursts (BL22 AC8)', () => {
+  for (const command of ['sections', 'bursts']) {
+    test(`the flat ${command} is a usage error saying it moved to stats ${command}`, (t) => {
+      const sb = setup(t);
+      const r = cli(sb, ['strg/strg04', command, '--cat', 'm']);
+      assert.equal(r.code, 1);
+      assert.match(r.stderr, /moved/);
+      assert.ok(r.stderr.includes(`stats ${command}`), r.stderr);
+      assert.equal(r.stdout, '');
+    });
+
+    test(`stats ${command} --owner someplayer works`, (t) => {
+      const sb = withSandbox(t, {}); mapWithOthers(sb);
+      const r = cli(sb, ['strg/strg04', 'stats', command, '--owner', 'someplayer', '--cat', 'm', '--json']);
+      assert.equal(r.code, 0, r.stderr);
+      JSON.parse(r.stdout);
+    });
+  }
+
+  test('stats with no command lists sections and bursts among its commands', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, ['strg/strg04', 'stats', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    const line = r.stderr.split(/\r?\n/).find(l => /^stats needs a command/.test(l)) || '';
+    assert.match(line, /\bsections\b/, r.stderr);
+    assert.match(line, /\bbursts\b/, r.stderr);
+    assert.equal(r.stdout, '');
   });
 });

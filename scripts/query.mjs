@@ -11,9 +11,9 @@
 //   compare <a> [<b>=pb] [--by regions]  segments between shared milestones (or region-route steps with --by regions):
 //                                 same section or route difference, running gap; --by regions also kills,
 //                                 damage taken and ammo spent per stretch for both runs
-//   sections [--all]              per-section PB / best / median over runs, sum of best (--all: off-PB-route sections too)
+//   stats sections [--all]                    per-section PB / best / median over runs, sum of best (--all: off-PB-route sections too)
 //   routes                        route variants where runs differ, whole-run routes
-//   bursts [--n 5]                fastest n kills per section by a non-PB run vs the PB
+//   stats bursts [--n 5]          fastest n kills per section by a non-PB run vs the PB
 //   pickups <run> [<b>=pb] [--all] items one takes and the other skips (placed items only unless --all)
 //   sectors <a> [<b>=pb] [--from M] [--to M]  first sector entries after milestone M (default start), relative times
 //   stats regions [--owner <p>]   time spent in each region: PB, best, median (needs scripts/regions.mjs); flat `regions` moved (BL22 AC6)
@@ -86,9 +86,10 @@ const USAGE = [
   '    | map brief [--owner <player>]   (the map part of the briefing, for Claude: regions, keys, milestones, notes)',
   '    | map regions   (the regions with group, sectors, monsters; map-level: no --owner, needs no runs)',
   '  stats <command>: stats regions [--owner <player>]   (time per region, from the PB)',
+  '    | stats sections [--all] [--owner <player>]   (per-section PB / best / median)',
+  '    | stats bursts [--n N] [--owner <player>]   (fastest kills per section by a non-PB run)',
   '    | stats brief [--cat c] [--owner <player>]   (a line per category; with --cat that category: routes, PB per group, fights, funnel)',
-  '  still flat for now (moving group by group): sections [--all] | bursts [--n N]',
-  '    | groups [<run>] | herding <run> | herding --all [--things a,b] | weapons [<run>]',
+  '  still flat for now (moving group by group): groups [<run>] | herding <run> | herding --all [--things a,b] | weapons [<run>]',
   '    | fights [--build [--owner <player>]] [--describe] | attempts',
   '  (b defaults to the PB)',
 ].join('\n');
@@ -98,7 +99,7 @@ const USAGE = [
 const GROUPS = {
   map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions', brief: 'map-brief' },
   routes: { list: 'routes', fights: 'fights' },
-  stats: { regions: 'regions', brief: 'stats-brief' },
+  stats: { regions: 'regions', brief: 'stats-brief', sections: 'sections', bursts: 'bursts' },
   run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline'].map(c => [c, c])),
 };
 // Where each old flat command went (the final places, for the usage error).
@@ -112,7 +113,7 @@ const MOVED = {
   weapons: 'map weapons, stats weapons and run weapons <run>',
 };
 // Temporary (BL22 AC15 deletes it): flat names that still work because the AC that moves them has not landed.
-const LEGACY_FLAT = ['attempts', 'sections', 'bursts', 'weapons', 'herding', 'groups', 'fights'];
+const LEGACY_FLAT = ['attempts', 'weapons', 'herding', 'groups', 'fights'];
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);
@@ -544,7 +545,7 @@ function main() {
   }
   // --owner (BL19 AC10, AC13): a player's aggregates (the statistics commands), and fights --build's view. Per-run commands
   // take <player>/<run> instead, and regions is map-level.
-  const OWNER_COMMANDS = ['attempts', 'sections', 'routes', 'bursts', 'weapons', 'herding', 'groups'];
+  const OWNER_COMMANDS = ['attempts', 'routes', 'weapons', 'herding', 'groups'];
   const ownerOk = OWNER_COMMANDS.includes(command) || (command === 'fights' && o.build);
   if (o.owner && !group &&!(ownerOk && /^[a-z0-9-]+$/.test(o.owner))) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
   if (command === 'map-brief') return brief(mapPath, o, 'map');

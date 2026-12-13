@@ -95,13 +95,13 @@ function withRegions(sb) {
 describe('attempts as runs: sections and regions', () => {
   test('sections count a stretch once an attempt completed it; the stretch it ended in counts its death or reset', (t) => {
     const sb = setup(t);
-    const s = json(cli(sb, ['strg/strg04', 'sections', '--cat', 'm', '--json']));
+    const s = json(cli(sb, ['strg/strg04', 'stats', 'sections', '--cat', 'm', '--json']));
     const at = (from, to) => s.sections.find(x => x.from === from && x.to === to);
     // start -> tag 3: 189 (20), 239 (30) and attempt 00001 (25); 00002 reset before it
     assert.deepEqual([at('start', 'tag:3').runs, at('start', 'tag:3').best, at('start', 'tag:3').median], [3, 20, 25]);
     assert.deepEqual([at('start', 'tag:3').deaths, at('start', 'tag:3').resets], [0, 1]);
     assert.deepEqual([at('tag:3', 'tag:4').runs, at('tag:3', 'tag:4').deaths, at('tag:3', 'tag:4').resets], [2, 1, 0]);
-    assert.equal(json(cli(sb, ['strg/strg04', 'sections', '--cat', 'm', '--finished', '--json'])).sections[0].runs, 2);
+    assert.equal(json(cli(sb, ['strg/strg04', 'stats', 'sections', '--cat', 'm', '--finished', '--json'])).sections[0].runs, 2);
   });
 
   test('a best comes with the kills behind it: the PB\'s and the best run\'s kills in that stretch (user: comparability is judged case by case)', (t) => {
@@ -114,7 +114,7 @@ describe('attempts as runs: sections and regions', () => {
     writeFileSync(join(md, 'runs', '0003.43_strg04m-00239', 'trace.csv'), withKills(trace({ t3: 30, t4: 70, end: 120 }), [12]));
     // an attempt that rushed tag 3 in 10 tics, killing nothing: the best, but with no kills against the PB's 2
     writeFileSync(join(md, 'attempts', 'strg04m-00001.csv.gz'), gzipSync(trace({ t3: 10, t4: 999, end: 45, finished: false })));
-    const s = json(cli(sb, ['strg/strg04', 'sections', '--cat', 'm', '--json']));
+    const s = json(cli(sb, ['strg/strg04', 'stats', 'sections', '--cat', 'm', '--json']));
     const first = s.sections.find(x => x.from === 'start' && x.to === 'tag:3');
     assert.deepEqual([first.best, first.bestRun, first.bestKills, first.pbKills], [10, 'strg04m-00001', 0, 2]);
   });

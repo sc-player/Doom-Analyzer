@@ -60,7 +60,7 @@ describe('BL6: query CLI on the real strg04 runs', () => {
 
   test('sections and routes include the PB route; data/ is unchanged', (t) => {
     if (!ready(t)) return;
-    const s = q(['sections', '--cat', 'm']);
+    const s = q(['stats', 'sections', '--cat', 'm']);
     assert.equal(s.pbRoute.pb, 12702);
     const sec = s.sections.find(x => x.from === 'secret:103' && x.to === 'key:blue-card');
     assert.deepEqual([sec.pb, sec.onPbRoute], [3377, true]);     // no switch between them since repeatable lifts left the milestones

@@ -162,18 +162,18 @@ Other players (BL19; user, 2026-12-12): every statistic is computed from the use
 the user's PB, progress, counts or brief. A player's run is named `<player>/<run>` wherever a run is given or printed
 (`pick`: case-insensitive player, `<player>/pb` = their fastest finished run; a bare name never matches a player's run; a
 name with a player that has no demos on the map says `no player <name> on this map`; `<player>/<prefix>` that matches
-several lists the candidates). `--owner <player>` on `map brief`, `stats brief`, `runs`, `attempts`, `deaths`, `sections`, `routes`, `bursts`,
+several lists the candidates). `--owner <player>` on `map brief`, `stats brief`, `runs`, `attempts`, `deaths`, `stats sections`, `routes`, `stats bursts`,
 `weapons`, `herding`, `groups` and `fights --build` gives that player's own aggregates from their rows alone (not `regions`;
 `routes --match` takes no `--owner`: name the run `<player>/<run>`). Nothing pools the two. A map with no runs of the user's
-works from the players' alone: the commands that need the user's PB (`sections`, `routes`, `bursts`, `fights`) print a note
+works from the players' alone: the commands that need the user's PB (`stats sections`, `routes`, `stats bursts`, `fights`) print a note
 and exit 0. `fights --propose <player>/<run>` may take a player's run as a route's reference only when the user has no run
 on that route (a player's `fight-data.json` has the same shape as the user's).
 
 Commands:
 - `milestones <run>`: keys, secrets, first activation of one-shot switches S1 and shoot-switches G1 keyed by tag, exit.
   Walk-overs, repeatable switches and exit lines are not milestones ("a specific action you do").
-- `compare <a> [b] [--by regions]`, `sections` (PB/best/median, sum of best), `regions` (time per region), `route <run>`,
-  `routes [--by regions]` (named regions only unless `--all`), `bursts`, `pickups`, `sectors`, `deaths` (where attempts
+- `compare <a> [b] [--by regions]`, `stats sections` (PB/best/median, sum of best), `regions` (time per region), `route <run>`,
+  `routes [--by regions]` (named regions only unless `--all`), `stats bursts`, `pickups`, `sectors`, `deaths` (where attempts
   end, per region), `outline <run> [--weapons]`, `attempts`.
 - `map brief` and `stats brief [--cat <code>]` (BL9, split in two by BL22 AC7; the map part and the statistics part of one briefing, `scripts/lib/brief.mjs`; user, 2026-12-06): the briefing, Claude's context before an
   analysis (not a page for the user). Condenses what exists: the map (WAD, complevel, game data and weapon names, regions
@@ -193,7 +193,7 @@ Commands:
   between the lower base and the lower canyon). A region goes with the group it is reached from: one that can only be
   dropped out of into another group belongs to the group you get into it from (user, 2026-12-06: the trench walkway is
   upper base, a drop-off into the lower canyon that the canyon can't reach).
-- `sections`, `regions`: attempts count for what they completed; deaths and resets per section and region; bests show
+- `stats sections`, `stats regions`: attempts count for what they completed; deaths and resets per section and region; bests show
   the PB's and the best run's kills.
 - `routes`: the route tree over every run (`scripts/lib/routetree.mjs`): routes = every finished milestone-unit order plus
   every place attempts went that no other run continued past (attempts-only routes, with how far and how fast they got;
