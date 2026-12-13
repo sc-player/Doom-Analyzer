@@ -760,7 +760,7 @@ describe('query CLI: other players\' runs (BL19 AC13)', () => {
 describe('query CLI: a map with no user runs (BL19 AC13)', () => {
   test('user-level statistics print with no user runs on the map (zero-user map, no --owner): empty results, exit 0', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb, { user: false });
-    for (const args of [['map', 'runs'], ['map', 'deaths', '--cat', 'm'], ['attempts', '--cat', 'm'], ['weapons'], ['stats', 'herding'], ['stats', 'groups', '--cat', 'm'], ['fights'], ['map', 'brief'], ['stats', 'brief']]) {
+    for (const args of [['map', 'runs'], ['map', 'deaths', '--cat', 'm'], ['attempts', '--cat', 'm'], ['weapons'], ['stats', 'herding'], ['stats', 'groups', '--cat', 'm'], ['stats', 'fights'], ['map', 'brief'], ['stats', 'brief']]) {
       const r = cli(sb, ['strg/strg04', ...args, '--json']);
       assert.equal(r.code, 0, `${args.join(' ')}: ${r.stderr}`);
     }
@@ -1210,9 +1210,9 @@ describe('query CLI: per-run commands give the player\'s own values (BL19 AC15 g
     assert.equal(data[0].tics, data[0].leave - data[0].enter);
   });
 
-  test('fights someplayer/st04m603 (no --propose) gives the player\'s span of fight-1 on route record', (t) => {
+  test('stats fights someplayer/st04m603 (no --propose) gives the player\'s span of fight-1 on route record', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const spans = json(cli(sb, ['strg/strg04', 'fights', 'someplayer/st04m603', '--cat', 'm', '--json']))
+    const spans = json(cli(sb, ['strg/strg04', 'stats', 'fights', 'someplayer/st04m603', '--cat', 'm', '--json']))
       .map(({ route, id, from, to, start, end }) => ({ route, id, from, to, start, end }));
     assert.deepEqual(spans, [{ route: 'record', id: 'fight-1', from: 'start', to: 'tag:3', start: 0, end: 40 }]);
   });

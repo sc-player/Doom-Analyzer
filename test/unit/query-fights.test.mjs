@@ -108,7 +108,7 @@ describe('query fights', () => {
     const again = q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
     assert.notEqual(again.status, 0);
     assert.match(again.stderr, /fights\.json already exists/);
-    const list = JSON.parse(q('fights', '--json').stdout);
+    const list = JSON.parse(q('stats', 'fights', '--json').stdout);
     assert.deepEqual(list.map(f => [f.id, f.start, f.end]), [['fight-1', 100, 900], ['fight-2', 900, 1500]]);
   });
 });
@@ -329,7 +329,7 @@ describe('query fights: routes', () => {
     assert.deepEqual(doc.routes.map(x => [x.id, x.reference, x.fights]),
       [['route', 't01m-00001', ['fight-1', 'fight-2']], ['again', 't01m-00001', ['fight-1', 'fight-2']]]);
     assert.match(q('routes', 'fights', '--propose', '--write', '--route', 'again').stderr, /route again already exists/);
-    const list = JSON.parse(q('fights', '--json').stdout);
+    const list = JSON.parse(q('stats', 'fights', '--json').stdout);
     assert.deepEqual(list.map(f => [f.route, f.id]), [['route', 'fight-1'], ['route', 'fight-2'], ['again', 'fight-1'], ['again', 'fight-2']]);
     // user, 2026-12-06: a run counts on every route it matches; the catalogue counts it once per fight
     const d = JSON.parse(q('attempts', '--json').stdout);
@@ -537,10 +537,63 @@ describe('routes fights (BL22 AC3)', () => {
     });
   }
 
-  test('plain flat fights still lists the declared fights', (t) => {
+  test('stats fights lists the declared fights', (t) => {
     const { q } = setup(t);
     q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
-    const list = JSON.parse(q('fights', '--json').stdout);
+    const list = JSON.parse(q('stats', 'fights', '--json').stdout);
     assert.deepEqual(list.map(f => [f.id, f.start, f.end]), [['fight-1', 100, 900], ['fight-2', 900, 1500]]);
+  });
+});
+
+// BL22 AC10: stats fights is the PB view and --describe (the flat fights without --build, moved); the catalogue forms stay
+// under routes fights.
+describe('query fights: stats fights (BL22 AC10)', () => {
+  for (const flags of [[], ['--describe']]) {
+    test(`the flat fights ${flags.join(' ')} is a usage error saying it moved to stats fights`, (t) => {
+      const { q } = setup(t);
+      q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
+      const r = q('fights', ...flags);
+      assert.equal(r.status, 1);
+      assert.match(r.stderr, /moved/);
+      assert.ok(r.stderr.includes('stats fights'), r.stderr);
+      assert.equal(r.stdout, '');
+    });
+  }
+
+  for (const flags of [['--propose'], ['--write'], ['--route', 'again'], ['--propose', '--write']]) {
+    test(`stats fights ${flags.join(' ')} is a usage error naming routes fights`, (t) => {
+      const { md, q } = setup(t);
+      const r = q('stats', 'fights', ...flags);
+      assert.equal(r.status, 1);
+      assert.ok(r.stderr.includes('routes fights'), r.stderr);
+      assert.doesNotMatch(r.stderr, /unknown command/);
+      assert.equal(r.stdout, '');
+      assert.ok(!existsSync(join(md, 'fights.json')), 'nothing written');
+    });
+  }
+
+  test('stats fights --owner someplayer (without --build) is a usage error mentioning --owner', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = runCli(sb, ['stats', 'fights', '--owner', 'someplayer', '--cat', 'm']);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /--owner/);
+    assert.doesNotMatch(r.stderr, /unknown command/);
+    assert.equal(r.stdout, '');
+  });
+
+  test('stats fights --describe lists the milestones and the fights', (t) => {
+    const { q } = setup(t);
+    q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
+    const r = q('stats', 'fights', '--describe');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^milestones\n/);
+  });
+
+  test('stats with no command lists fights', (t) => {
+    const { q } = setup(t);
+    const r = q('stats');
+    assert.equal(r.status, 1);
+    const line = r.stderr.split(/\r?\n/).find(l => /^stats needs a command/.test(l)) || '';
+    assert.match(line, /\bfights\b/);
   });
 });

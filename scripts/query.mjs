@@ -30,7 +30,8 @@
 //                                 and tics per attack, damage per attack, dps, damage per ammo and per ammo worth; the
 //                                 monsters killed with their health and the weapons that suit them, with the reason
 //                                 (Doom II defaults, data/<wad>/balance.json over them; BL16 step 3)
-//   fights [--propose [<run>]] [--write] [--min-kills 0]  the map's fights (fights.json: stretches of the route between two
+//   stats fights [<run>] [--describe]  the PB view of the catalogue's fights (--describe: what naming needs);
+//   routes fights --propose [<run>] [--write] [--route R] [--min-kills 0]  the map's fights (fights.json: stretches of the route between two
 //                                 milestones where the killing happens; weapon pickups count as milestones) with their PB
 //                                 spans; --propose drafts them from a run (default the PB: every stretch between milestone units, split at 5 s kill pauses,
 //                                 named by region), --write saves the draft as fights.json; with --route <name> it adds the run's
@@ -91,9 +92,10 @@ const USAGE = [
   '    | stats brief [--cat c] [--owner <player>]   (a line per category; with --cat that category: routes, PB per group, fights, funnel)',
   '    | stats herding [--things a,b] [--owner <player>]   (big fights and the herded strays, per run and fight region)',
   '    | stats groups [--owner <player>]   (every run: first entry and time per region group)',
+  '    | stats fights [<run>] [--describe]   (the catalogue\'s fights with their PB spans, or one run\'s; --describe: what naming needs)',
   '  run herding <run> | run groups <run>   (one run: its fights and strays; its stretches in each region group)',
   '  still flat for now (moving group by group): weapons [<run>]',
-  '    | fights [--build [--owner <player>]] [--describe] | attempts',
+  '    | fights --build [--owner <player>] | attempts',
   '  (b defaults to the PB)',
 ].join('\n');
 
@@ -102,7 +104,7 @@ const USAGE = [
 const GROUPS = {
   map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions', brief: 'map-brief' },
   routes: { list: 'routes', fights: 'fights' },
-  stats: { regions: 'regions', brief: 'stats-brief', sections: 'sections', bursts: 'bursts', herding: 'herding', groups: 'groups' },
+  stats: { regions: 'regions', brief: 'stats-brief', sections: 'sections', bursts: 'bursts', herding: 'herding', groups: 'groups', fights: 'fights' },
   run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline', 'herding', 'groups'].map(c => [c, c])),
 };
 // Where each old flat command went (the final places, for the usage error).
@@ -547,8 +549,15 @@ function main() {
       if (!o.propose) usage(`routes fights drafts the catalogue: add --propose [<run>] [--write] [--route R]; the fights with their PB spans are query.mjs ${mapPath} stats fights`);
       if (o.owner) usage('--owner: not for routes fights, a run is named <player>/<run>');
     }
-  } else if (command === 'fights' && (o.propose || o.write || o.route !== undefined)) {
-    usage(`fights: moved to query.mjs ${mapPath} routes fights --propose [<run>] [--write] [--route R]`);
+  } else if (command === 'fights') {
+    if (o.propose || o.write || o.route !== undefined) usage(`fights: moved to query.mjs ${mapPath} routes fights --propose [<run>] [--write] [--route R]`);
+    // flat fights stays only for --build (AC11 moves it; category.mjs spawns it)
+    if (!o.build) usage(`fights moved: query.mjs ${mapPath} stats fights [<run>] [--describe]`);
+  }
+  if (group === 'stats' && command === 'fights') {
+    if (o.propose || o.write || o.route !== undefined) usage(`stats fights shows the PB view; drafting is query.mjs ${mapPath} routes fights --propose [<run>] [--write] [--route R]`);
+    if (o.build) usage(`stats fights has no --build yet: use query.mjs ${mapPath} fights --build [--owner <player>]`);
+    if (o.owner) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]; stats fights takes none');
   }
   // --owner (BL19 AC10, AC13): a player's aggregates (the statistics commands), and fights --build's view. Per-run commands
   // take <player>/<run> instead, and regions is map-level.

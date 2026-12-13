@@ -237,7 +237,7 @@ Commands:
   whose balance has no advice for a monster shows the Doom II advice marked `[Doom II advice]` (`advice: 'doom2'` in
   JSON): its reasons talk about Doom II weapons and numbers, so weigh them, and draft the WAD's own for the user.
   `outline` names weapons and ammo the same way (the WAD's balance).
-- `fights --describe` (`scripts/lib/fightdescribe.mjs`; user, 2026-12-06): what naming needs. Every milestone on the
+- `stats fights --describe` (`scripts/lib/fightdescribe.mjs`; user, 2026-12-06): what naming needs. Every milestone on the
   category's routes with what the map says about it (a switch: where it is pressed, what it does, the sectors it moves
   and what sits on them; a secret, key or weapon: where it is) and where runs were when it happened; then every fight's
   profile over every run through it: the regions passed through in order with time and kills per run, what died, and

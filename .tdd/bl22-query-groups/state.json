@@ -3,7 +3,7 @@
   "slug": "bl22-query-groups",
   "status": "building",
   "created": "2026-12-13T12:18:03.097Z",
-  "updated": "2026-12-13T14:35:14.464Z",
+  "updated": "2026-12-13T14:42:53.607Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -76,7 +76,8 @@
     {
       "id": "AC10",
       "title": "stats fights: PB view and --describe",
-      "status": "pending"
+      "status": "done",
+      "evidence": "RED 15 unit; GREEN 1477 unit, 66 integration, 3 slow; tests unchanged"
     },
     {
       "id": "AC11",
@@ -166,6 +167,10 @@
     {
       "at": "2026-12-13T14:35:14.464Z",
       "note": "AC9 done: RED 27 unit + 2 integration; GREEN 1468 unit, 66 integration, 3 slow; one migrated test corrected by the orchestrator (run herding names the run <player>/<run>, no --owner)"
+    },
+    {
+      "at": "2026-12-13T14:42:53.607Z",
+      "note": "AC10 done: RED 15 unit; GREEN 1477 unit, 66 integration, 3 slow; tests unchanged"
     }
   ],
   "decisions": [
