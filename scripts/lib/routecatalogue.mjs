@@ -60,3 +60,31 @@ export function mergeRoutes(doc, built, { cats } = {}) {
   }
   return { doc: { ...structuredClone({ ...doc, routes: undefined }), routes }, added, removed, kept, changed };
 }
+
+// A unit key ends the route when one of its `+`-joined parts is exactly `exit`.
+const isExitUnit = (key) => typeof key === 'string' && key.split('+').includes('exit');
+
+// The catalogue's routes of one category (cat '' = UV Speed; undefined = every category) read from a fights.json doc, in the
+// file's order. New objects: stored keys pass through; finished, furthest and owners come from the file when present, else
+// are derived (owners [] = unknown). name = stored name else id; hasName tells which; noUnits flags a route without units.
+export function catalogueRoutes(doc, cat) {
+  const out = [];
+  for (const stored of doc?.routes ?? []) {
+    const c = stored.cat ?? '';
+    if (cat !== undefined && c !== cat) continue;
+    const hasUnits = Array.isArray(stored.units);
+    const units = hasUnits ? [...stored.units] : [];
+    const hasName = typeof stored.name === 'string' && stored.name !== '';
+    const r = {
+      ...structuredClone(stored), cat: c, units,
+      finished: typeof stored.finished === 'boolean' ? stored.finished : isExitUnit(units.at(-1)),
+      furthest: typeof stored.furthest === 'string' ? stored.furthest : (units.at(-1) ?? null),
+      owners: Array.isArray(stored.owners) ? [...stored.owners] : [],
+      fights: Array.isArray(stored.fights) ? [...stored.fights] : [],
+      hasName, name: hasName ? stored.name : stored.id,
+    };
+    if (!hasUnits) r.noUnits = true;
+    out.push(r);
+  }
+  return out;
+}

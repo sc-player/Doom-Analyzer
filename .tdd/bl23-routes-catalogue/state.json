@@ -3,7 +3,7 @@
   "slug": "bl23-routes-catalogue",
   "status": "building",
   "created": "2026-12-13T20:28:59.206Z",
-  "updated": "2026-12-13T21:07:13.467Z",
+  "updated": "2026-12-13T21:14:53.023Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -78,7 +78,8 @@
       "touches": [
         "scripts/lib/routecatalogue.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "GREEN 1574 unit, 66 integration, 3 slow; tests unchanged"
     },
     {
       "id": "AC4b",
@@ -355,6 +356,14 @@
     {
       "at": "2026-12-13T21:07:13.467Z",
       "note": "AC3 done: GREEN 1560 unit, 66 integration, 3 slow; tests unchanged"
+    },
+    {
+      "at": "2026-12-13T21:10:10.750Z",
+      "note": "AC4 red: 14 failing (catalogueRoutes is not a function)"
+    },
+    {
+      "at": "2026-12-13T21:14:53.023Z",
+      "note": "AC4 done: GREEN 1574 unit, 66 integration, 3 slow; tests unchanged"
     }
   ]
 }

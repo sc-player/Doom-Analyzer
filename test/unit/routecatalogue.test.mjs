@@ -482,3 +482,154 @@ describe('mergeRoutes (BL23 AC3)', () => {
     assert.deepEqual(none.doc, doc);
   });
 });
+
+describe('catalogueRoutes (BL23 AC4)', () => {
+  const cr = (doc, cat) => catalogue.catalogueRoutes(doc, cat);
+  const deepFreeze = (o) => {
+    if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); Object.values(o).forEach(deepFreeze); }
+    return o;
+  };
+  const route = (id, cat, us, extra = {}) => ({ id, cat, units: us, ...extra });
+
+  test('a route written before BL23 gets finished, furthest and owners derived', () => {
+    const doc = { routes: [{ id: 'record', cat: 'm', units: ['a', 'b', 'exit'], reference: 'r', fights: ['f1'] }] };
+    const [r] = cr(doc, 'm');
+    assert.equal(r.finished, true);
+    assert.equal(r.furthest, 'exit');
+    assert.deepEqual(r.owners, []);
+    assert.equal(r.name, 'record');
+    assert.equal(r.hasName, false);
+  });
+
+  test('a route whose last unit is not the exit is unfinished and furthest is that unit', () => {
+    const [r] = cr({ routes: [route('r', 'm', ['a', 'b', 'c'])] }, 'm');
+    assert.equal(r.finished, false);
+    assert.equal(r.furthest, 'c');
+  });
+
+  test('an exit merged into a unit key counts as the exit', () => {
+    const doc = { routes: [route('r1', 'm', ['a', 'secret:591+exit']), route('r2', 'm', ['a', 'exit+tag:30'])] };
+    assert.deepEqual(cr(doc, 'm').map((r) => r.finished), [true, true]);
+  });
+
+  test('a unit key that only contains the letters of exit does not count', () => {
+    const doc = { routes: [route('r1', 'm', ['a', 'got:exit door']), route('r2', 'm', ['a', 'exitless'])] };
+    assert.deepEqual(cr(doc, 'm').map((r) => r.finished), [false, false]);
+  });
+
+  test('stored finished, furthest and owners win over the derived values', () => {
+    const doc = { routes: [route('r', 'm', ['a', 'b', 'exit'], { finished: false, furthest: 'b', owners: ['', 'player'] })] };
+    const [r] = cr(doc, 'm');
+    assert.equal(r.finished, false);
+    assert.equal(r.furthest, 'b');
+    assert.deepEqual(r.owners, ['', 'player']);
+  });
+
+  test('the name is the stored name, else the id; hasName tells which', () => {
+    const doc = { routes: [
+      route('x1', 'm', ['a'], { name: 'record' }),
+      route('x2', 'm', ['a']),
+      route('x3', 'm', ['a'], { name: '' }),
+      route('x4', 'm', ['a'], { name: 'chaingun first', autoName: true }),
+    ] };
+    const rs = cr(doc, 'm');
+    assert.deepEqual(rs.map((r) => r.name), ['record', 'x2', 'x3', 'chaingun first']);
+    assert.deepEqual(rs.map((r) => r.hasName), [true, false, false, true]);
+    assert.equal(rs[3].autoName, true);
+  });
+
+  test('a route without units is returned flagged noUnits', () => {
+    const doc = { routes: [{ id: 'old', cat: 'm', name: 'legacy' }, route('new', 'm', ['a', 'exit'])] };
+    const [old, fresh] = cr(doc, 'm');
+    assert.equal(old.noUnits, true);
+    assert.deepEqual(old.units, []);
+    assert.equal(old.furthest, null);
+    assert.equal(old.finished, false);
+    assert.equal(old.name, 'legacy');
+    assert.ok(!fresh.noUnits);
+  });
+
+  test('the order is the file order', () => {
+    const doc = { routes: [
+      route('zz', 'm', ['a', 'exit']),
+      route('b3', 'm', ['a']),
+      { id: 'mm', cat: 'm' },
+      route('aa', 'm', ['q', 'exit'], { finished: false }),
+      route('k9', 'm', ['c']),
+    ] };
+    assert.deepEqual(cr(doc, 'm').map((r) => r.id), ['zz', 'b3', 'mm', 'aa', 'k9']);
+  });
+
+  test('only the asked category is returned; the empty string is UV Speed', () => {
+    const doc = { routes: [
+      route('m1', 'm', ['a']),
+      route('o1', 'o', ['a']),
+      route('s1', '', ['a']),
+      { id: 'n1', units: ['a'] },
+      route('m2', 'm', ['b']),
+    ] };
+    assert.deepEqual(cr(doc, 'm').map((r) => r.id), ['m1', 'm2']);
+    const speed = cr(doc, '');
+    assert.deepEqual(speed.map((r) => r.id), ['s1', 'n1']);
+    assert.ok(speed.every((r) => r.cat === ''));
+    assert.deepEqual(cr(doc, 'x'), []);
+  });
+
+  test('with no category every route is returned in file order', () => {
+    const doc = { routes: [
+      route('m1', 'm', ['a']),
+      route('o1', 'o', ['a']),
+      route('s1', '', ['a']),
+      { id: 'n1', units: ['a'] },
+    ] };
+    assert.deepEqual(cr(doc).map((r) => r.id), ['m1', 'o1', 's1', 'n1']);
+  });
+
+  test('reference, fights and unknown keys pass through', () => {
+    const doc = { routes: [
+      route('r1', 'm', ['a'], { reference: 'ref', fights: ['f1', 'f2'], extra: 1 }),
+      route('r2', 'm', ['a']),
+    ] };
+    const [r1, r2] = cr(doc, 'm');
+    assert.equal(r1.reference, 'ref');
+    assert.deepEqual(r1.fights, ['f1', 'f2']);
+    assert.equal(r1.extra, 1);
+    assert.deepEqual(r2.fights, []);
+  });
+
+  test('a doc with no routes gives an empty list', () => {
+    assert.deepEqual(cr({}, 'm'), []);
+    assert.deepEqual(cr({ routes: [] }, 'm'), []);
+    assert.deepEqual(cr({ map: 'x' }, 'm'), []);
+  });
+
+  test('the result is a copy: changing it does not change the doc, and the doc is not changed', () => {
+    const frozen = deepFreeze({ routes: [route('r', 'm', ['a', 'exit'], { fights: ['f1'], owners: ['player'] })] });
+    let rs;
+    assert.doesNotThrow(() => { rs = cr(frozen, 'm'); });
+    const doc = { routes: [route('r', 'm', ['a', 'exit'], { fights: ['f1'], owners: ['player'] })] };
+    const before = structuredClone(doc);
+    const [r] = cr(doc, 'm');
+    assert.notEqual(r, doc.routes[0]);
+    r.units.push('zzz');
+    r.fights.push('f9');
+    r.owners.push('x');
+    assert.deepEqual(doc, before);
+    assert.ok(rs);
+  });
+
+  test('a route of the real file shape reads back with its units unchanged', () => {
+    const recU = ['chaingun', 'blue key', 'secret:591', 'exit'];
+    const spdU = ['shotgun', 'yellow key', 'exit'];
+    const doc = { routes: [
+      { id: 'record', cat: 'm', units: recU, fights: ['f1'] },
+      { id: 'speed', cat: '', units: spdU, fights: [] },
+    ] };
+    const [rec] = cr(doc, 'm');
+    const [spd] = cr(doc, '');
+    assert.deepEqual(rec.units, recU);
+    assert.deepEqual(spd.units, spdU);
+    assert.equal(rec.finished, true);
+    assert.equal(spd.finished, true);
+  });
+});
