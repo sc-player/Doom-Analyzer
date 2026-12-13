@@ -3,7 +3,7 @@
   "slug": "bl23-routes-catalogue",
   "status": "building",
   "created": "2026-12-13T20:28:59.206Z",
-  "updated": "2026-12-13T20:44:13.487Z",
+  "updated": "2026-12-13T20:51:05.264Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -29,7 +29,8 @@
       "touches": [
         "scripts/lib/routecatalogue.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "GREEN 1525 unit, 66 integration, 3 slow; tests unchanged"
     },
     {
       "id": "AC2",
@@ -328,6 +329,14 @@
     {
       "at": "2026-12-13T20:44:13.487Z",
       "note": "plan approved by the user with the ten answers and one addition (AC4b auto naming); building in cowboy mode"
+    },
+    {
+      "at": "2026-12-13T20:46:29.520Z",
+      "note": "AC1 red: ERR_MODULE_NOT_FOUND at import; 1515 other unit pass"
+    },
+    {
+      "at": "2026-12-13T20:51:05.264Z",
+      "note": "AC1 done: GREEN 1525 unit, 66 integration, 3 slow; tests unchanged"
     }
   ]
 }
