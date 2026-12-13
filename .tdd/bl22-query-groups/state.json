@@ -3,7 +3,7 @@
   "slug": "bl22-query-groups",
   "status": "building",
   "created": "2026-12-13T12:18:03.097Z",
-  "updated": "2026-12-13T13:50:16.969Z",
+  "updated": "2026-12-13T14:03:52.041Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -52,7 +52,8 @@
     {
       "id": "AC6",
       "title": "stats regions: time per region",
-      "status": "pending"
+      "status": "done",
+      "evidence": "RED 14 unit + 1 integration; GREEN 1436 unit, 66 integration, 3 slow; two test regexes fixed by the orchestrator (stray backspace characters)"
     },
     {
       "id": "AC7",
@@ -146,6 +147,10 @@
     {
       "at": "2026-12-13T13:50:16.969Z",
       "note": "AC5 done: RED 9 failing; GREEN 1429 unit, 66 integration, 3 slow; tests unchanged"
+    },
+    {
+      "at": "2026-12-13T14:03:52.041Z",
+      "note": "AC6 done: RED 14 unit + 1 integration; GREEN 1436 unit, 66 integration, 3 slow; two test regexes fixed by the orchestrator (stray backspace characters)"
     }
   ],
   "decisions": [

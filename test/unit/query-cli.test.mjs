@@ -186,7 +186,7 @@ describe('scripts/query.mjs with regions (BL5 AC7)', () => {
   test('regions: time spent in each region by the PB, the best run and the median, in the PB\'s order', (t) => {
     const sb = setup(t);
     withRegions(sb);
-    const rows = json(cli(sb, ['strg/strg04', 'regions', '--cat', 'm', '--json']));
+    const rows = json(cli(sb, ['strg/strg04', 'stats', 'regions', '--cat', 'm', '--json']));
     assert.deepEqual(rows, [
       { region: 'yard', name: 'yard', pbFirst: 0, pb: 20, best: 20, bestRun: 'strg04m-00189', pbKills: 3, bestKills: 3, median: 25, runs: 3, loss: 0, deaths: 0, resets: 0, context: null },
       { region: 'hall', name: 'hall', pbFirst: 20, pb: 40, best: 25, bestRun: 'strg04m-00300', pbKills: 0, bestKills: 0, median: 40, runs: 3, loss: 15, deaths: 0, resets: 0, context: null },
@@ -205,7 +205,7 @@ describe('scripts/query.mjs with regions (BL5 AC7)', () => {
 
   test('regions without region-map.json is an error that says how to make one', (t) => {
     const sb = setup(t);
-    const r = cli(sb, ['strg/strg04', 'regions', '--cat', 'm']);
+    const r = cli(sb, ['strg/strg04', 'stats', 'regions', '--cat', 'm']);
     assert.equal(r.code, 1);
     assert.match(r.stderr, /no regions for this map.*scripts\/regions\.mjs/);
   });
@@ -764,7 +764,7 @@ describe('query CLI: a map with no user runs (BL19 AC13)', () => {
 
   test('sections, routes, bursts and regions with no user PB print no player\'s numbers: exit 0 and a note, no reference', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb, { user: false });
-    for (const args of [['sections'], ['routes', 'list'], ['bursts'], ['regions']]) {
+    for (const args of [['sections'], ['routes', 'list'], ['bursts'], ['stats', 'regions']]) {
       const r = cli(sb, ['strg/strg04', ...args, '--cat', 'm', '--json']);
       assert.equal(r.code, 0, `${args.join(' ')}: ${r.stderr}`);
       const out = JSON.parse(r.stdout);
@@ -839,7 +839,7 @@ describe('query CLI: a player\'s run names (BL19 AC14)', () => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     const pb = json(cli(sb, ['strg/strg04', 'run', 'milestones', 'pb', '--cat', 'm', '--json']));
     assert.deepEqual(pb.map(m => [m.id, m.tic]), [['tag:3', 20], ['tag:4', 95], ['line:12', 100], ['exit', 100]]);
-    const rg = cli(sb, ['strg/strg04', 'regions', '--cat', 'm', '--json']);
+    const rg = cli(sb, ['strg/strg04', 'stats', 'regions', '--cat', 'm', '--json']);
     assert.equal(rg.code, 0, rg.stderr);
     assert.doesNotMatch(rg.stdout, /someplayer/);
   });
@@ -885,8 +885,8 @@ describe('query CLI: every per-run command takes <player>/<run> (BL19 AC15)', ()
 
   test('regions (no run argument) is unchanged by the player\'s runs', (t) => {
     const { withSb, withoutSb } = twoMaps(t);
-    const a = cli(withSb, ['strg/strg04', 'regions', '--cat', 'm', '--json']);
-    const b = cli(withoutSb, ['strg/strg04', 'regions', '--cat', 'm', '--json']);
+    const a = cli(withSb, ['strg/strg04', 'stats', 'regions', '--cat', 'm', '--json']);
+    const b = cli(withoutSb, ['strg/strg04', 'stats', 'regions', '--cat', 'm', '--json']);
     assert.equal(a.code, 0, a.stderr);
     assert.equal(b.code, 0, b.stderr);
     assert.equal(unrooted(withSb, a.stdout), unrooted(withoutSb, b.stdout));
@@ -1650,10 +1650,80 @@ describe('scripts/query.mjs groups: map regions (BL22 AC5)', () => {
     assert.equal(r.stdout, '');
   });
 
-  test('the flat regions (time per region, needs a PB) still works in this step', (t) => {
+  test('stats regions (time per region, needs a PB) lists the regions in the PB order', (t) => {
     const sb = setup(t);
     withRegions(sb);
-    const rows = json(cli(sb, ['strg/strg04', 'regions', '--cat', 'm', '--json']));
+    const rows = json(cli(sb, ['strg/strg04', 'stats', 'regions', '--cat', 'm', '--json']));
     assert.deepEqual(rows.map(r => r.region), ['yard', 'hall', 'exit']);
+  });
+});
+
+// BL22 AC6: stats regions: time spent in each region (the flat regions, moved), now with --owner.
+describe('scripts/query.mjs groups: stats regions (BL22 AC6)', () => {
+  test('stats regions text prints the table with the region names', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const r = cli(sb, ['strg/strg04', 'stats', 'regions', '--cat', 'm']);
+    assert.equal(r.code, 0, r.stderr);
+    for (const name of ['yard', 'hall', 'exit room']) assert.match(r.stdout, new RegExp(name));
+  });
+
+  test('stats regions --owner someplayer prints the region times of that player, not of the user', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const mine = json(cli(sb, ['strg/strg04', 'stats', 'regions', '--cat', 'm', '--json']));
+    const r = cli(sb, ['strg/strg04', 'stats', 'regions', '--owner', 'someplayer', '--cat', 'm', '--json']);
+    assert.equal(r.code, 0, r.stderr);
+    const theirs = JSON.parse(r.stdout);
+    assert.ok(Array.isArray(theirs), r.stdout);
+    assert.deepEqual(theirs.map(x => x.region), ['yard', 'hall', 'exit']);
+    assert.notDeepEqual(theirs, mine);
+  });
+
+  test('stats regions --owner for a player with no finished run is a note naming the player, exit 0', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const j = cli(sb, ['strg/strg04', 'stats', 'regions', '--owner', 'nobody', '--cat', 'm', '--json']);
+    assert.equal(j.code, 0, j.stderr);
+    assert.match(String(JSON.parse(j.stdout).note), /no finished run of nobody/);
+    const r = cli(sb, ['strg/strg04', 'stats', 'regions', '--owner', 'nobody', '--cat', 'm']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stdout, /no finished run of nobody/);
+  });
+
+  test('stats regions with no PB of the user is the note, exit 0, and names no player', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb, { user: false });
+    const r = cli(sb, ['strg/strg04', 'stats', 'regions', '--cat', 'm']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stdout, /no PB of yours/);
+    assert.doesNotMatch(r.stdout, /someplayer/);
+  });
+
+  test('the flat regions is a usage error saying it moved to map regions and stats regions', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const r = cli(sb, ['strg/strg04', 'regions', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /moved/);
+    assert.ok(r.stderr.includes('map regions'), r.stderr);
+    assert.ok(r.stderr.includes('stats regions'), r.stderr);
+    assert.equal(r.stdout, '');
+  });
+
+  test('stats with no command is a usage error listing the commands of the group', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, ['strg/strg04', 'stats', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /\bregions\b/);
+    assert.doesNotMatch(r.stderr, /has no commands yet/);
+    assert.equal(r.stdout, '');
+  });
+
+  test('stats nocommand is a usage error naming it and listing regions', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, ['strg/strg04', 'stats', 'nocommand', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /nocommand/);
+    assert.match(r.stderr, /\bregions\b/);
+    assert.doesNotMatch(r.stderr, /has no commands yet/);
+    assert.equal(r.stdout, '');
   });
 });

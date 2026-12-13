@@ -104,10 +104,10 @@ describe('BL7+BL8: routes and deaths by region on the real strg04 data', () => {
   // user, 2026-12-06: regions come from the map alone; time outside them points at the side check
   test('attempts that entered areas outside every region get a note pointing at regions.mjs --check-runs', (t) => {
     if (!ready(t)) return;
-    const r = spawnSync(process.execPath, [CLI, 'strg/strg04', 'regions', '--cat', 'm', '--json'], { env, encoding: 'utf8', timeout: 120000 });
+    const r = spawnSync(process.execPath, [CLI, 'strg/strg04', 'stats', 'regions', '--cat', 'm', '--json'], { env, encoding: 'utf8', timeout: 120000 });
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stderr, /note: \d+ runs entered areas outside every region .*regions\.mjs strg\/strg04 --check-runs/);
-    const f = spawnSync(process.execPath, [CLI, 'strg/strg04', 'regions', '--cat', 'm', '--finished', '--json'], { env, encoding: 'utf8', timeout: 60000 });
+    const f = spawnSync(process.execPath, [CLI, 'strg/strg04', 'stats', 'regions', '--cat', 'm', '--finished', '--json'], { env, encoding: 'utf8', timeout: 60000 });
     assert.doesNotMatch(f.stderr, /note:/);
   });
 

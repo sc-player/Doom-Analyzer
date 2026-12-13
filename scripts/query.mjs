@@ -16,7 +16,7 @@
 //   bursts [--n 5]                fastest n kills per section by a non-PB run vs the PB
 //   pickups <run> [<b>=pb] [--all] items one takes and the other skips (placed items only unless --all)
 //   sectors <a> [<b>=pb] [--from M] [--to M]  first sector entries after milestone M (default start), relative times
-//   regions                       time spent in each region: PB, best, median (needs scripts/regions.mjs)
+//   stats regions [--owner <p>]   time spent in each region: PB, best, median (needs scripts/regions.mjs); flat `regions` moved (BL22 AC6)
 //   route <run>                   a run's regions in entry order, with time spent in each
 //   routes --by regions           runs grouped by region route: best time, sum of best; where routes differ
 //   deaths                        where attempts of the category end, per region: deaths, resets, killers
@@ -84,7 +84,8 @@ const USAGE = [
   '    | routes fights --propose [<run>] [--write] [--route R] [--min-kills N]',
   '  map <command>: map runs | map deaths | map attempts   (all take [--owner <player>]; attempts lists the attempts.csv rows)',
   '    | map regions   (the regions with group, sectors, monsters; map-level: no --owner, needs no runs)',
-  '  still flat for now (moving group by group): sections [--all] | bursts [--n N] | regions (time per region)',
+  '  stats <command>: stats regions [--owner <player>]   (time per region, from the PB)',
+  '  still flat for now (moving group by group): sections [--all] | bursts [--n N]',
   '    | groups [<run>] | herding <run> | herding --all [--things a,b] | brief [--cat c] | weapons [<run>]',
   '    | fights [--build [--owner <player>]] [--describe] | attempts',
   '  (b defaults to the PB)',
@@ -95,7 +96,7 @@ const USAGE = [
 const GROUPS = {
   map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions' },
   routes: { list: 'routes', fights: 'fights' },
-  stats: {},
+  stats: { regions: 'regions' },
   run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline'].map(c => [c, c])),
 };
 // Where each old flat command went (the final places, for the usage error).
@@ -109,7 +110,7 @@ const MOVED = {
   weapons: 'map weapons, stats weapons and run weapons <run>',
 };
 // Temporary (BL22 AC15 deletes it): flat names that still work because the AC that moves them has not landed.
-const LEGACY_FLAT = ['brief', 'attempts', 'sections', 'bursts', 'weapons', 'herding', 'groups', 'fights', 'regions'];
+const LEGACY_FLAT = ['brief', 'attempts', 'sections', 'bursts', 'weapons', 'herding', 'groups', 'fights'];
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);
@@ -526,7 +527,7 @@ function main() {
     if (!GROUPS[group][name]) usage(names.length ? `unknown command: ${group} ${name} (${group} commands: ${names.join(', ')})` : `unknown command: ${group} ${name} (the ${group} group has no commands yet)`);
     command = GROUPS[group][name]; args = more;
     if (group === 'map' && o.owner && command === 'map-regions') usage('--owner: not for map regions, the listing is map-level');
-    if (group === 'map' && o.owner && !/^[a-z0-9-]+$/.test(o.owner)) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
+    if ((group === 'map' || group === 'stats') && o.owner && !/^[a-z0-9-]+$/.test(o.owner)) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
     if (group === 'run' && o.owner) usage('--owner: not for run commands, a run is named <player>/<run>');
     if (group === 'routes' && command === 'fights') {
       if (!o.propose) usage(`routes fights drafts the catalogue: add --propose [<run>] [--write] [--route R]; the fights with their PB spans are query.mjs ${mapPath} stats fights`);
@@ -570,7 +571,7 @@ function main() {
   const referenceFor = r => (r.owner ? referenceOf({ name: r.name, owner: r.owner, units: unitsOf(r).map(u => u.key) }, userRuns()) : r.name);
   // a command with no run to show (no PB of the user's): the note, exit 0; JSON carries the note with the empty result
   const noPb = (command, empty) => {
-    const note = command === 'regions'
+    const note = command === 'regions' && !o.owner
       ? 'no PB of yours in this category: regions is map-level: it needs your PB here'
       : (o.owner ? `no finished run of ${o.owner} in this category: ${command} has nothing to show`
         : `no PB of yours in this category: ${command} has nothing to show; for a player's use --owner <player>`);

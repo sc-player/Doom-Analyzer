@@ -122,7 +122,7 @@ describe('attempts as runs: sections and regions', () => {
   test('regions count an attempt once it was done with the region (it reached the PB\'s next milestone after the PB\'s last visit); deaths and resets per region', (t) => {
     const sb = setup(t);
     withRegions(sb);
-    const rows = json(cli(sb, ['strg/strg04', 'regions', '--cat', 'm', '--json']));
+    const rows = json(cli(sb, ['strg/strg04', 'stats', 'regions', '--cat', 'm', '--json']));
     const r = id => rows.find(x => x.region === id);
     // yard: 189 20, 239 30, attempt 00001 25 (it reached tag 3, the PB's milestone after the yard); 00002 did not
     assert.deepEqual([r('yard').runs, r('yard').best, r('yard').median, r('yard').deaths, r('yard').resets], [3, 20, 25, 0, 1]);
