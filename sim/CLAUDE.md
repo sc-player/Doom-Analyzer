@@ -32,7 +32,7 @@ neighbours; the BFG has the ball, the tracer walk, full shots and a by-distance 
 `node sim/build-game-data.mjs <wad>` (after map prep wrote `data/runs/<wad>/wad.json`) applies the WAD's DEHACKED lumps
 (`patchEngine`: frames, actions via Pointer / BEX [CODEPTR], things, weapons, ammo caps, BFG cells) and writes
 `data/game/<wad>/` (tracked); a WAD without DEHACKED uses `data/game/doom2`. Check the result against weapons measured
-from the traces (`query.mjs weapons`; STRG's cycles 32/5/51/35 match).
+from the traces (`query.mjs <map> stats weapons`; STRG's cycles 32/5/51/35 match).
 
 ## explosions.mjs: rockets in traces
 `node sim/explosions.mjs <trace.csv...> [--json]`: what the player's rockets did (rocket layer 3, Doom II defaults; things

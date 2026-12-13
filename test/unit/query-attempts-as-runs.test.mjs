@@ -161,9 +161,9 @@ describe('attempts as runs: outline', () => {
 describe('attempts as runs: commands over every run', () => {
   test('weapons without a run measures every run, attempts included; --finished the finished ones', (t) => {
     const sb = setup(t);
-    assert.deepEqual(json(cli(sb, ['strg/strg04', 'weapons', '--cat', 'm', '--json'])).runs,
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'stats', 'weapons', '--cat', 'm', '--json'])).runs,
       ['strg04m-00189', 'strg04m-00239', 'strg04m-00001', 'strg04m-00002']);
-    assert.deepEqual(json(cli(sb, ['strg/strg04', 'weapons', '--cat', 'm', '--finished', '--json'])).runs, ['strg04m-00189', 'strg04m-00239']);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'stats', 'weapons', '--cat', 'm', '--finished', '--json'])).runs, ['strg04m-00189', 'strg04m-00239']);
   });
 
   test('herding --all has a row per run, attempts included', (t) => {
@@ -243,7 +243,7 @@ describe('attempts as runs: loading and runs', () => {
       rows.push(`${t},tic,0,0,0,90,0,1,100,0,1,0,0,0,0,0,0,0,${clip},0,0,0,`);
     }
     writeFileSync(join(sb.paths.runs, 'strg', 'strg04', 'attempts', 'strg04m-00001.csv.gz'), gzipSync([head, ...rows].join('\n') + '\n'));
-    const w = json(cli(sb, ['strg/strg04', 'weapons', '00001', '--cat', 'm', '--json']));
+    const w = json(cli(sb, ['strg/strg04', 'run', 'weapons', '00001', '--cat', 'm', '--json']));
     assert.deepEqual(w.weapons.map(x => [x.weapon, x.attacks]), [[1, 2]]);
   });
 

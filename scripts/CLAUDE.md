@@ -163,7 +163,7 @@ the user's PB, progress, counts or brief. A player's run is named `<player>/<run
 (`pick`: case-insensitive player, `<player>/pb` = their fastest finished run; a bare name never matches a player's run; a
 name with a player that has no demos on the map says `no player <name> on this map`; `<player>/<prefix>` that matches
 several lists the candidates). `--owner <player>` on `map brief`, `stats brief`, `runs`, `attempts`, `deaths`, `stats sections`, `routes`, `stats bursts`,
-`weapons`, `stats herding`, `stats groups` and `stats fights --build` gives that player's own aggregates from their rows alone (not `regions`;
+`stats weapons`, `stats herding`, `stats groups` and `stats fights --build` gives that player's own aggregates from their rows alone (not `regions`;
 `routes --match` takes no `--owner`: name the run `<player>/<run>`). Nothing pools the two. A map with no runs of the user's
 works from the players' alone: the commands that need the user's PB (`stats sections`, `routes`, `stats bursts`, `fights`) print a note
 and exit 0. `fights --propose <player>/<run>` may take a player's run as a route's reference only when the user has no run
@@ -227,7 +227,7 @@ Commands:
   <= 3 s; lost souls and `id=-` kills ignored) and the herded strays each collected: killed away from a known spawn
   region (closet monsters never count), moved 256+, killing blow not the player's direct fire and under 50% of its damage
   direct. Thresholds: `HERDING_DEFAULTS`; decisions in `.tdd/bl14-herding/interview.md`.
-- `weapons [<run>]` (BL16 step 3, `scripts/lib/balance.mjs`): each weapon measured from the traces (attacks, ammo type,
+- `stats weapons` / `run weapons <run>` (BL16 step 3, `scripts/lib/balance.mjs`): each weapon measured from the traces (attacks, ammo type,
   ammo and tics per attack, damage per attack capped at the target's health, dps, damage per ammo and per ammo worth) and
   the monsters killed with suited weapons. Names, ammo worth and pairings: `DOOM2_BALANCE` with
   `data/runs/<wad>/balance.json` over it. Ammo caps, spawn health (when no hit measured it) and each weapon's engine

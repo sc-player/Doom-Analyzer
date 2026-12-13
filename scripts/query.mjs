@@ -28,7 +28,8 @@
 //                                 those things (things.json ids) died in each run
 //   map weapons                   the reference without runs: weapons (engine numbers), ammo worth and caps, the map's monsters
 //                                 (map/things.json) with the weapons that suit them; map-level (no --owner)
-//   weapons [<run>]               weapons measured from the traces (every run of the category, or one): attacks, ammo
+//   stats weapons [--owner p]     weapons measured from the traces (every run of the view, attempts included), and
+//   run weapons <run>             one run's: attacks, ammo
 //                                 and tics per attack, damage per attack, dps, damage per ammo and per ammo worth; the
 //                                 monsters killed with their health and the weapons that suit them, with the reason
 //                                 (Doom II defaults, data/<wad>/balance.json over them; BL16 step 3)
@@ -99,7 +100,8 @@ const USAGE = [
   '    | stats fights --build [--cat c] [--owner <player>]   (writes the view\'s analysis/fight-data.json from every run and attempt)',
   '  run herding <run> | run groups <run>   (one run: its fights and strays; its stretches in each region group)',
   '    | stats attempts [--owner <player>]   (per fight: how many entered, got through, died or reset there)',
-  '  still flat for now (moving group by group): weapons [<run>]',
+  '    | stats weapons [--owner <player>]   (weapons measured from every run of the view, attempts included)',
+  '  run weapons <run>   (one run: its weapons measured from the trace)',
   '  (b defaults to the PB)',
 ].join('\n');
 
@@ -108,8 +110,8 @@ const USAGE = [
 const GROUPS = {
   map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions', brief: 'map-brief', weapons: 'map-weapons' },
   routes: { list: 'routes', fights: 'fights' },
-  stats: { regions: 'regions', brief: 'stats-brief', sections: 'sections', bursts: 'bursts', herding: 'herding', groups: 'groups', fights: 'fights', attempts: 'attempts' },
-  run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline', 'herding', 'groups'].map(c => [c, c])),
+  stats: { regions: 'regions', brief: 'stats-brief', sections: 'sections', bursts: 'bursts', herding: 'herding', groups: 'groups', fights: 'fights', attempts: 'attempts', weapons: 'weapons' },
+  run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline', 'herding', 'groups', 'weapons'].map(c => [c, c])),
 };
 // Where each old flat command went (the final places, for the usage error).
 const MOVED = {
@@ -122,7 +124,7 @@ const MOVED = {
   weapons: 'map weapons, stats weapons and run weapons <run>',
 };
 // Temporary (BL22 AC15 deletes it): flat names that still work because the AC that moves them has not landed.
-const LEGACY_FLAT = ['weapons'];
+const LEGACY_FLAT = [];
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);
@@ -614,7 +616,7 @@ function main() {
     if (!name) usage(names.length ? `${group} needs a command: ${names.join(', ')}` : `${group} needs a command (the group has no commands yet)`);
     if (!GROUPS[group][name]) usage(names.length ? `unknown command: ${group} ${name} (${group} commands: ${names.join(', ')})` : `unknown command: ${group} ${name} (the ${group} group has no commands yet)`);
     command = GROUPS[group][name]; args = more;
-    if (command === 'herding' || command === 'groups') {
+    if (command === 'herding' || command === 'groups' || command === 'weapons') {
       if (group === 'stats' && args.length) usage(`stats ${name} takes no run: for one run use run ${name} <run>`);
       if (group === 'run' && !args.length) usage(`run ${name} needs a run: for every run use stats ${name}`);
     }
@@ -633,7 +635,7 @@ function main() {
   }
   // --owner (BL19 AC10, AC13): a player's aggregates (the statistics commands), and stats fights --build's view. Per-run commands
   // take <player>/<run> instead, and regions is map-level.
-  const OWNER_COMMANDS = ['attempts', 'routes', 'weapons'];
+  const OWNER_COMMANDS = ['attempts', 'routes'];
   const ownerOk = OWNER_COMMANDS.includes(command);
   if (o.owner && !group &&!(ownerOk && /^[a-z0-9-]+$/.test(o.owner))) usage('--owner: only the statistics commands and stats fights --build, with a player name [a-z0-9-]+');
   if (command === 'map-brief') return brief(mapPath, o, 'map');

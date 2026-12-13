@@ -643,7 +643,7 @@ describe('scripts/query.mjs weapons (BL16 step 3)', () => {
     const sb = setup(t);
     put239(sb, ammoTrace());
     withBalance(sb);
-    const w = json(cli(sb, ['strg/strg04', 'weapons', '239', '--cat', 'm', '--json']));
+    const w = json(cli(sb, ['strg/strg04', 'run', 'weapons', '239', '--cat', 'm', '--json']));
     assert.deepEqual(w.runs, ['strg04m-00239']);
     assert.deepEqual(w.weapons.map(x => [x.weapon, x.name, x.attacks, x.ammoType, x.ammoPerAttack]),
       [[1, 'pistol', 1, 'clip', 1], [2, 'boomstick', 2, 'shell', 1]]);
@@ -655,12 +655,12 @@ describe('scripts/query.mjs weapons (BL16 step 3)', () => {
   test('weapons without a run: every run of the view; monsters killed, with health and the weapons that suit them', (t) => {
     const sb = setup(t);
     put239(sb, ammoTrace());
-    const w = json(cli(sb, ['strg/strg04', 'weapons', '--cat', 'm', '--json']));
+    const w = json(cli(sb, ['strg/strg04', 'stats', 'weapons', '--cat', 'm', '--json']));
     assert.equal(w.runs.length, 3);
     const imp = w.monsters.find(m => m.sprite === 'TROO');
     assert.deepEqual([imp.name, imp.kills, imp.health, imp.measuredHealth], ['imp', 3, 60, null]);
     assert.ok(imp.use.length > 0 && imp.use.every(u => u.name && u.why));
-    const txt = cli(sb, ['strg/strg04', 'weapons', '--cat', 'm']);
+    const txt = cli(sb, ['strg/strg04', 'stats', 'weapons', '--cat', 'm']);
     assert.equal(txt.code, 0, txt.stderr);
     assert.match(txt.stdout, /^weapon\s+ammo\s+attacks\s+ammo\/att\s+tics\/att\s+dmg\/att\s+dps\s+dmg\/ammo\s+dmg\/worth/m);
     assert.match(txt.stdout, /^imp\s+60\s+3\s+shotgun: /m);
@@ -670,7 +670,7 @@ describe('scripts/query.mjs weapons (BL16 step 3)', () => {
 // BL19 AC13 + AC14 + AC15: other players' runs (fixture: test/helpers/others-fixture.mjs). The user's files are the same bytes
 // with and without the player's rows; paths inside output are read against each sandbox's own root.
 const unrooted = (sb, s) => s.split(sb.root).join('<root>').split(sb.root.replace(/\\/g, '\\\\')).join('<root>');
-const STATS = [['map', 'runs'], ['routes', 'list', '--cat', 'm'], ['stats', 'sections', '--cat', 'm'], ['stats', 'bursts', '--cat', 'm'], ['weapons'], ['stats', 'herding'], ['stats', 'groups', '--cat', 'm']];
+const STATS = [['map', 'runs'], ['routes', 'list', '--cat', 'm'], ['stats', 'sections', '--cat', 'm'], ['stats', 'bursts', '--cat', 'm'], ['stats', 'weapons'], ['stats', 'herding'], ['stats', 'groups', '--cat', 'm']];
 const twoMaps = (t, opts = {}) => {
   const withSb = withSandbox(t, {}); mapWithOthers(withSb, opts);
   const withoutSb = withSandbox(t, {}); mapWithOthers(withoutSb, { ...opts, others: false });
@@ -760,7 +760,7 @@ describe('query CLI: other players\' runs (BL19 AC13)', () => {
 describe('query CLI: a map with no user runs (BL19 AC13)', () => {
   test('user-level statistics print with no user runs on the map (zero-user map, no --owner): empty results, exit 0', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb, { user: false });
-    for (const args of [['map', 'runs'], ['map', 'deaths', '--cat', 'm'], ['stats', 'attempts', '--cat', 'm'], ['weapons'], ['stats', 'herding'], ['stats', 'groups', '--cat', 'm'], ['stats', 'fights'], ['map', 'brief'], ['stats', 'brief']]) {
+    for (const args of [['map', 'runs'], ['map', 'deaths', '--cat', 'm'], ['stats', 'attempts', '--cat', 'm'], ['stats', 'weapons'], ['stats', 'herding'], ['stats', 'groups', '--cat', 'm'], ['stats', 'fights'], ['map', 'brief'], ['stats', 'brief']]) {
       const r = cli(sb, ['strg/strg04', ...args, '--json']);
       assert.equal(r.code, 0, `${args.join(' ')}: ${r.stderr}`);
     }
@@ -887,7 +887,7 @@ describe('query CLI: every per-run command takes <player>/<run> (BL19 AC15)', ()
     const sb = withSandbox(t, {}); mapWithOthers(sb, { ammo: true });
     for (const cmd of ANY_RUN) {
       const args = cmd === 'fights' ? ['--propose', 'someplayer/st04m603'] : ['someplayer/st04m603'];
-      const r = cli(sb, ['strg/strg04', ...(cmd === 'ammo' || cmd === 'herding' ? ['run', cmd] : cmd === 'fights' ? ['routes', cmd] : [cmd]), ...args, '--cat', 'm', '--json']);
+      const r = cli(sb, ['strg/strg04', ...(cmd === 'ammo' || cmd === 'herding' || cmd === 'weapons' ? ['run', cmd] : cmd === 'fights' ? ['routes', cmd] : [cmd]), ...args, '--cat', 'm', '--json']);
       assert.equal(r.code, 0, `${cmd}: ${r.stderr}`);
       assert.match(r.stdout, /someplayer\/st04m603/, cmd);
     }
@@ -1004,9 +1004,9 @@ describe('query CLI: a player\'s run names are qualified (BL19 AC19)', () => {
 
   test('weapons --owner someplayer names the runs it measured, and the single run in its heading, qualified', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb, { ammo: true });
-    const w = json(cli(sb, ['strg/strg04', 'weapons', '--owner', 'someplayer', '--cat', 'm', '--json']));
+    const w = json(cli(sb, ['strg/strg04', 'stats', 'weapons', '--owner', 'someplayer', '--cat', 'm', '--json']));
     assert.deepEqual(w.runs, ['someplayer/st04m602', 'someplayer/st04m603', 'someplayer/st04m604']);
-    const text = cli(sb, ['strg/strg04', 'weapons', 'st04m603', '--owner', 'someplayer', '--cat', 'm']);
+    const text = cli(sb, ['strg/strg04', 'run', 'weapons', 'someplayer/st04m603', '--cat', 'm']);
     assert.equal(text.code, 0, text.stderr);
     assert.match(text.stdout.split('\n')[0], /someplayer\/st04m603/);
   });
@@ -1036,7 +1036,7 @@ describe('query CLI: a player\'s run names are qualified (BL19 AC19)', () => {
 
   test('stderr: an ambiguous run under --owner and a missing detail trace name the player\'s runs qualified', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const amb = cli(sb, ['strg/strg04', 'weapons', 'st04m60', '--owner', 'someplayer', '--cat', 'm']);
+    const amb = cli(sb, ['strg/strg04', 'run', 'weapons', 'someplayer/st04m60', '--cat', 'm']);
     assert.equal(amb.code, 1, amb.stdout);
     assert.match(amb.stderr, /someplayer\/st04m602, someplayer\/st04m603/);
     const det = cli(sb, ['strg/strg04', 'map', 'runs', '--owner', 'someplayer', '--cat', 'm', '--detail']);
@@ -1064,7 +1064,7 @@ describe('query CLI: a player\'s run names are qualified (BL19 AC19)', () => {
 
   test('a player\'s run given as <player>/<run> or a bare name under --owner resolves once, not qualified twice', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb, { ammo: true });
-    const w = cli(sb, ['strg/strg04', 'weapons', 'st04m603', '--owner', 'someplayer', '--cat', 'm', '--json']);
+    const w = cli(sb, ['strg/strg04', 'run', 'weapons', 'someplayer/st04m603', '--cat', 'm', '--json']);
     assert.equal(w.code, 0, w.stderr);
     assert.doesNotMatch(w.stdout, /someplayer\/someplayer/);
     const c = json(cli(sb, ['strg/strg04', 'run', 'compare', 'st04m602', 'someplayer/st04m603', '--cat', 'm', '--json']));
@@ -2117,11 +2117,74 @@ describe('scripts/query.mjs groups: map weapons (BL22 AC13)', () => {
     assert.match(r.stderr, /map needs a command:.*\bweapons\b/);
   });
 
-  test('the flat weapons still works (it moves in AC14)', (t) => {
+  test('run weapons <run> is the former flat weapons <run> (moved in AC14)', (t) => {
     const sb = setup(t);
     put239(sb, ammoTrace());
-    const w = json(cli(sb, ['strg/strg04', 'weapons', '239', '--cat', 'm', '--json']));
+    const w = json(cli(sb, ['strg/strg04', 'run', 'weapons', '239', '--cat', 'm', '--json']));
     assert.deepEqual(w.runs, ['strg04m-00239']);
     assert.equal(w.weapons[0].attacks, 1);
+  });
+});
+
+// BL22 AC14: weapons split by scope: stats weapons (every run of the category), run weapons <run> (one run); map weapons is AC13's.
+describe('query CLI: stats and run weapons (BL22 AC14)', () => {
+  test('stats weapons with a run is a usage error pointing to run weapons', (t) => {
+    const sb = setup(t); put239(sb, ammoTrace());
+    const r = cli(sb, ['strg/strg04', 'stats', 'weapons', '239', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.ok(r.stderr.includes('run weapons'), r.stderr);
+    assert.doesNotMatch(r.stderr, /unknown command/);
+    assert.equal(r.stdout, '');
+  });
+
+  test('run weapons with no run is a usage error pointing to stats weapons', (t) => {
+    const sb = setup(t); put239(sb, ammoTrace());
+    const r = cli(sb, ['strg/strg04', 'run', 'weapons', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.ok(r.stderr.includes('stats weapons'), r.stderr);
+    assert.doesNotMatch(r.stderr, /unknown command/);
+    assert.equal(r.stdout, '');
+  });
+
+  test('the flat weapons (plain, with a run, with --owner) is a usage error saying it moved to map, stats and run weapons', (t) => {
+    const sb = setup(t); put239(sb, ammoTrace());
+    for (const rest of [[], ['239'], ['--owner', 'someplayer']]) {
+      const r = cli(sb, ['strg/strg04', 'weapons', ...rest, '--cat', 'm']);
+      assert.equal(r.code, 1, rest.join(' '));
+      assert.match(r.stderr, /moved/);
+      assert.ok(r.stderr.includes('map weapons'), r.stderr);
+      assert.ok(r.stderr.includes('stats weapons'), r.stderr);
+      assert.ok(r.stderr.includes('run weapons <run>'), r.stderr);
+      assert.equal(r.stdout, '');
+    }
+  });
+
+  test('stats weapons --owner someplayer works; run weapons someplayer/<run> works', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb, { ammo: true });
+    const a = cli(sb, ['strg/strg04', 'stats', 'weapons', '--owner', 'someplayer', '--cat', 'm', '--json']);
+    assert.equal(a.code, 0, a.stderr);
+    assert.ok(Array.isArray(JSON.parse(a.stdout).weapons));
+    const b = cli(sb, ['strg/strg04', 'run', 'weapons', 'someplayer/st04m603', '--cat', 'm', '--json']);
+    assert.equal(b.code, 0, b.stderr);
+    assert.deepEqual(JSON.parse(b.stdout).runs, ['someplayer/st04m603']);
+  });
+
+  test('--owner on run weapons is a usage error saying a run is named <player>/<run>', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb, { ammo: true });
+    const r = cli(sb, ['strg/strg04', 'run', 'weapons', 'st04m603', '--owner', 'someplayer', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.doesNotMatch(r.stderr, /unknown command/);
+    assert.match(r.stderr, /--owner/);
+    assert.match(r.stderr, /<player>\/<run>/);
+  });
+
+  test('stats with no command lists weapons; run with no command lists weapons', (t) => {
+    const sb = setup(t);
+    for (const group of ['stats', 'run']) {
+      const r = cli(sb, ['strg/strg04', group, '--cat', 'm']);
+      assert.equal(r.code, 1);
+      const line = r.stderr.split(/\r?\n/).find(l => new RegExp(`^${group} needs a command`).test(l)) || '';
+      assert.match(line, /\bweapons\b/, r.stderr);
+    }
   });
 });

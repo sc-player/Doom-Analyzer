@@ -217,7 +217,7 @@ describe('query weapons on the game data (BL16)', () => {
   test('the WAD\'s own game data: ammo caps, ammo type and the engine\'s numbers per attack (a chaingun-slot attack is its 2 shots)', (t) => {
     const { sb, q } = setup(t, { dehacked: true });
     ownGame(sb);
-    const r = q('weapons', 'pb', '--json');
+    const r = q('run', 'weapons', 'pb', '--json');
     assert.equal(r.status, 0, r.stderr);
     assert.doesNotMatch(r.stderr, /DEHACKED/);
     const w = JSON.parse(r.stdout);
@@ -226,7 +226,7 @@ describe('query weapons on the game data (BL16)', () => {
     const cg = w.weapons.find(x => x.weapon === 3), pistol = w.weapons.find(x => x.weapon === 1);
     assert.deepEqual(cg.engine, { ammo: 'clip', shots: 2, ammoPerAttack: 2, pellets: 1, ticsPerAttack: 5 });
     assert.deepEqual(pistol.engine, { ammo: 'clip', shots: 2, ammoPerAttack: 2, pellets: 1, ticsPerAttack: 13 });
-    const txt = q('weapons', 'pb');
+    const txt = q('run', 'weapons', 'pb');
     assert.equal(txt.status, 0, txt.stderr);
     assert.match(txt.stdout, /^weapon\s+ammo\s+attacks\s+ammo\/att\s+engine ammo\s+tics\/att\s+engine tics\s/m);
     assert.match(txt.stdout, /test game data/);
@@ -234,7 +234,7 @@ describe('query weapons on the game data (BL16)', () => {
 
   test('without its own game data: Doom II\'s, with the DEHACKED warning; without any game data the measured numbers alone', (t) => {
     const { sb, q } = setup(t, { dehacked: true });
-    const r = q('weapons', 'pb', '--json');
+    const r = q('run', 'weapons', 'pb', '--json');
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stderr, /DEHACKED/);
     const w = JSON.parse(r.stdout);
@@ -242,7 +242,7 @@ describe('query weapons on the game data (BL16)', () => {
     assert.equal(w.ammo.clip.max, 200);
     assert.deepEqual(w.weapons.find(x => x.weapon === 3).engine, { ammo: 'clip', shots: 2, ammoPerAttack: 2, pellets: 1, ticsPerAttack: 8 });
     rmSync(join(sb.paths.data, 'game'), { recursive: true, force: true });
-    const bare = q('weapons', 'pb', '--json');
+    const bare = q('run', 'weapons', 'pb', '--json');
     assert.equal(bare.status, 0, bare.stderr);
     const b = JSON.parse(bare.stdout);
     assert.equal(b.gameData, null);
@@ -254,12 +254,12 @@ describe('query weapons on the game data (BL16)', () => {
     ownGame(sb);
     balance(sb, { weapons: { 3: { name: 'dual-wield' } },
       monsters: { TROO: { use: [{ weapon: 3, why: 'two 9mm guns drop an imp in a few cycles' }] } } });
-    const w = JSON.parse(q('weapons', 'pb', '--json').stdout);
+    const w = JSON.parse(q('run', 'weapons', 'pb', '--json').stdout);
     assert.equal(w.weapons.find(x => x.weapon === 3).name, 'dual-wield');
     const imp = w.monsters.find(m => m.sprite === 'TROO'), demon = w.monsters.find(m => m.sprite === 'SARG');
     assert.equal(imp.advice, 'wad');
     assert.equal(demon.advice, 'doom2');
-    const txt = q('weapons', 'pb').stdout;
+    const txt = q('run', 'weapons', 'pb').stdout;
     assert.match(txt, /^demon\s.*\[Doom II advice\]/m);
     assert.doesNotMatch(txt, /^imp\s.*\[Doom II advice\]/m);
   });
