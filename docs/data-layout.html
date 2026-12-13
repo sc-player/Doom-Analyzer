@@ -79,11 +79,13 @@
             │   └── render/                    <span class="c">base.png, regions.png, closeups/&lt;region&gt;.png</span>
             │
             ├── <span class="t">regions.json ★</span>               <span class="c">region seeds + your names, exclusions, sector pins (scripts/regions.mjs)</span>
-            ├── <span class="t">index.csv ★</span>                  <span class="c">every demo in the folder, any category: file, intended code (? = unknown),</span>
+            ├── <span class="t">index.csv ★</span>                  <span class="c">every demo in the folder, any category: file, owner (blank = you; a player's name for others/&lt;player&gt;/), intended code (? = unknown),</span>
             │                              <span class="c">source, SHA1, recorded, recorded WAD/map, tics, finished, time, K/I/S, satisfied</span>
             ├── <span class="t">intent.csv ★</span>                 <span class="c">your fixes for misnamed demos: file,code (optional)</span>
             ├── <span class="t">attempts.csv ★</span>               <span class="c">every unfinished demo: file, end tic/time, sector, health, cause (death | reset), deathTic, killer, inflictor, damage, endX/endY, deathX/deathY</span>
+            ├── attempts/&lt;player&gt;/          <span class="c">a player's unfinished demos: attempts.csv (same columns as yours) and their traces</span>
             ├── runs/                      <span class="c">every finished run on the map, folder = &lt;m&gt;&lt;ss.cc&gt;_&lt;demo file name&gt;</span>
+            │                              <span class="c">   (a player's: &lt;player&gt;_&lt;m&gt;&lt;ss.cc&gt;_&lt;demo file name&gt;, run.json names the owner)</span>
             │   └── 0610.17_strg04m-00189/
             │       ├── demo.lmp           <span class="c">copy of the original</span>
             │       ├── <span class="t">run.json ★</span>         <span class="c">source, file, intended, satisfied, analysis flags, time, K/I/S, port, trace build, tags</span>
@@ -93,13 +95,15 @@
             │       ├── <span class="t">splits.csv ★</span>       <span class="c">time at each milestone / region</span>
             │       └── <span class="t">report.html ★</span>      <span class="c">analysis of this run</span>
             │
-            └── <span class="lvl">&lt;wad&gt;&lt;map#&gt;&lt;cat&gt;/</span>              <span class="c">category view        e.g. strg04m/, strg04/ (UV Speed)</span>
-                ├── <span class="t">category.json ★</span>            <span class="c">code, name, skill, attemptMinTics (null = automatic)</span>
-                └── analysis/
-                    ├── <span class="t">pb.json ★</span>              <span class="c">fastest run that counts for the category → ../runs/&lt;folder&gt;</span>
-                    ├── <span class="t">progress.csv ★</span>         <span class="c">per day: attempts, finishes, finish rate, best, PB so far</span>
-                    ├── <span class="t">routes.html ★</span>          <span class="c">route variants, which runs use which</span>
-                    └── comparisons/&lt;a&gt;-vs-&lt;b&gt;/ <span class="c">report.html ★, splits.csv ★, overlay.png</span></pre></div>
+            ├── <span class="lvl">&lt;wad&gt;&lt;map#&gt;&lt;cat&gt;/</span>              <span class="c">category view        e.g. strg04m/, strg04/ (UV Speed)</span>
+            │   ├── <span class="t">category.json ★</span>            <span class="c">code, name, skill, attemptMinTics (null = automatic)</span>
+            │   └── analysis/
+            │       ├── <span class="t">pb.json ★</span>              <span class="c">fastest run that counts for the category → ../runs/&lt;folder&gt;</span>
+            │       ├── <span class="t">progress.csv ★</span>         <span class="c">per day: attempts, finishes, finish rate, best, PB so far</span>
+            │       ├── <span class="t">routes.html ★</span>          <span class="c">route variants, which runs use which</span>
+            │       ├── comparisons/&lt;a&gt;-vs-&lt;b&gt;/ <span class="c">report.html ★, splits.csv ★, overlay.png</span>
+            │       └── fight-data.json        <span class="c">the routes and fights of fights.json, with the runs and attempts on them (built, not tracked)</span>
+            └── <span class="lvl">&lt;player&gt;&lt;cat&gt;/</span>                      <span class="c">a player's view: player4m/ beside strg04m/, built from that player's runs only</span></pre></div>
     <p><b>The folder is the map.</b> Every demo directly in a demo folder (no subfolders) belongs to that map, and its data
       lives under the same path in <code>data/</code>; <code>update strg/strg04</code> processes that folder. The WAD and map
       recorded in each demo are kept and checked: a demo recorded on another map is flagged in its report line. A demo outside
@@ -108,6 +112,11 @@
       (two digits, or ExMy), so <code>strg04m-00189</code> is m and <code>strg04-0257</code> UV Speed; a name that does not
       fit is <code>?</code> (its attempts are kept but not counted in a view). <code>intent.csv</code> fixes a misnamed demo
       without replaying it.</p>
+    <p><b>Other players' demos</b> go in <code>others/&lt;player&gt;/</code> inside the demo folder (one level; the name is
+      lower-case letters, digits and hyphens). They are indexed with an <code>owner</code> and replayed like yours, but kept
+      apart: the player has their own run folders, attempts file and views, so nothing of theirs ever enters your PB,
+      progress or counts. Routes, sections and fights (<code>fights.json</code>) are shared by every owner; each run links to the
+      routes it follows. A player's name must not clash with a map folder or one of its views.</p>
     <p>Each demo is replayed once, whatever it counts for.
       Each run counts for <b>every category it satisfies</b>, worked out from the flags in dsda-doom's <code>analysis.txt</code>
       (a UV Max run also counts for UV Speed, a Max run with fist and pistol only also for UV Tyson). Categories are written as

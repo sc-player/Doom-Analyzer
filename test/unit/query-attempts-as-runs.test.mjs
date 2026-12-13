@@ -12,6 +12,7 @@ import { gzipSync } from 'node:zlib';
 import { INDEX_COLUMNS } from '../../scripts/lib/category.mjs';
 import { toCsv } from '../../scripts/lib/demo.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
+import { mapWithOthers } from '../helpers/others-fixture.mjs';
 
 const CLI = fileURLToPath(new URL('../../scripts/query.mjs', import.meta.url));
 const HEADER = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,detail';
@@ -302,5 +303,56 @@ describe('attempts as runs: loading and runs', () => {
     assert.notEqual(r.code, 0);
     assert.match(r.stderr, /no run matching 00004/);
     assert.match(cli(sb, ['strg/strg04', 'milestones', '00003', '--cat', 'm']).stderr, /no run matching 00003/);
+  });
+});
+
+// BL19 AC13: the user's attempts only (the player's attempts file is read by its owner, never by the user's statistics)
+const unrootedOut = (sb, s) => s.split(sb.root).join('<root>').split(sb.root.replace(/\\/g, '\\\\')).join('<root>');
+describe('query attempts: other players\' runs (BL19 AC13)', () => {
+  test('attempts --json and deaths --json list the user\'s attempts only (the player\'s attempt is not in them)', (t) => {
+    const withSb = withSandbox(t, {}); mapWithOthers(withSb);
+    const withoutSb = withSandbox(t, {}); mapWithOthers(withoutSb, { others: false });
+    for (const args of [['attempts', '--cat', 'm', '--json'], ['deaths', '--cat', 'm', '--json']]) {
+      const a = cli(withSb, ['strg/strg04', ...args]);
+      const b = cli(withoutSb, ['strg/strg04', ...args]);
+      assert.equal(a.code, 0, `${args[0]}: ${a.stderr}`);
+      assert.equal(unrootedOut(withSb, a.stdout), unrootedOut(withoutSb, b.stdout), args[0]);
+      assert.doesNotMatch(a.stdout, /st04m604/, args[0]);
+    }
+  });
+
+  test('brief\'s attempts count reads only attempts.csv (a player\'s attempts file does not count)', (t) => {
+    const withSb = withSandbox(t, {}); mapWithOthers(withSb);
+    const withoutSb = withSandbox(t, {}); mapWithOthers(withoutSb, { others: false });
+    for (const sb of [withSb, withoutSb]) {
+      const m = json(cli(sb, ['strg/strg04', 'brief', '--cat', 'm', '--json'])).map.categories.find(c => c.code === 'm');
+      assert.equal(m.attempts, 1);
+    }
+  });
+
+  test('attempts --owner someplayer --cat m --json lists that player\'s attempts only', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const a = json(cli(sb, ['strg/strg04', 'attempts', '--owner', 'someplayer', '--cat', 'm', '--json'])).attempts;
+    assert.equal(a.length, 1);
+    assert.match(JSON.stringify(a), /st04m604/);
+    assert.doesNotMatch(JSON.stringify(a), /st04m601/);
+  });
+});
+
+// BL19 AC19: a player's attempts and their names (owner-qualified) in the attempts output
+describe('query attempts: a player\'s run names are qualified (BL19 AC19)', () => {
+  test('attempts --owner someplayer names each attempt and each attempt without a trace someplayer/<stem>', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    // an attempt row with no kept trace: attempts/someplayer/st04m606.csv.gz is not written
+    const af = join(sb.paths.runs, 'strg', 'strg04', 'attempts', 'someplayer', 'attempts.csv');
+    writeFileSync(af, readFileSync(af, 'utf8') + 'st04m606.lmp,m,30,0:01.00,death\n');
+    const r = json(cli(sb, ['strg/strg04', 'attempts', '--owner', 'someplayer', '--cat', 'm', '--json']));
+    const names = r.attempts.map(a => a.name);
+    assert.deepEqual(names, ['someplayer/st04m604']);
+    assert.ok(r.noTrace.length > 0, 'the attempt without a trace is listed');
+    assert.match(JSON.stringify(r.noTrace), /someplayer\/st04m606/);
+    assert.doesNotMatch(JSON.stringify(r.noTrace), /"st04m606/);
+    const bare = JSON.stringify(r).match(/"st04m60\d/g) ?? [];
+    assert.deepEqual(bare, [], 'bare run names in the attempts output');
   });
 });

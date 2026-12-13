@@ -131,12 +131,43 @@ categories the finished run satisfied (only with dsda-doom's analysis). A WAD or
 in `error`, never replayed. Complevel and category mismatches are flags in the `check` column; the demo is processed.
 Names that carry nothing (no map number, no WAD's name) are not checked; neither are demos whose header can't be read (BB6).
 
+Other players' demos (BL19, user, 2026-12-07 to 2026-12-12; `scripts/lib/category.mjs`, `category-run.mjs`): a demo in
+`<demo folder>/others/<player>/` belongs to that player (its owner: lower-case `[a-z0-9-]+`, `splitOwner`); a demo in the
+folder itself is the user's. `update` reads the folder and each player folder directly under `others/` (one level; a
+demo nested deeper is ignored, a stray `.lmp` in `others/` or a bad player name is an error). The owner is part of a demo's
+identity (`identityOf`): the same file name under two owners is two rows. Player data is attempt and run data only, and it is
+kept apart from the user's, so the user's statistics never change when a player's demos arrive:
+- `index.csv` has an `owner` column after `file` ('' = the user). Run folders are `<owner>_<mmss.cc>_<stem>` and their
+  `run.json` carries the owner; the user's names are unchanged. A player's attempts go to `attempts/<player>/attempts.csv`
+  with traces `attempts/<player>/<stem>.csv.gz` (+ `.detail.csv.gz`), removed when the player has no error-free row.
+- Each owner gets its own views beside the user's, `<owner><code>/` (e.g. `player4m` beside `strg04m`), with
+  category.json, `analysis/pb.json`, `progress.csv` and `fight-data.json`, built only from that owner's rows. A player's
+  name that clashes with a map folder or a view (e.g. `strg04m`) is an error. A map with no runs of the user's still builds
+  the players' views.
+- The demo checks read a player's demo against its map folder, not its owner folder. A failing player demo is an error under
+  its owner. A retrace or an `intent.csv` change touches only the owner's folders; `intent.csv` lines are `file,code` for
+  the user and `<owner>/<file>,code` for a player (a line for a file the owner lacks warns `no demo named <owner>/<file>`).
+- Routes, sections and fights are map-level catalogues (`fights.json`), shared by every owner; a run links to the routes it
+  follows through its unit sequence (`matchRoutes` in `scripts/lib/routetree.mjs`). A route's reference run is the user's
+  first, else a player's, written `<player>/<stem>`.
+
 ## query.mjs: analysis
 `node scripts/query.mjs <map path> <command> [--cat <code>] [--json|--csv] [--finished] [--detail]` answers questions
 over a map's runs from their traces (`scripts/lib/timeline.mjs`, pure). Computed on the fly; nothing stored except
 `fights --write`. With `map/region-map.json` the output names regions. Attempts are runs that end at a death or reset
 (user, 2026-12-05): loaded lazily next to the finished runs; any run name may be an attempt; `--finished` = finished
 runs only; `--detail` reads the detail traces (same answers, slower).
+
+Other players (BL19; user, 2026-12-12): every statistic is computed from the user's rows only, so a player's runs never move
+the user's PB, progress, counts or brief. A player's run is named `<player>/<run>` wherever a run is given or printed
+(`pick`: case-insensitive player, `<player>/pb` = their fastest finished run; a bare name never matches a player's run; a
+name with a player that has no demos on the map says `no player <name> on this map`; `<player>/<prefix>` that matches
+several lists the candidates). `--owner <player>` on `brief`, `runs`, `attempts`, `deaths`, `sections`, `routes`, `bursts`,
+`weapons`, `herding`, `groups` and `fights --build` gives that player's own aggregates from their rows alone (not `regions`;
+`routes --match` takes no `--owner`: name the run `<player>/<run>`). Nothing pools the two. A map with no runs of the user's
+works from the players' alone: the commands that need the user's PB (`sections`, `routes`, `bursts`, `fights`) print a note
+and exit 0. `fights --propose <player>/<run>` may take a player's run as a route's reference only when the user has no run
+on that route (a player's `fight-data.json` has the same shape as the user's).
 
 Commands:
 - `milestones <run>`: keys, secrets, first activation of one-shot switches S1 and shoot-switches G1 keyed by tag, exit.
@@ -151,7 +182,9 @@ Commands:
   the notes to read next (map and category notes.md) and the commands for detail. Works without --cat on any processed map;
   parts with no data are left out. Read it first in step 14 (workflow.md), then the notes. It warns, under its title, when
   the map's demo folder (the folder its indexed demos came from) has .lmp files index.csv doesn't have: process them first
-  (step 10) or the analysis runs on stale data (user, 2026-12-06). The demo folder is only read.
+  (step 10) or the analysis runs on stale data (user, 2026-12-06). The demo folder is only read. A player's unprocessed
+  demos get their own line naming the owner (JSON `map.unprocessedOthers`: `[{owner, count}]`; `map.unprocessed` is the
+  user's folder only); the owner's folder is never named in the warning (BL19 AC17).
 - `groups [<run>]` (BL20, `scripts/lib/groups.mjs`; user, 2026-12-06): region groups, named areas made of regions, kept in
   regions.json `regionGroups` ({ "group": [region names] }, a region may be in several; unknown names are warned about by
   regions.mjs) and resolved into region-map.json. With a run: each stretch it spends in a group (enter, leave, time); without:
@@ -169,6 +202,11 @@ Commands:
   count against it): on every finished route it matches (before routes part, several), else on the attempts-only routes
   it matches. Early resets: attempts that completed no unit, or only a first unit no route has (an attempts-only branch
   of one milestone is no route).
+- `routes --match <run>` (BL19 AC16; the run may be `<player>/<run>`): which routes in `fights.json` (the catalogue, not the
+  routes built from the runs) the run's milestone units follow, in order: a `match` column (yes / -) and, for a route it
+  doesn't follow, where it first differs (`differs`: index, the route's unit and the run's unit). Needs no PB of the user's.
+  `--by regions` and `--owner` are usage errors with it. The routes listing without `--match` is built from the runs, the
+  catalogue only from `fights --propose --write`; moving the listing onto the catalogue is a follow-up.
 - `outline <run> [--weapons]`: per fight time, kills, damage, attacks, on the route the run fits among its category's
   routes (`--route <id>` picks any); `--weapons` compares, in trigger time (attack
   cycles x held cycle; the chaingun fires 2 bullets a cycle), what you did, the same kills with every attack hitting

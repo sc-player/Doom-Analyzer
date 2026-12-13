@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { INDEX_COLUMNS } from '../../scripts/lib/category.mjs';
 import { parseCsv, toCsv } from '../../scripts/lib/demo.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
+import { mapWithOthers } from '../helpers/others-fixture.mjs';
 
 const CLI = fileURLToPath(new URL('../../scripts/query.mjs', import.meta.url));
 const GAME = fileURLToPath(new URL('../../data/game/doom2/', import.meta.url));
@@ -369,5 +370,108 @@ describe("query fights: a player's fight data (BL19 AC10)", () => {
       `each route lists only the player's run (${JSON.stringify(data.routes.map(r => r.runs))})`);
     assert.ok(!data.attempts.some(a => a.name.includes('t01m-00001')), "the user's run is not an attempt of the player");
     assert.deepEqual(readFileSync(userFd), userBytes, "the user's fight data unchanged");
+  });
+});
+
+// BL19 AC13 + AC14 + AC15: a player's run in outline (the complevel is the run's own row, 9, not the user's 21), the fight files
+// of a map with other players' rows, and the routes' references (fixture: test/helpers/others-fixture.mjs)
+const runCli = (sb, args) => spawnSync(process.execPath, [CLI, 'strg/strg04', ...args], { env: { ...process.env, ...sb.env }, encoding: 'utf8' });
+const mapDir = sb => join(sb.paths.runs, 'strg', 'strg04');
+const runNamed = (list, stem) => list.some(n => new RegExp(`(^|[/_])${stem}$`).test(n));
+
+describe('query fights: other players\' runs (BL19 AC13, AC14, AC15)', () => {
+  test('fights --build produces the same files with and without the others\' rows', (t) => {
+    // not fights --propose --write: the fixture already has fights.json (the route --build needs), which --write refuses to replace
+    const outputs = [true, false].map(others => {
+      const sb = withSandbox(t, {}); mapWithOthers(sb, { others });
+      const r = spawnSync(process.execPath, [CLI, 'strg/strg04', 'fights', '--build', '--cat', 'm'], { env: { ...process.env, ...sb.env }, encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stderr);
+      const dir = join(sb.paths.runs, 'strg', 'strg04');
+      return [readFileSync(join(dir, 'strg04m', 'analysis', 'fight-data.json'), 'utf8'), readFileSync(join(dir, 'fights.json'), 'utf8')];
+    });
+    assert.deepEqual(outputs[0], outputs[1]);
+  });
+
+  test('outline someplayer/st04m603 --weapons --json: the complevel is the player\'s own row (9), not the user\'s (21)', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    for (const f of ['weapons.json', 'kills.json', 'monsters.json']) {
+      mkdirSync(join(sb.paths.data, 'game', 'doom2'), { recursive: true });
+      copyFileSync(join(GAME, f), join(sb.paths.data, 'game', 'doom2', f));
+    }
+    const r = runCli(sb, ['outline', 'someplayer/st04m603', '--weapons', '--json', '--cat', 'm']);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    // complevel 9 is boom (the model is vanilla only below 7); the user's 21 would be boom too, so the complevel is what tells
+    assert.deepEqual([out.complevel, out.model], [9, 'boom']);
+  });
+
+  test('fights --propose someplayer/st04m603 names the player\'s run as the reference when the user never followed that route', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = runCli(sb, ['fights', '--propose', 'someplayer/st04m603', '--cat', 'm', '--json']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout).reference, 'someplayer/st04m603');
+  });
+
+  test('fights --build --owner someplayer writes that player\'s fight-data with the same keys as the user\'s, and the player\'s stats for each route they used', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    assert.equal(runCli(sb, ['fights', '--build', '--owner', 'someplayer', '--cat', 'm']).status, 0);
+    assert.equal(runCli(sb, ['fights', '--build', '--cat', 'm']).status, 0);
+    const userText = readFileSync(join(mapDir(sb), 'strg04m', 'analysis', 'fight-data.json'), 'utf8');
+    const user = JSON.parse(userText);
+    const player = JSON.parse(readFileSync(join(mapDir(sb), 'someplayerm', 'analysis', 'fight-data.json'), 'utf8'));
+    assert.deepEqual(Object.keys(player).sort(), Object.keys(user).sort());
+    assert.deepEqual(player.routes.map(r => Object.keys(r).sort()), user.routes.map(r => Object.keys(r).sort()));
+    const rec = player.routes.find(r => r.id === 'record');
+    assert.ok(rec && runNamed(rec.runs, 'st04m602'), `the player's run on record (${JSON.stringify(rec?.runs)})`);
+    // st04m604 is tag 3 then tag 4 with no exit: it follows the attempts-only route, not record (which needs the exit line)
+    const att = player.routes.find(r => r.id === 'attempts-only');
+    assert.ok(att && runNamed(att.attempts, 'st04m604'), `the player's attempt on attempts-only (${JSON.stringify(att?.attempts)})`);
+    assert.ok(rec && !runNamed(rec.attempts, 'st04m604'), `the player's attempt is not on record (${JSON.stringify(rec?.attempts)})`);
+    assert.doesNotMatch(userText, /someplayer/);
+  });
+
+  test('a route the user never followed has no user counts: the user\'s fight-data lists its route with zero runs and no reference from a player', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb, { record2: true });
+    const b = runCli(sb, ['fights', '--build', '--cat', 'm', '--json']);
+    assert.equal(b.status, 0, b.stderr);
+    const text = readFileSync(join(mapDir(sb), 'strg04m', 'analysis', 'fight-data.json'), 'utf8');
+    const rec2 = JSON.parse(text).routes.find(r => r.id === 'record2');
+    assert.ok(rec2, 'record2 is listed in the user\'s fight-data');
+    // no run of the user's finished record2; the user's own attempt st04m601 (tag 3, then death) is on it, the player's attempt is not
+    assert.deepEqual([rec2.runs, rec2.attempts], [[], ['st04m601']]);
+    assert.doesNotMatch(text, /someplayer/);
+  });
+
+  test('the reference of a route is named the same way in fights.json and in every fight-data.json that uses it', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    rmSync(join(mapDir(sb), 'fights.json'));
+    assert.equal(runCli(sb, ['fights', '--propose', '--write', '--route', 'record', '--cat', 'm']).status, 0);
+    assert.equal(runCli(sb, ['fights', '--build', '--cat', 'm']).status, 0);
+    assert.equal(runCli(sb, ['fights', '--build', '--owner', 'someplayer', '--cat', 'm']).status, 0);
+    const ref = JSON.parse(readFileSync(join(mapDir(sb), 'fights.json'), 'utf8')).routes.find(r => r.id === 'record').reference;
+    assert.equal(typeof ref, 'string', 'fights.json names a reference for record');
+    const refIn = dir => JSON.parse(readFileSync(join(mapDir(sb), dir, 'analysis', 'fight-data.json'), 'utf8')).routes.find(r => r.id === 'record').reference;
+    assert.deepEqual([refIn('strg04m'), refIn('someplayerm')], [ref, ref]);
+  });
+});
+
+// BL19 AC19: fight-data.json stays bare for a player's fights (the owner is the folder, someplayerm/analysis/)
+describe('query fights: a player\'s run names in fight-data stay bare (BL19 AC19)', () => {
+  test('fights --build --owner someplayer writes bare run names in someplayerm/analysis/fight-data.json', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const b = spawnSync(process.execPath, [CLI, 'strg/strg04', 'fights', '--build', '--owner', 'someplayer', '--cat', 'm'], { env: { ...process.env, ...sb.env }, encoding: 'utf8' });
+    assert.equal(b.status, 0, b.stderr);
+    const text = readFileSync(join(sb.paths.runs, 'strg', 'strg04', 'someplayerm', 'analysis', 'fight-data.json'), 'utf8');
+    const doc = JSON.parse(text);
+    const keyed = [];
+    const walk = (v, key) => {
+      if (typeof v === 'string' && ['runs', 'attempts', 'through', 'endedIn'].includes(key)) keyed.push(v);
+      if (Array.isArray(v)) v.forEach(x => walk(x, key));
+      else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, k);
+    };
+    walk(doc, '');
+    assert.ok(keyed.length > 0, 'the fight data names some run');
+    assert.deepEqual(keyed.filter(s => !/^st04m60\d$/.test(s)), [], 'run/attempt names that are not bare stems');
+    assert.doesNotMatch(text, /someplayer\//);
   });
 });

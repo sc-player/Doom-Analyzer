@@ -3,13 +3,14 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { INDEX_COLUMNS } from '../../scripts/lib/category.mjs';
 import { toCsv } from '../../scripts/lib/demo.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
+import { mapWithOthers, simpleTrace } from '../helpers/others-fixture.mjs';
 
 const CLI = fileURLToPath(new URL('../../scripts/query.mjs', import.meta.url));
 const HEADER = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,detail';
@@ -296,6 +297,51 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
     const r = cli(sb, ['strg/strg04', 'brief']);
     assert.match(r.stdout, /warning: 2 demos in strg\/strg04 are not processed yet: run node scripts\/category\.mjs update strg\/strg04 first \(workflow step 10\)/);
     assert.deepEqual(json(cli(sb, ['strg/strg04', 'brief', '--json'])).map.unprocessed, { folder: 'strg/strg04', count: 2 });
+  });
+
+  // BL19 AC17: a player's unprocessed demo is named under the owner, with the map folder (never the player's folder)
+  const PLAYER_WARNING = /^warning: 1 demos? of player someplayer are not processed yet: run node scripts\/category\.mjs update strg\/strg04 first \(workflow step 10\)$/;
+  const warningLines = s => s.split(/\r?\n/).filter(l => /not processed/.test(l));
+
+  test('brief\'s unprocessed warning counts a player\'s unprocessed demo under the owner (replaces the dropped B4 test)', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = cli(sb, ['strg/strg04', 'brief']);
+    assert.equal(r.code, 0, r.stderr);
+    const w = warningLines(r.stdout);
+    assert.equal(w.length, 1, `expected one warning line, got: ${JSON.stringify(w)}`);
+    assert.match(w[0], PLAYER_WARNING, `expected a line naming someplayer and update strg/strg04, got ${w[0]}`);
+    assert.doesNotMatch(w[0], /strg\/strg04\/others/);
+    const j = json(cli(sb, ['strg/strg04', 'brief', '--json']));
+    assert.deepEqual(j.map.unprocessedOthers, [{ owner: 'someplayer', count: 1 }]);
+    assert.equal(j.map.unprocessed ?? null, null);
+  });
+
+  test('brief warns about a player\'s unprocessed demo when that player has no indexed demo yet', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb, { others: false });
+    const od = join(sb.paths.demos, 'strg', 'strg04', 'others', 'alpha');
+    mkdirSync(od, { recursive: true }); writeFileSync(join(od, 'st04m602.lmp'), '');
+    const r = cli(sb, ['strg/strg04', 'brief']);
+    assert.equal(r.code, 0, r.stderr);
+    const w = warningLines(r.stdout);
+    assert.equal(w.length, 1, `expected a warning naming alpha, got: ${JSON.stringify(w)}`);
+    assert.match(w[0], /^warning: 1 demos? of player alpha are not processed yet: run node scripts\/category\.mjs update strg\/strg04 first/);
+    assert.doesNotMatch(r.stdout, /strg\/strg04\/others/);
+  });
+
+  test('a player folder with no unprocessed demos gives no warning', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    rmSync(join(sb.paths.demos, 'strg', 'strg04', 'others', 'someplayer', 'st04m605.lmp'));
+    const r = cli(sb, ['strg/strg04', 'brief']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(warningLines(r.stdout), []);
+    const j = json(cli(sb, ['strg/strg04', 'brief', '--json']));
+    assert.deepEqual(j.map.unprocessedOthers ?? [], []);
+  });
+
+  test('regression: a player\'s demo with the same file name as a user\'s indexed demo is still reported', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb, { userSameName: true });
+    const j = json(cli(sb, ['strg/strg04', 'brief', '--json']));
+    assert.deepEqual(j.map.unprocessedOthers, [{ owner: 'someplayer', count: 1 }]);
   });
 
   test('routes --by regions groups runs by region route with best time and sum of best', (t) => {
@@ -616,5 +662,600 @@ describe('scripts/query.mjs weapons (BL16 step 3)', () => {
     assert.equal(txt.code, 0, txt.stderr);
     assert.match(txt.stdout, /^weapon\s+ammo\s+attacks\s+ammo\/att\s+tics\/att\s+dmg\/att\s+dps\s+dmg\/ammo\s+dmg\/worth/m);
     assert.match(txt.stdout, /^imp\s+60\s+3\s+shotgun: /m);
+  });
+});
+
+// BL19 AC13 + AC14 + AC15: other players' runs (fixture: test/helpers/others-fixture.mjs). The user's files are the same bytes
+// with and without the player's rows; paths inside output are read against each sandbox's own root.
+const unrooted = (sb, s) => s.split(sb.root).join('<root>').split(sb.root.replace(/\\/g, '\\\\')).join('<root>');
+const STATS = [['runs'], ['routes', '--cat', 'm'], ['sections', '--cat', 'm'], ['bursts', '--cat', 'm'], ['weapons'], ['herding', '--all'], ['groups', '--cat', 'm']];
+const twoMaps = (t, opts = {}) => {
+  const withSb = withSandbox(t, {}); mapWithOthers(withSb, opts);
+  const withoutSb = withSandbox(t, {}); mapWithOthers(withoutSb, { ...opts, others: false });
+  return { withSb, withoutSb };
+};
+// brief JSON in the sandbox's own paths, without map.unprocessed (AC17 owns that warning; it names a player's folder)
+const briefJson = (sb, args) => {
+  const r = cli(sb, ['strg/strg04', 'brief', ...args]);
+  assert.equal(r.code, 0, `brief ${args.join(' ')}: ${r.stderr}`);
+  const d = JSON.parse(unrooted(sb, r.stdout));
+  delete d.map.unprocessed;
+  delete d.map.unprocessedOthers;
+  return d;
+};
+const withoutUnprocessedLine = s => s.split(/\r?\n/).filter(l => !/not processed/.test(l)).join('\n');
+// the per-run commands that print the run name today (BL19 AC15); milestones, route, sectors, pickups, groups and outline print none
+const ANY_RUN = ['ammo', 'herding', 'weapons', 'fights'];
+
+describe('query CLI: other players\' runs (BL19 AC13)', () => {
+  test('the statistics commands print the same with and without another player\'s runs (--json)', (t) => {
+    const { withSb, withoutSb } = twoMaps(t);
+    for (const args of STATS) {
+      const a = cli(withSb, ['strg/strg04', ...args, '--json']);
+      const b = cli(withoutSb, ['strg/strg04', ...args, '--json']);
+      assert.equal(a.code, 0, `${args.join(' ')} with others: ${a.stderr}`);
+      assert.equal(b.code, 0, `${args.join(' ')} without others: ${b.stderr}`);
+      assert.equal(unrooted(withSb, a.stdout), unrooted(withoutSb, b.stdout), args.join(' '));
+    }
+  });
+
+  test('routes --json: a route only a player followed adds no count and no PB to the user\'s routes', (t) => {
+    const { withSb, withoutSb } = twoMaps(t, { record2: true });
+    const a = cli(withSb, ['strg/strg04', 'routes', '--cat', 'm', '--json']);
+    const b = cli(withoutSb, ['strg/strg04', 'routes', '--cat', 'm', '--json']);
+    assert.equal(a.code, 0, a.stderr);
+    assert.equal(b.code, 0, b.stderr);
+    assert.equal(unrooted(withSb, a.stdout), unrooted(withoutSb, b.stdout));
+  });
+
+  test('brief (text and --json) ignores another player\'s runs', (t) => {
+    const { withSb, withoutSb } = twoMaps(t);
+    for (const args of [['--json'], ['--cat', 'm', '--json']]) {
+      assert.deepEqual(briefJson(withSb, args), briefJson(withoutSb, args), `brief ${args.join(' ')}`);
+    }
+    const a = cli(withSb, ['strg/strg04', 'brief']);
+    const b = cli(withoutSb, ['strg/strg04', 'brief']);
+    assert.equal(a.code, 0, a.stderr);
+    assert.equal(withoutUnprocessedLine(unrooted(withSb, a.stdout)), withoutUnprocessedLine(unrooted(withoutSb, b.stdout)), 'brief');
+    const w = briefJson(withSb, ['--json']);
+    assert.deepEqual(w.map.complevels, ['21']);
+    assert.equal(w.map.categories.find(c => c.code === 'm').finished, 1);
+  });
+
+  test('regression: brief\'s route best time is the user\'s run\'s time when a player\'s run has the same file name', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const c = json(cli(sb, ['strg/strg04', 'brief', '--cat', 'm', '--json'])).cat;
+    assert.equal(c.routes[0].best, '0:02.86');
+  });
+
+  test('brief --owner someplayer --cat m --json gives that player\'s own aggregates from their rows only', (t) => {
+    const { withSb, withoutSb } = twoMaps(t);
+    const own = briefJson(withSb, ['--owner', 'someplayer', '--cat', 'm', '--json']);
+    const m = own.map.categories.find(c => c.code === 'm');
+    assert.deepEqual([m.finished, m.attempts], [2, 1]);
+    assert.deepEqual([m.pb.file, m.pb.time], ['someplayer/st04m602.lmp', '0:02.00']);
+    assert.deepEqual(own.map.complevels, ['9']);
+    assert.deepEqual(briefJson(withSb, ['--cat', 'm', '--json']), briefJson(withoutSb, ['--cat', 'm', '--json']));
+  });
+
+  test('runs --owner someplayer --json lists that player\'s finished runs and attempts, and no user run', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const rs = json(cli(sb, ['strg/strg04', 'runs', '--owner', 'someplayer', '--cat', 'm', '--json']));
+    assert.deepEqual(rs.map(r => [r.name.replace(/^.*\//, ''), r.time, r.end]),
+      [['st04m602', '0:02.00', 'exit'], ['st04m603', '0:02.50', 'exit'], ['st04m604', '0:04.71', 'death']]);
+    assert.doesNotMatch(JSON.stringify(rs), /0:02\.86|st04m601/);
+  });
+});
+
+describe('query CLI: a map with no user runs (BL19 AC13)', () => {
+  test('user-level statistics print with no user runs on the map (zero-user map, no --owner): empty results, exit 0', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb, { user: false });
+    for (const args of [['runs'], ['deaths', '--cat', 'm'], ['attempts', '--cat', 'm'], ['weapons'], ['herding', '--all'], ['groups', '--cat', 'm'], ['fights'], ['brief']]) {
+      const r = cli(sb, ['strg/strg04', ...args, '--json']);
+      assert.equal(r.code, 0, `${args.join(' ')}: ${r.stderr}`);
+    }
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'runs', '--json'])), []);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'deaths', '--cat', 'm', '--json'])), []);
+    const at = json(cli(sb, ['strg/strg04', 'attempts', '--cat', 'm', '--json']));
+    assert.deepEqual(at.attempts, []);
+    const m = json(cli(sb, ['strg/strg04', 'brief', '--json'])).map.categories.find(c => c.code === 'm');
+    assert.deepEqual([m.finished, m.pb], [0, null]);
+  });
+
+  test('sections, routes, bursts and regions with no user PB print no player\'s numbers: exit 0 and a note, no reference', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb, { user: false });
+    for (const args of [['sections'], ['routes'], ['bursts'], ['regions']]) {
+      const r = cli(sb, ['strg/strg04', ...args, '--cat', 'm', '--json']);
+      assert.equal(r.code, 0, `${args.join(' ')}: ${r.stderr}`);
+      const out = JSON.parse(r.stdout);
+      assert.doesNotMatch(r.stdout, /someplayer/, args.join(' '));
+      assert.match(String(out.note), /PB/, `${args.join(' ')}: the note`);
+      assert.match(String(out.note), /categor/, `${args.join(' ')}: the note`);
+    }
+  });
+
+  test('brief --owner someplayer works on a map with no user runs', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb, { user: false });
+    const m = briefJson(sb, ['--owner', 'someplayer', '--cat', 'm', '--json']).map.categories.find(c => c.code === 'm');
+    assert.deepEqual([m.finished, m.pb.time], [2, '0:02.00']);
+  });
+});
+
+describe('query CLI: a player\'s run names (BL19 AC14)', () => {
+  test('someplayer/st04m60 is ambiguous and names both candidates as someplayer/...', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = cli(sb, ['strg/strg04', 'milestones', 'someplayer/st04m60', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /ambiguous run someplayer\/st04m60: .*someplayer\/st04m603.*someplayer\/st04m604/);
+    // the user's own st04m602 is not a candidate (only the player's someplayer/st04m602 is, qualified)
+    assert.doesNotMatch(r.stderr, /(^|[^/\w])st04m602/);
+  });
+
+  test('someplayer/st04m603 resolves to their finished run', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const ms = json(cli(sb, ['strg/strg04', 'milestones', 'someplayer/st04m603', '--cat', 'm', '--json']));
+    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 40], ['line:12', 88], ['exit', 88]]);
+  });
+
+  test('someplayer/st04m604 resolves to their attempt, which ends at its death', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const ms = json(cli(sb, ['strg/strg04', 'milestones', 'someplayer/st04m604', '--cat', 'm', '--json']));
+    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 20], ['tag:4', 95]]);
+  });
+
+  test('a bare run name resolves to the user\'s run only, never to a player\'s run of the same name', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const ms = json(cli(sb, ['strg/strg04', 'milestones', 'st04m602', '--cat', 'm', '--json']));
+    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 20], ['tag:4', 95], ['line:12', 100], ['exit', 100]]);
+  });
+
+  test('someplayer/st04m602 resolves to the player\'s own run, not the user\'s (same file name)', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const ms = json(cli(sb, ['strg/strg04', 'milestones', 'someplayer/st04m602', '--cat', 'm', '--json']));
+    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 20], ['tag:4', 95], ['line:12', 160], ['exit', 160]]);
+  });
+
+  test('SomePlayer/st04m603 resolves: the owner name is matched case-insensitively', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const ms = json(cli(sb, ['strg/strg04', 'milestones', 'SomePlayer/st04m603', '--cat', 'm', '--json']));
+    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 40], ['line:12', 88], ['exit', 88]]);
+  });
+
+  test('nobody/st04m602 is an error that names the player', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = cli(sb, ['strg/strg04', 'milestones', 'nobody/st04m602', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no player nobody on this map/);
+  });
+
+  test('someplayer/zz is an error naming the player and the run: no run matching someplayer/zz', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = cli(sb, ['strg/strg04', 'milestones', 'someplayer/zz', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no run matching someplayer\/zz/);
+  });
+
+  test('pb names the user\'s run even when a player\'s demo has the same file name (the player\'s run is never pb: true)', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const pb = json(cli(sb, ['strg/strg04', 'milestones', 'pb', '--cat', 'm', '--json']));
+    assert.deepEqual(pb.map(m => [m.id, m.tic]), [['tag:3', 20], ['tag:4', 95], ['line:12', 100], ['exit', 100]]);
+    const rg = cli(sb, ['strg/strg04', 'regions', '--cat', 'm', '--json']);
+    assert.equal(rg.code, 0, rg.stderr);
+    assert.doesNotMatch(rg.stdout, /someplayer/);
+  });
+
+  test('someplayer/pb is that player\'s fastest finished run', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const ms = json(cli(sb, ['strg/strg04', 'milestones', 'someplayer/pb', '--cat', 'm', '--json']));
+    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 20], ['tag:4', 95], ['line:12', 160], ['exit', 160]]);
+  });
+
+  test('pb with no user PB fails as today: a player\'s fastest run is never the user\'s PB', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    rmSync(join(sb.paths.runs, 'strg', 'strg04', 'strg04m', 'analysis', 'pb.json'));
+    const r = cli(sb, ['strg/strg04', 'milestones', 'pb', '--cat', 'm', '--json']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no PB for this category/);
+    assert.doesNotMatch(r.stdout, /someplayer/);
+  });
+
+  test('a player\'s run resolves on a map with no user runs', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb, { user: false });
+    const ms = json(cli(sb, ['strg/strg04', 'milestones', 'someplayer/st04m603', '--cat', 'm', '--json']));
+    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 40], ['line:12', 88], ['exit', 88]]);
+  });
+});
+
+describe('query CLI: every per-run command takes <player>/<run> (BL19 AC15)', () => {
+  test('compare takes the user\'s run and a player\'s run side by side, the player\'s named someplayer/...', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const c = json(cli(sb, ['strg/strg04', 'compare', 'st04m602', 'someplayer/st04m603', '--cat', 'm', '--json']));
+    assert.deepEqual([c.a.name, c.b.name], ['st04m602', 'someplayer/st04m603']);
+  });
+
+  test('every per-run command takes <player>/<run> and names it in its output', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb, { ammo: true });
+    for (const cmd of ANY_RUN) {
+      const args = cmd === 'fights' ? ['--propose', 'someplayer/st04m603'] : ['someplayer/st04m603'];
+      const r = cli(sb, ['strg/strg04', cmd, ...args, '--cat', 'm', '--json']);
+      assert.equal(r.code, 0, `${cmd}: ${r.stderr}`);
+      assert.match(r.stdout, /someplayer\/st04m603/, cmd);
+    }
+  });
+
+  test('regions (no run argument) is unchanged by the player\'s runs', (t) => {
+    const { withSb, withoutSb } = twoMaps(t);
+    const a = cli(withSb, ['strg/strg04', 'regions', '--cat', 'm', '--json']);
+    const b = cli(withoutSb, ['strg/strg04', 'regions', '--cat', 'm', '--json']);
+    assert.equal(a.code, 0, a.stderr);
+    assert.equal(b.code, 0, b.stderr);
+    assert.equal(unrooted(withSb, a.stdout), unrooted(withoutSb, b.stdout));
+  });
+
+  test('a route only a player followed takes that player\'s run as its reference (zero-user map)', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb, { user: false });
+    const md = join(sb.paths.runs, 'strg', 'strg04');
+    rmSync(join(md, 'fights.json'));
+    rmSync(join(md, 'someplayerm', 'analysis', 'fight-data.json'));
+    const w = cli(sb, ['strg/strg04', 'fights', '--propose', 'someplayer/pb', '--write', '--cat', 'm', '--json']);
+    assert.equal(w.code, 0, w.stderr);
+    const doc = JSON.parse(readFileSync(join(md, 'fights.json'), 'utf8'));
+    assert.equal(doc.routes[0].reference, 'someplayer/st04m602');
+    const b = cli(sb, ['strg/strg04', 'fights', '--build', '--owner', 'someplayer', '--cat', 'm']);
+    assert.equal(b.code, 0, b.stderr);
+    assert.ok(existsSync(join(md, 'someplayerm', 'analysis', 'fight-data.json')), 'someplayerm/analysis/fight-data.json');
+    assert.ok(!existsSync(join(md, 'strg04m', 'analysis', 'fight-data.json')), 'no user fight-data on a zero-user map');
+  });
+
+  test('fights --propose keeps the user\'s run as the reference of a route the user ran, even when a player\'s run follows the same route', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = cli(sb, ['strg/strg04', 'fights', '--propose', 'someplayer/st04m602', '--write', '--route', 'record-player', '--cat', 'm']);
+    assert.equal(r.code, 0, r.stderr);
+    const doc = JSON.parse(readFileSync(join(sb.paths.runs, 'strg', 'strg04', 'fights.json'), 'utf8'));
+    assert.equal(doc.routes.find(x => x.id === 'record-player').reference, 'st04m602');
+  });
+});
+
+// BL19 AC19: a player's run is named someplayer/<stem> in every output; the user's runs keep bare names
+const strings = v => typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(strings) : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : [];
+// the run-name values in a parsed document: a bare or owner-qualified stem
+const runNames = v => strings(v).filter(s => /^(?:[a-z0-9-]+\/)?st04m60\d$/.test(s));
+const bareNames = v => runNames(v).filter(s => !s.includes('/'));
+// five kills in st04m603's first section (bursts reads a non-PB run's kills; the PB's kills give no row): rows added to its trace
+const killsInSecondRun = sb => {
+  const p = join(sb.paths.runs, 'strg', 'strg04', 'runs', 'someplayer_0002.50_st04m603', 'trace.csv');
+  const [head, ...rows] = readFileSync(p, 'utf8').trimEnd().split('\n');
+  const kills = [30, 31, 32, 33, 34].map(tic => `${tic},kill,0.00,0.00,0.00,90.00,0.000,1,100,0,1,0,0,0,0,0,0,0,thing=TROO;type=11;tx=0;ty=0`);
+  const sorted = [...rows, ...kills].sort((a, b) => Number(a.split(',')[0]) - Number(b.split(',')[0]));
+  writeFileSync(p, [head, ...sorted].join('\n') + '\n');
+};
+const BARE_IN_TEXT = /(?<![/\w])st04m60\d/;
+
+describe('query CLI: a player\'s run names are qualified (BL19 AC19)', () => {
+  test('runs --owner someplayer names each of its runs someplayer/<stem> in --json and in the text', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const names = json(cli(sb, ['strg/strg04', 'runs', '--owner', 'someplayer', '--cat', 'm', '--json'])).map(r => r.name);
+    assert.deepEqual(names, ['someplayer/st04m602', 'someplayer/st04m603', 'someplayer/st04m604']);
+    const text = cli(sb, ['strg/strg04', 'runs', '--owner', 'someplayer', '--cat', 'm']);
+    assert.equal(text.code, 0, text.stderr);
+    for (const n of names) assert.match(text.stdout, new RegExp(n.replace('/', '\\/')), n);
+    assert.doesNotMatch(text.stdout, BARE_IN_TEXT);
+  });
+
+  test('compare takes a player\'s run as someplayer/<run> and prints its qualified name in the title, the header and a.name/b.name', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const c = json(cli(sb, ['strg/strg04', 'compare', 'st04m602', 'someplayer/st04m603', '--cat', 'm', '--json']));
+    assert.deepEqual([c.a.name, c.b.name], ['st04m602', 'someplayer/st04m603']);
+    const text = cli(sb, ['strg/strg04', 'compare', 'st04m602', 'someplayer/st04m603', '--cat', 'm']);
+    assert.equal(text.code, 0, text.stderr);
+    assert.match(text.stdout.split('\n')[0], /someplayer\/st04m603/, 'title');
+    assert.match(text.stdout.split('\n')[1], /someplayer\/st04m603/, 'header row');
+  });
+
+  test('sections --owner someplayer names the best run of each stretch someplayer/<stem>', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const s = json(cli(sb, ['strg/strg04', 'sections', '--owner', 'someplayer', '--cat', 'm', '--json'])).sections;
+    const best = s.map(x => x.bestRun).filter(x => x != null);
+    assert.ok(best.length > 0, 'some stretch has a best run');
+    for (const b of best) assert.match(b, /^someplayer\//);
+  });
+
+  test('routes --owner someplayer names every run, attempt and reference in the route tree qualified', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = json(cli(sb, ['strg/strg04', 'routes', '--owner', 'someplayer', '--cat', 'm', '--json']));
+    assert.ok(runNames(r).length > 0, 'the route tree names some run');
+    assert.deepEqual(bareNames(r), [], 'bare run names');
+  });
+
+  test('routes --by regions --owner someplayer names fastest, members and runs qualified', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = json(cli(sb, ['strg/strg04', 'routes', '--owner', 'someplayer', '--cat', 'm', '--by', 'regions', '--json']));
+    assert.ok(runNames(r).length > 0, 'the region routes name some run');
+    assert.deepEqual(bareNames(r), [], 'bare run names');
+  });
+
+  test('bursts --owner someplayer names the run in each row and in best.run qualified', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb); killsInSecondRun(sb);
+    const rows = json(cli(sb, ['strg/strg04', 'bursts', '--owner', 'someplayer', '--cat', 'm', '--json']));
+    assert.ok(runNames(rows).length > 0, 'bursts has rows with run names');
+    assert.deepEqual(bareNames(rows), [], 'bare run names');
+    const text = cli(sb, ['strg/strg04', 'bursts', '--owner', 'someplayer', '--cat', 'm']);
+    assert.equal(text.code, 0, text.stderr);
+    assert.match(text.stdout, /someplayer\/st04m603/);
+    assert.doesNotMatch(text.stdout, BARE_IN_TEXT);
+  });
+
+  test('groups --owner someplayer names each run in a group row qualified', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const rows = json(cli(sb, ['strg/strg04', 'groups', '--owner', 'someplayer', '--cat', 'm', '--json']));
+    assert.ok(runNames(rows).length > 0, 'groups has rows');
+    assert.deepEqual(bareNames(rows), [], 'bare run names');
+  });
+
+  test('weapons --owner someplayer names the runs it measured, and the single run in its heading, qualified', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb, { ammo: true });
+    const w = json(cli(sb, ['strg/strg04', 'weapons', '--owner', 'someplayer', '--cat', 'm', '--json']));
+    assert.deepEqual(w.runs, ['someplayer/st04m602', 'someplayer/st04m603', 'someplayer/st04m604']);
+    const text = cli(sb, ['strg/strg04', 'weapons', 'st04m603', '--owner', 'someplayer', '--cat', 'm']);
+    assert.equal(text.code, 0, text.stderr);
+    assert.match(text.stdout.split('\n')[0], /someplayer\/st04m603/);
+  });
+
+  test('herding --owner someplayer names the run and the strays\' runs qualified, for herding <run> and herding --all', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb); killsInSecondRun(sb);
+    const one = json(cli(sb, ['strg/strg04', 'herding', 'st04m603', '--owner', 'someplayer', '--cat', 'm', '--json']));
+    assert.ok(runNames(one).length > 0, 'herding <run> names a run');
+    assert.deepEqual(bareNames(one), [], 'herding <run>: bare run names');
+    const all = json(cli(sb, ['strg/strg04', 'herding', '--all', '--owner', 'someplayer', '--cat', 'm', '--json']));
+    assert.ok(runNames(all).length > 0, 'herding --all names a run');
+    assert.deepEqual(bareNames(all), [], 'herding --all: bare run names');
+  });
+
+  test('brief --owner someplayer gives the PB as someplayer/<stem> in text and in JSON pbRun and pb.file', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const text = cli(sb, ['strg/strg04', 'brief', '--owner', 'someplayer', '--cat', 'm']);
+    assert.equal(text.code, 0, text.stderr);
+    assert.match(text.stdout, /PB 0:02\.00 \(someplayer\/st04m602\)/);
+    const pbs = json(cli(sb, ['strg/strg04', 'brief', '--owner', 'someplayer', '--cat', 'm', '--json'])).map.categories.filter(c => c.pb);
+    assert.ok(pbs.length > 0, 'a category has a PB');
+    for (const c of pbs) {
+      assert.equal(c.pbRun, 'someplayer/st04m602');
+      assert.match(c.pb.file, /^someplayer\/st04m602/);
+    }
+  });
+
+  test('stderr: an ambiguous run under --owner and a missing detail trace name the player\'s runs qualified', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const amb = cli(sb, ['strg/strg04', 'weapons', 'st04m60', '--owner', 'someplayer', '--cat', 'm']);
+    assert.equal(amb.code, 1, amb.stdout);
+    assert.match(amb.stderr, /someplayer\/st04m602, someplayer\/st04m603/);
+    const det = cli(sb, ['strg/strg04', 'runs', '--owner', 'someplayer', '--cat', 'm', '--detail']);
+    assert.equal(det.code, 1, det.stdout);
+    assert.match(det.stderr, /no detail trace for someplayer\/st04m602 /);
+  });
+
+  test('stderr: a trace without ammo columns names a player\'s run qualified (the trace of ...)', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = cli(sb, ['strg/strg04', 'ammo', 'someplayer/st04m603', '--cat', 'm']);
+    assert.equal(r.code, 1, r.stdout);
+    assert.match(r.stderr, /the trace of someplayer\/st04m603 has no ammo columns/);
+  });
+
+  test('the user\'s outputs keep bare names when another player\'s runs are on the map (no --owner)', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb); killsInSecondRun(sb);
+    for (const args of [['runs', '--json'], ['compare', 'st04m602', 'st04m601', '--json'], ['herding', '--all', '--json'], ['brief', '--json']]) {
+      const r = cli(sb, ['strg/strg04', ...args, '--cat', 'm']);
+      assert.equal(r.code, 0, `${args[0]}: ${r.stderr}`);
+      const doc = JSON.parse(r.stdout);
+      assert.deepEqual(strings(doc).filter(s => s.startsWith('someplayer/')), [], `${args[0]}: qualified names`);
+      assert.deepEqual(bareNames(doc).filter(s => !['st04m602', 'st04m601'].includes(s)), [], `${args[0]}: stems outside the user's`);
+    }
+  });
+
+  test('a player\'s run given as <player>/<run> or a bare name under --owner resolves once, not qualified twice', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb, { ammo: true });
+    const w = cli(sb, ['strg/strg04', 'weapons', 'st04m603', '--owner', 'someplayer', '--cat', 'm', '--json']);
+    assert.equal(w.code, 0, w.stderr);
+    assert.doesNotMatch(w.stdout, /someplayer\/someplayer/);
+    const c = json(cli(sb, ['strg/strg04', 'compare', 'st04m602', 'someplayer/st04m603', '--cat', 'm', '--json']));
+    assert.equal(c.b.name, 'someplayer/st04m603');
+    assert.doesNotMatch(JSON.stringify(c), /someplayer\/someplayer/);
+  });
+});
+
+// BL19 AC16: routes --match <run> marks the user's routes the run follows (matchRoutes, AC12). Routes come from the user's
+// runs and attempts; a player's run is matched against them. Fixture: the user's only route is `record` (tag:3 > exit+line:12+tag:4);
+// the user's attempt st04m601 has no complete unit, so it is on no route.
+const matchColumn = stdout => {
+  const lines = stdout.split('\n');
+  const head = lines.find(l => /^route\s/.test(l) && /\bmatch\b/.test(l));
+  assert.ok(head, `routes text has a route header with a match column:\n${stdout}`);
+  return { lines, at: head.indexOf('match') };
+};
+// the match cell of the route row named routeName (the catalogue's route name)
+const matchCell = (stdout, routeName) => {
+  const { lines, at } = matchColumn(stdout);
+  const row = lines.find(l => l.startsWith(`${routeName} `));
+  assert.ok(row, `a row for route ${routeName}:\n${stdout}`);
+  return row.slice(at).trim().split(/\s+/)[0];
+};
+
+describe('query CLI: routes --match <run> (BL19 AC16)', () => {
+  test('routes --match someplayer/st04m602 marks the route the player\'s run follows as yes', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = cli(sb, ['strg/strg04', 'routes', '--match', 'someplayer/st04m602', '--cat', 'm']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(matchCell(r.stdout, 'record'), 'yes', r.stdout);
+    assert.equal(matchCell(r.stdout, 'attempts-only'), '-', r.stdout);
+  });
+
+  test('routes --match someplayer/st04m602 --json: the matched route has match true and no differs', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const d = json(cli(sb, ['strg/strg04', 'routes', '--match', 'someplayer/st04m602', '--cat', 'm', '--json']));
+    assert.equal(d.routes[0].match, true);
+    assert.equal(d.routes[0].differs, null);
+  });
+
+  test('routes --match someplayer/st04m603 (a run on no user route) marks every route - and gives the first differing unit', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const d = json(cli(sb, ['strg/strg04', 'routes', '--match', 'someplayer/st04m603', '--cat', 'm', '--json']));
+    assert.ok(d.routes.length > 0, 'a route to compare with');
+    for (const x of d.routes) assert.equal(x.match, false);
+    // the run's second unit is exit+line:12; the route's is the merged exit+line:12+tag:4 (the user's run had tag:4 with the exit)
+    assert.deepEqual(d.routes[0].differs, { at: 0, routeUnit: 'tag:3', runUnit: 'exit+line:12+tag:3' });
+    // no matchNone key: the per-route match and the text's "no route matches" carry the answer (approved)
+    assert.equal('matchNone' in d, false);
+  });
+
+  test('routes --match st04m602 (a bare name) matches the user\'s own run against the same routes', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const d = json(cli(sb, ['strg/strg04', 'routes', '--match', 'st04m602', '--cat', 'm', '--json']));
+    assert.equal(d.routes[0].match, true);
+  });
+
+  test('routes --match st04m601 (the user\'s attempt, no complete unit) is on no route: its differs is the route\'s next unit', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const d = json(cli(sb, ['strg/strg04', 'routes', '--match', 'st04m601', '--cat', 'm', '--json']));
+    assert.equal(d.routes[0].match, false);
+    assert.deepEqual(d.routes[0].differs, { at: 0, routeUnit: 'tag:3', runUnit: null });
+  });
+
+  test('routes --match nobody/st04m602 is the player error: no player nobody on this map', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = cli(sb, ['strg/strg04', 'routes', '--match', 'nobody/st04m602', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no player nobody on this map/);
+  });
+
+  test('routes --match with --by regions is a usage error', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = cli(sb, ['strg/strg04', 'routes', '--match', 'someplayer/st04m602', '--by', 'regions', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /--match[^\n]*--by regions|--by regions[^\n]*--match/);
+  });
+
+  test('routes --owner someplayer --match is a usage error: the message names both flags, then the usage', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = cli(sb, ['strg/strg04', 'routes', '--owner', 'someplayer', '--match', 'someplayer/st04m602', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr.split('\n')[0], /--owner[^\n]*--match|--match[^\n]*--owner/);
+    assert.match(r.stderr, /usage/);
+  });
+
+  test('routes --match with no user PB still matches (the PB note is for the normal listing only): no note, a match column', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    rmSync(join(sb.paths.runs, 'strg', 'strg04', 'strg04m', 'analysis', 'pb.json'));
+    const r = cli(sb, ['strg/strg04', 'routes', '--match', 'someplayer/st04m602', '--cat', 'm']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /no PB of yours in this category/);
+    assert.equal(matchCell(r.stdout, 'record'), 'yes', r.stdout);
+  });
+
+  test('routes without --match keeps its shape: no match or differs key, and none is the early-reset list', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const d = json(cli(sb, ['strg/strg04', 'routes', '--cat', 'm', '--json']));
+    assert.ok(d.routes.every(x => !('match' in x) && !('differs' in x)), 'no match or differs on a route');
+    assert.ok(Array.isArray(d.none), 'none is an array');
+  });
+});
+
+// BL19 AC15 gap and pinning tests (GREEN on the current code): per-run commands give the player's own numbers, and the
+// statistics commands keep their current answers with a player's runs on the map.
+describe('query CLI: per-run commands give the player\'s own values (BL19 AC15 gaps)', () => {
+  test('route someplayer/st04m603 gives the player\'s region visits, not the user\'s', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const visits = json(cli(sb, ['strg/strg04', 'route', 'someplayer/st04m603', '--cat', 'm', '--json']))
+      .filter(s => 'region' in s).map(s => [s.region, s.enter]);
+    // the user's st04m602 enters hall at 20; the player's enters it at 40
+    assert.deepEqual(visits, [['yard', 0], ['hall', 40]]);
+  });
+
+  test('sectors someplayer/st04m603 st04m602 takes the player\'s run as side a and uses its entries', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const rows = json(cli(sb, ['strg/strg04', 'sectors', 'someplayer/st04m603', 'st04m602', '--cat', 'm', '--json']));
+    const s2 = rows.find(r => r.sector === 2);
+    assert.ok(s2, 'sector 2 is in both runs');
+    assert.equal(s2.a, 40);
+    assert.equal(s2.b, 20);
+  });
+
+  test('pickups someplayer/st04m603 st04m602 lists the medikit the player picked up', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    // the player's trace with a medikit pickup at tic 5 (the option is off in the shared fixture, so the other runs are unchanged)
+    writeFileSync(join(sb.paths.runs, 'strg', 'strg04', 'runs', 'someplayer_0002.50_st04m603', 'trace.csv'),
+      simpleTrace({ t3: 40, end: 88, finished: true, medi: true }));
+    const d = json(cli(sb, ['strg/strg04', 'pickups', 'someplayer/st04m603', 'st04m602', '--cat', 'm', '--all', '--json']));
+    assert.ok(d.onlyRun.some(i => i.tic === 5 && i.thing === 'MEDI'), JSON.stringify(d.onlyRun));
+    assert.deepEqual(d.onlyPb, []);
+  });
+
+  test('groups someplayer/st04m603 gives the player\'s front span: entered at 0, left at the exit room', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const data = json(cli(sb, ['strg/strg04', 'groups', 'someplayer/st04m603', '--cat', 'm', '--json']));
+    assert.equal(data.length, 1);
+    assert.equal(data[0].group, 'front');
+    assert.equal(data[0].enter, 0);
+    // the exit room starts at the exit (tic 88); the span ends one tic later in the code's convention (the user's st04m602 leaves at 95 or 96)
+    assert.equal(data[0].leave, 89, `leave ${data[0].leave}`);
+    assert.equal(data[0].tics, data[0].leave - data[0].enter);
+  });
+
+  test('fights someplayer/st04m603 (no --propose) gives the player\'s span of fight-1 on route record', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const spans = json(cli(sb, ['strg/strg04', 'fights', 'someplayer/st04m603', '--cat', 'm', '--json']))
+      .map(({ route, id, from, to, start, end }) => ({ route, id, from, to, start, end }));
+    assert.deepEqual(spans, [{ route: 'record', id: 'fight-1', from: 'start', to: 'tag:3', start: 0, end: 40 }]);
+  });
+});
+
+describe('query CLI: pinned current behaviour (BL19 AC15)', () => {
+  test('brief --cat m --json gives the user\'s PB as { file } and pbRun, and null with no pb.json', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const c = json(cli(sb, ['strg/strg04', 'brief', '--cat', 'm', '--json'])).cat;
+    assert.deepEqual(c.pb, { file: 'st04m602.lmp' });
+    assert.equal(c.pbRun, 'st04m602');
+    const none = withSandbox(t, {}); mapWithOthers(none);
+    rmSync(join(none.paths.runs, 'strg', 'strg04', 'strg04m', 'analysis', 'pb.json'));
+    const d = json(cli(none, ['strg/strg04', 'brief', '--cat', 'm', '--json'])).cat;
+    assert.equal(d.pb ?? null, null);
+    assert.equal(d.pbRun ?? null, null);
+  });
+
+  test('compare st04m602 --json: with one run, b is the PB and both names are given', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const c = json(cli(sb, ['strg/strg04', 'compare', 'st04m602', '--cat', 'm', '--json']));
+    assert.deepEqual([c.a.name, c.b.name], ['st04m602', 'st04m602']);
+  });
+
+  test('outline st04m602 --cat m --json works on a trace without ammo columns', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const d = json(cli(sb, ['strg/strg04', 'outline', 'st04m602', '--cat', 'm', '--json']));
+    assert.ok(Array.isArray(d) && d.length > 0, 'a non-empty outline');
+  });
+
+  test('deaths with no user attempts.csv still answers when a player has demos here', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    rmSync(join(sb.paths.runs, 'strg', 'strg04', 'attempts.csv'));
+    const r = cli(sb, ['strg/strg04', 'deaths', '--cat', 'm', '--json']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), []);
+  });
+
+  test('sections with a user who has runs but no PB prints the PB note and exits 0', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    rmSync(join(sb.paths.runs, 'strg', 'strg04', 'strg04m', 'analysis', 'pb.json'));
+    const d = json(cli(sb, ['strg/strg04', 'sections', '--cat', 'm', '--json']));
+    assert.match(String(d.note), /no PB of yours in this category/);
+    assert.deepEqual(d.sections, []);
+  });
+
+  test('--owner on a command that is not a statistics command is a usage error naming the allowed commands', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const m = cli(sb, ['strg/strg04', 'milestones', 'st04m602', '--owner', 'someplayer', '--cat', 'm']);
+    assert.equal(m.code, 1);
+    assert.match(m.stderr, /--owner: only the statistics commands and fights --build/);
+    const r = cli(sb, ['strg/strg04', 'runs', '--owner', 'Bad_Name', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /--owner: only the statistics commands and fights --build/);
   });
 });

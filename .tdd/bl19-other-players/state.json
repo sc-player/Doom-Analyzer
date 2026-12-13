@@ -1,9 +1,9 @@
 {
   "feature": "Other players’ demos for comparison",
   "slug": "bl19-other-players",
-  "status": "building",
+  "status": "done",
   "created": "2026-12-07T20:08:22Z",
-  "updated": "2026-12-08T07:20:06Z",
+  "updated": "2026-12-13T12:13:22.469Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -396,7 +396,7 @@
         "scripts/query.mjs",
         "test/unit/query-cli.test.mjs"
       ],
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC14",
@@ -412,7 +412,7 @@
         "scripts/query.mjs",
         "test/unit/query-cli.test.mjs"
       ],
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC15",
@@ -428,7 +428,7 @@
         "scripts/query.mjs",
         "test/unit/query-cli.test.mjs"
       ],
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC16",
@@ -445,7 +445,7 @@
         "scripts/query.mjs",
         "scripts/lib/routetree.mjs"
       ],
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC17",
@@ -462,7 +462,7 @@
         "scripts/query.mjs",
         "scripts/lib/brief.mjs"
       ],
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC18",
@@ -480,7 +480,42 @@
         "test/integration/query.test.mjs",
         "test/helpers/paths.mjs"
       ],
-      "status": "pending"
+      "status": "done"
+    },
+    {
+      "id": "AC19",
+      "title": "A player's run is named someplayer/<stem> in every output; fight data stays bare",
+      "given": "the user's st04m602 and someplayer's st04m602, st04m603 (finished) and attempt st04m604 on STRG MAP04",
+      "when": "a command runs under --owner someplayer (runs, attempts, sections, routes, bursts, groups, weapons, herding, brief), or compare and ammo get someplayer/<run>",
+      "then": "every run or attempt name in the output is someplayer/<stem>, including brief pbRun and pb.file, the stderr notes that name a run, and the attempts noTrace list; the user's runs keep bare names; fight-data.json records stay bare; a <player>/<run> or bare name under --owner resolves once",
+      "tier": "unit",
+      "dependsOn": [
+        "AC13",
+        "AC14",
+        "AC15"
+      ],
+      "touches": [
+        "scripts/query.mjs",
+        "scripts/lib/fightdata.mjs",
+        "scripts/lib/brief.mjs",
+        "test/unit/query-cli.test.mjs",
+        "test/unit/query-attempts-as-runs.test.mjs",
+        "test/unit/query-fights.test.mjs"
+      ],
+      "status": "done",
+      "testFiles": [
+        "test/unit/query-cli.test.mjs",
+        "test/unit/query-attempts-as-runs.test.mjs",
+        "test/unit/query-fights.test.mjs"
+      ],
+      "testFileHashes": {
+        "test/unit/query-cli.test.mjs": "f2b56f7affca3b03f788309f7cedb6d11ae2342e",
+        "test/unit/query-attempts-as-runs.test.mjs": "14e400203774e5f8b18959b8429eedce3b5ee977",
+        "test/unit/query-fights.test.mjs": "ca2e82940fcdfd249d747ad1054933ca98f03db2"
+      },
+      "redEvidence": [
+        "11 fail as planned: attempts names bare; runs names bare; sections bestRun bare; routes bare (2 tests); bursts rows bare; groups bare; weapons runs bare; herding bare; brief pb text/pbRun bare; stderr ambiguous list bare. 5 GREEN guards pass (compare, ammo, fights, user outputs, resolve once). npm test 1344 total, 1333 pass, 11 fail (only AC19 RED)"
+      ]
     }
   ],
   "log": [
@@ -769,6 +804,80 @@
       "at": "2026-12-08T07:20:06Z",
       "event": "G1 done",
       "detail": "AC11, AC12"
+    },
+    {
+      "at": "2026-12-08T07:54:36Z",
+      "event": "group G2 started",
+      "detail": "AC13 + AC14"
+    },
+    {
+      "at": "2026-12-08T08:01:07Z",
+      "event": "G2 test plans approved",
+      "detail": "user approved with recommendations: fastest any-owner reference when no user PB; guard only when no run of any owner; ambiguity only for <player>/ names; wording no player nobody on this map; keep T6; AC stems in fixtures"
+    },
+    {
+      "at": "2026-12-08T08:08:38Z",
+      "event": "G2 red",
+      "detail": "12 failing as planned"
+    },
+    {
+      "at": "2026-12-08T08:44:54Z",
+      "event": "G2 replan",
+      "detail": "user decision: owner split is run/attempt data; routes shared with per-player section"
+    },
+    {
+      "at": "2026-12-08T09:09:05Z",
+      "event": "G2 replan test plans approved",
+      "detail": "AC13, AC14, AC15 (AC15 reference rules included); choices: --owner on run commands, zero-user PB exit 0 with note, rules in AC15, keep someplayer/pb and guards"
+    },
+    {
+      "at": "2026-12-08T09:16:44Z",
+      "event": "G2 red (replanned, AC13 AC14 AC15)",
+      "detail": "23 failing as planned"
+    },
+    {
+      "at": "2026-12-08T20:58:37Z",
+      "event": "G2 test fixes approved",
+      "detail": "user approved decisions"
+    },
+    {
+      "at": "2026-12-08T21:03:12Z",
+      "event": "G2 red after fixes",
+      "detail": "23 failing, verified"
+    },
+    {
+      "at": "2026-12-08T23:20:15Z",
+      "event": "G2 green",
+      "detail": "AC13 AC14 AC15 code passes all tests; fixture record route key sorted"
+    },
+    {
+      "at": "2026-12-09T20:45:29Z",
+      "event": "AC19 test-planned",
+      "detail": "user approved plan with choices (2026-12-09); 16 tests: 11 RED, 5 GREEN guards"
+    },
+    {
+      "at": "2026-12-09T20:45:29Z",
+      "event": "AC19 red",
+      "detail": "11 failing as planned; npm test 1344 total, 1333 pass (verified by orchestrator-ready run)"
+    },
+    {
+      "at": "2026-12-09T21:09:43Z",
+      "event": "AC19 green",
+      "detail": "owner-qualified run names; unit 1344/1344; integration 66/66 on rerun (one earlier integration failure not reproduced)"
+    },
+    {
+      "at": "2026-12-12T23:11:09Z",
+      "event": "AC13-AC19 green",
+      "detail": "unit 1370/1370; integration 66/66; slow bl19 3/3 (orchestrator verified); refactor, docs, CHANGELOG and backlog not done yet"
+    },
+    {
+      "at": "2026-12-12T23:19:08Z",
+      "event": "refactor and docs done",
+      "detail": "refactor (qualify helper, pickOwnerPb inlined); scripts/CLAUDE.md owner rules; docs/data-layout.html republished (artifact VnLRz1nCH8B8YCafSzq5sf); feature-plan attempts layout corrected. CHANGELOG, backlog removal and commits pending"
+    },
+    {
+      "at": "2026-12-13T12:13:22.469Z",
+      "note": "Code review (medium): fixed the names of two named players in one compare and the --owner no-PB note; the deaths and compare-key findings were not defects. BL19 closed in backlog and changelog; follow-ups BL22, BL23, BL24 added."
     }
   ],
   "interviewConfirmed": "2026-12-07T20:29:55Z",
@@ -800,6 +909,30 @@
       "by": "user",
       "topic": "route references",
       "text": "Routes are player-agnostic. The reference run stays in every view (fight-data, summary). Prefer the user's run as a route reference when the user ran that route; fall back to a player's run only when the user never did. Affects AC15 (fights --propose currently refuses player runs; the refusal must allow reference-only use)."
+    },
+    {
+      "at": "2026-12-08T08:44:54Z",
+      "by": "user",
+      "topic": "owner split of aggregates",
+      "text": "Player-separated data is attempt/run data only. Routes, sections and fights are map-level catalogues; each run (user or player) links to the route and sections it followed; a route keeps a reference run (user first, else a player run). Route-level PB and counts for the user stay where they are. For each player who used a route, a section with that player's stats for the route is added (their own view). No pooled fallback. Zero-user maps work."
+    },
+    {
+      "at": "2026-12-08T20:58:37Z",
+      "by": "user",
+      "topic": "G2 test fixes and code decisions",
+      "text": "brief pb as {file,time} object in JSON; compare keys additive; run names: drop the six commands from the name test (keep compare and outline); propose with no PB uses someplayer/pb explicitly; fixture re-timed so milestones do not merge, route id renamed in that test; ran = equal unit keys (finished or attempt). Fix the defective G2 tests accordingly."
+    },
+    {
+      "at": "2026-12-09T20:45:29Z",
+      "by": "user",
+      "topic": "AC19 decisions (approved 2026-12-09)",
+      "text": "brief --owner shows the qualified pb file name (someplayer/st04m602.lmp) and the qualified pbRun; compare names are qualified only through <player>/<run> args (no --owner on compare); the outside-every-region warning is not covered; attempts noTrace names are qualified too"
+    },
+    {
+      "at": "2026-12-12T23:19:08Z",
+      "by": "user",
+      "topic": "pace",
+      "text": "move faster: implement docs and tests without per-step approval; discuss feature plans (design) only"
     }
   ],
   "constraints": [
@@ -825,6 +958,24 @@
       },
       "redEvidence": "21 new tests fail (7 AC11 + 1 AC11 run-level + 13 AC12), 1272 existing pass (verified by orchestrator)",
       "refactorEvidence": "no changes; unit 1293, integration 66"
+    },
+    {
+      "id": "G2",
+      "acs": [
+        "AC13",
+        "AC14",
+        "AC15"
+      ],
+      "status": "done",
+      "note": "replanned for owner split; AC13, AC14, AC15 test plans approved (2026-12-08)",
+      "testFileHashes": {
+        "test/helpers/others-fixture.mjs": "0f481d0ac784c5f0aaebf9ad7357b686570cc353",
+        "test/unit/query-cli.test.mjs": "3c6fc1a2a91678477a27c3f12debe36ccd84bd8b",
+        "test/unit/query-attempts-as-runs.test.mjs": "433f38f68c6ad971469e2b636a6a18a7a7866e45",
+        "test/unit/query-fights.test.mjs": "a5eddd2ca22c8c7e85e043eecbbb07cd6abcaa91"
+      },
+      "redEvidence": "23 failing after approved fixes, same set as before; 1305 existing pass (verified by orchestrator)",
+      "greenEvidence": "npm test 1328/1328; test:integration 66/66 (verified by orchestrator)"
     }
   ]
 }

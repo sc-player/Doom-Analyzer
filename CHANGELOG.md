@@ -7,6 +7,13 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
 
 ## [Unreleased]
 ### Added
+- BL19 (AC13): `--owner <player>` on brief, runs, attempts, deaths, sections, routes, bursts, weapons, herding, groups and `fights --build` reads that player's runs and attempts; the statistics are the user's alone and never pooled; a map with no demos of yours prints a note and exits 0 (user, 2026-12-13).
+- BL19 (AC14): a player's run is named `<player>/<run>` (the user's stay bare); `<player>/pb` is the player's fastest finished run; the player name is case-insensitive; an ambiguous name lists the candidates; an unknown player says 'no player X on this map' (user, 2026-12-13).
+- BL19 (AC15): `fights --propose` takes a reference run from the user's first, else a player's; each owner has its own `fight-data.json` of the same shape as the user's (user, 2026-12-13).
+- BL19 (AC16): `routes --match <run>` says which catalogue route a run follows and where it differs ({at, routeUnit, runUnit}); `--owner` and `--by regions` with it are usage errors (user, 2026-12-13).
+- BL19 (AC17): `brief` warns per player about demos not yet processed (`map.unprocessedOthers`); the warning never names the others/ folder (user, 2026-12-13).
+- BL19 (AC18, AC19): end-to-end tests in `test/slow/` (a player's demo through update, query and fights) and the owner on every name a command prints (user, 2026-12-13).
+- Docs: `docs/data-layout.html` and `scripts/CLAUDE.md` describe other players' demos.
 - BL19 (AC3): a demo's identity is its owner and file name (`identityOf`): the user's and a player's demo of one file name are
   two rows; `intent.csv` lines apply to the user's demos only (user, 2026-12-07).
 - BL19 (AC8): each player has their own attempts file, attempts/<player>/attempts.csv, and trace folder attempts/<player>/; the file is removed when a player has no error-free row; the user's attempts.csv is unchanged (user, 2026-12-07).
@@ -26,6 +33,7 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   (2026-12-07).
 
 ### Changed
+- Backlog: BL19 done. BL21 is now BX2 (misc tools); new BL22 (query commands grouped by data type), BL23 (routes built during analysis, read from the catalogue) and BL24 (audit the query command surface) (user, 2026-12-13).
 - BL19: other players' demos go in <map folder>/others/<player>/ (user, 2026-12-07). The build is not started: it
   touches the index, run folders, attempts, every view and the queries, so it goes in slices with approval.
 - Backlog: new section Data editing (BF) with BF1-BF6, edit forms for what Claude now asks the user and then edits

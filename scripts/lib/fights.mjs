@@ -237,3 +237,12 @@ export function addRoute(doc, { id, name, reference, category, units, fights }) 
   const { reference: _r, ...rest } = doc ?? {};
   return { ...rest, fights: cat, routes: [...routes, route] };
 }
+
+// BL19 AC15 (user, 2026-12-08): a route's reference run. The user's run when the user ran that route (equal milestone-unit
+// keys, a finished run or an attempt), else the run itself; a user's run is its own reference. Pure: the caller passes
+// the unit keys. run: { name, owner, units } (name qualified '<owner>/<stem>' for a player); userRuns: [{ name, units }].
+export function referenceOf(run, userRuns) {
+  if (!run.owner) return run.name;
+  const same = userRuns.find(u => u.units.length === run.units.length && u.units.every((k, i) => k === run.units[i]));
+  return same ? same.name : run.name;
+}

@@ -87,7 +87,7 @@
     <div class="frame"><table>
       <thead><tr><th class="n">#</th><th>Phase and items</th><th>Goal</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL19</span> other players' demos for comparison<br><span class="id">BL21</span> real jumps and real walking distances</td>
+        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL22</span> query commands grouped by data type<br><span class="id">BL23</span> routes built during analysis<br><span class="id">BL24</span> audit the query command surface</td>
           <td>Finish the core analysis loop so it gives useful, trustworthy results on a real map: Phase 1 finishes every open BL item,
           and BL items found along the way join it (user, 2026-12-06). BL16 (ammo and
           weapon efficiency) is done. The weapon simulator items (BE) are not blockers.</td></tr>
@@ -119,26 +119,35 @@
     BL6</s> done (query CLI); (5) <s>regions BL5</s> done (seeds in <code>regions.json</code>);
     (6) <s>routes and deaths per region BL7+BL8</s> done; (7) <s>map briefing BL9</s> done (brief and notes, context for Claude).</p>
     <ol class="items">
-      <li><span class="id">BL21</span><div class="body"><span class="title">Real jumps and real walking distances</span>
-        <span class="why">User, 2026-12-06 (STRG MAP04 NoMo: the model suggested two river "jumps" toward the main hall entrance that
-        don't cross the river). (1) Gap links (sectorGraph gapLinks) pair two higher areas sharing a lower neighbour by the
-        distance between their closest walls, without checking the straight line between them: one "jump" was a corner between
-        two terrace sectors, the other hopped an inlet back onto the same terraces. A gap should count only when the line
-        between the edges crosses the lower area and lands somewhere the player couldn't walk to more simply, with the
-        momentum it needs (a running jump over equal heights, how far before the 24 step-up catches the landing). (2) Path
-        costs use area centre points, so on long strip sectors (the terraces) distances are wrong by hundreds of units;
-        shortest paths and "how far is X from here" need distances measured through the actual openings. Until then,
-        distances from the sector graph are not to be quoted as walking distances.</span></div>
+      <li><span class="id">BL22</span><div class="body"><span class="title">Query commands grouped by data type</span>
+        <span class="why">User, 2026-12-13: organize <code>query.mjs</code> by what the data is, so it's clear whose data a command reads:
+        <code>query.mjs stats brief</code>, <code>query.mjs stats fights</code> and so on (<code>stats</code> = player-specific statistics,
+        read from one owner's runs; <code>--owner</code> stays the filter, default you), one group for bulk run and attempt gathering
+        (<code>runs</code>, <code>attempts</code>, <code>deaths</code>, filtered by <code>--owner</code>), and one group for route-related
+        commands (<code>routes</code>, <code>fights</code> catalogue, <code>routes --match</code>, ...) that read the shared map-level
+        catalogue. Commands on one run (<code>compare</code>, <code>milestones</code>, <code>pickups</code>, <code>sectors</code>,
+        <code>route</code>, <code>ammo</code>, <code>outline</code>) work on a run that already knows its owner, so they need no player option.
+        To settle in the interview: the group names; which group each command goes in (<code>fights</code> has a per-player part, the
+        built <code>fight-data.json</code>, and a catalogue part, <code>--propose</code>, <code>--write</code>, <code>--match</code>;
+        <code>sections</code>, <code>bursts</code>, <code>weapons</code>, <code>herding</code> and <code>groups</code> aggregate your runs
+        against your PB); whether the old flat commands stay as aliases; the usage text, <code>scripts/CLAUDE.md</code> and the tests that name commands.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
-      <li><span class="id">BL19</span><div class="body"><span class="title">Other players' demos for comparison</span>
-        <span class="why">User, 2026-12-06: compare against other players' demos without them ever counting as yours. Proposed: they go in
-        <code>&lt;map folder&gt;/others/&lt;player&gt;/</code> (demo files carry no player name, and DSDA downloads are not named like
-        yours, so the folder marks them; processing reads only the .lmp files directly in the map folder today, so the subfolder
-        changes nothing until this is built). Processing replays and traces them like yours (BL18's checks apply) and
-        <code>index.csv</code> gets an owner column with the player's name. They never count toward PBs, progress, attempts, routes,
-        fight data or the funnel. Query commands take them by name for comparison (<code>compare pb someplayer/st04m602</code>,
-        <code>outline --weapons</code>, <code>route</code>, <code>regions</code>), and an option lists them against your routes (which of
-        your routes theirs matches). Decided (user, 2026-12-07): the folder is <code>others/&lt;player&gt;/</code>, as proposed.</span></div>
+      <li><span class="id">BL23</span><div class="body"><span class="title">Routes built during analysis, read from the catalogue</span>
+        <span class="why">User, 2026-12-13 (BL19): the <code>routes</code> listing is still built on the fly from the runs
+        (<code>routeTree</code> in <code>scripts/query.mjs</code>) and never stored, while <code>fights.json</code> (the catalogue) holds only the
+        routes written by <code>fights --propose --write</code>. Build the routes during analysis (<code>category.mjs update</code>) and store
+        them in the catalogue, so every command, <code>routes</code> and <code>routes --match</code> included, reads one list that is the same for all
+        owners. Work everything over to the catalogue gradually. To settle: what a route's id and name are when it's built automatically, how a
+        route that no finished run follows (attempts only) is kept, and what happens to the catalogue when runs are added or removed.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BL24</span><div class="body"><span class="title">Audit the query command surface</span>
+        <span class="why">User, 2026-12-13: audit every command of <code>query.mjs</code> (and the other entry points that overlap it) for
+        redundancy and refactors, in the same vein as BL22. Known candidates: commands that give a run-level and a bulk answer
+        under one name (<code>weapons</code>, <code>groups</code>, <code>herding</code>); <code>route</code> and <code>outline</code> and
+        <code>routes --by regions</code>; <code>milestones</code> and <code>compare --by milestones</code>; options that only some
+        commands take (<code>--owner</code>, <code>--cat</code>, <code>--by</code>); <code>regions</code> having no <code>--owner</code>.
+        Output: a table of every command (what it reads, whose data, what it answers, overlap) and a proposal of what to merge, rename
+        or remove, to feed BL22.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
     </ol>
   </section>
@@ -522,11 +531,23 @@
         vile of damage / 8 units per tic (about 2.5 from the 20 direct, up to about 8 from the 70-radius explosion), on top of your own
         momentum. Still to check in the source before building: gravity per tic (including the first falling tic) and friction in the air.</span></div>
         <div class="chips"><span class="chip">Idea</span><span class="chip size">M</span></div></li>
+      <li><span class="id">BX2</span><div class="body"><span class="title">Real jumps and real walking distances</span> (was BL21)
+        <span class="why">User, 2026-12-06 (STRG MAP04 NoMo: the model suggested two river "jumps" toward the main hall entrance that
+        don't cross the river). (1) Gap links (sectorGraph gapLinks) pair two higher areas sharing a lower neighbour by the
+        distance between their closest walls, without checking the straight line between them: one "jump" was a corner between
+        two terrace sectors, the other hopped an inlet back onto the same terraces. A gap should count only when the line
+        between the edges crosses the lower area and lands somewhere the player couldn't walk to more simply, with the
+        momentum it needs (a running jump over equal heights, how far before the 24 step-up catches the landing). (2) Path
+        costs use area centre points, so on long strip sectors (the terraces) distances are wrong by hundreds of units;
+        shortest paths and "how far is X from here" need distances measured through the actual openings. Until then,
+        distances from the sector graph are not to be quoted as walking distances.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
     </ol>
   </section>
 
   <section>
     <h2>Closed and renamed</h2>
+    <p>Moved on 2026-12-13: <b>BL21</b> Real jumps and real walking distances is now <span class="id">BX2</span> (Misc tools). The changelog entries that cite BL21 keep the old id.</p>
     <p>Closed on 2026-11-27:</p>
     <ul><li><b>B-09</b> Find real PBs: replay every demo above a minimum length: closed, superseded by B-15 (category data replays every demo).</li><li><b>B-06</b> Trace line endings: closed, the shared trace reader (B-01) handles CRLF traces.</li></ul>
     <p>Ids changed from <code>B-nn</code> to a section prefix and number on 2026-11-27 (BL analysis loop, BW watcher and launcher, BB breadth, BM maps and reports, BR reliability and tooling). Older commits, <code>CHANGELOG.md</code> and <code>.tdd/</code> use the old ids.</p>

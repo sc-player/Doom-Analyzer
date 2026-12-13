@@ -49,3 +49,11 @@ test('with a category: its routes, the PB per group, fights by deaths, the funne
   assert.match(t, /^- record: start 245 > hell knight switch 55 \(22%\) > exit 3 \(1%\)$/m);
   assert.match(t, /no notes yet: data\/runs\/strg\/strg04\/strg04m\/notes\.md \(write it at the end of the analysis\)/);
 });
+
+// BL19 AC17: a player's unprocessed demos are named under the owner, with the map folder (the command names no player folder)
+test('briefText names the owner of a player\'s unprocessed demos', () => {
+  const t = briefText({ ...MAP, unprocessedOthers: [{ owner: 'alpha', count: 1 }] });
+  const w = t.split('\n').filter(l => /not processed/.test(l));
+  assert.equal(w.length, 1, `expected one warning line, got: ${JSON.stringify(w)}`);
+  assert.match(w[0], /^warning: 1 demos? of player alpha are not processed yet: run node scripts\/category\.mjs update strg\/strg04 first \(workflow step 10\)$/);
+});

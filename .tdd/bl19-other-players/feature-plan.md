@@ -5,7 +5,7 @@ Source: `interview.md` (confirmed 2026-12-07).
 ## Summary
 When this is done, a demo from another player can sit in `<demo folder>/<map>/others/<player>/`. `category.mjs update`
 replays, traces and indexes it with an `owner` column; its runs go to owner-prefixed run folders and its attempts to
-`attempts-<player>.csv`. Every statistic (PB, progress, views, attempts, routes, fights, funnel, brief) is computed from the
+`attempts/<player>/attempts.csv`. Every statistic (PB, progress, views, attempts, routes, fights, funnel, brief) is computed from the
 user's rows only, so the user's outputs do not change. `query.mjs` takes a player's run as `<player>/<run>` in every per-run
 analysis, and `routes --match <player>/<run>` shows which of the user's routes that run matches.
 
@@ -37,7 +37,7 @@ analysis, and `routes --match <player>/<run>` shows which of the user's routes t
 - `index.csv`: `owner` column after `file`, `''` for the user. Only the header and the owner column change for the user's rows.
 - `runs/`: the user's runs stay `runs/mmss.cc_<stem>/`. A player's run is `runs/<player>_mmss.cc_<stem>/`. Its `run.json`
   carries `"owner": "<player>"`; the user's `run.json` gets no new key.
-- Attempts: the user keeps `attempts.csv` (unchanged). A player's attempts go to `attempts-<player>.csv` beside it, with the
+- Attempts: the user keeps `attempts.csv` (unchanged). A player's attempts go to `attempts/<player>/attempts.csv` beside it, with the
   same columns. Their traces go to `attempts/<player>/<stem>.csv.gz` (+ `.detail.csv.gz`).
 - Player names: lower-case, `[a-z0-9-]+` (no `_`, which the run folder prefix uses, and no `.`, `/` or space). Open question 4.
 - Identity: a row is `owner` + lower-case base name.
@@ -121,10 +121,10 @@ Built in order; each depends only on earlier ones.
 - **Given** someplayer's unfinished demo `st04m602-attempt.lmp` lasting past the view's cutoff, plus a short one, and the
   user's `attempts.csv` already holding the user's rows
 - **When** the map is written
-- **Then** the attempt row is in `attempts-someplayer.csv` (the `ATTEMPT_COLUMNS` of the user's file, no owner column);
+- **Then** the attempt row is in `attempts/someplayer/attempts.csv` (the `ATTEMPT_COLUMNS` of the user's file, no owner column);
   its trace is `attempts/someplayer/st04m602-attempt.csv.gz`; the short one keeps no trace; `attempts.csv` has no someplayer
-  row and its bytes are unchanged. A player with no attempts still gets an `attempts-<player>.csv` with its header
-  (open question 13).
+  row and its bytes are unchanged. A player with no error-free row has no `attempts/<player>/attempts.csv` (the file is removed, user,
+  2026-12-07: no empty files left around; open question 13 answered).
 - Tier: unit
 - Touches: `scripts/lib/category-run.mjs` (`writeMap`: split `attempts`, `byFile`, trace paths by owner),
   `test/unit/category-run.test.mjs`
@@ -175,7 +175,7 @@ Built in order; each depends only on earlier ones.
 - Depends on: —
 
 ### AC13 — Every statistic and aggregate command ignores other players' runs
-- **Given** a fixture map (`index.csv` rows with owners, traces, `attempts.csv`, `attempts-<player>.csv`, `pb.json`, `fights.json`)
+- **Given** a fixture map (`index.csv` rows with owners, traces, `attempts.csv`, `attempts/<player>/attempts.csv`, `pb.json`, `fights.json`)
   built once with and once without the others' rows
 - **When** `query.mjs` runs `runs --json`, `routes --json`, `sections --json`, `bursts --json`, `deaths --json`, `attempts --json`,
   `weapons --json`, `herding --json`, `fights --json`, `fights --write` (fight-data.json), `groups --json`, `regions --json`
@@ -241,6 +241,23 @@ Built in order; each depends only on earlier ones.
 - Touches: `test/integration/category.test.mjs` (new describe), `test/integration/query.test.mjs`, `test/helpers/paths.mjs`
 - Depends on: AC1–AC17
 
+### AC19 — A player's run is named `someplayer/<stem>` in every output; fight data stays bare
+- **Given** the user's `st04m602` and someplayer's `st04m602`, `st04m603` (finished) and attempt `st04m604` on STRG MAP04
+- **When** a command runs under `--owner someplayer` (runs, attempts, sections, routes, bursts, groups, weapons, herding,
+  brief), or `compare` and `ammo` get `someplayer/<run>`
+- **Then** every run or attempt name in the output, the text and the JSON, is `someplayer/<stem>` (stem lower-cased), including
+  `brief`'s PB (`pbRun` and `pb.file`), the stderr notes that name a run (ambiguous run, no detail trace, no ammo columns) and
+  the attempts `noTrace` list. The user's runs (no `--owner`) keep bare names. `fight-data.json` records stay bare (the owner is
+  the folder `someplayerm/analysis/`). A `<player>/<run>` or a bare name given under `--owner` resolves once, never
+  `someplayer/someplayer/`.
+- Tier: unit
+- Touches: `scripts/query.mjs` (`load()` names), `scripts/lib/fightdata.mjs` (bare names kept), `scripts/lib/brief.mjs` (PB
+  names), `test/unit/query-cli.test.mjs`, `test/unit/query-attempts-as-runs.test.mjs`, `test/unit/query-fights.test.mjs`
+- Depends on: AC13, AC14, AC15
+- Choices (user, 2026-12-09): `brief --owner` qualifies both the pb file name (`someplayer/st04m602.lmp`) and `pbRun`;
+  `compare` names are qualified only through `<player>/<run>` (no `--owner` on compare); the "outside every region" warning is
+  not covered; attempts `noTrace` names are qualified too.
+
 ## Out of scope
 - The brief and notes for a map: they describe the user's play. Nothing about other players goes into `notes.md`,
   `regions.json` or the region work.
@@ -264,7 +281,7 @@ Built in order; each depends only on earlier ones.
    `category.mjs update` reads) and the data in `data/runs/strg/strg04/`. Please confirm.
 2. Attempts file location. The interview says the other player's file sits "in the map's runs/ folder", but the user's
    `attempts.csv` is in the map folder (`data/runs/strg/strg04/attempts.csv`), not in `runs/`. Options:
-   (a) recommended: `attempts-<player>.csv` beside `attempts.csv` in the map folder (one name pattern; `query.mjs` already reads
+   (a) recommended: `attempts/<player>/attempts.csv` beside `attempts.csv` in the map folder (one name pattern; `query.mjs` already reads
    `join(dir, 'attempts.csv')`, so only the name changes); (b) `others/<player>/attempts.csv` under the data folder (player data
    together, but a second layout beside `runs/`).
 3. Attempt traces: recommended `attempts/<player>/<stem>.csv.gz` (a folder per player: no stem collisions); alternative
@@ -284,5 +301,5 @@ Built in order; each depends only on earlier ones.
 10. `run.json` owner key only for a player's run (recommended: the user's bytes are unchanged), not for every run.
 11. `index.csv` gains `owner` after `file` for every row: a one-time header change for the user's index. Acceptable?
 12. A `.lmp` directly in `others/` (no player folder): recommended, an error reported and not replayed. Deeper folders: ignored.
-13. A player's `attempts-<player>.csv`: recommended, created with its header as soon as the player has any processed demo
-    (as `attempts.csv` is always present).
+13. A player's `attempts/<player>/attempts.csv`: answered (user, 2026-12-07): it exists only while the player has an error-free
+    row; the file and the player's trace folder are removed otherwise.
