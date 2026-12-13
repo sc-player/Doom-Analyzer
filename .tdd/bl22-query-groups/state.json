@@ -3,7 +3,7 @@
   "slug": "bl22-query-groups",
   "status": "building",
   "created": "2026-12-13T12:18:03.097Z",
-  "updated": "2026-12-13T13:43:54.245Z",
+  "updated": "2026-12-13T13:50:16.969Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -46,7 +46,8 @@
     {
       "id": "AC5",
       "title": "map regions: listing without a PB",
-      "status": "pending"
+      "status": "done",
+      "evidence": "RED 9 failing; GREEN 1429 unit, 66 integration, 3 slow; tests unchanged"
     },
     {
       "id": "AC6",
@@ -141,6 +142,10 @@
     {
       "at": "2026-12-13T13:43:54.245Z",
       "note": "AC4 done: RED 30 failing; GREEN 1419 unit, 66 integration, 3 slow; one test expectation fixed by the orchestrator (map deaths fixture has 2 attempts, not 1)"
+    },
+    {
+      "at": "2026-12-13T13:50:16.969Z",
+      "note": "AC5 done: RED 9 failing; GREEN 1429 unit, 66 integration, 3 slow; tests unchanged"
     }
   ],
   "decisions": [

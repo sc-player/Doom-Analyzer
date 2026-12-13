@@ -1554,3 +1554,106 @@ describe('scripts/query.mjs groups: the map group (BL22 AC4)', () => {
     assert.ok(Array.isArray(JSON.parse(r.stdout).attempts));
   });
 });
+
+// BL22 AC5: map regions: the region listing from region-map.json, with no run data and no PB.
+describe('scripts/query.mjs groups: map regions (BL22 AC5)', () => {
+  const MD = sb => join(sb.paths.runs, 'strg', 'strg04');
+  // the real region-map shape: sectors as a list, monsters as a count
+  const listing = sb => {
+    const p = join(MD(sb), 'map', 'region-map.json');
+    const m = JSON.parse(readFileSync(p, 'utf8'));
+    writeFileSync(p, JSON.stringify({ ...m, regions: [
+      { id: 'yard', name: 'yard', sectors: [0, 1, 4], monsters: 5, things: { monster: { Imp: 5 } } },
+      { id: 'hall', name: 'hall', sectors: [2], monsters: 0, things: {} },
+      { id: 'exit', name: 'exit room', sectors: [3, 5], monsters: 7, things: { monster: { Demon: 7 } } },
+    ] }));
+  };
+  const EXPECTED = [
+    { id: 'yard', name: 'yard', group: 'front', sectors: 3, monsters: 5 },
+    { id: 'hall', name: 'hall', group: 'front', sectors: 1, monsters: 0 },
+    { id: 'exit', name: 'exit room', group: '', sectors: 2, monsters: 7 },
+  ];
+  const setupMap = (t, opts) => { const sb = withSandbox(t, {}); mapWithOthers(sb, opts); listing(sb); return sb; };
+
+  test('map regions prints a table of region name, group, sectors and monsters in region-map order', (t) => {
+    const sb = setupMap(t);
+    const r = cli(sb, ['strg/strg04', 'map', 'regions']);
+    assert.equal(r.code, 0, r.stderr);
+    const lines = r.stdout.split('\n').filter(l => l.trim());
+    assert.match(lines[0], /region.*group.*sectors.*monsters/i);
+    assert.match(lines[1], /^yard\s+front\s+3\s+5\s*$/);
+    assert.match(lines[2], /^hall\s+front\s+1\s+0\s*$/);
+    assert.match(lines[3], /^exit room\s+2\s+7\s*$/);
+    assert.equal(lines.length, 4);
+  });
+
+  test('map regions --json gives the regions with group, sector count and monsters, plus the groups by region name', (t) => {
+    const sb = setupMap(t);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'map', 'regions', '--json'])), {
+      regions: EXPECTED, groups: [{ name: 'front', regions: ['yard', 'hall'] }],
+    });
+  });
+
+  test('map regions --csv has a header and one row per region', (t) => {
+    const sb = setupMap(t);
+    const r = cli(sb, ['strg/strg04', 'map', 'regions', '--csv']);
+    assert.equal(r.code, 0, r.stderr);
+    const lines = r.stdout.split('\n').filter(l => l.trim());
+    assert.equal(lines.length, 4);
+    assert.match(lines[0], /name.*group.*sectors.*monsters/i);
+    assert.match(lines[1], /^yard,front,3,5$/);
+    assert.match(lines[3], /^exit room,,2,7$/);
+  });
+
+  test('map regions works for a map where the user has no runs (only another player\'s)', (t) => {
+    const sb = setupMap(t, { user: false });
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'map', 'regions', '--json'])).regions, EXPECTED);
+  });
+
+  test('map regions works with no PB', (t) => {
+    const sb = setupMap(t);
+    rmSync(join(MD(sb), 'strg04m', 'analysis'), { recursive: true, force: true });
+    rmSync(join(MD(sb), 'strg04', 'analysis'), { recursive: true, force: true });
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'map', 'regions', '--json'])).regions, EXPECTED);
+  });
+
+  test('map regions works on a map with only map/region-map.json: no index, no runs, no demos', (t) => {
+    const sb = withSandbox(t, {});
+    mkdirSync(join(MD(sb), 'map'), { recursive: true });
+    writeFileSync(join(MD(sb), 'map', 'region-map.json'), JSON.stringify({
+      map: 'MAP04', areaRegion: [0], regionGroups: [{ name: 'front', regions: ['yard'] }],
+      regions: [{ id: 'yard', name: 'yard', sectors: [0, 1], monsters: 2 }] }));
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'map', 'regions', '--json'])).regions,
+      [{ id: 'yard', name: 'yard', group: 'front', sectors: 2, monsters: 2 }]);
+  });
+
+  test('map regions without region-map.json is the error that says how to make one', (t) => {
+    const sb = setupMap(t);
+    rmSync(join(MD(sb), 'map', 'region-map.json'));
+    const r = cli(sb, ['strg/strg04', 'map', 'regions']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no regions for this map.*scripts\/regions\.mjs/);
+    assert.doesNotMatch(r.stderr, /unknown command/);
+  });
+
+  test('map regions accepts --cat and lists the same regions', (t) => {
+    const sb = setupMap(t);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'map', 'regions', '--cat', 'o', '--json'])).regions, EXPECTED);
+  });
+
+  test('map regions --owner is a usage error: the listing is map-level', (t) => {
+    const sb = setupMap(t);
+    const r = cli(sb, ['strg/strg04', 'map', 'regions', '--owner', 'someplayer']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /--owner/);
+    assert.doesNotMatch(r.stderr, /unknown command/);
+    assert.equal(r.stdout, '');
+  });
+
+  test('the flat regions (time per region, needs a PB) still works in this step', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const rows = json(cli(sb, ['strg/strg04', 'regions', '--cat', 'm', '--json']));
+    assert.deepEqual(rows.map(r => r.region), ['yard', 'hall', 'exit']);
+  });
+});

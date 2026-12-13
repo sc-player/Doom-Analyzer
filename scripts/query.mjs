@@ -83,7 +83,8 @@ const USAGE = [
   '  routes <command>: routes list [--match <run>] [--by regions] [--owner <player>]',
   '    | routes fights --propose [<run>] [--write] [--route R] [--min-kills N]',
   '  map <command>: map runs | map deaths | map attempts   (all take [--owner <player>]; attempts lists the attempts.csv rows)',
-  '  still flat for now (moving group by group): sections [--all] | bursts [--n N] | regions',
+  '    | map regions   (the regions with group, sectors, monsters; map-level: no --owner, needs no runs)',
+  '  still flat for now (moving group by group): sections [--all] | bursts [--n N] | regions (time per region)',
   '    | groups [<run>] | herding <run> | herding --all [--things a,b] | brief [--cat c] | weapons [<run>]',
   '    | fights [--build [--owner <player>]] [--describe] | attempts',
   '  (b defaults to the PB)',
@@ -92,7 +93,7 @@ const USAGE = [
 // BL22: <map> <group> <command>. GROUPS: group -> { command -> the internal case name of the switch in main() }. A later AC
 // that moves a command adds it here and removes its flat name from LEGACY_FLAT.
 const GROUPS = {
-  map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts' },
+  map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions' },
   routes: { list: 'routes', fights: 'fights' },
   stats: {},
   run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline'].map(c => [c, c])),
@@ -486,6 +487,21 @@ function brief(mapPath, o) {
   console.log(briefText(mapData, cat));
 }
 
+// map regions (BL22 AC5): the region listing from map/region-map.json alone: no runs, no PB, no index.csv
+function mapRegions(mapPath, o) {
+  const dir = join(getConfig().runsDir, ...mapPath.split(/[\\/]+/).filter(Boolean));
+  const rmPath = join(dir, 'map', 'region-map.json');
+  if (!existsSync(rmPath)) fail('no regions for this map: run node scripts/regions.mjs <map path> first');
+  const rm = JSON.parse(readFileSync(rmPath, 'utf8'));
+  const groups = (rm.regionGroups ?? []).map(g => ({ name: g.name, regions: g.regions.map(id => (rm.regions.find(r => r.id === id)?.name ?? id)) }));
+  const rows = rm.regions.map(r => ({ id: r.id, name: r.name,
+    group: (rm.regionGroups ?? []).find(g => g.regions.includes(r.id))?.name ?? '',
+    sectors: (r.sectors ?? []).length, monsters: r.monsters ?? 0 }));
+  if (o.json) console.log(JSON.stringify({ regions: rows, groups }, null, 2));
+  else if (o.csv) process.stdout.write(toCsv(rows, ['name', 'group', 'sectors', 'monsters']));
+  else console.log(table(rows.map(r => ({ region: r.name, group: r.group, sectors: r.sectors, monsters: r.monsters })), ['region', 'group', 'sectors', 'monsters']));
+}
+
 function main() {
   let parsed;
   try {
@@ -509,6 +525,7 @@ function main() {
     if (!name) usage(names.length ? `${group} needs a command: ${names.join(', ')}` : `${group} needs a command (the group has no commands yet)`);
     if (!GROUPS[group][name]) usage(names.length ? `unknown command: ${group} ${name} (${group} commands: ${names.join(', ')})` : `unknown command: ${group} ${name} (the ${group} group has no commands yet)`);
     command = GROUPS[group][name]; args = more;
+    if (group === 'map' && o.owner && command === 'map-regions') usage('--owner: not for map regions, the listing is map-level');
     if (group === 'map' && o.owner && !/^[a-z0-9-]+$/.test(o.owner)) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
     if (group === 'run' && o.owner) usage('--owner: not for run commands, a run is named <player>/<run>');
     if (group === 'routes' && command === 'fights') {
@@ -524,6 +541,7 @@ function main() {
   const ownerOk = OWNER_COMMANDS.includes(command) || (command === 'fights' && o.build);
   if (o.owner && !group &&!(ownerOk && /^[a-z0-9-]+$/.test(o.owner))) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
   if (command === 'brief') return brief(mapPath, o);
+  if (command === 'map-regions') return mapRegions(mapPath, o);
   const COMMANDS = ['runs', 'map-attempts', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'groups', 'deaths',
     'ammo', 'herding', 'weapons', 'fights', 'outline', 'attempts'];
   if (!COMMANDS.includes(command)) usage(`unknown command: ${command}`);
