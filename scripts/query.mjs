@@ -636,7 +636,7 @@ function main() {
     const key = `${group} ${name}`;
     if (group === 'run') usage('--owner: not for run commands, a run is named <player>/<run>');
     if (!OWNER_RULES.has(key)) usage(`--owner: ${OWNER_REFUSED[key]}`);
-    if (group !== 'routes' && !/^[a-z0-9-]+$/.test(o.owner)) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
+    if (!/^[a-z0-9-]+$/.test(o.owner)) usage('--owner: a player name [a-z0-9-]+ (a folder under others/)');
     if (key === 'stats fights' && !o.build) usage('--owner: stats fights takes it only with --build (the player\'s fight data)');
     if (key === 'routes list' && o.match !== undefined) usage('routes --owner and --match cannot be combined: --match names its run (<player>/<run>)');
   }

@@ -1266,7 +1266,7 @@ describe('query CLI: pinned current behaviour (BL19 AC15)', () => {
     assert.match(m.stderr, /--owner.*named <player>\/<run>/);
     const r = cli(sb, ['strg/strg04', 'map', 'runs', '--owner', 'Bad_Name', '--cat', 'm']);
     assert.equal(r.code, 1);
-    assert.match(r.stderr, /--owner: only the statistics commands and fights --build/);
+    assert.match(r.stderr, /--owner: a player name/);
   });
 });
 

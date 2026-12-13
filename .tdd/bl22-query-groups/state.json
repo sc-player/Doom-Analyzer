@@ -1,9 +1,9 @@
 {
   "feature": "Query commands grouped by data type",
   "slug": "bl22-query-groups",
-  "status": "building",
+  "status": "done",
   "created": "2026-12-13T12:18:03.097Z",
-  "updated": "2026-12-13T15:34:16.926Z",
+  "updated": "2026-12-13T15:40:00.794Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -16,7 +16,9 @@
   },
   "backlogId": "BL22",
   "backlogFile": "docs/backlog.html",
-  "followUps": [],
+  "followUps": [
+    "map weapons: the monster sprite table (MONSTER_SPRITE) should come from things.json (prepare-map writes the sprite) and warn on unmapped monster types"
+  ],
   "openQuestions": [],
   "acceptanceCriteria": [
     {
@@ -206,6 +208,10 @@
     {
       "at": "2026-12-13T15:34:16.926Z",
       "note": "AC17 done: 30 real-map outputs: 28 byte-identical to the pre-change outputs; the two brief outputs differ only by the split and the detail hint (all other lines present in map brief or stats brief)"
+    },
+    {
+      "at": "2026-12-13T15:40:00.794Z",
+      "note": "code review (medium): fixed the dropped --owner name check on routes list and the stale owner message (test added); map brief --cat stays ignored (tests pass --cat everywhere); sprite table noted as follow-up. BL22 done."
     }
   ],
   "decisions": [

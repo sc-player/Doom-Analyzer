@@ -115,3 +115,18 @@ describe('query CLI: the grouped command surface (BL22 AC15)', () => {
     assert.ok(!src.includes('OWNER_COMMANDS'), 'OWNER_COMMANDS is gone');
   });
 });
+
+// code review of BL22: --owner is a player name for every command that takes it
+describe('query CLI: the --owner name format (BL22 review)', () => {
+  test('a bad --owner name is a usage error on every command that takes --owner, routes list included', (t) => {
+    const sb = setup(t);
+    for (const args of [['map', 'runs'], ['routes', 'list'], ['stats', 'sections'], ['stats', 'brief'], ['map', 'brief']]) {
+      for (const bad of ['../x', 'Bad_Name']) {
+        const r = cli(sb, [MAP, ...args, '--owner', bad, '--cat', 'm']);
+        assert.equal(r.code, 1, args.join(' ') + ' ' + bad);
+        assert.match(r.stderr, /--owner: a player name/, args.join(' ') + ' ' + bad);
+        assert.equal(r.stdout, '');
+      }
+    }
+  });
+});
