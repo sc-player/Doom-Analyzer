@@ -3,7 +3,7 @@
   "slug": "bl22-query-groups",
   "status": "building",
   "created": "2026-12-13T12:18:03.097Z",
-  "updated": "2026-12-13T15:19:42.620Z",
+  "updated": "2026-12-13T15:30:10.794Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -106,7 +106,8 @@
     {
       "id": "AC15",
       "title": "Flat commands gone, LEGACY_FLAT removed",
-      "status": "pending"
+      "status": "done",
+      "evidence": "RED 1 (source check); GREEN 1511 unit, 66 integration, 3 slow; tests unchanged; dispatcher tidied (OWNER_RULES table, usage order)"
     },
     {
       "id": "AC16",
@@ -191,6 +192,10 @@
     {
       "at": "2026-12-13T15:19:42.620Z",
       "note": "AC14 done: RED 20 unit; GREEN 1505 unit, 66 integration, 3 slow; tests unchanged"
+    },
+    {
+      "at": "2026-12-13T15:30:10.794Z",
+      "note": "AC15 done: RED 1 (source check); GREEN 1511 unit, 66 integration, 3 slow; tests unchanged; dispatcher tidied (OWNER_RULES table, usage order)"
     }
   ],
   "decisions": [

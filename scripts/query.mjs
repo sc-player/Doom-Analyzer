@@ -1,8 +1,7 @@
 // Run queries (BL6): answer questions about a map's finished runs from their stored traces.
 //   node scripts/query.mjs <map path> <group> <command> [args] [--cat <code>] [--json | --csv]
-// Groups (BL22): map, routes, stats, run. `run`, `routes`, `map` and `stats` have commands so far (milestones, compare, pickups, sectors, route, ammo,
-// outline); the other commands below are still flat and move group by group (the old flat names of moved commands are a
-// usage error saying where they went). The command list below names them by their flat names.
+// Groups (BL22): map, routes, stats, run (GROUPS below). An old flat command name is a usage error saying where it went.
+// The command list below names the commands by their internal (case) names; USAGE has the grouped names.
 // <map path>: the map's folder under data/ (same as the demo folder), e.g. strg/strg04. --cat: a category code (m, o,
 // os, ...); default UV Speed (every finished run). Runs are named by file stem; a unique part of it (189) or 'pb' works.
 // Commands:
@@ -81,15 +80,12 @@ import { briefMapText, briefStatsText } from './lib/brief.mjs';
 const USAGE = [
   'usage: node scripts/query.mjs <map path> <group> <command> [args] [--cat <code>] [--json | --csv]',
   '  groups: map | routes | stats | run',
-  "  run <command> (one run; another player's run is named <player>/<run>):",
-  '    run milestones <run> | run compare <a> [b] [--by regions] | run pickups <run> [b] [--all] | run sectors <a> [b] [--from M] [--to M]',
-  '    | run route <run> | run ammo <run> | run outline <run> [--weapons] [--route R]',
-  '  routes <command>: routes list [--match <run>] [--by regions] [--owner <player>]',
-  '    | routes fights --propose [<run>] [--write] [--route R] [--min-kills N]',
   '  map <command>: map runs | map deaths | map attempts   (all take [--owner <player>]; attempts lists the attempts.csv rows)',
   '    | map brief [--owner <player>]   (the map part of the briefing, for Claude: regions, keys, milestones, notes)',
   '    | map regions   (the regions with group, sectors, monsters; map-level: no --owner, needs no runs)',
   '    | map weapons   (the WAD\'s weapons, ammo worth and caps, and this map\'s monsters with advice; map-level: no --owner, needs no runs)',
+  '  routes <command>: routes list [--match <run>] [--by regions] [--owner <player>]',
+  '    | routes fights --propose [<run>] [--write] [--route R] [--min-kills N]',
   '  stats <command>: stats regions [--owner <player>]   (time per region, from the PB)',
   '    | stats sections [--all] [--owner <player>]   (per-section PB / best / median)',
   '    | stats bursts [--n N] [--owner <player>]   (fastest kills per section by a non-PB run)',
@@ -98,15 +94,20 @@ const USAGE = [
   '    | stats groups [--owner <player>]   (every run: first entry and time per region group)',
   '    | stats fights [<run>] [--describe]   (the catalogue\'s fights with their PB spans, or one run\'s; --describe: what naming needs)',
   '    | stats fights --build [--cat c] [--owner <player>]   (writes the view\'s analysis/fight-data.json from every run and attempt)',
-  '  run herding <run> | run groups <run>   (one run: its fights and strays; its stretches in each region group)',
   '    | stats attempts [--owner <player>]   (per fight: how many entered, got through, died or reset there)',
   '    | stats weapons [--owner <player>]   (weapons measured from every run of the view, attempts included)',
-  '  run weapons <run>   (one run: its weapons measured from the trace)',
+  "  run <command> (one run; another player's run is named <player>/<run>):",
+  '    run milestones <run> | run compare <a> [b] [--by regions] | run pickups <run> [b] [--all] | run sectors <a> [b] [--from M] [--to M]',
+  '    | run route <run> | run ammo <run> | run outline <run> [--weapons] [--route R]',
+  '    | run herding <run> | run groups <run> | run weapons <run>   (one run: fights and strays; stretches per region group; weapons measured from the trace)',
   '  (b defaults to the PB)',
 ].join('\n');
 
-// BL22: <map> <group> <command>. GROUPS: group -> { command -> the internal case name of the switch in main() }. A later AC
-// that moves a command adds it here and removes its flat name from LEGACY_FLAT.
+// BL22: <map> <group> <command>. GROUPS is the command surface: group -> { command -> the internal case name of the switch
+// in main() }. The internal name equals the command unless two groups share it (map attempts / stats attempts), then the
+// map one is 'map-attempts'; map brief, map regions and map weapons have their own functions. A command is added here (and
+// to USAGE, and to OWNER_RULES when it takes --owner); a name that is not a group is a usage error, with MOVED saying where
+// the old flat command went.
 const GROUPS = {
   map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions', brief: 'map-brief', weapons: 'map-weapons' },
   routes: { list: 'routes', fights: 'fights' },
@@ -123,8 +124,16 @@ const MOVED = {
   outline: 'run outline <run>', groups: 'stats groups and run groups <run>', herding: 'stats herding and run herding <run>',
   weapons: 'map weapons, stats weapons and run weapons <run>',
 };
-// Temporary (BL22 AC15 deletes it): flat names that still work because the AC that moves them has not landed.
-const LEGACY_FLAT = [];
+// The one place that says where --owner (a player's aggregates) is accepted: these '<group> <command>' pairs. 'stats fights'
+// takes it only with --build, 'routes list' not with --match (checked in main()). Every other pair refuses it with the
+// reason in OWNER_REFUSED (the run commands: a run is named <player>/<run>).
+const OWNER_RULES = new Set(['map runs', 'map deaths', 'map attempts', 'map brief', 'routes list', 'stats regions', 'stats brief',
+  'stats sections', 'stats bursts', 'stats herding', 'stats groups', 'stats fights', 'stats attempts', 'stats weapons']);
+const OWNER_REFUSED = {
+  'map regions': 'not for map regions, the listing is map-level',
+  'map weapons': 'not for map weapons, the reference is map-level',
+  'routes fights': 'not for routes fights, a run is named <player>/<run>',
+};
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);
@@ -528,7 +537,9 @@ const monsterAdvice = (bal, wadBal, wname, sprite) => ({
   advice: wadBal.monsters?.[sprite]?.use ? 'wad' : 'doom2',
 });
 
-// doomednum of the monsters the balance knows -> sprite (map weapons needs it without game data; DEHACKED does not change it)
+// doomednum of the monsters the balance knows -> sprite (map weapons needs it without game data; DEHACKED does not change it).
+// Kept by hand (BL22 AC15): things.json carries no sprite and the only doomednum->sprite source, the engine info.c read by
+// prepare-map, is not reachable from scripts/ without regenerating map data; a follow-up could write the sprite into things.json.
 const MONSTER_SPRITE = { 3004: 'POSS', 9: 'SPOS', 65: 'CPOS', 3001: 'TROO', 3002: 'SARG', 58: 'SARG', 3006: 'SKUL', 3005: 'HEAD',
   69: 'BOS2', 3003: 'BOSS', 66: 'SKEL', 67: 'FATT', 68: 'BSPI', 71: 'PAIN', 64: 'VILE', 7: 'SPID', 16: 'CYBR', 84: 'SSWV' };
 
@@ -606,45 +617,33 @@ function main() {
   } catch (e) { usage(e.message); }
   const { values: o, positionals: [mapPath, first, ...rest] } = parsed;
   if (!mapPath || !first) usage('');
-  let command = first, args = rest, group = null;
-  if (!LEGACY_FLAT.includes(first)) {
-    if (MOVED[first] && !GROUPS[first]) usage(`${first} moved: query.mjs <map> ${MOVED[first]}`);
-    if (!GROUPS[first]) usage(`unknown command: ${first} (groups: ${Object.keys(GROUPS).join(', ')})`);
-    group = first;
-    const [name, ...more] = rest;
-    const names = Object.keys(GROUPS[group]);
-    if (!name) usage(names.length ? `${group} needs a command: ${names.join(', ')}` : `${group} needs a command (the group has no commands yet)`);
-    if (!GROUPS[group][name]) usage(names.length ? `unknown command: ${group} ${name} (${group} commands: ${names.join(', ')})` : `unknown command: ${group} ${name} (the ${group} group has no commands yet)`);
-    command = GROUPS[group][name]; args = more;
-    if (command === 'herding' || command === 'groups' || command === 'weapons') {
-      if (group === 'stats' && args.length) usage(`stats ${name} takes no run: for one run use run ${name} <run>`);
-      if (group === 'run' && !args.length) usage(`run ${name} needs a run: for every run use stats ${name}`);
-    }
-    if (group === 'map' && o.owner && command === 'map-regions') usage('--owner: not for map regions, the listing is map-level');
-    if (group === 'map' && o.owner && command === 'map-weapons') usage('--owner: not for map weapons, the reference is map-level');
-    if ((group === 'map' || group === 'stats') && o.owner && !/^[a-z0-9-]+$/.test(o.owner)) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
-    if (group === 'run' && o.owner) usage('--owner: not for run commands, a run is named <player>/<run>');
-    if (group === 'routes' && command === 'fights') {
-      if (!o.propose) usage(`routes fights drafts the catalogue: add --propose [<run>] [--write] [--route R]; the fights with their PB spans are query.mjs ${mapPath} stats fights`);
-      if (o.owner) usage('--owner: not for routes fights, a run is named <player>/<run>');
-    }
+  if (MOVED[first] && !GROUPS[first]) usage(`${first} moved: query.mjs <map> ${MOVED[first]}`);
+  if (!GROUPS[first]) usage(`unknown command: ${first} (groups: ${Object.keys(GROUPS).join(', ')})`);
+  const group = first;
+  const [name, ...args] = rest;
+  const groupCommands = Object.keys(GROUPS[group]);
+  if (!name) usage(`${group} needs a command: ${groupCommands.join(', ')}`);
+  if (!GROUPS[group][name]) usage(`unknown command: ${group} ${name} (${group} commands: ${groupCommands.join(', ')})`);
+  const command = GROUPS[group][name];
+  if (command === 'herding' || command === 'groups' || command === 'weapons') {
+    if (group === 'stats' && args.length) usage(`stats ${name} takes no run: for one run use run ${name} <run>`);
+    if (group === 'run' && !args.length) usage(`run ${name} needs a run: for every run use stats ${name}`);
   }
-  if (group === 'stats' && command === 'fights') {
-    if (o.propose || o.write || o.route !== undefined) usage(`stats fights shows the PB view; drafting is query.mjs ${mapPath} routes fights --propose [<run>] [--write] [--route R]`);
-    if (o.owner && !o.build) usage('--owner: stats fights takes it only with --build (the player\'s fight data)');
+  if (group === 'routes' && command === 'fights' && !o.propose) usage(`routes fights drafts the catalogue: add --propose [<run>] [--write] [--route R]; the fights with their PB spans are query.mjs ${mapPath} stats fights`);
+  if (group === 'stats' && command === 'fights' && (o.propose || o.write || o.route !== undefined)) usage(`stats fights shows the PB view; drafting is query.mjs ${mapPath} routes fights --propose [<run>] [--write] [--route R]`);
+  // --owner (BL19 AC10, AC13): a player's aggregates; per-run commands take <player>/<run> instead (OWNER_RULES)
+  if (o.owner) {
+    const key = `${group} ${name}`;
+    if (group === 'run') usage('--owner: not for run commands, a run is named <player>/<run>');
+    if (!OWNER_RULES.has(key)) usage(`--owner: ${OWNER_REFUSED[key]}`);
+    if (group !== 'routes' && !/^[a-z0-9-]+$/.test(o.owner)) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
+    if (key === 'stats fights' && !o.build) usage('--owner: stats fights takes it only with --build (the player\'s fight data)');
+    if (key === 'routes list' && o.match !== undefined) usage('routes --owner and --match cannot be combined: --match names its run (<player>/<run>)');
   }
-  // --owner (BL19 AC10, AC13): a player's aggregates (the statistics commands), and stats fights --build's view. Per-run commands
-  // take <player>/<run> instead, and regions is map-level.
-  const OWNER_COMMANDS = ['attempts', 'routes'];
-  const ownerOk = OWNER_COMMANDS.includes(command);
-  if (o.owner && !group &&!(ownerOk && /^[a-z0-9-]+$/.test(o.owner))) usage('--owner: only the statistics commands and stats fights --build, with a player name [a-z0-9-]+');
   if (command === 'map-brief') return brief(mapPath, o, 'map');
   if (command === 'stats-brief') return brief(mapPath, o, 'stats');
   if (command === 'map-regions') return mapRegions(mapPath, o);
   if (command === 'map-weapons') return mapWeapons(mapPath, o);
-  const COMMANDS = ['runs', 'map-attempts', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'groups', 'deaths',
-    'ammo', 'herding', 'weapons', 'fights', 'outline', 'attempts'];
-  if (!COMMANDS.includes(command)) usage(`unknown command: ${command}`);
   const L = load(mapPath, o.cat, { detail: o.detail, owner: o.owner });
   const { runs, attempts: loadAttempts, things, pbRun, regions, dir, lines, wad } = L;
   // attempts as runs (user, 2026-12-05): a run that ends in a death or reset; none with --finished
@@ -816,7 +815,6 @@ function main() {
       // BL19 AC16: the catalogue's routes (fights.json, this category's) that a run follows, by its raw unit keys (no merge:
       // the catalogue stores raw keys). Needs no user PB: the run is any owner's (pickAny).
       if (o.match !== undefined) {
-        if (o.owner) usage('routes --owner and --match cannot be combined: --match names its run (<player>/<run>)');
         if (o.by === 'regions') fail('routes --match takes the milestone routes only: drop --by regions');
         const r = pickAny(o.match);
         const keys = unitsOf(r).map(u => u.key);
