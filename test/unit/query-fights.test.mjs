@@ -299,7 +299,7 @@ describe('query attempts', () => {
     writeFileSync(join(md, 'attempts', 't01m-00003.csv.gz'), gzipSync(cut(50)));     // resets before the shotgun
     writeFileSync(join(md, 'attempts.csv'), 'file,intended,cause,endTic\n' +
       't01m-00002.lmp,m,death,1250\nt01m-00003.lmp,m,reset,50\nt01m-00004.lmp,m,death,700\nt01m-00005.lmp,o,death,700\n');
-    const r = q('attempts', '--json');
+    const r = q('stats', 'attempts', '--json');
     assert.equal(r.status, 0, r.stderr);
     const d = JSON.parse(r.stdout);
     assert.deepEqual(d.routes.map(x => [x.id, x.attempts, x.runs]), [['route', 2, 1]]);
@@ -310,7 +310,7 @@ describe('query attempts', () => {
     // the catalogue: every fight once over every run and attempt (the same as the one route here)
     assert.deepEqual(d.fights.map(f => [f.id, f.entered, f.through, f.died, f.reset]), [['fight-1', 3, 2, 0, 1], ['fight-2', 2, 1, 1, 0]]);
     assert.deepEqual(d.noTrace, ['t01m-00004.lmp']);     // t01m-00005 is another category
-    const text = q('attempts');
+    const text = q('stats', 'attempts');
     assert.match(text.stdout, /route route \(t01m-00001\): 2 attempts, 1 finished runs/);
     assert.match(text.stdout, /2 attempts and 1 finished runs; 2 on a route, 0 fit no route/);
     assert.match(text.stdout, /1 attempts without a kept trace/);
@@ -332,7 +332,7 @@ describe('query fights: routes', () => {
     const list = JSON.parse(q('stats', 'fights', '--json').stdout);
     assert.deepEqual(list.map(f => [f.route, f.id]), [['route', 'fight-1'], ['route', 'fight-2'], ['again', 'fight-1'], ['again', 'fight-2']]);
     // user, 2026-12-06: a run counts on every route it matches; the catalogue counts it once per fight
-    const d = JSON.parse(q('attempts', '--json').stdout);
+    const d = JSON.parse(q('stats', 'attempts', '--json').stdout);
     assert.deepEqual(d.routes.map(x => [x.id, x.runs]), [['route', 1], ['again', 1]]);
     assert.deepEqual(d.fights.map(f => [f.id, f.through]), [['fight-1', 1], ['fight-2', 1]]);
   });

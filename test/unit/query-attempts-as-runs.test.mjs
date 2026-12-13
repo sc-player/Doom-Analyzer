@@ -312,7 +312,7 @@ describe('query attempts: other players\' runs (BL19 AC13)', () => {
   test('attempts --json and deaths --json list the user\'s attempts only (the player\'s attempt is not in them)', (t) => {
     const withSb = withSandbox(t, {}); mapWithOthers(withSb);
     const withoutSb = withSandbox(t, {}); mapWithOthers(withoutSb, { others: false });
-    for (const args of [['attempts', '--cat', 'm', '--json'], ['map', 'deaths', '--cat', 'm', '--json']]) {
+    for (const args of [['stats', 'attempts', '--cat', 'm', '--json'], ['map', 'deaths', '--cat', 'm', '--json']]) {
       const a = cli(withSb, ['strg/strg04', ...args]);
       const b = cli(withoutSb, ['strg/strg04', ...args]);
       assert.equal(a.code, 0, `${args[0]}: ${a.stderr}`);
@@ -332,7 +332,7 @@ describe('query attempts: other players\' runs (BL19 AC13)', () => {
 
   test('attempts --owner someplayer --cat m --json lists that player\'s attempts only', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const a = json(cli(sb, ['strg/strg04', 'attempts', '--owner', 'someplayer', '--cat', 'm', '--json'])).attempts;
+    const a = json(cli(sb, ['strg/strg04', 'stats', 'attempts', '--owner', 'someplayer', '--cat', 'm', '--json'])).attempts;
     assert.equal(a.length, 1);
     assert.match(JSON.stringify(a), /st04m604/);
     assert.doesNotMatch(JSON.stringify(a), /st04m601/);
@@ -346,7 +346,7 @@ describe('query attempts: a player\'s run names are qualified (BL19 AC19)', () =
     // an attempt row with no kept trace: attempts/someplayer/st04m606.csv.gz is not written
     const af = join(sb.paths.runs, 'strg', 'strg04', 'attempts', 'someplayer', 'attempts.csv');
     writeFileSync(af, readFileSync(af, 'utf8') + 'st04m606.lmp,m,30,0:01.00,death\n');
-    const r = json(cli(sb, ['strg/strg04', 'attempts', '--owner', 'someplayer', '--cat', 'm', '--json']));
+    const r = json(cli(sb, ['strg/strg04', 'stats', 'attempts', '--owner', 'someplayer', '--cat', 'm', '--json']));
     const names = r.attempts.map(a => a.name);
     assert.deepEqual(names, ['someplayer/st04m604']);
     assert.ok(r.noTrace.length > 0, 'the attempt without a trace is listed');

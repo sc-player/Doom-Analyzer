@@ -95,8 +95,8 @@ const USAGE = [
   '    | stats fights [<run>] [--describe]   (the catalogue\'s fights with their PB spans, or one run\'s; --describe: what naming needs)',
   '    | stats fights --build [--cat c] [--owner <player>]   (writes the view\'s analysis/fight-data.json from every run and attempt)',
   '  run herding <run> | run groups <run>   (one run: its fights and strays; its stretches in each region group)',
+  '    | stats attempts [--owner <player>]   (per fight: how many entered, got through, died or reset there)',
   '  still flat for now (moving group by group): weapons [<run>]',
-  '    | attempts',
   '  (b defaults to the PB)',
 ].join('\n');
 
@@ -105,7 +105,7 @@ const USAGE = [
 const GROUPS = {
   map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions', brief: 'map-brief' },
   routes: { list: 'routes', fights: 'fights' },
-  stats: { regions: 'regions', brief: 'stats-brief', sections: 'sections', bursts: 'bursts', herding: 'herding', groups: 'groups', fights: 'fights' },
+  stats: { regions: 'regions', brief: 'stats-brief', sections: 'sections', bursts: 'bursts', herding: 'herding', groups: 'groups', fights: 'fights', attempts: 'attempts' },
   run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline', 'herding', 'groups'].map(c => [c, c])),
 };
 // Where each old flat command went (the final places, for the usage error).
@@ -119,7 +119,7 @@ const MOVED = {
   weapons: 'map weapons, stats weapons and run weapons <run>',
 };
 // Temporary (BL22 AC15 deletes it): flat names that still work because the AC that moves them has not landed.
-const LEGACY_FLAT = ['attempts', 'weapons'];
+const LEGACY_FLAT = ['weapons'];
 
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);

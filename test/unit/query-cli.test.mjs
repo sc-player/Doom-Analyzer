@@ -760,13 +760,13 @@ describe('query CLI: other players\' runs (BL19 AC13)', () => {
 describe('query CLI: a map with no user runs (BL19 AC13)', () => {
   test('user-level statistics print with no user runs on the map (zero-user map, no --owner): empty results, exit 0', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb, { user: false });
-    for (const args of [['map', 'runs'], ['map', 'deaths', '--cat', 'm'], ['attempts', '--cat', 'm'], ['weapons'], ['stats', 'herding'], ['stats', 'groups', '--cat', 'm'], ['stats', 'fights'], ['map', 'brief'], ['stats', 'brief']]) {
+    for (const args of [['map', 'runs'], ['map', 'deaths', '--cat', 'm'], ['stats', 'attempts', '--cat', 'm'], ['weapons'], ['stats', 'herding'], ['stats', 'groups', '--cat', 'm'], ['stats', 'fights'], ['map', 'brief'], ['stats', 'brief']]) {
       const r = cli(sb, ['strg/strg04', ...args, '--json']);
       assert.equal(r.code, 0, `${args.join(' ')}: ${r.stderr}`);
     }
     assert.deepEqual(json(cli(sb, ['strg/strg04', 'map', 'runs', '--json'])), []);
     assert.deepEqual(json(cli(sb, ['strg/strg04', 'map', 'deaths', '--cat', 'm', '--json'])), []);
-    const at = json(cli(sb, ['strg/strg04', 'attempts', '--cat', 'm', '--json']));
+    const at = json(cli(sb, ['strg/strg04', 'stats', 'attempts', '--cat', 'm', '--json']));
     assert.deepEqual(at.attempts, []);
     const m = json(cli(sb, ['strg/strg04', 'stats', 'brief', '--json'])).categories.find(c => c.code === 'm');
     assert.deepEqual([m.finished, m.pb], [0, null]);
@@ -1557,11 +1557,36 @@ describe('scripts/query.mjs groups: the map group (BL22 AC4)', () => {
     });
   }
 
-  test('the flat attempts still works in this step', (t) => {
+  test('the flat attempts is a usage error saying it moved to map attempts and stats attempts (BL22 AC12)', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb); userAttempts(sb);
-    const r = cli(sb, ['strg/strg04', 'attempts', '--cat', 'm', '--json']);
-    assert.equal(r.code, 0, r.stderr);
-    assert.ok(Array.isArray(JSON.parse(r.stdout).attempts));
+    for (const extra of [['--cat', 'm'], ['--cat', 'm', '--json'], ['--owner', 'someplayer', '--cat', 'm']]) {
+      const r = cli(sb, ['strg/strg04', 'attempts', ...extra]);
+      assert.equal(r.code, 1, extra.join(' '));
+      assert.match(r.stderr, /attempts moved/);
+      assert.ok(r.stderr.includes('map attempts'), r.stderr);
+      assert.ok(r.stderr.includes('stats attempts'), r.stderr);
+      assert.doesNotMatch(r.stderr, /unknown command/);
+      assert.equal(r.stdout, '');
+    }
+  });
+
+  test('stats attempts without fights.json fails with the routes fights --propose --write message (BL22 AC12)', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb); userAttempts(sb);
+    rmSync(join(sb.paths.runs, 'strg', 'strg04', 'fights.json'), { force: true });
+    const r = cli(sb, ['strg/strg04', 'stats', 'attempts', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no fights.json/);
+    assert.match(r.stderr, /routes fights --propose --write/);
+    assert.doesNotMatch(r.stderr, /unknown command/);
+    assert.equal(r.stdout, '');
+  });
+
+  test('stats with no command lists attempts among its commands (BL22 AC12)', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = cli(sb, ['strg/strg04', 'stats', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    const line = r.stderr.split(/\r?\n/).find(l => /^stats needs a command/.test(l)) || '';
+    assert.match(line, /\battempts\b/, r.stderr);
   });
 });
 
