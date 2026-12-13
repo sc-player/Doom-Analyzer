@@ -26,6 +26,8 @@
 //                                 away from their spawn region by splash/projectiles or infighting, not aimed at (BL14)
 //   stats herding [--things a,b]  strays per run and fight region, fastest run first; --things: when, where and how
 //                                 those things (things.json ids) died in each run
+//   map weapons                   the reference without runs: weapons (engine numbers), ammo worth and caps, the map's monsters
+//                                 (map/things.json) with the weapons that suit them; map-level (no --owner)
 //   weapons [<run>]               weapons measured from the traces (every run of the category, or one): attacks, ammo
 //                                 and tics per attack, damage per attack, dps, damage per ammo and per ammo worth; the
 //                                 monsters killed with their health and the weapons that suit them, with the reason
@@ -86,6 +88,7 @@ const USAGE = [
   '  map <command>: map runs | map deaths | map attempts   (all take [--owner <player>]; attempts lists the attempts.csv rows)',
   '    | map brief [--owner <player>]   (the map part of the briefing, for Claude: regions, keys, milestones, notes)',
   '    | map regions   (the regions with group, sectors, monsters; map-level: no --owner, needs no runs)',
+  '    | map weapons   (the WAD\'s weapons, ammo worth and caps, and this map\'s monsters with advice; map-level: no --owner, needs no runs)',
   '  stats <command>: stats regions [--owner <player>]   (time per region, from the PB)',
   '    | stats sections [--all] [--owner <player>]   (per-section PB / best / median)',
   '    | stats bursts [--n N] [--owner <player>]   (fastest kills per section by a non-PB run)',
@@ -103,7 +106,7 @@ const USAGE = [
 // BL22: <map> <group> <command>. GROUPS: group -> { command -> the internal case name of the switch in main() }. A later AC
 // that moves a command adds it here and removes its flat name from LEGACY_FLAT.
 const GROUPS = {
-  map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions', brief: 'map-brief' },
+  map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions', brief: 'map-brief', weapons: 'map-weapons' },
   routes: { list: 'routes', fights: 'fights' },
   stats: { regions: 'regions', brief: 'stats-brief', sections: 'sections', bursts: 'bursts', herding: 'herding', groups: 'groups', fights: 'fights', attempts: 'attempts' },
   run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline', 'herding', 'groups'].map(c => [c, c])),
@@ -501,6 +504,78 @@ function brief(mapPath, o, part) {
   console.log(briefStatsText(categories, cat));
 }
 
+// The reference part shared by the flat weapons and map weapons: the balance (the WAD's over Doom II's) with ammo caps from the
+// game data, the game data (null when there is none), weapon names and each weapon's engine numbers per attack (one weapon
+// cycle, every shot in it: the chaingun slot fires 2 a cycle)
+function weaponReference(runsDir, wad, complevel) {
+  const bal = readBalance(runsDir, wad), wadBal = readWadBalance(runsDir, wad);
+  const g = loadGame(wad, complevel, { optional: true });
+  if (g) for (const [k, a] of Object.entries(g.ammo)) if (bal.ammo[k] && a.max != null) bal.ammo[k].max = a.max;
+  const wname = w => bal.weapons[w]?.name ?? WEAPON_NAMES[w] ?? `weapon ${w}`;
+  const engineOf = slot => {
+    const e = g?.game.weapons[SLOT_TO_ID[slot]];
+    if (!e) return null;
+    const shots = Math.max(1, e.hits?.length ?? 1);
+    return { ammo: e.ammo, shots, ammoPerAttack: e.ammo ? (e.ammoPerAttack ?? 1) * shots : 0, pellets: e.pellets ?? 1, ticsPerAttack: e.heldCycle };
+  };
+  return { bal, wadBal, g, wname, engineOf };
+}
+// the weapons that suit a monster and where the advice comes from: the WAD's balance or the Doom II defaults
+const monsterAdvice = (bal, wadBal, wname, sprite) => ({
+  use: (bal.monsters[sprite]?.use ?? []).map(u => ({ weapon: u.weapon, name: wname(u.weapon), why: u.why })),
+  advice: wadBal.monsters?.[sprite]?.use ? 'wad' : 'doom2',
+});
+
+// doomednum of the monsters the balance knows -> sprite (map weapons needs it without game data; DEHACKED does not change it)
+const MONSTER_SPRITE = { 3004: 'POSS', 9: 'SPOS', 65: 'CPOS', 3001: 'TROO', 3002: 'SARG', 58: 'SARG', 3006: 'SKUL', 3005: 'HEAD',
+  69: 'BOS2', 3003: 'BOSS', 66: 'SKEL', 67: 'FATT', 68: 'BSPI', 71: 'PAIN', 64: 'VILE', 7: 'SPID', 16: 'CYBR', 84: 'SSWV' };
+
+// map weapons (BL22 AC13): the reference for the map's WAD (the first folder of the map path): weapons with their engine
+// numbers, ammo worth and caps, and the monsters map/things.json places with advice. No runs, no PB, no trace.
+function mapWeapons(mapPath, o) {
+  const { runsDir } = getConfig();
+  const parts = mapPath.split(/[\\/]+/).filter(Boolean);
+  const dir = join(runsDir, ...parts);
+  const tp = join(dir, 'map', 'things.json'), mp = join(dir, 'map', 'map.json');
+  if (!existsSync(tp)) fail(`no map data for ${mapPath} (no ${tp})`);
+  const raw = JSON.parse(readFileSync(tp, 'utf8'));
+  const placed = Array.isArray(raw) ? raw : raw.things ?? [];
+  const cl = existsSync(mp) ? JSON.parse(readFileSync(mp, 'utf8')).complevel : null;
+  const { bal, wadBal, g, wname, engineOf } = weaponReference(runsDir, parts[0], cl == null || cl === '' ? null : Number(cl));
+  const weapons = Object.keys(bal.weapons).map(Number).sort((a, b) => a - b)
+    .map(w => ({ weapon: w, name: wname(w), ammoType: bal.weapons[w].ammo ?? null, engine: engineOf(w) }));
+  const counts = new Map();
+  for (const t of placed) {
+    if (t.category !== 'monster' || t.spawns === false) continue;
+    const sprite = MONSTER_SPRITE[t.type];
+    if (!sprite) continue;
+    const c = counts.get(sprite) ?? { n: 0, name: String(t.name ?? sprite).toLowerCase() };
+    c.n++; counts.set(sprite, c);
+  }
+  const monsters = [...counts].filter(([sp]) => !bal.monsters[sp]?.ignore)
+    .sort((x, y) => y[1].n - x[1].n || x[0].localeCompare(y[0]))
+    .map(([sprite, c]) => {
+      const m = bal.monsters[sprite] ?? {};
+      return { sprite, name: m.name ?? c.name, count: c.n, health: g?.health[sprite] ?? m.health ?? null, ...monsterAdvice(bal, wadBal, wname, sprite) };
+    });
+  const data = { gameData: g?.source ?? null, ammo: bal.ammo, weapons, monsters, notes: bal.notes ?? [] };
+  const dash = v => (v == null ? '-' : String(v));
+  const wtxt = weapons.map(w => ({ weapon: w.name, ammo: w.ammoType ? bal.ammo[w.ammoType]?.name ?? w.ammoType : '-',
+    shots: dash(w.engine?.shots), pellets: dash(w.engine?.pellets), 'ammo used': w.engine ? (w.engine.ammo ? w.engine.ammoPerAttack : '-') : '-',
+    'engine tics': dash(w.engine?.ticsPerAttack) }));
+  const atxt = Object.entries(bal.ammo).map(([k, a]) => ({ ammo: a.name ?? k, worth: dash(a.worth), max: dash(a.max) }));
+  const markDoom2 = g && g.source !== 'doom2';
+  const mtxt = monsters.map(m => ({ monster: m.name, health: dash(m.health), count: m.count,
+    use: m.use.map(u => `${u.name}: ${u.why}`).join(' | ') + (markDoom2 && m.advice === 'doom2' && m.use.length ? ' [Doom II advice]' : '') }));
+  const NL = String.fromCharCode(10);
+  if (o.json) { console.log(JSON.stringify(data, null, 2)); return; }
+  if (o.csv) { process.stdout.write(toCsv(wtxt, ['weapon', 'ammo', 'shots', 'pellets', 'ammo used', 'engine tics'])); return; }
+  console.log(`${mapPath}: weapons from ${g ? `the ${g.source} game data (one weapon cycle, every shot in it)` : 'the balance (no game data)'}; ammo worth: bullet-equivalents` + NL +
+    table(wtxt, ['weapon', 'ammo', 'shots', 'pellets', 'ammo used', 'engine tics']) + NL + NL + table(atxt, ['ammo', 'worth', 'max']) + NL + NL +
+    'monsters on the map' + NL + table(mtxt, ['monster', 'health', 'count', 'use']) +
+    (data.notes.length ? NL + NL + data.notes.map(n => `note: ${n}`).join(NL) : ''));
+}
+
 // map regions (BL22 AC5): the region listing from map/region-map.json alone: no runs, no PB, no index.csv
 function mapRegions(mapPath, o) {
   const dir = join(getConfig().runsDir, ...mapPath.split(/[\\/]+/).filter(Boolean));
@@ -544,6 +619,7 @@ function main() {
       if (group === 'run' && !args.length) usage(`run ${name} needs a run: for every run use stats ${name}`);
     }
     if (group === 'map' && o.owner && command === 'map-regions') usage('--owner: not for map regions, the listing is map-level');
+    if (group === 'map' && o.owner && command === 'map-weapons') usage('--owner: not for map weapons, the reference is map-level');
     if ((group === 'map' || group === 'stats') && o.owner && !/^[a-z0-9-]+$/.test(o.owner)) usage('--owner: only the statistics commands and fights --build, with a player name [a-z0-9-]+');
     if (group === 'run' && o.owner) usage('--owner: not for run commands, a run is named <player>/<run>');
     if (group === 'routes' && command === 'fights') {
@@ -563,6 +639,7 @@ function main() {
   if (command === 'map-brief') return brief(mapPath, o, 'map');
   if (command === 'stats-brief') return brief(mapPath, o, 'stats');
   if (command === 'map-regions') return mapRegions(mapPath, o);
+  if (command === 'map-weapons') return mapWeapons(mapPath, o);
   const COMMANDS = ['runs', 'map-attempts', 'milestones', 'compare', 'sections', 'routes', 'bursts', 'pickups', 'sectors', 'regions', 'route', 'groups', 'deaths',
     'ammo', 'herding', 'weapons', 'fights', 'outline', 'attempts'];
   if (!COMMANDS.includes(command)) usage(`unknown command: ${command}`);
@@ -916,20 +993,11 @@ function main() {
       // names, ammo worth and advice from the balance (the WAD's over Doom II's); ammo caps, spawn health and each weapon's
       // engine numbers from the game data (the WAD's own from its DEHACKED, else Doom II's; none: measured numbers alone)
       const { runsDir } = getConfig();
-      const bal = readBalance(runsDir, chosen[0].wad), wadBal = readWadBalance(runsDir, chosen[0].wad);
-      const g = loadGame(chosen[0].wad, chosen[0].complevel === '' || chosen[0].complevel == null ? null : Number(chosen[0].complevel), { optional: true });
-      if (g) for (const [k, a] of Object.entries(g.ammo)) if (bal.ammo[k] && a.max != null) bal.ammo[k].max = a.max;
+      const { bal, wadBal, g, wname, engineOf } = weaponReference(runsDir, chosen[0].wad,
+        chosen[0].complevel === '' || chosen[0].complevel == null ? null : Number(chosen[0].complevel));
       const rowsList = chosen.map(r => parseTrace(traceText(r)));
       const stats = weaponStats(rowsList);
       const health = monsterHealth(rowsList);
-      const wname = w => bal.weapons[w]?.name ?? WEAPON_NAMES[w] ?? `weapon ${w}`;
-      // one engine attack = one weapon cycle (a fire row), with every shot in it (the chaingun slot fires 2 a cycle)
-      const engineOf = slot => {
-        const e = g?.game.weapons[SLOT_TO_ID[slot]];
-        if (!e) return null;
-        const shots = Math.max(1, e.hits?.length ?? 1);
-        return { ammo: e.ammo, shots, ammoPerAttack: e.ammo ? (e.ammoPerAttack ?? 1) * shots : 0, pellets: e.pellets ?? 1, ticsPerAttack: e.heldCycle };
-      };
       const weapons = Object.entries(stats).map(([w, s]) => {
         const worth = s.ammoType ? bal.ammo[s.ammoType]?.worth : null;
         const damagePerWorth = worth && s.damagePerAmmo != null ? Math.round(s.damagePerAmmo / worth * 10) / 10 : null;
@@ -946,8 +1014,7 @@ function main() {
           const m = bal.monsters[sprite] ?? {};
           return {
             sprite, name: m.name ?? names.sprite(sprite), kills: n, health: health[sprite] ?? g?.health[sprite] ?? m.health ?? null,
-            measuredHealth: health[sprite] ?? null, use: (m.use ?? []).map(u => ({ weapon: u.weapon, name: wname(u.weapon), why: u.why })),
-            advice: wadBal.monsters?.[sprite]?.use ? 'wad' : 'doom2',
+            measuredHealth: health[sprite] ?? null, ...monsterAdvice(bal, wadBal, wname, sprite),
           };
         });
       const data = { runs: chosen.map(r => r.name), gameData: g?.source ?? null, ammo: bal.ammo, weapons, monsters, notes: bal.notes ?? [] };

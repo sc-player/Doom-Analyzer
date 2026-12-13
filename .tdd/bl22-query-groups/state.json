@@ -3,7 +3,7 @@
   "slug": "bl22-query-groups",
   "status": "building",
   "created": "2026-12-13T12:18:03.097Z",
-  "updated": "2026-12-13T15:03:19.379Z",
+  "updated": "2026-12-13T15:12:29.335Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -94,7 +94,8 @@
     {
       "id": "AC13",
       "title": "map weapons: game data and balance only",
-      "status": "pending"
+      "status": "done",
+      "evidence": "RED 10 unit; GREEN 1499 unit, 66 integration, 3 slow; tests unchanged; note for the refactor: MONSTER_SPRITE table in query.mjs should come from game data (monsters.json)"
     },
     {
       "id": "AC14",
@@ -181,6 +182,10 @@
     {
       "at": "2026-12-13T15:03:19.379Z",
       "note": "AC12 done: RED 9 unit; GREEN 1488 unit, 66 integration, 3 slow; tests unchanged (code written by the orchestrator: a table edit)"
+    },
+    {
+      "at": "2026-12-13T15:12:29.335Z",
+      "note": "AC13 done: RED 10 unit; GREEN 1499 unit, 66 integration, 3 slow; tests unchanged; note for the refactor: MONSTER_SPRITE table in query.mjs should come from game data (monsters.json)"
     }
   ],
   "decisions": [

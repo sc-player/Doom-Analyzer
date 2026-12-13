@@ -3,7 +3,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -1984,5 +1984,144 @@ describe('query CLI: stats and run herding and groups (BL22 AC9)', () => {
       assert.match(line, /\bgroups\b/, r.stderr);
       assert.equal(r.stdout, '');
     }
+  });
+});
+
+// BL22 AC13: map weapons: the game data and balance of the map's WAD (the first folder of the map path) with the monsters the
+// map places (map/things.json). It reads no runs: no index.csv, PB or trace.
+describe('scripts/query.mjs groups: map weapons (BL22 AC13)', () => {
+  const GAME_DIR = fileURLToPath(new URL('../../data/game/doom2/', import.meta.url));
+  const T = (id, type, name, category) => ({ id, x: id * 64, y: 0, angle: 0, type, flags: 7, name, category, spawns: true, countKill: category === 'monster' });
+  const THINGS_MAP = [T(0, 3001, 'Imp', 'monster'), T(1, 3001, 'Imp', 'monster'), T(2, 9, 'Shotgun guy', 'monster'),
+    T(3, 3001, 'Imp', 'monster'), T(4, 2012, 'Medikit', 'health'), T(5, 9, 'Shotgun guy', 'monster')];
+  const putMap = (sb, things = THINGS_MAP) => {
+    const p = join(sb.paths.runs, 'strg', 'strg04', 'map');
+    mkdirSync(p, { recursive: true });
+    writeFileSync(join(p, 'things.json'), JSON.stringify(things));
+  };
+  const gameFor = (sb, wad) => {
+    mkdirSync(join(sb.paths.data, 'game', wad), { recursive: true });
+    for (const f of ['weapons.json', 'kills.json', 'monsters.json']) copyFileSync(join(GAME_DIR, f), join(sb.paths.data, 'game', wad, f));
+  };
+  const balanceFor = sb => writeFileSync(join(sb.paths.runs, 'strg', 'balance.json'),
+    JSON.stringify({ weapons: { 2: { name: 'boomstick' } }, ammo: { misl: { name: '40mm', worth: 10 } } }));
+  // a map with nothing but things.json (no index, no runs), doom2 game data and a balance
+  const bare = (t, { game = 'doom2' } = {}) => {
+    const sb = withSandbox(t, {});
+    putMap(sb); balanceFor(sb);
+    if (game) gameFor(sb, game);
+    return sb;
+  };
+  const MW = ['strg/strg04', 'map', 'weapons'];
+
+  test('map weapons --json: weapons with their engine numbers, ammo worth and caps, and this map\'s monsters with counts and advice', (t) => {
+    const sb = bare(t);
+    const d = json(cli(sb, [...MW, '--json']));
+    assert.equal(d.gameData, 'doom2');
+    assert.equal(d.ammo.misl.name, '40mm');
+    assert.equal(d.ammo.misl.worth, 10);
+    assert.equal(d.ammo.shell.worth, 4);
+    assert.equal(d.ammo.clip.max, 200);
+    const by = n => d.weapons.find(w => w.weapon === n);
+    assert.deepEqual([1, 2, 3].map(n => [by(n).weapon, by(n).name, by(n).ammoType]),
+      [[1, 'pistol', 'clip'], [2, 'boomstick', 'shell'], [3, 'chaingun', 'clip']]);
+    assert.deepEqual(by(2).engine, { ammo: 'shell', shots: 1, ammoPerAttack: 1, pellets: 7, ticsPerAttack: 37 });
+    assert.deepEqual(by(3).engine, { ammo: 'clip', shots: 2, ammoPerAttack: 2, pellets: 1, ticsPerAttack: 8 });
+    assert.deepEqual(d.monsters.map(m => [m.sprite, m.name, m.count, m.health, m.advice]),
+      [['TROO', 'imp', 3, 60, 'doom2'], ['SPOS', 'shotgun guy', 2, 30, 'doom2']]);
+    for (const m of d.monsters) assert.ok(m.use.length > 0 && m.use.every(u => u.weapon !== undefined && u.name && u.why), m.sprite);
+    assert.ok(Array.isArray(d.notes));
+  });
+
+  test('map weapons text: a weapons table, the ammo worths and caps, and the map\'s monsters with health and count', (t) => {
+    const sb = bare(t);
+    const r = cli(sb, MW);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stdout, /^boomstick\b.*\b37\b/m);
+    assert.match(r.stdout, /^chaingun\b/m);
+    assert.match(r.stdout, /40mm.*\b10\b/);
+    assert.match(r.stdout, /^imp\b.*\b60\b.*\b3\b/m);
+    assert.match(r.stdout, /^shotgun guy\b.*\b30\b.*\b2\b/m);
+    assert.doesNotMatch(r.stdout, /medikit/i);
+  });
+
+  test('map weapons has no measured column: no dps, attacks or damagePerAttack in the text or the JSON', (t) => {
+    const sb = bare(t);
+    const txt = cli(sb, MW);
+    assert.equal(txt.code, 0, txt.stderr);
+    assert.doesNotMatch(txt.stdout, /\bdps\b|attacks|dmg\/att|dmg\/ammo/);
+    const d = json(cli(sb, [...MW, '--json']));
+    assert.ok(d.weapons.length > 0);
+    for (const w of d.weapons) for (const k of ['dps', 'attacks', 'damagePerAttack', 'damagePerAmmo', 'ticsPerAttack']) assert.ok(!(k in w), `${w.name}.${k}`);
+    assert.ok(!('runs' in d));
+  });
+
+  test('map weapons works with no index.csv, no runs and no PB, and never reads a trace', (t) => {
+    const sb = setup(t);
+    putMap(sb); balanceFor(sb); gameFor(sb, 'doom2');
+    const md = join(sb.paths.runs, 'strg', 'strg04');
+    for (const f of ['0002.86_strg04m-00189', '0003.43_strg04m-00239', '0003.14_strg04m-00300', '0001.43_strg04-00400']) writeFileSync(join(md, 'runs', f, 'trace.csv'), 'garbage\n');
+    rmSync(join(md, 'strg04m'), { recursive: true, force: true });
+    assert.equal(json(cli(sb, [...MW, '--json'])).monsters[0].count, 3);
+    rmSync(join(md, 'index.csv'));
+    rmSync(join(md, 'runs'), { recursive: true, force: true });
+    assert.equal(json(cli(sb, [...MW, '--cat', 'm', '--json'])).monsters[0].count, 3);
+  });
+
+  test('map weapons works for a map where the user has no runs (only another player\'s)', (t) => {
+    const sb = withSandbox(t, {});
+    mapWithOthers(sb, { user: false });
+    putMap(sb); balanceFor(sb); gameFor(sb, 'doom2');
+    assert.deepEqual(json(cli(sb, [...MW, '--json'])).monsters.map(m => [m.sprite, m.count]), [['TROO', 3], ['SPOS', 2]]);
+  });
+
+  test('map weapons with no game data at all still answers from the balance (gameData null)', (t) => {
+    const sb = bare(t, { game: null });
+    const d = json(cli(sb, [...MW, '--json']));
+    assert.equal(d.gameData, null);
+    assert.equal(d.ammo.misl.worth, 10);
+    assert.deepEqual(d.monsters.map(m => [m.sprite, m.count]), [['TROO', 3], ['SPOS', 2]]);
+  });
+
+  test('map weapons: a WAD with its own game data and no advice of its own shows the Doom II advice marked', (t) => {
+    const sb = bare(t, { game: 'strg' });
+    const d = json(cli(sb, [...MW, '--json']));
+    assert.equal(d.gameData, 'strg');
+    assert.equal(d.monsters.find(m => m.sprite === 'TROO').advice, 'doom2');
+    const r = cli(sb, MW);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stdout, /^imp\b.*\[Doom II advice\]/m);
+  });
+
+  test('map weapons on a map with no map data is the no map data error', (t) => {
+    const sb = bare(t);
+    const r = cli(sb, ['strg/strg09', 'map', 'weapons']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no map data/);
+    assert.equal(r.stdout, '');
+  });
+
+  test('map weapons --owner is a usage error: the reference is map-level', (t) => {
+    const sb = bare(t);
+    const r = cli(sb, [...MW, '--owner', 'someplayer']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /--owner/);
+    assert.doesNotMatch(r.stderr, /unknown command/);
+    assert.equal(r.stdout, '');
+  });
+
+  test('map with no command lists weapons among its commands', (t) => {
+    const sb = bare(t);
+    const r = cli(sb, ['strg/strg04', 'map']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /map needs a command:.*\bweapons\b/);
+  });
+
+  test('the flat weapons still works (it moves in AC14)', (t) => {
+    const sb = setup(t);
+    put239(sb, ammoTrace());
+    const w = json(cli(sb, ['strg/strg04', 'weapons', '239', '--cat', 'm', '--json']));
+    assert.deepEqual(w.runs, ['strg04m-00239']);
+    assert.equal(w.weapons[0].attacks, 1);
   });
 });
