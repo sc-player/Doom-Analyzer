@@ -1,0 +1,27 @@
+{
+  "feature": "Routes built during analysis, stored in the catalogue",
+  "slug": "bl23-routes-catalogue",
+  "status": "interviewing",
+  "created": "2026-12-13T20:28:59.206Z",
+  "updated": "2026-12-13T20:28:59.206Z",
+  "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
+  "testCommand": "npm test",
+  "testSingleCommand": "node --test {file}",
+  "settings": {
+    "commitPerAC": true,
+    "approveEachStep": false,
+    "autoAdvanceOnGates": true,
+    "cowboyNote": "User, 2026-12-13: cowboy mode as in BL19/BL22 (no step approvals; feature plan shown first; stop on a test problem or ambiguous AC)."
+  },
+  "backlogId": "BL23",
+  "backlogFile": "docs/backlog.html",
+  "followUps": [],
+  "openQuestions": [],
+  "acceptanceCriteria": [],
+  "log": [
+    {
+      "at": "2026-12-13T20:28:59.206Z",
+      "note": "started; interview answered"
+    }
+  ]
+}
