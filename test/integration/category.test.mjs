@@ -55,7 +55,8 @@ const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } ca
 const readCsv = (f) => { try { return parseCsv(readFileSync(f, 'utf8')); } catch { return null; } };
 const listDir = (d) => (existsSync(d) ? readdirSync(d).sort() : []);
 const headerOf = (f) => { try { return readFileSync(f, 'utf8').split(/\r?\n/)[0].split(','); } catch { return null; } };
-const lines = (s) => s.split(/\r?\n/).filter((l) => l.trim() !== '');
+// demo lines only: drops the map-level lines the routes build adds (BL23 AC6)
+const lines = (s) => s.split(/\r?\n/).filter((l) => l.trim() !== '' && !/^(routes |wrote |fight data:)/.test(l));
 const show = (r) => `exit ${r.code}${r.error ? ` (${r.error.message})` : ''}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`;
 
 describe('category.mjs on a real strg04 subset at the map level (BL11 AC18, BL12 AC21): add 00189, update strg/strg04 twice', () => {

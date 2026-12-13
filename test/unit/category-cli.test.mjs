@@ -15,6 +15,7 @@ import { rmSync } from 'node:fs';
 
 import { defaultCategory } from '../../scripts/lib/category.mjs';
 import { parseCsv, formatTics } from '../../scripts/lib/demo.mjs';
+import { routeId } from '../../scripts/lib/routecatalogue.mjs';
 import { buildDemo } from '../helpers/build-demo.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
 
@@ -109,7 +110,9 @@ function cli(sb, args, { env = {}, scenarioPath, cwd = sb.root } = {}) {
   const r = spawnSync(process.execPath, [CLI, ...args], { cwd, env: childEnv, encoding: 'utf8', timeout: 30000 });
   return { code: r.status, stdout: r.stdout, stderr: r.stderr };
 }
-const outLines = s => s.split(/\r?\n/).filter(l => l !== '');
+const allLines = s => s.split(/\r?\n/).filter(l => l !== '');
+// demo lines only: drops the map-level lines the routes build adds (BL23 AC6)
+const outLines = s => allLines(s).filter(l => !/^(routes |wrote |fight data:)/.test(l));
 const shortPath = p => p.split(/[\\/]data[\\/]/).pop().split(/[\\/]/).join('/');
 // a missing file is an AssertionError naming it, not ENOENT
 const readCsv = p => { assert.ok(existsSync(p), `missing ${shortPath(p)}`); return parseCsv(readFileSync(p, 'utf8')); };
@@ -130,8 +133,21 @@ const nothingWritten = sb => assert.deepEqual(walk(sb.paths.data), ['wads.json']
 
 const NEW_PB_189 = 'strg04m-00189.lmp  finished 6:10.17  NEW PB: strg04m, strg04';
 
+// BL22 AC11 / BL23 AC6: a preload logs the argv of every query.mjs child to <sb.root>/query-spawns.jsonl
+function spawnLog(sb) {
+  const logFile = join(sb.root, 'query-spawns.jsonl');
+  const preload = join(sb.root, 'log-query-spawns.mjs');
+  writeFileSync(preload, `import { appendFileSync } from 'node:fs';` + String.fromCharCode(10) +
+    `if (/query[.]mjs$/.test(process.argv[1] ?? '')) appendFileSync(${JSON.stringify(logFile)}, JSON.stringify(process.argv.slice(2)) + String.fromCharCode(10));`);
+  return {
+    env: { NODE_OPTIONS: `--import ${pathToFileURL(preload).href}` },
+    spawns: () => existsSync(logFile) ? readFileSync(logFile, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [],
+    clear: () => rmSync(logFile, { force: true }),
+  };
+}
+
 describe('scripts/category.mjs add (BL11 AC16)', () => {
-  test('add prints one report line per demo in input order and exits 0', (t) => {
+  test('add prints one report line per demo in input order, then the routes line, and exits 0', (t) => {
     const { sb, demo, mapDir } = setup(t, {
       [`${DIR}/${F189}`]: demoBuf({ tics: 400 }),
       [`${DIR}/${A100}`]: demoBuf({ tics: 401 }),
@@ -140,10 +156,11 @@ describe('scripts/category.mjs add (BL11 AC16)', () => {
     const f = fake(sb, { [F189]: FINISH({ delayMs: 300 }), [A100]: ATTEMPT(), [S002]: SHORT() });
     const r = cli(sb, ['add', demo(`${DIR}/${F189}`), demo(`${DIR}/${A100}`), demo(`${DIR}/${S002}`), '--jobs', '3'],
       { scenarioPath: f.scenarioPath });
-    assert.deepEqual(outLines(r.stdout), [
+    assert.deepEqual(allLines(r.stdout).slice(0, 4), [
       NEW_PB_189,
       'strg04m-00100.lmp  attempt  ended 0:11.43  sector 12  hp 0  death',
       'strg04m-00002.lmp  short ' + formatTics(100),
+      'routes UV Max [m]: 1 added, 0 removed, 0 kept, 0 changed',
     ], r.stderr);
     assert.equal(r.code, 0, r.stderr);
     assert.deepEqual(f.launches(), [S002, A100, F189].sort());
@@ -152,7 +169,7 @@ describe('scripts/category.mjs add (BL11 AC16)', () => {
 
   // user, 2026-12-06: fight data is generated when demos are processed, for each map with a fights.json (per category
   // its routes are declared for)
-  test('add rebuilds the fight data of a map with a fights.json; without one nothing is built', (t) => {
+  test('add rebuilds the fight data of a map with a fights.json', (t) => {
     const { sb, demo, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }), [`${DIR}/${A100}`]: demoBuf({ tics: 401 }) });
     mkdirSync(mapDir, { recursive: true });
     writeFileSync(join(mapDir, 'fights.json'), JSON.stringify({ fights: [{ id: 'all', name: 'all', from: 'start', to: 'exit' }],
@@ -170,18 +187,14 @@ describe('scripts/category.mjs add (BL11 AC16)', () => {
   test('add spawns query.mjs with stats fights --build, once per owner and category', (t) => {
     const { sb, demo, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }), [`${DIR}/${A100}`]: demoBuf({ tics: 401 }) });
     mkdirSync(mapDir, { recursive: true });
-    const logFile = join(sb.root, 'query-spawns.jsonl');
-    const preload = join(sb.root, 'log-query-spawns.mjs');
-    writeFileSync(preload, `import { appendFileSync } from 'node:fs';` + String.fromCharCode(10) +
-      `if (/query[.]mjs$/.test(process.argv[1] ?? '')) appendFileSync(${JSON.stringify(logFile)}, JSON.stringify(process.argv.slice(2)) + String.fromCharCode(10));`);
-    const env = { NODE_OPTIONS: `--import ${pathToFileURL(preload).href}` };
+    const log = spawnLog(sb);
+    const env = log.env;
     writeFileSync(join(mapDir, 'fights.json'), JSON.stringify({ fights: [{ id: 'all', name: 'all', from: 'start', to: 'exit' }],
       routes: [{ id: 'r', cat: 'm', units: ['exit'], fights: ['all'] }] }));
     const f = fake(sb, { [F189]: FINISH(), [A100]: ATTEMPT() });
     const r = cli(sb, ['add', demo(`${DIR}/${F189}`), demo(`${DIR}/${A100}`)], { scenarioPath: f.scenarioPath, env });
     assert.equal(r.code, 0, r.stderr);
-    const spawns = readFileSync(logFile, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
-    assert.deepEqual(spawns, [['strg/strg04', 'stats', 'fights', '--build', '--cat', 'm']]);
+    assert.deepEqual(log.spawns(), [['strg/strg04', 'routes', 'build'], ['strg/strg04', 'stats', 'fights', '--build', '--cat', 'm']]);
     assert.match(r.stdout, /fight data: wrote .*fight-data\.json/);
   });
 
@@ -398,7 +411,7 @@ describe('scripts/category.mjs update <path> (BL12 AC19)', () => {
     assert.deepEqual(sources(join(mapDir, 'index.csv')).sort(),
       [`${DIR}/${F189}`, `${DIR}/STRG04O-00003.LMP`].sort(), arg);
     assert.deepEqual(readdirSync(join(sb.paths.runs, 'strg')), ['strg04'], arg);
-    assert.deepEqual(readdirSync(mapDir).sort(), ['attempts.csv', 'index.csv', 'runs', 'strg04', 'strg04m', 'strg04o'], arg);
+    assert.deepEqual(readdirSync(mapDir).sort(), ['attempts.csv', 'fights.json', 'index.csv', 'runs', 'strg04', 'strg04m', 'strg04o'], arg);
   }
 
   test('update strg/strg04 processes exactly the .lmp files directly in the folder', (t) => {
@@ -673,5 +686,152 @@ describe('scripts/category.mjs update reads one level of others/ (BL19 AC9)', ()
     assert.equal(r.code, 0, r.stderr);
     assert.deepEqual(f.launches(), [F189]);
     assert.deepEqual(outLines(r.stdout), [NEW_PB_189]);
+  });
+});
+
+// BL23 AC6: add and update run `query.mjs <map> routes build` once per map, before the fight data is built
+describe('scripts/category.mjs builds the routes catalogue (BL23 AC6)', () => {
+  const ROUTE_EXIT = {
+    id: routeId('m', ['exit']), cat: 'm', units: ['exit'], finished: true, furthest: 'exit', owners: [''], fights: [],
+    name: 'to exit', autoName: true,
+  };
+  const ROUTES_LINE = 'routes UV Max [m]: 1 added, 0 removed, 0 kept, 0 changed';
+  const FIGHTS = [{ id: 'all', name: 'all', from: 'start', to: 'exit' }];
+  const routesDoc = mapDir => {
+    const p = join(mapDir, 'fights.json');
+    assert.ok(existsSync(p), 'missing fights.json');
+    return JSON.parse(readFileSync(p, 'utf8'));
+  };
+  const addSetup = t => {
+    const s = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }), [`${DIR}/${A100}`]: demoBuf({ tics: 401 }) });
+    const f = fake(s.sb, { [F189]: FINISH(), [A100]: ATTEMPT() });
+    return { ...s, f, args: ['add', s.demo(`${DIR}/${F189}`), s.demo(`${DIR}/${A100}`)] };
+  };
+  const OTHERS = { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }), [`${DIR}/others/player4/${F200}`]: demoBuf({ tics: 402 }) };
+  const OTHERS_SCENARIO = { [F189]: FINISH(), [F200]: FINISH({ time: '5:00.00' }) };
+
+  test('add builds the routes catalogue for a map that has no fights.json', (t) => {
+    const { sb, mapDir, f, args } = addSetup(t);
+    const r = cli(sb, args, { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    const doc = routesDoc(mapDir);
+    assert.equal(doc.map, 'strg/strg04');
+    assert.deepEqual(doc.fights, []);
+    assert.deepEqual(doc.routes, [ROUTE_EXIT]);
+  });
+
+  test('the routes report follows the demo lines', (t) => {
+    const { sb, f, args } = addSetup(t);
+    const r = cli(sb, args, { scenarioPath: f.scenarioPath });
+    assert.deepEqual(allLines(r.stdout).slice(0, 3), [
+      NEW_PB_189,
+      'strg04m-00100.lmp  attempt  ended 0:11.43  sector 12  hp 0  death',
+      'routes UV Max [m]: 1 added, 0 removed, 0 kept, 0 changed',
+    ], r.stderr);
+    assert.match(r.stdout, /^wrote .*fights\.json$/m);
+  });
+
+  test('routes build runs once per map, before the fight data of each category', (t) => {
+    const { sb, f, args } = addSetup(t);
+    const log = spawnLog(sb);
+    const r = cli(sb, args, { scenarioPath: f.scenarioPath, env: log.env });
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(log.spawns(), [['strg/strg04', 'routes', 'build'], ['strg/strg04', 'stats', 'fights', '--build', '--cat', 'm']]);
+  });
+
+  test('the fight data is attempted for a map whose fights.json the build just made', (t) => {
+    const { sb, f, args } = addSetup(t);
+    const r = cli(sb, args, { scenarioPath: f.scenarioPath });
+    assert.ok(/fight data: wrote .*fight-data\.json/.test(r.stdout) || /warning: fight data for strg\/strg04 \(m\) not built: /.test(r.stderr),
+      `stdout: ${r.stdout}\nstderr: ${r.stderr}`);
+  });
+
+  test('add keeps the hand-written routes of an existing fights.json and merges the built ones into them', (t) => {
+    const { sb, mapDir, f, args } = addSetup(t);
+    mkdirSync(mapDir, { recursive: true });
+    writeFileSync(join(mapDir, 'fights.json'), JSON.stringify({ fights: FIGHTS,
+      routes: [{ id: 'r', cat: 'm', units: ['exit'], fights: ['all'] }] }));
+    const r = cli(sb, args, { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    const doc = routesDoc(mapDir);
+    assert.equal(doc.routes.length, 1);
+    assert.deepEqual(
+      { id: doc.routes[0].id, fights: doc.routes[0].fights, finished: doc.routes[0].finished, owners: doc.routes[0].owners,
+        furthest: doc.routes[0].furthest, autoName: doc.routes[0].autoName, name: doc.routes[0].name },
+      { id: 'r', fights: ['all'], finished: true, owners: [''], furthest: 'exit', autoName: true, name: 'to exit' });
+    assert.deepEqual(doc.fights, FIGHTS);
+    assert.ok(allLines(r.stdout).includes('routes UV Max [m]: 0 added, 0 removed, 1 kept, 1 changed'), r.stdout);
+  });
+
+  test('a routes build failure is a warning, the demos are still processed and the exit code is unchanged', (t) => {
+    const { sb, mapDir, f, args } = addSetup(t);
+    mkdirSync(mapDir, { recursive: true });
+    writeFileSync(join(mapDir, 'fights.json'), '{not json');
+    const r = cli(sb, args, { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stderr, /warning: routes for strg\/strg04 not built: .*not valid JSON/);
+    assert.equal(allLines(r.stdout)[0], NEW_PB_189);
+    assert.equal(readFileSync(join(mapDir, 'fights.json'), 'utf8'), '{not json');
+    assert.deepEqual(files(join(mapDir, 'index.csv')).sort(), [A100, F189].sort());
+  });
+
+  test('a failing demo still exits 1 and the catalogue is built from what worked', (t) => {
+    const { sb, demo, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }), [`${DIR}/${A100}`]: demoBuf({ tics: 401 }) });
+    const f = fake(sb, { [F189]: FINISH(), [A100]: FAIL });
+    const r = cli(sb, ['add', demo(`${DIR}/${F189}`), demo(`${DIR}/${A100}`)], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 1, r.stderr);
+    assert.deepEqual(routesDoc(mapDir).routes, [ROUTE_EXIT]);
+  });
+
+  test('update of a map folder builds the catalogue from the map and every player folder', (t) => {
+    const { sb, mapDir } = setup(t, OTHERS);
+    const f = fake(sb, OTHERS_SCENARIO);
+    const r = cli(sb, ['update', DIR], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    const routes = routesDoc(mapDir).routes;
+    assert.equal(routes.length, 1);
+    assert.deepEqual(routes[0].units, ['exit']);
+    assert.deepEqual(routes[0].owners, ['', 'player4']);
+    assert.ok(allLines(r.stdout).includes(ROUTES_LINE), r.stdout);
+  });
+
+  test("update of a player's folder still builds from every owner and keeps the user's runs on the routes", (t) => {
+    const { sb, demo, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }), [`${DIR}/others/player4/${F200}`]: demoBuf({ tics: 402 }) });
+    const f = fake(sb, OTHERS_SCENARIO);
+    const log = spawnLog(sb);
+    const first = cli(sb, ['add', demo(`${DIR}/${F189}`)], { scenarioPath: f.scenarioPath });
+    assert.equal(first.code, 0, first.stderr);
+    log.clear();
+    const r = cli(sb, ['update', `${DIR}/others/player4`], { scenarioPath: f.scenarioPath, env: log.env });
+    assert.equal(r.code, 0, r.stderr);
+    const routes = routesDoc(mapDir).routes;
+    assert.equal(routes.length, 1);
+    assert.deepEqual(routes[0].owners, ['', 'player4']);
+    assert.ok(allLines(r.stdout).includes('routes UV Max [m]: 0 added, 0 removed, 1 kept, 1 changed'), r.stdout);
+    assert.deepEqual(log.spawns(), [['strg/strg04', 'routes', 'build'], ['strg/strg04', 'stats', 'fights', '--build', '--cat', 'm', '--owner', 'player4']]);
+  });
+
+  test('a second update leaves the catalogue untouched and says unchanged', (t) => {
+    const { sb, mapDir } = setup(t, OTHERS);
+    const f = fake(sb, OTHERS_SCENARIO);
+    const first = cli(sb, ['update', DIR], { scenarioPath: f.scenarioPath });
+    assert.equal(first.code, 0, first.stderr);
+    assert.ok(existsSync(join(mapDir, 'fights.json')), 'missing fights.json');
+    const bytes = readFileSync(join(mapDir, 'fights.json'));
+    const r = cli(sb, ['update', DIR], { scenarioPath: f.scenarioPath });
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(readFileSync(join(mapDir, 'fights.json')), bytes);
+    assert.ok(allLines(r.stdout).includes('routes UV Max [m]: unchanged (1 route)'), r.stdout);
+  });
+
+  test('update of a folder without .lmp files builds no routes catalogue', (t) => {
+    const { sb } = setup(t, { [`${DIR}/notes.txt`]: 'notes\n' });
+    const f = fake(sb);
+    const log = spawnLog(sb);
+    const r = cli(sb, ['update', DIR], { scenarioPath: f.scenarioPath, env: log.env });
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.stdout, '');
+    nothingWritten(sb);
+    assert.deepEqual(log.spawns(), []);
   });
 });

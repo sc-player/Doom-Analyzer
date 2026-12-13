@@ -420,7 +420,9 @@ describe('query fights: other players\' runs (BL19 AC13, AC14, AC15)', () => {
     const user = JSON.parse(userText);
     const player = JSON.parse(readFileSync(join(mapDir(sb), 'someplayerm', 'analysis', 'fight-data.json'), 'utf8'));
     assert.deepEqual(Object.keys(player).sort(), Object.keys(user).sort());
-    assert.deepEqual(player.routes.map(r => Object.keys(r).sort()), user.routes.map(r => Object.keys(r).sort()));
+    // BL23 AC6b: each owner lists the routes its own runs followed, so the files list different routes; a route in both has the same keys
+    for (const u of user.routes) assert.deepEqual(Object.keys(player.routes.find(r => r.id === u.id) ?? {}).sort(), Object.keys(u).sort(), u.id);
+    assert.ok(player.routes.length >= user.routes.length);
     const rec = player.routes.find(r => r.id === 'record');
     assert.ok(rec && runNamed(rec.runs, 'st04m602'), `the player's run on record (${JSON.stringify(rec?.runs)})`);
     // st04m604 is tag 3 then tag 4 with no exit: it follows the attempts-only route, not record (which needs the exit line)

@@ -68,7 +68,7 @@ import { parseTrace } from './lib/trace.mjs';
 import { AMMO_TYPES, WEAPON_NAMES, ammoByVisit, ammoLabels, ammoStretch } from './lib/ammo.mjs';
 import { weaponStats, monsterHealth, readBalance, readWadBalance } from './lib/balance.mjs';
 import { routeMilestones, milestoneUnits, proposeFights, fightSpans, fightStats, outline, routesOf, addRoute, referenceOf } from './lib/fights.mjs';
-import { routeTree, matchRoutes } from './lib/routetree.mjs';
+import { routeTree, matchRoutes, mergeUnits } from './lib/routetree.mjs';
 import { fightData, stateFromTrace } from './lib/fightdata.mjs';
 import { describeMilestone, fightProfile } from './lib/fightdescribe.mjs';
 import { ownedWeapons, compareFightWeapons, SLOT_TO_ID } from './lib/fightweapons.mjs';
@@ -739,10 +739,10 @@ function main() {
   // a run's order of milestone units (weapons count; under 2 s apart = one unit). An attempt's last unit, reached less
   // than 2 s before it ended, may be incomplete (the next milestone could have joined it): it is left out
   const WITHIN = 70;
-  const unitsOf = r => {
+  const unitsOf = (r, keepLast = false) => {
     const us = milestoneUnits(routeMilestones(r.tl, lines), { within: WITHIN })
       .map(u => ({ key: [...u.ids].sort().join('+'), tic: u.start, end: u.end }));
-    if (r.kind === 'attempt' && us.length && r.endTic - us.at(-1).end < WITHIN) us.pop();
+    if (!keepLast && r.kind === 'attempt' && us.length && r.endTic - us.at(-1).end < WITHIN) us.pop();
     return us;
   };
   const rc = regions ? ['region'] : [];
@@ -1248,13 +1248,38 @@ function main() {
             'milestones' + NL + milestonesOut.map(m => '  ' + mtext(m)).join(NL) + NL + NL + 'fights' + NL + fightsOut.map(f => '  ' + ftext(f)).join(NL));
           break;
         }
-        const data = { map: mapPath, category: o.cat, ...fightData({ doc, runs: input }) };   // no timestamp: unchanged data, unchanged file
+        // BL23 AC6b: only the routes this owner's runs or attempts follow (the catalogue meets the owner's rows). Followed counts the
+        // units an attempt reached, its last one too, so a one-milestone attempt follows the routes that start with it, not all
+        const reach = all().map((r, k) => ({ ...input[k], units: unitsOf(r, true) })).filter(r => r.units.length);
+        // a unit sequence is compared with the route's units joined where the run joined them (and the run's where a route does),
+        // so tag:3 then exit under 2 s apart in one run is the route with the two as separate units
+        const followed = new Set();
+        const routeKeys = doc.routes.flatMap(r => r.units).filter(k => k.includes('+'));
+        for (const r of reach) {
+          const rk = new Set(r.units.map(u => u.key).filter(k => k.includes('+')));
+          const mine = mergeUnits(r.units, new Set(routeKeys)).map(u => u.key);
+          const fits = g => {
+            const gk = mergeUnits(g.units.map(key => ({ key })), rk).map(u => u.key);
+            return (r.kind === 'run' ? mine.length === gk.length : mine.length <= gk.length) && mine.every((k, n) => gk[n] === k);
+          };
+          const finished = g => g.units.at(-1)?.split('+').includes('exit');
+          const fin = doc.routes.filter(g => finished(g) && fits(g));
+          for (const g of fin.length ? fin : doc.routes.filter(g => !finished(g) && fits(g))) followed.add(g.id);
+        }
+        const owns = doc.routes.filter(r => followed.has(r.id));
+        const usedFights = new Set(routesOf({ ...doc, routes: owns }).flatMap(r => r.fights.map(f => f.id)));
+        // an auto name says what sets the route apart from the catalogue's others, so it moves when another owner adds a route: the
+        // owner's file keeps the id for those, and stays byte-identical when only another owner's data changes
+        const owned = { ...doc, routes: owns.map(r => (r.autoName ? { ...r, name: undefined } : r)), fights: (doc.fights ?? []).filter(f => usedFights.has(f.id)) };
+        const data = { map: mapPath, category: o.cat, ...fightData({ doc: owned, runs: input }) };   // no timestamp: unchanged data, unchanged file
         const outDir = join(dir, (o.owner || mapPath.split(/[\\/]+/).filter(Boolean).at(-1)) + o.cat, 'analysis');
         mkdirSync(outDir, { recursive: true });
         const outPath = join(outDir, 'fight-data.json');
-        writeFileSync(outPath, JSON.stringify(data, null, 1) + '\n');
+        const text = JSON.stringify(data, null, 1) + '\n';
+        const same = existsSync(outPath) && readFileSync(outPath, 'utf8') === text;
+        if (!same) writeFileSync(outPath, text);
         const sm = data.summary;
-        console.log(`wrote ${outPath}: ${sm.runs} runs, ${sm.attempts} attempts (${sm.onRoutes} on a route, ${sm.noRoute} on none, ${sm.undecided} undecided, ${sm.pastRoute} past their route)`);
+        console.log(`${same ? 'unchanged' : 'wrote'} ${outPath}: ${sm.runs} runs, ${sm.attempts} attempts (${sm.onRoutes} on a route, ${sm.noRoute} on none, ${sm.undecided} undecided, ${sm.pastRoute} past their route)`);
         break;
       }
       const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} routes fights --propose --write`);

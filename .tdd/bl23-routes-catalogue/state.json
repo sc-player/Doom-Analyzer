@@ -3,7 +3,7 @@
   "slug": "bl23-routes-catalogue",
   "status": "building",
   "created": "2026-12-13T20:28:59.206Z",
-  "updated": "2026-12-13T21:38:33.733Z",
+  "updated": "2026-12-13T23:36:47.224Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -125,7 +125,22 @@
       "touches": [
         "scripts/category.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "GREEN with AC6b: 1632 unit, 66 integration, 3 slow"
+    },
+    {
+      "id": "AC6b",
+      "title": "Fight data is the intersection of the catalogue routes and the owner's runs; an identical rebuild is not rewritten",
+      "tier": "unit",
+      "status": "done",
+      "dependsOn": [
+        "AC6"
+      ],
+      "touches": [
+        "scripts/query.mjs",
+        "scripts/lib/fightdata.mjs"
+      ],
+      "evidence": "intersection rule + no rewrite when identical; auto-named routes show their id as name in fight-data (stable bytes)"
     },
     {
       "id": "AC7",
@@ -382,6 +397,22 @@
     {
       "at": "2026-12-13T21:38:33.733Z",
       "note": "AC5 done: GREEN 1614 unit, 66 integration, 3 slow; tests unchanged (query-groups TABLES.routes gained 'build' by the orchestrator before GREEN)"
+    },
+    {
+      "at": "2026-12-13T21:41:35.583Z",
+      "note": "AC6 red: 12 failing (category.mjs does not run routes build)"
+    },
+    {
+      "at": "2026-12-13T23:22:10.570Z",
+      "note": "AC6b added (user: fight data = routes intersected with the owner's runs; catalogue supplies the fights)"
+    },
+    {
+      "at": "2026-12-13T23:36:47.157Z",
+      "note": "AC6 done: GREEN with AC6b: 1632 unit, 66 integration, 3 slow"
+    },
+    {
+      "at": "2026-12-13T23:36:47.224Z",
+      "note": "AC6b done: intersection rule + no rewrite when identical; auto-named routes show their id as name in fight-data (stable bytes)"
     }
   ]
 }

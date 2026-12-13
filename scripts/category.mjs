@@ -104,8 +104,20 @@ async function main() {
   for (const o of outcomes) console.log(reportLine(o));
   // warnings (an invalid category.json, intent.csv lines) never change the exit code
   for (const w of result.warnings ?? []) console.error(`warning: ${w}`);
+  buildRoutes(result.maps ?? []);
   buildFightData(result.maps ?? [], onlyOwner);
   process.exit(result.failed || refused.length ? 1 : 0);
+}
+
+// Routes catalogue (BL23 AC6): `query.mjs <map> routes build` once per map written, over every owner (no --cat, no --owner),
+// before the fight data reads fights.json. Its report is printed as is; a failure is a warning and the exit code stays.
+function buildRoutes(maps) {
+  const QUERY = join(dirname(fileURLToPath(import.meta.url)), 'query.mjs');
+  for (const key of maps) {
+    const r = spawnSync(process.execPath, [QUERY, key, 'routes', 'build'], { encoding: 'utf8' });
+    if (r.status === 0) { if (r.stdout.trim()) console.log(r.stdout.trim()); }
+    else console.error(`warning: routes for ${key} not built: ${(r.stderr || '').trim()}`);
+  }
 }
 
 // Fight data (user, 2026-12-06): rebuilt after processing for every map written that has a fights.json, once per category
