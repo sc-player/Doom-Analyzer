@@ -3,7 +3,7 @@
   "slug": "bl23-routes-catalogue",
   "status": "building",
   "created": "2026-12-13T20:28:59.206Z",
-  "updated": "2026-12-13T21:14:53.023Z",
+  "updated": "2026-12-13T21:25:21.552Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -91,7 +91,8 @@
       "touches": [
         "scripts/lib/routecatalogue.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "GREEN 1595 unit, 66 integration, 3 slow; tests unchanged"
     },
     {
       "id": "AC5",
@@ -364,6 +365,14 @@
     {
       "at": "2026-12-13T21:14:53.023Z",
       "note": "AC4 done: GREEN 1574 unit, 66 integration, 3 slow; tests unchanged"
+    },
+    {
+      "at": "2026-12-13T21:17:08.819Z",
+      "note": "AC4b red: 21 failing (autoNames is not a function)"
+    },
+    {
+      "at": "2026-12-13T21:25:21.552Z",
+      "note": "AC4b done: GREEN 1595 unit, 66 integration, 3 slow; tests unchanged"
     }
   ]
 }

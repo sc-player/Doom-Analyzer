@@ -88,3 +88,53 @@ export function catalogueRoutes(doc, cat) {
   }
   return out;
 }
+
+// Short auto names for catalogue routes (BL23 AC4b). Each route is named by its first difference from its closest relative
+// in the same category (longest shared start, then most shared units, then id). Routes with no name or autoName: true get
+// an entry; typed names are kept out of the result but reserve their name. Unique per category, deterministic, pure.
+// Returns Map<id, name>.
+export function autoNames(routes, { milestoneName, regionOf } = {}) {
+  const label = (k) => milestoneName?.(k) ?? regionOf?.(k) ?? k;
+  const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const isTyped = (r) => r.name && !r.autoName && r.hasName !== false;
+  const out = new Map();
+  const cats = new Map();
+  for (const r of routes) {
+    if (!cats.has(r.cat)) cats.set(r.cat, []);
+    cats.get(r.cat).push(r);
+  }
+  for (const group of cats.values()) {
+    group.sort(byId);
+    const taken = new Set(group.filter(r => isTyped(r)).map(r => r.name));
+    for (const r of group) {
+      if (isTyped(r)) continue;
+      const others = group.filter(o => o !== r);
+      const base = baseName(r, others);
+      let name = base;
+      for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
+      taken.add(name);
+      out.set(r.id, name);
+    }
+  }
+  return out;
+
+  function baseName(r, others) {
+    if (!others.length) return r.finished ? 'to exit' : `to ${label(r.units.at(-1))}`;
+    const prefixLen = (o) => { let i = 0; while (i < r.units.length && i < o.units.length && r.units[i] === o.units[i]) i++; return i; };
+    const shared = (o) => r.units.filter(u => o.units.includes(u)).length;
+    let best = null;
+    for (const o of others) {
+      const cand = { o, p: prefixLen(o), s: shared(o) };
+      if (!best || cand.p > best.p || (cand.p === best.p && cand.s > best.s)) best = cand;
+    }
+    const { o, p } = best;
+    const mine = r.units[p];
+    const theirs = o.units[p];
+    if (mine === undefined) return `stops at ${label(r.units.at(-1))}`;
+    if (theirs === undefined) return `adds ${label(mine)}`;
+    if (!r.units.includes(theirs)) return `skips ${label(theirs)}`;
+    if (!o.units.includes(mine)) return `adds ${label(mine)}`;
+    const before = `${label(mine)} before ${label(theirs)}`;
+    return p <= 1 || before.length > 40 ? `${label(mine)} first` : before;
+  }
+}

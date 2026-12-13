@@ -633,3 +633,205 @@ describe('catalogueRoutes (BL23 AC4)', () => {
     assert.equal(spd.finished, true);
   });
 });
+
+describe('autoNames (BL23 AC4b)', () => {
+  const RL = 'got:rocket launcher+got:shotgun+secret:73';
+  const CG = 'got:chaingun';
+  const SW = 'tag:8';
+  const SSG = 'got:super shotgun';
+  const BLUE = 'key:blue-card';
+  const NAMES = {
+    [RL]: 'opening grab', [CG]: 'chaingun', [SW]: 'SSG switch', [SSG]: 'SSG', [BLUE]: 'blue key', exit: 'exit',
+  };
+  const milestoneName = (k) => NAMES[k];
+  const opts = { milestoneName };
+  const rt = (id, cat, us, extra) => ({ id, cat, units: us, finished: us.at(-1) === 'exit', ...extra });
+  const entries = (m) => [...m.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  const vals = (m) => [...m.values()];
+  const mkE = () => [
+    rt('A', 'm', [RL, CG, SW, SSG, 'exit']),
+    rt('B', 'm', [RL, SW, SSG, CG, 'exit']),
+    rt('C', 'm', [RL, SW, SSG, 'exit']),
+  ];
+  const nonEmpty = (s) => typeof s === 'string' && s.length > 0;
+  const perms = (arr) => (arr.length <= 1 ? [arr] : arr.flatMap((x, i) => perms([...arr.slice(0, i), ...arr.slice(i + 1)]).map((p) => [x, ...p])));
+  const mk24 = () => perms(['u1', 'u2', 'u3', 'u4']).map((p, i) => rt('p' + String(i).padStart(2, '0'), 'm', [...p, 'exit']));
+  const deepFreezeAll = (o) => { Object.values(o).forEach((v) => { if (v && typeof v === 'object') deepFreezeAll(v); }); return Object.freeze(o); };
+
+  test('a route that takes the chaingun before the SSG switch is named "chaingun first"', () => {
+    assert.equal(catalogue.autoNames(mkE(), opts).get('A'), 'chaingun first');
+  });
+
+  test('every route in the example set gets a name, and the names are different', () => {
+    const names = catalogue.autoNames(mkE(), opts);
+    for (const id of ['A', 'B', 'C']) assert.ok(nonEmpty(names.get(id)), id);
+    assert.equal(new Set(vals(names)).size, 3);
+  });
+
+  test('the names say what sets the route apart, not the whole route', () => {
+    const MS = {
+      'got:rocket launcher': 'rocket launcher', 'secret:73': 'start area rocket launcher secret', 'got:shotgun': 'shotgun',
+      'got:chaingun': 'chaingun', 'tag:8': 'SSG platform switch', 'tag:7': 'hell knight switch', 'tag:16': 'backpack nook switch',
+      'secret:103': 'central hall rocket launcher secret', 'got:super shotgun': 'SSG', 'key:blue-card': 'blue key',
+      'key:red-card': 'red key', 'tag:2': 'covered bridge switch', 'tag:46': 'soulsphere switch',
+      'secret:591': 'soulsphere secret', 'tag:30': 'final switch', exit: 'exit', 'got:chainsaw': 'chainsaw',
+    };
+    const real = [
+      rt('record', 'm', [RL, CG, 'tag:8', 'tag:7', 'tag:16', 'secret:103', SSG, 'key:blue-card', 'key:red-card', 'tag:2', 'secret:591+tag:46', 'tag:30', 'exit']),
+      rt('old', 'm', [RL, 'tag:8', SSG, CG, 'tag:7', 'tag:16', 'secret:103', 'key:blue-card', 'key:red-card', 'tag:2', 'secret:591+tag:46', 'tag:30', 'exit']),
+      rt('old-cg-before-ssg', 'm', [RL, 'tag:8', CG, 'tag:7', 'tag:16', 'secret:103', SSG, 'key:blue-card', 'key:red-card', 'tag:2', 'secret:591+tag:46', 'tag:30']),
+      rt('record-chainsaw', 'm', [RL, CG, 'got:chainsaw', 'tag:8', 'tag:7', 'tag:16', 'secret:103', SSG, 'key:blue-card', 'key:red-card', 'tag:2', 'secret:591+tag:46', 'tag:30']),
+      rt('record-red-switch-first', 'm', [RL, CG, 'tag:7', 'tag:8', 'tag:16', 'secret:103', SSG]),
+    ];
+    const label = (k) => MS[k] ?? k;
+    const names = catalogue.autoNames(real, { milestoneName: label });
+    assert.equal(names.size, 5);
+    assert.equal(new Set(vals(names)).size, 5);
+    for (const r of real) {
+      const n = names.get(r.id);
+      assert.ok(nonEmpty(n), r.id);
+      assert.ok(n.length <= 40, `${r.id}: "${n}" is ${n.length} characters`);
+      assert.ok(!n.includes(' > '), `${r.id}: "${n}"`);
+      const shown = r.units.filter((k) => n.includes(label(k))).length;
+      assert.ok(shown <= 3, `${r.id}: "${n}" shows ${shown} unit labels`);
+    }
+  });
+
+  test('a missing unit is named: the route that skips it and the route that has it each mention it', () => {
+    const names = catalogue.autoNames([rt('X', 'm', [RL, BLUE, SSG, 'exit']), rt('Y', 'm', [RL, SSG, 'exit'])], opts);
+    assert.ok(names.get('X')?.includes('blue key'), String(names.get('X')));
+    assert.ok(names.get('Y')?.includes('blue key'), String(names.get('Y')));
+    assert.notEqual(names.get('X'), names.get('Y'));
+  });
+
+  test('a swap further on is named by its units', () => {
+    const names = catalogue.autoNames([rt('P', 'm', [RL, CG, SW, SSG, 'exit']), rt('Q', 'm', [RL, CG, SSG, SW, 'exit'])], opts);
+    for (const id of ['P', 'Q']) {
+      const n = names.get(id);
+      assert.ok(nonEmpty(n), id);
+      assert.ok(n.includes('SSG'), n);
+      assert.ok(n.length <= 40, n);
+    }
+    assert.notEqual(names.get('P'), names.get('Q'));
+  });
+
+  test('a unit with no milestone name is shown with its region', () => {
+    const mn = (k) => (k === BLUE ? undefined : NAMES[k]);
+    const regionOf = (k) => (k === BLUE ? 'main hall' : undefined);
+    const names = catalogue.autoNames([rt('X', 'm', [RL, BLUE, SSG, 'exit']), rt('Y', 'm', [RL, SSG, 'exit'])], { milestoneName: mn, regionOf });
+    assert.ok(names.get('X')?.includes('main hall'), String(names.get('X')));
+    assert.ok(names.get('Y')?.includes('main hall'), String(names.get('Y')));
+  });
+
+  test('with no milestone name and no region the unit key is shown', () => {
+    const mn = (k) => (k === BLUE ? undefined : NAMES[k]);
+    const names = catalogue.autoNames([rt('X', 'm', [RL, BLUE, SSG, 'exit']), rt('Y', 'm', [RL, SSG, 'exit'])], { milestoneName: mn });
+    assert.ok(names.get('X')?.includes('key:blue-card'), String(names.get('X')));
+    assert.ok(names.get('Y')?.includes('key:blue-card'), String(names.get('Y')));
+  });
+
+  test('with no options at all every route still gets a name', () => {
+    for (const names of [catalogue.autoNames(mkE()), catalogue.autoNames(mkE(), {})]) {
+      assert.equal(names.size, 3);
+      assert.ok(vals(names).every(nonEmpty));
+      assert.equal(new Set(vals(names)).size, 3);
+    }
+  });
+
+  test("a map's only route gets a very short name: to exit", () => {
+    const names = catalogue.autoNames([rt('only', 'm', [RL, CG, 'exit'])], opts);
+    assert.equal(names.get('only'), 'to exit');
+  });
+
+  test('a lone unfinished route is named for its last unit', () => {
+    const names = catalogue.autoNames([rt('only', 'm', [RL, CG])], opts);
+    assert.equal(names.get('only'), 'to chaingun');
+  });
+
+  test('a lone route with a long unit list stays short', () => {
+    const us = Array.from({ length: 13 }, (_, i) => `tag:${i + 1}`);
+    const names = catalogue.autoNames([rt('only', 'm', us)], opts);
+    const n = names.get('only');
+    assert.ok(nonEmpty(n));
+    assert.ok(n.length <= 24, `"${n}" is ${n.length} characters`);
+  });
+
+  test('each category is named on its own: a lone route per category is lone in its own category', () => {
+    const both = catalogue.autoNames([rt('a', 'm', [RL, CG, 'exit']), rt('b', 'o', [RL, 'exit'])], opts);
+    assert.equal(both.get('a'), 'to exit');
+    assert.equal(both.get('b'), 'to exit');
+    const alone = catalogue.autoNames(mkE(), opts);
+    const mixed = catalogue.autoNames([...mkE(), rt('z', 'o', [RL, CG, 'exit'])], opts);
+    for (const id of ['A', 'B', 'C']) assert.equal(mixed.get(id), alone.get(id));
+    assert.deepEqual(entries(mixed).filter(([id]) => id !== 'z'), entries(alone));
+  });
+
+  test('names are unique among many similar routes', () => {
+    const names = catalogue.autoNames(mk24(), {});
+    assert.equal(names.size, 24);
+    assert.ok(vals(names).every(nonEmpty));
+    assert.equal(new Set(vals(names)).size, 24);
+  });
+
+  test('naming is deterministic and does not depend on the input order', () => {
+    for (const make of [mkE, mk24]) {
+      const base = make();
+      const ref = entries(catalogue.autoNames(base, opts));
+      const rotated = [...base.slice(2), ...base.slice(0, 2)];
+      for (const order of [base, [...base].reverse(), rotated]) {
+        assert.deepEqual(entries(catalogue.autoNames(order, opts)), ref);
+      }
+      assert.deepEqual(catalogue.autoNames(base, opts), catalogue.autoNames(base, opts));
+    }
+  });
+
+  test('a name the user typed is not given a new name', () => {
+    const E = mkE();
+    E[0] = { ...E[0], name: 'record' };
+    const names = catalogue.autoNames(E, opts);
+    assert.equal(names.has('A'), false);
+    assert.ok(nonEmpty(names.get('B')));
+    assert.ok(nonEmpty(names.get('C')));
+  });
+
+  test('a user-typed name is not taken by an auto name', () => {
+    const E = mkE();
+    E[1] = { ...E[1], name: 'chaingun first' };
+    const names = catalogue.autoNames(E, opts);
+    assert.equal(names.has('B'), false);
+    assert.ok(nonEmpty(names.get('A')));
+    assert.notEqual(names.get('A'), 'chaingun first');
+  });
+
+  test('an auto name is recomputed', () => {
+    const E = mkE();
+    E[0] = { ...E[0], name: 'stale', autoName: true };
+    assert.equal(catalogue.autoNames(E, opts).get('A'), 'chaingun first');
+  });
+
+  test('a route whose name is only the id fallback is named', () => {
+    const E = mkE();
+    E[0] = { ...E[0], name: 'A', hasName: false };
+    assert.ok(catalogue.autoNames(E, opts).has('A'));
+  });
+
+  test('an unfinished route and a finished one it is a prefix of get different names', () => {
+    const names = catalogue.autoNames([rt('P', 'm', [RL, CG, SW, 'exit']), rt('U', 'm', [RL, CG])], opts);
+    assert.ok(nonEmpty(names.get('P')));
+    assert.ok(nonEmpty(names.get('U')));
+    assert.notEqual(names.get('P'), names.get('U'));
+  });
+
+  test('no routes, or only typed names, give an empty map', () => {
+    assert.equal(catalogue.autoNames([], opts).size, 0);
+    assert.equal(catalogue.autoNames([rt('only', 'm', [RL, 'exit'], { name: 'mine' })], opts).size, 0);
+  });
+
+  test('autoNames does not change its input', () => {
+    const E = mkE();
+    const before = structuredClone(E);
+    deepFreezeAll(E);
+    assert.doesNotThrow(() => catalogue.autoNames(E, opts));
+    assert.deepEqual(E, before);
+  });
+});
