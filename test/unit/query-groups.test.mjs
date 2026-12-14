@@ -12,7 +12,7 @@ const CLI = fileURLToPath(new URL('../../scripts/query.mjs', import.meta.url));
 const MAP = 'strg/strg04';
 
 const TABLES = {
-  map: ['runs', 'deaths', 'attempts', 'regions', 'brief', 'weapons'],
+  map: ['runs', 'deaths', 'attempts', 'regions', 'brief', 'weapons', 'pickups'],
   routes: ['list', 'fights', 'build'],
   stats: ['regions', 'brief', 'sections', 'bursts', 'herding', 'groups', 'fights', 'attempts', 'weapons'],
   run: ['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline', 'herding', 'groups', 'weapons'],
@@ -81,7 +81,7 @@ describe('query CLI: the grouped command surface (BL22 AC15)', () => {
       assert.doesNotMatch(r.stderr, /unknown command/, a.join(' '));
     }
     const refused = [
-      ['map', 'regions'], ['map', 'weapons'], ['routes', 'fights'], ['stats', 'fights'], ['routes', 'list', '--match', 'st04m601'],
+      ['map', 'regions'], ['map', 'weapons'], ['map', 'pickups'], ['routes', 'fights'], ['stats', 'fights'], ['routes', 'list', '--match', 'st04m601'],
       ...TABLES.run.map(c => ['run', c, 'st04m601']),
     ];
     for (const a of refused) {

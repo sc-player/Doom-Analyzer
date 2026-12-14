@@ -1,0 +1,75 @@
+{
+  "feature": "Cross commands between the query groups",
+  "slug": "bl25-cross-commands",
+  "status": "building",
+  "created": "2026-12-14T02:00:00.000Z",
+  "updated": "2026-12-14T02:00:00.000Z",
+  "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
+  "testCommand": "npm test",
+  "testSingleCommand": "node --test {file}",
+  "settings": {
+    "commitPerAC": true,
+    "approveEachStep": false,
+    "autoAdvanceOnGates": true,
+    "cowboyNote": "User, 2026-12-13: cowboy mode as in BL19/BL22/BL23 (no step approvals; feature plan shown first; stop on a test problem or ambiguous AC)."
+  },
+  "backlogId": "BL25",
+  "backlogFile": "docs/backlog.html",
+  "followUps": [],
+  "acs": [
+    {
+      "id": "AC1",
+      "title": "placedPickups lists placed items by region and kind",
+      "status": "pending"
+    },
+    {
+      "id": "AC2",
+      "title": "map pickups prints placed items per region",
+      "status": "pending"
+    },
+    {
+      "id": "AC3",
+      "title": "pickupStats per placed pickup",
+      "status": "pending"
+    },
+    {
+      "id": "AC4",
+      "title": "stats pickups table",
+      "status": "pending"
+    },
+    {
+      "id": "AC5",
+      "title": "ammoStats per region and type",
+      "status": "pending"
+    },
+    {
+      "id": "AC6",
+      "title": "stats ammo table",
+      "status": "pending"
+    },
+    {
+      "id": "AC7",
+      "title": "routeDeaths per route",
+      "status": "pending"
+    },
+    {
+      "id": "AC8",
+      "title": "routes deaths table",
+      "status": "pending"
+    },
+    {
+      "id": "AC9",
+      "title": "four commands on real STRG data",
+      "status": "pending"
+    },
+    {
+      "id": "AC10",
+      "title": "docs, changelog, backlog",
+      "status": "pending"
+    }
+  ],
+  "log": [
+    "interview confirmed by the user's picks (2026-12-14)",
+    "feature plan: 10 ACs; secret items = item in a sector with the secret flag in sectors.json"
+  ]
+}

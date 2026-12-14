@@ -27,6 +27,8 @@
 //                                 those things (things.json ids) died in each run
 //   map weapons                   the reference without runs: weapons (engine numbers), ammo worth and caps, the map's monsters
 //                                 (map/things.json) with the weapons that suit them; map-level (no --owner)
+//   map pickups                   the items the map places (weapon, ammo, health, armor, powerup, key) per region and kind,
+//                                 with how many are in secret sectors; map-level (no --owner), needs region-map.json (BL25)
 //   stats weapons [--owner p]     weapons measured from the traces (every run of the view, attempts included), and
 //   run weapons <run>             one run's: attacks, ammo
 //                                 and tics per attack, damage per attack, dps, damage per ammo and per ammo worth; the
@@ -78,6 +80,7 @@ import { accessGraph, reachableWith } from './lib/access.mjs';
 import { briefMapText, briefStatsText } from './lib/brief.mjs';
 import { buildCatalogue, catalogueRoutes, listRoutes, pickRoute, followedRoutes, cutAfterLastUnit } from './lib/routecatalogue.mjs';
 import { routeSections } from './lib/routesections.mjs';
+import { placedPickups } from './lib/pickups.mjs';
 
 const USAGE = [
   'usage: node scripts/query.mjs <map path> <group> <command> [args] [--cat <code>] [--json | --csv]',
@@ -86,6 +89,7 @@ const USAGE = [
   '    | map brief [--owner <player>]   (the map part of the briefing, for Claude: regions, keys, milestones, notes)',
   '    | map regions   (the regions with group, sectors, monsters; map-level: no --owner, needs no runs)',
   '    | map weapons   (the WAD\'s weapons, ammo worth and caps, and this map\'s monsters with advice; map-level: no --owner, needs no runs)',
+  '    | map pickups   (the items the map places per region and kind, secret ones counted; map-level: no --owner, needs no runs)',
   '  routes <command>: routes list [--match <run>] [--by regions] [--owner <player>]',
   '    | routes fights --propose [<run>] [--write] [--route R] [--min-kills N]',
   '    | routes build [--cat <code>]   (writes the catalogue routes into fights.json from the runs and attempts of every owner)',
@@ -112,7 +116,7 @@ const USAGE = [
 // to USAGE, and to OWNER_RULES when it takes --owner); a name that is not a group is a usage error, with MOVED saying where
 // the old flat command went.
 const GROUPS = {
-  map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions', brief: 'map-brief', weapons: 'map-weapons' },
+  map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions', brief: 'map-brief', weapons: 'map-weapons', pickups: 'map-pickups' },
   routes: { list: 'routes', fights: 'fights', build: 'routes-build' },
   stats: { regions: 'regions', brief: 'stats-brief', sections: 'sections', bursts: 'bursts', herding: 'herding', groups: 'groups', fights: 'fights', attempts: 'attempts', weapons: 'weapons' },
   run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline', 'herding', 'groups', 'weapons'].map(c => [c, c])),
@@ -135,6 +139,7 @@ const OWNER_RULES = new Set(['map runs', 'map deaths', 'map attempts', 'map brie
 const OWNER_REFUSED = {
   'map regions': 'not for map regions, the listing is map-level',
   'map weapons': 'not for map weapons, the reference is map-level',
+  'map pickups': 'not for map pickups, the listing is map-level',
   'routes fights': 'not for routes fights, a run is named <player>/<run>',
   'routes build': 'not for routes build, the catalogue is built from every owner',
 };
@@ -608,6 +613,28 @@ function mapRegions(mapPath, o) {
   else console.log(table(rows.map(r => ({ region: r.name, group: r.group, sectors: r.sectors, monsters: r.monsters })), ['region', 'group', 'sectors', 'monsters']));
 }
 
+// map pickups (BL25 AC2): what the map places per region and kind, from map/things.json, sectors.json and region-map.json
+function mapPickups(mapPath, o) {
+  const dir = join(getConfig().runsDir, ...mapPath.split(/[\\/]+/).filter(Boolean));
+  const tp = join(dir, 'map', 'things.json'), rmPath = join(dir, 'map', 'region-map.json'), sp = join(dir, 'map', 'sectors.json');
+  if (!existsSync(tp)) fail(`no map data for ${mapPath} (no ${tp})`);
+  if (!existsSync(rmPath)) fail('no regions for this map: run node scripts/regions.mjs <map path> first');
+  const raw = JSON.parse(readFileSync(tp, 'utf8'));
+  const rm = JSON.parse(readFileSync(rmPath, 'utf8'));
+  const rname = new Map((rm.regions ?? []).map(r => [r.id, r.name]));
+  const regionOfSector = s => (rm.sectorRegions?.[s] ?? []).map(id => rname.get(id) ?? id).join(' / ') || null;
+  let secrets = new Set();
+  if (existsSync(sp)) {
+    const sj = JSON.parse(readFileSync(sp, 'utf8'));
+    secrets = new Set((Array.isArray(sj) ? sj : sj.sectors ?? []).filter(s => s.secret).map(s => s.id));
+  }
+  const { items, counts } = placedPickups(Array.isArray(raw) ? raw : raw.things ?? [], regionOfSector, secrets);
+  const rows = counts.map(c => ({ region: c.region ?? '-', kind: c.kind, count: c.count, secret: c.secret }));
+  if (o.json) console.log(JSON.stringify({ regions: counts, items }, null, 2));
+  else if (o.csv) process.stdout.write(toCsv(rows, ['region', 'kind', 'count', 'secret']));
+  else console.log(table(rows, ['region', 'kind', 'count', 'secret']));
+}
+
 // routes build (BL23 AC5): the catalogue routes of fights.json from every owner's runs and attempts, one category or all
 function routesBuild(mapPath, o, catGiven) {
   const L0 = load(mapPath, '');
@@ -699,6 +726,7 @@ function main() {
   if (command === 'stats-brief') return brief(mapPath, o, 'stats');
   if (command === 'map-regions') return mapRegions(mapPath, o);
   if (command === 'map-weapons') return mapWeapons(mapPath, o);
+  if (command === 'map-pickups') return mapPickups(mapPath, o);
   const L = load(mapPath, o.cat, { detail: o.detail, owner: o.owner });
   const { runs, attempts: loadAttempts, things, pbRun, regions, dir, lines, wad } = L;
   // attempts as runs (user, 2026-12-05): a run that ends in a death or reset; none with --finished

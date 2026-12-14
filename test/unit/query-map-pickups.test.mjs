@@ -1,0 +1,181 @@
+// BL25 AC2: `query map pickups`, what a map places per region and kind.
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { withSandbox } from '../helpers/sandbox.mjs';
+import { mapWithOthers } from '../helpers/others-fixture.mjs';
+
+const CLI = fileURLToPath(new URL('../../scripts/query.mjs', import.meta.url));
+const MAP = 'strg/strg04';
+
+function cli(sb, args) {
+  const r = spawnSync(process.execPath, [CLI, ...args], { cwd: sb.root, env: { ...process.env, ...sb.env }, encoding: 'utf8', timeout: 30000 });
+  return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
+}
+const json = r => JSON.parse(r.stdout);
+
+const mapDir = sb => join(sb.paths.runs, 'strg', 'strg04', 'map');
+const thing = (id, category, sector, extra = {}) => ({ id, x: id * 10, y: id * 20, type: 2000 + id, name: `thing ${id}`, category, sector, spawns: true, ...extra });
+const SECTOR_REGIONS = { 0: ['yard'], 1: ['yard'], 2: ['hall'], 3: ['exit'] };
+const regionMapOf = (sb, sectorRegions = SECTOR_REGIONS) => {
+  const p = join(mapDir(sb), 'region-map.json');
+  let base = {};
+  try { base = JSON.parse(readFileSync(p, 'utf8')); } catch { /* a bare sandbox */ }
+  if (!base.regions) base.regions = [{ id: 'yard', name: 'yard' }, { id: 'hall', name: 'hall' }, { id: 'exit', name: 'exit room' }];
+  return { ...base, sectorRegions };
+};
+const THINGS = [
+  thing(1, 'weapon', 0), thing(2, 'ammo', 0), thing(3, 'ammo', 1), thing(4, 'health', 2), thing(5, 'key', 2),
+  thing(6, 'armor', 3), thing(7, 'ammo', 3), thing(8, 'monster', 0), thing(9, 'marker', 0), thing(10, 'health', 2, { spawns: false }),
+];
+const SECTORS = [0, 1, 2, 3].map(id => ({ id, floor: 0, ceiling: 128, light: 160, special: id === 3 ? 9 : 0, tag: 0, secret: id === 3 }));
+
+function fixture(sb, { things = THINGS, sectorRegions = SECTOR_REGIONS } = {}) {
+  const md = mapDir(sb);
+  mkdirSync(md, { recursive: true });
+  const rm = regionMapOf(sb, sectorRegions);
+  writeFileSync(join(md, 'things.json'), JSON.stringify(things));
+  writeFileSync(join(md, 'sectors.json'), JSON.stringify(SECTORS));
+  writeFileSync(join(md, 'region-map.json'), JSON.stringify(rm));
+}
+function setup(t, opts = {}, mapOpts) {
+  const sb = withSandbox(t, {});
+  mapWithOthers(sb, mapOpts);
+  fixture(sb, opts);
+  return sb;
+}
+
+const COUNTS = [
+  { region: 'exit room', kind: 'ammo', count: 1, secret: 1 },
+  { region: 'exit room', kind: 'armor', count: 1, secret: 1 },
+  { region: 'hall', kind: 'health', count: 1, secret: 0 },
+  { region: 'hall', kind: 'key', count: 1, secret: 0 },
+  { region: 'yard', kind: 'weapon', count: 1, secret: 0 },
+  { region: 'yard', kind: 'ammo', count: 2, secret: 0 },
+];
+
+describe('map pickups (BL25 AC2)', () => {
+  test('prints a table of region, kind, count and secret per region and kind', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, [MAP, 'map', 'pickups']);
+    assert.equal(r.code, 0, r.stderr);
+    const lines = r.stdout.split(/\r?\n/).filter(l => l.trim());
+    assert.equal(lines.length, 7);
+    assert.match(lines[0], /region.*kind.*count.*secret/);
+    assert.match(lines[1], /^exit room\s+ammo\s+1\s+1$/);
+    assert.match(lines[6], /^yard\s+ammo\s+2\s+0$/);
+  });
+
+  test('--json carries regions and items', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, [MAP, 'map', 'pickups', '--json']);
+    assert.equal(r.code, 0, r.stderr);
+    const out = json(r);
+    assert.deepEqual(out.regions, COUNTS);
+    assert.equal(out.items.length, 7);
+    const armor = out.items.find(i => i.id === 6);
+    assert.equal(armor.secret, true);
+    assert.equal(armor.region, 'exit room');
+    for (const id of [8, 9, 10]) assert.ok(!out.items.some(i => i.id === id), `id ${id} is not listed`);
+  });
+
+  test('--csv has a header and one row per region and kind', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, [MAP, 'map', 'pickups', '--csv']);
+    assert.equal(r.code, 0, r.stderr);
+    const lines = r.stdout.split(/\r?\n/).filter(l => l.trim());
+    assert.equal(lines[0], 'region,kind,count,secret');
+    assert.equal(lines.length, 7);
+    assert.ok(lines.includes('exit room,ammo,1,1'));
+  });
+
+  test('an item in a sector with no region is listed with region null', (t) => {
+    const sb = setup(t, {
+      things: [...THINGS, thing(11, 'ammo', 4)],
+    });
+    const j = cli(sb, [MAP, 'map', 'pickups', '--json']);
+    assert.equal(j.code, 0, j.stderr);
+    const regions = json(j).regions;
+    const last = regions[regions.length - 1];
+    assert.equal(last.region, null);
+    assert.equal(last.kind, 'ammo');
+    const text = cli(sb, [MAP, 'map', 'pickups']);
+    assert.equal(text.code, 0, text.stderr);
+    assert.ok(text.stdout.split(/\r?\n/).some(l => /^-\s+ammo\s+1\s+0$/.test(l)), text.stdout);
+  });
+
+  test('a sector in two regions names both', (t) => {
+    const sb = setup(t, { sectorRegions: { ...SECTOR_REGIONS, 2: ['hall', 'yard'] } });
+    const r = cli(sb, [MAP, 'map', 'pickups', '--json']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(json(r).items.find(i => i.id === 4).region, 'hall / yard');
+  });
+
+  test('works for a map with no runs of the user\'s and no PB', (t) => {
+    const sb = setup(t, {}, { user: false });
+    const r = cli(sb, [MAP, 'map', 'pickups', '--json']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(json(r).regions, COUNTS);
+  });
+
+  test('works with only map files, no index or runs', (t) => {
+    const sb = withSandbox(t, {});
+    fixture(sb);
+    const r = cli(sb, [MAP, 'map', 'pickups']);
+    assert.equal(r.code, 0, r.stderr);
+  });
+
+  test('no region-map.json is the regions.mjs error', (t) => {
+    const sb = setup(t);
+    rmSync(join(mapDir(sb), 'region-map.json'));
+    const r = cli(sb, [MAP, 'map', 'pickups']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no regions for this map.*scripts\/regions\.mjs/);
+    assert.doesNotMatch(r.stderr, /unknown command/);
+    assert.equal(r.stdout, '');
+  });
+
+  test('no things.json fails clearly', (t) => {
+    const sb = setup(t);
+    rmSync(join(mapDir(sb), 'things.json'));
+    const r = cli(sb, [MAP, 'map', 'pickups']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no map data/);
+  });
+
+  test('sectors.json missing: nothing is secret (no failure)', (t) => {
+    const sb = setup(t);
+    rmSync(join(mapDir(sb), 'sectors.json'));
+    const r = cli(sb, [MAP, 'map', 'pickups', '--json']);
+    assert.equal(r.code, 0, r.stderr);
+    const out = json(r);
+    assert.ok(out.regions.length > 0);
+    assert.ok(out.regions.every(c => c.secret === 0));
+    assert.ok(out.items.every(i => i.secret === false));
+  });
+
+  test('accepts --cat', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, [MAP, 'map', 'pickups', '--cat', 'o', '--json']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(json(r).regions, COUNTS);
+  });
+
+  test('--owner is refused with the map-level reason', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, [MAP, 'map', 'pickups', '--owner', 'someplayer']);
+    assert.equal(r.code, 1);
+    assert.ok(r.stderr.includes('not for map pickups, the listing is map-level'), r.stderr);
+    assert.equal(r.stdout, '');
+  });
+
+  test('usage text lists map pickups', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, []);
+    assert.ok((r.stdout + r.stderr).includes('map pickups'));
+  });
+});
