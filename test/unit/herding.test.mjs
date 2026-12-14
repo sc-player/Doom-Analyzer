@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   HERDING_DEFAULTS, hitKind, monsterKills, killFights, isStray, herding, herdingAcross,
 } from '../../scripts/lib/herding.mjs';
+import * as H from '../../scripts/lib/herding.mjs';
 import { raycastSectorLocator } from '../../scripts/lib/wad/wad.mjs';
 
 const hit = (tic, id, amount, health, source = 'player', inflictor = 'player', target = 'TROO') =>
@@ -171,6 +172,36 @@ describe('herdingAcross (BL14)', () => {
       { name: 'a', time: '6:10.17', timeTics: 12956, strays: 4, byRegion: { canyon: 1, final: 3 } },
       { name: 'b', time: '6:12.11', timeTics: 13024, strays: 3, byRegion: { canyon: 3, final: 0 } },
     ]);
+  });
+});
+
+// BL24 AC17: the fight row both herding commands share (ids only; the CLI adds the region names)
+describe('fightRows (BL24 AC17)', () => {
+  // fight 1: six imps spawned west rocketed east (six strays); fight 2: six imps shot where they stand in the west (none)
+  const things = Array.from({ length: 12 }, (_, i) => thing(i, 100 * (i % 6), 0));
+  const ev = [];
+  for (let i = 0; i < 6; i++) ev.push(hit(100 + i, i, 60, 60, 'player', 'MISL'), kill(100 + i, i, 1500, 0));
+  for (let i = 6; i < 12; i++) ev.push(hit(500 + i, i, 60, 60, 'player', 'player'), kill(500 + i, i, 100 * (i % 6) + 10, 0));
+  const ctx = { things, regionAt };
+
+  test('fightRows names the run, numbers fights from 1 and counts kills and strays', () => {
+    const h = herding(ev, ctx);
+    assert.equal(h.fights.length, 2);
+    const rows = H.fightRows('r', h);
+    assert.deepEqual(rows, [
+      { run: 'r', fight: 1, region: 'east', regions: ['east'], startTic: h.fights[0].start, endTic: h.fights[0].end, kills: 6, strays: 6 },
+      { run: 'r', fight: 2, region: 'west', regions: ['west'], startTic: h.fights[1].start, endTic: h.fights[1].end, kills: 6, strays: 0 },
+    ]);
+    assert.deepEqual([rows[0].startTic, rows[0].endTic, rows[1].startTic, rows[1].endTic], [100, 105, 506, 511]);
+    for (const r of rows) {
+      assert.deepEqual(Object.keys(r).sort(), ['endTic', 'fight', 'kills', 'region', 'regions', 'run', 'startTic', 'strays']);
+      assert.equal(typeof r.kills, 'number');
+      assert.equal(typeof r.strays, 'number');
+    }
+  });
+
+  test('fightRows of a run with no big fight is empty', () => {
+    assert.deepEqual(H.fightRows('r', herding([], ctx)), []);
   });
 });
 

@@ -244,15 +244,97 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
     writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, 'utf8')),
       regionGroups: [{ name: 'outside', regions: ['yard'] }, { name: 'building', regions: ['hall', 'exit'] }] }));
     assert.deepEqual(json(cli(sb, ['strg/strg04', 'run', 'groups', '239', '--cat', 'm', '--json'])).rows, [
-      { group: 'outside', enter: 0, leave: 30, tics: 30 }, { group: 'building', enter: 30, leave: 121, tics: 91 },
+      { group: 'outside', enterTic: 0, leaveTic: 30, tics: 30 }, { group: 'building', enterTic: 30, leaveTic: 121, tics: 91 },
     ]);
     const txt = cli(sb, ['strg/strg04', 'run', 'groups', '239', '--cat', 'm']);
     assert.equal(txt.code, 0, txt.stderr);
     assert.match(txt.stdout, /^building\s+0:00\.86\s+0:03\.46\s+2\.60/m);
     const all = json(cli(sb, ['strg/strg04', 'stats', 'groups', '--cat', 'm', '--json']));
-    const r239 = all.rows.find(r => r.run === 'strg04m-00239');
-    assert.deepEqual(r239.groups.building, { first: 30, tics: 91 });
-    assert.deepEqual(r239.groups.outside, { first: 0, tics: 30 });
+    const b239 = all.rows.find(r => r.run === 'strg04m-00239' && r.group === 'building');
+    const o239 = all.rows.find(r => r.run === 'strg04m-00239' && r.group === 'outside');
+    assert.deepEqual({ firstTic: b239.firstTic, tics: b239.tics }, { firstTic: 30, tics: 91 });
+    assert.deepEqual({ firstTic: o239.firstTic, tics: o239.tics }, { firstTic: 0, tics: 30 });
+  });
+
+  // BL24 AC16 (F4): stats groups is one row per run and group; run groups names its positions enterTic / leaveTic
+  describe('stats groups rows (BL24 AC16)', () => {
+    const groupsSb = (t, groups = [{ name: 'outside', regions: ['yard'] }, { name: 'building', regions: ['hall', 'exit'] }]) => {
+      const sb = setup(t);
+      withRegions(sb);
+      const p = join(sb.paths.runs, 'strg', 'strg04', 'map', 'region-map.json');
+      writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, 'utf8')), regionGroups: groups }));
+      return sb;
+    };
+    const statsGroups = (sb, ...flags) => cli(sb, ['strg/strg04', 'stats', 'groups', '--cat', 'm', ...flags]);
+    const ROWS = [
+      { run: 'strg04m-00189', time: '0:02.86', timeTics: 100, group: 'outside', firstTic: 0, tics: 20 },
+      { run: 'strg04m-00189', time: '0:02.86', timeTics: 100, group: 'building', firstTic: 20, tics: 81 },
+      { run: 'strg04m-00300', time: '0:03.14', timeTics: 110, group: 'outside', firstTic: 0, tics: 25 },
+      { run: 'strg04m-00300', time: '0:03.14', timeTics: 110, group: 'building', firstTic: 25, tics: 86 },
+      { run: 'strg04m-00239', time: '0:03.43', timeTics: 120, group: 'outside', firstTic: 0, tics: 30 },
+      { run: 'strg04m-00239', time: '0:03.43', timeTics: 120, group: 'building', firstTic: 30, tics: 91 },
+    ];
+
+    test('stats groups --json is one row per run and group', (t) => {
+      const out = json(statsGroups(groupsSb(t), '--json'));
+      assertShape(out, { gone: ['groups'] }, 'stats groups');
+      assert.deepEqual(out.rows, ROWS);
+      for (const r of out.rows) {
+        assert.deepEqual(Object.keys(r).sort(), ['firstTic', 'group', 'run', 'tics', 'time', 'timeTics']);
+        assert.equal('groups' in r, false);
+      }
+    });
+
+    test('stats groups --csv is the same rows in long form', (t) => {
+      const r = statsGroups(groupsSb(t), '--csv');
+      assert.equal(r.code, 0, r.stderr);
+      assert.deepEqual(r.stdout.split(/\r?\n/).filter(Boolean), [
+        'run,time,timeTics,group,firstTic,tics',
+        'strg04m-00189,0:02.86,100,outside,0,20', 'strg04m-00189,0:02.86,100,building,20,81',
+        'strg04m-00300,0:03.14,110,outside,0,25', 'strg04m-00300,0:03.14,110,building,25,86',
+        'strg04m-00239,0:03.43,120,outside,0,30', 'strg04m-00239,0:03.43,120,building,30,91',
+      ]);
+      const rows = parseCsv(r.stdout);
+      assert.equal(rows.length, 6);
+      assert.deepEqual([...new Set(rows.map(x => x.group))].sort(), ['building', 'outside']);
+    });
+
+    test('stats groups text is unchanged', (t) => {
+      const r = statsGroups(groupsSb(t));
+      assert.equal(r.code, 0, r.stderr);
+      assert.equal(r.stdout, 'run            time     outside in  outside time  building in  building time\n'
+        + 'strg04m-00189  0:02.86  0:00.00     0.57          0:00.57      2.31\n'
+        + 'strg04m-00300  0:03.14  0:00.00     0.71          0:00.71      2.46\n'
+        + 'strg04m-00239  0:03.43  0:00.00     0.86          0:00.86      2.60\n');
+    });
+
+    test('stats groups: a group a run never enters is a row with firstTic null and tics 0, text shows -', (t) => {
+      const sb = groupsSb(t, [{ name: 'outside', regions: ['yard'] }, { name: 'building', regions: ['hall', 'exit'] }, { name: 'nowhere', regions: [] }]);
+      const rows = json(statsGroups(sb, '--json')).rows;
+      assert.equal(rows.length, 9);
+      const nowhere = rows.filter(r => r.group === 'nowhere');
+      assert.equal(nowhere.length, 3);
+      for (const r of nowhere) assert.deepEqual([r.firstTic, r.tics], [null, 0], r.run);
+      const txt = statsGroups(sb);
+      assert.equal(txt.code, 0, txt.stderr);
+      const lines = txt.stdout.split(/\r?\n/);
+      const head = lines[0].split(/\s{2,}/);
+      const at = head.indexOf('nowhere in');
+      assert.ok(at > 0 && head[at + 1] === 'nowhere time', lines[0]);
+      for (const l of lines.slice(1).filter(Boolean)) {
+        const cells = l.split(/\s{2,}/);
+        assert.deepEqual(cells.slice(at, at + 2), ['-', '-'], l);
+      }
+    });
+
+    test('run groups --json rows are group, enterTic, leaveTic, tics', (t) => {
+      const sb = groupsSb(t);
+      const rows = json(cli(sb, ['strg/strg04', 'run', 'groups', '239', '--cat', 'm', '--json'])).rows;
+      assert.deepEqual(rows, [
+        { group: 'outside', enterTic: 0, leaveTic: 30, tics: 30 }, { group: 'building', enterTic: 30, leaveTic: 121, tics: 91 },
+      ]);
+      assert.match(cli(sb, ['strg/strg04', 'run', 'groups', '239', '--cat', 'm']).stdout, /^building\s+0:00\.86\s+0:03\.46\s+2\.60/m);
+    });
   });
 
   test('groups without region groups says how to add them', (t) => {
@@ -580,23 +662,114 @@ function withHerding(sb) {
 }
 
 describe('scripts/query.mjs herding (BL14)', () => {
-  test('herding <run> --json: big fights with region, span, kills and the strays they collected; summary', (t) => {
-    const sb = setup(t);
-    withRegions(sb);
-    withHerding(sb);
-    const h = json(cli(sb, ['strg/strg04', 'run', 'herding', '189', '--cat', 'm', '--json']));
+  const ROW189 = { run: 'strg04m-00189', fight: 1, region: 'exit', regionName: 'exit room', startTic: 80, endTic: 85,
+    regions: ['exit'], regionNames: ['exit room'], kills: 6, strays: 6 };
+  const ROW239 = { run: 'strg04m-00239', fight: 1, region: 'yard', regionName: 'yard', startTic: 10, endTic: 15,
+    regions: ['yard'], regionNames: ['yard'], kills: 6, strays: 0 };
+  const herdingSb = t => { const sb = setup(t); withRegions(sb); withHerding(sb); return sb; };
+  const herdCli = (sb, args) => json(cli(sb, ['strg/strg04', ...args, '--cat', 'm', '--json']));
+
+  test('run herding --json rows are fight rows', (t) => {
+    const sb = herdingSb(t);
+    const h = herdCli(sb, ['run', 'herding', '189']);
+    assertShape(h, { extras: ['run', 'time', 'params', 'summary', 'strayKills'], gone: ['fights'] }, 'run herding');
     assert.equal(h.run, 'strg04m-00189');
     assert.equal(h.time, '0:02.86');
     assert.equal(h.params.minFightKills, 6);
-    assert.equal(h.rows.length, 1);
-    const f = h.rows[0];
-    assert.deepEqual([f.start, f.end, f.region, f.name, f.kills], [80, 85, 'exit', 'exit room', 6]);
-    assert.deepEqual(f.strays.map(s => [s.id, s.name, s.from, s.to, s.moved, s.blow.kind]),
-      IMPS.map(t => [t.id, 'imp', 'yard', 'exit room', 418, 'projectile']));
+    assert.deepEqual(h.rows, [ROW189]);
+    assert.deepEqual(h.strayKills.map(s => [s.fight, s.id, s.name, s.from, s.to, s.moved, s.blow.kind]),
+      IMPS.map(t => [1, t.id, 'imp', 'yard', 'exit room', 418, 'projectile']));
     assert.deepEqual(h.summary, { kills: 6, bigFights: 1, inBigFights: 6, strays: 6, byBlow: { projectile: 6, infight: 0, other: 0 } });
-    const none = json(cli(sb, ['strg/strg04', 'run', 'herding', '239', '--cat', 'm', '--json']));
-    assert.equal(none.rows[0].strays.length, 0);
+  });
+
+  test('run herding with a fight without strays', (t) => {
+    const none = herdCli(herdingSb(t), ['run', 'herding', '239']);
+    assert.deepEqual(none.rows, [ROW239]);
+    assert.deepEqual(none.strayKills, []);
     assert.equal(none.summary.strays, 0);
+  });
+
+  test('stats herding --json rows are the same fight rows, one per run and fight', (t) => {
+    const x = herdCli(herdingSb(t), ['stats', 'herding']);
+    assertShape(x, { extras: ['runs', 'regions'], gone: ['byRegion'] }, 'stats herding');
+    assert.deepEqual(x.rows, [ROW189, ROW239]);
+    assert.deepEqual(x.runs, [
+      { run: 'strg04m-00189', time: '0:02.86', timeTics: 100, strays: 6, fights: 1 },
+      { run: 'strg04m-00300', time: '0:03.14', timeTics: 110, strays: 0, fights: 0 },
+      { run: 'strg04m-00239', time: '0:03.43', timeTics: 120, strays: 0, fights: 1 },
+    ]);
+    assert.deepEqual(x.regions, [{ region: 'exit', regionName: 'exit room' }]);
+    for (const r of x.rows) { assert.equal('byRegion' in r, false); assert.equal('name' in r, false); }
+  });
+
+  test('the two commands give identical fight rows for a run', (t) => {
+    const sb = herdingSb(t);
+    const one = herdCli(sb, ['run', 'herding', '189']).rows;
+    const all = herdCli(sb, ['stats', 'herding']).rows.filter(r => r.run === 'strg04m-00189');
+    assert.equal(one.length, 1);
+    assert.deepEqual(one, all);
+  });
+
+  test('stats herding rows sum to the text', (t) => {
+    const sb = herdingSb(t);
+    const x = herdCli(sb, ['stats', 'herding']);
+    assert.ok(x.runs.length > 0);
+    for (const r of x.runs) {
+      assert.equal(r.strays, x.rows.filter(f => f.run === r.run).reduce((n, f) => n + f.strays, 0), r.run);
+    }
+    const txt = cli(sb, ['strg/strg04', 'stats', 'herding', '--cat', 'm']);
+    assert.equal(txt.code, 0, txt.stderr);
+    assert.match(txt.stdout, /^strg04m-00189  0:02\.86  6  +6/m);
+  });
+
+  test('stats herding --things adds fight number and fightRegion', (t) => {
+    const sb = herdingSb(t);
+    const th = herdCli(sb, ['stats', 'herding', '--things', '1,2']);
+    assertShape(th, { extras: ['runs', 'regions', 'things'], gone: ['byRegion'] }, 'stats herding --things');
+    const pick = run => th.things.filter(k => k.run === run);
+    assert.deepEqual(pick('strg04m-00189').map(k => [k.id, k.tic, k.to, k.stray, k.fight, k.fightRegion, k.fightRegionName]),
+      [[1, 80, 'exit room', true, 1, 'exit', 'exit room'], [2, 81, 'exit room', true, 1, 'exit', 'exit room']]);
+    assert.deepEqual(pick('strg04m-00239').map(k => [k.id, k.to, k.stray, k.fight, k.fightRegion, k.fightRegionName]),
+      [[1, 'yard', false, 1, 'yard', 'yard'], [2, 'yard', false, 1, 'yard', 'yard']]);
+    for (const k of th.things.filter(k => k.fight !== null)) {
+      const f = th.rows.find(r => r.run === k.run && r.fight === k.fight);
+      assert.ok(f, JSON.stringify(k));
+      assert.equal(f.region, k.fightRegion);
+    }
+  });
+
+  test('a thing never killed has fight null', (t) => {
+    const th = herdCli(herdingSb(t), ['stats', 'herding', '--things', '999']);
+    assert.equal(th.things.length, 3);
+    for (const k of th.things) {
+      assert.deepEqual({ id: k.id, tic: k.tic, stray: k.stray, fight: k.fight, fightRegion: k.fightRegion, fightRegionName: k.fightRegionName },
+        { id: 999, tic: null, stray: false, fight: null, fightRegion: null, fightRegionName: null });
+      assert.equal(typeof k.run, 'string');
+      assert.equal(typeof k.time, 'string');
+    }
+  });
+
+  test('herding text is unchanged', (t) => {
+    const sb = herdingSb(t);
+    const run = cli(sb, ['strg/strg04', 'run', 'herding', '189', '--cat', 'm']);
+    assert.equal(run.stdout, "strg04m-00189 0:02.86: 1 big fights (6+ kills, gaps <= 3.00 s) with 6 of 6 kills (lost souls ignored); 6 strays herded (6 by splash, 0 by infighting, 0 other)\nfight  region     start    end      kills  strays  also\n1      exit room  0:02.29  0:02.43  6      6\n\nstrays: killed away from their spawn region (moved 256+), not aimed at (killing blow not a shot, direct fire under 50% of its damage)\nfight  at       monster  id  from  moved  to         blow            direct%  splash%  infight%\n1      0:02.29  imp      1   yard  418    exit room  splash: rocket  0        100      0\n1      0:02.31  imp      2   yard  418    exit room  splash: rocket  0        100      0\n1      0:02.34  imp      3   yard  418    exit room  splash: rocket  0        100      0\n1      0:02.37  imp      4   yard  418    exit room  splash: rocket  0        100      0\n1      0:02.40  imp      5   yard  418    exit room  splash: rocket  0        100      0\n1      0:02.43  imp      6   yard  418    exit room  splash: rocket  0        100      0\n");
+    const all = cli(sb, ['strg/strg04', 'stats', 'herding', '--things', '1', '--cat', 'm']);
+    assert.equal(all.stdout, "herded strays per run and fight region (fastest run first; columns: the region a big fight mostly happened in)\nrun            time     strays  exit room\nstrg04m-00189  0:02.86  6       6\nstrg04m-00300  0:03.14  0       0\nstrg04m-00239  0:03.43  0       0\n\nthe things' last death in each run (fight: the big fight it died in)\nrun            time     thing    died     from  to         moved  blow            fight      stray\nstrg04m-00189  0:02.86  thing 1  0:02.29  yard  exit room  418    splash: rocket  exit room  yes\nstrg04m-00300  0:03.14  thing 1  alive    -     -                                 -\nstrg04m-00239  0:03.43  thing 1  0:00.29  yard  yard       8      shot            yard\n");
+  });
+
+  test('a fight whose death regions differ keeps them in regions/regionNames, and the text\'s also column', (t) => {
+    const sb = herdingSb(t);
+    // 189's last two kills (ids 5, 6) die at tx 300 (sector 2, the hall) instead of tx 450 (the exit room)
+    const f = join(sb.paths.runs, 'strg', 'strg04', 'runs', '0002.86_strg04m-00189', 'trace.csv');
+    const lines = readFileSync(f, 'utf8').split('\n').map(l => (/,kill,/.test(l) && /;id=[56]$/.test(l) ? l.replace(/tx=450/, 'tx=300') : l));
+    writeFileSync(f, lines.join('\n'));
+    const rows = herdCli(sb, ['run', 'herding', '189']).rows;
+    assert.equal(rows.length, 1);
+    assert.deepEqual([rows[0].region, rows[0].regionName, rows[0].regions, rows[0].regionNames], ['exit', 'exit room', ['exit', 'hall'], ['exit room', 'hall']]);
+    const txt = cli(sb, ['strg/strg04', 'run', 'herding', '189', '--cat', 'm']).stdout.split('\n');
+    const head = txt.find(l => l.startsWith('fight  region'));
+    const first = txt[txt.indexOf(head) + 1];
+    assert.equal(first.slice(head.indexOf('also')).trim(), 'hall');
   });
 
   test('herding <run> text: fights, strays with where they came from and how they died, a summary line', (t) => {
@@ -611,19 +784,8 @@ describe('scripts/query.mjs herding (BL14)', () => {
     assert.match(r.stdout, /6 strays/);
   });
 
-  test('herding --all: one row per run, fastest first, strays per fight region; --things follows given things', (t) => {
-    const sb = setup(t);
-    withRegions(sb);
-    withHerding(sb);
-    const x = json(cli(sb, ['strg/strg04', 'stats', 'herding', '--cat', 'm', '--json']));
-    assert.deepEqual(x.regions, [{ region: 'exit', name: 'exit room' }]);
-    assert.deepEqual(x.rows.map(r => [r.name, r.time, r.strays, r.byRegion.exit]),
-      [['strg04m-00189', '0:02.86', 6, 6], ['strg04m-00300', '0:03.14', 0, 0], ['strg04m-00239', '0:03.43', 0, 0]]);
-    const th = json(cli(sb, ['strg/strg04', 'stats', 'herding', '--things', '1,2', '--cat', 'm', '--json']));
-    assert.deepEqual(th.things.filter(k => k.run === 'strg04m-00189').map(k => [k.id, k.tic, k.to, k.stray, k.fight]),
-      [[1, 80, 'exit room', true, 'exit room'], [2, 81, 'exit room', true, 'exit room']]);
-    assert.deepEqual(th.things.filter(k => k.run === 'strg04m-00239').map(k => [k.id, k.to, k.stray]),
-      [[1, 'yard', false], [2, 'yard', false]]);
+  test('herding --all text: the run table and the things table', (t) => {
+    const sb = herdingSb(t);
     const txt = cli(sb, ['strg/strg04', 'stats', 'herding', '--things', '1', '--cat', 'm']);
     assert.equal(txt.code, 0, txt.stderr);
     assert.match(txt.stdout, /strg04m-00189\s+0:02\.86\s+6\s+6/);
@@ -1232,10 +1394,10 @@ describe('query CLI: per-run commands give the player\'s own values (BL19 AC15 g
     const data = json(cli(sb, ['strg/strg04', 'run', 'groups', 'someplayer/st04m603', '--cat', 'm', '--json'])).rows;
     assert.equal(data.length, 1);
     assert.equal(data[0].group, 'front');
-    assert.equal(data[0].enter, 0);
+    assert.equal(data[0].enterTic, 0);
     // the exit room starts at the exit (tic 88); the span ends one tic later in the code's convention (the user's st04m602 leaves at 95 or 96)
-    assert.equal(data[0].leave, 89, `leave ${data[0].leave}`);
-    assert.equal(data[0].tics, data[0].leave - data[0].enter);
+    assert.equal(data[0].leaveTic, 89, `leaveTic ${data[0].leaveTic}`);
+    assert.equal(data[0].tics, data[0].leaveTic - data[0].enterTic);
   });
 
   test('stats fights someplayer/st04m603 (no --propose) gives the player\'s span of fight-1 on route record', (t) => {
@@ -2447,16 +2609,16 @@ describe('stats group --json shape (BL24 AC13)', () => {
     await t.test('stats groups', (t) => {
       const sb = setup(t); withRegions(sb); regionGroups(sb);
       const out = json(cli(sb, ['strg/strg04', 'stats', 'groups', '--cat', 'm', '--json']));
-      assertShape(out, {}, 'stats groups');
-      for (const r of out.rows) assert.deepEqual(Object.keys(r).sort(), ['groups', 'run', 'time'], r.run);
+      assertShape(out, { gone: ['groups'] }, 'stats groups');
+      for (const r of out.rows) assert.deepEqual(Object.keys(r).sort(), ['firstTic', 'group', 'run', 'tics', 'time', 'timeTics'], r.run);
     });
 
     await t.test('stats herding', (t) => {
       const sb = setup(t); withRegions(sb); withHerding(sb);
       const out = json(cli(sb, ['strg/strg04', 'stats', 'herding', '--cat', 'm', '--json']));
-      assertShape(out, { extras: ['regions'], gone: ['runs'] }, 'stats herding');
+      assertShape(out, { extras: ['runs', 'regions'], gone: ['byRegion'] }, 'stats herding');
       const th = json(cli(sb, ['strg/strg04', 'stats', 'herding', '--things', '1,2', '--cat', 'm', '--json']));
-      assertShape(th, { extras: ['regions', 'things'], gone: ['runs'] }, 'stats herding --things');
+      assertShape(th, { extras: ['runs', 'regions', 'things'], gone: ['byRegion'] }, 'stats herding --things');
     });
 
     await t.test('stats weapons', (t) => {
@@ -2564,7 +2726,7 @@ describe('run group --json shape (BL24 AC14)', () => {
     await t.test('run herding', (t) => {
       const sb = regionsSb(t); withHerding(sb);
       const out = run(sb, 'herding', '189');
-      assertShape(out, { extras: ['run', 'time', 'params', 'summary'], gone: ['fights'] }, 'run herding');
+      assertShape(out, { extras: ['run', 'time', 'params', 'summary', 'strayKills'], gone: ['fights'] }, 'run herding');
       assert.equal(out.rows.length, 1);
       assert.equal(out.rows[0].region, 'exit');
     });
@@ -2572,14 +2734,15 @@ describe('run group --json shape (BL24 AC14)', () => {
     await t.test('run herding, no big fight', (t) => {
       const sb = regionsSb(t); withHerding(sb);
       const out = run(sb, 'herding', '239');
-      assertShape(out, { extras: ['run', 'time', 'params', 'summary'], gone: ['fights'] }, 'run herding 239');
-      assert.equal(out.rows[0].strays.length, 0);
+      assertShape(out, { extras: ['run', 'time', 'params', 'summary', 'strayKills'], gone: ['fights'] }, 'run herding 239');
+      assert.equal(out.rows[0].strays, 0);
     });
 
     await t.test('run groups', (t) => {
       const out = run(regionsSb(t), 'groups', '239');
       assertShape(out, { min: 2 }, 'run groups');
       assert.deepEqual(out.rows.map(r => r.group), ['outside', 'building']);
+      assert.deepEqual(Object.keys(out.rows[0]).sort(), ['enterTic', 'group', 'leaveTic', 'tics']);
     });
 
     await t.test('run weapons (pin)', (t) => {

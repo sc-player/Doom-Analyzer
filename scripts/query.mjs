@@ -70,7 +70,7 @@ import {
 } from './lib/timeline.mjs';
 import { sectorGraph, areaAt } from './lib/regions.mjs';
 import { raycastSectorLocator } from './lib/wad/wad.mjs';
-import { herding, herdingAcross } from './lib/herding.mjs';
+import { herding, herdingAcross, fightRows } from './lib/herding.mjs';
 import { thingNamer } from './lib/names.mjs';
 import { parseTrace } from './lib/trace.mjs';
 import { AMMO_TYPES, WEAPON_NAMES, ammoByVisit, ammoLabels, ammoStretch } from './lib/ammo.mjs';
@@ -81,7 +81,7 @@ import { fightData, stateFromTrace } from './lib/fightdata.mjs';
 import { describeMilestone, fightProfile } from './lib/fightdescribe.mjs';
 import { ownedWeapons, compareFightWeapons, SLOT_TO_ID } from './lib/fightweapons.mjs';
 import { attemptProgress, bestRoute } from './lib/attempts.mjs';
-import { groupSpans } from './lib/groups.mjs';
+import { groupSpans, groupTotals } from './lib/groups.mjs';
 import { accessGraph, reachableWith } from './lib/access.mjs';
 import { briefMapText, briefStatsText } from './lib/brief.mjs';
 import { buildCatalogue, catalogueRoutes, listRoutes, pickRoute, followedRoutes, cutAfterLastUnit } from './lib/routecatalogue.mjs';
@@ -1225,24 +1225,20 @@ function main() {
       const spansOf = r => groupSpans(regionRoute(r.regionByTic), regions.groups);
       if (group === 'run') {
         const r = pickAny(args[0]);
-        const data = spansOf(r);
-        const txt = data.map(s => ({ group: s.group, enter: formatTics(s.enter), leave: formatTics(s.leave), time: sec(s.tics) }));
+        const spans = spansOf(r);
+        const data = spans.map(s => ({ group: s.group, enterTic: s.enter, leaveTic: s.leave, tics: s.tics }));
+        const txt = spans.map(s => ({ group: s.group, enter: formatTics(s.enter), leave: formatTics(s.leave), time: sec(s.tics) }));
         out({ rows: data }, txt, ['group', 'enter', 'leave', 'time'], table(txt, ['group', 'enter', 'leave', 'time']) + String.fromCharCode(10) + `end ${r.time}`);
         break;
       }
-      const data = runs.map(r => {
-        const groups = {};
-        for (const s of spansOf(r)) {
-          const g = (groups[s.group] ??= { first: s.enter, tics: 0 });
-          g.tics += s.tics;
-        }
-        return { run: r.name, time: r.time, groups };
-      });
+      const data = runs.map(r => ({ r, totals: groupTotals(spansOf(r), regions.groups) }));
       const cols = ['run', 'time', ...regions.groups.flatMap(g => [`${g.name} in`, `${g.name} time`])];
-      const txt = data.map(d => ({ run: d.run, time: d.time, ...Object.fromEntries(regions.groups.flatMap(g => {
-        const x = d.groups[g.name]; return [[`${g.name} in`, x ? formatTics(x.first) : '-'], [`${g.name} time`, x ? sec(x.tics) : '-']];
+      const txt = data.map(d => ({ run: d.r.name, time: d.r.time, ...Object.fromEntries(d.totals.flatMap(x => {
+        const seen = x.firstTic != null;
+        return [[`${x.group} in`, seen ? formatTics(x.firstTic) : '-'], [`${x.group} time`, seen ? sec(x.tics) : '-']];
       })) }));
-      out({ rows: data }, txt, cols, table(txt, cols));
+      const long = data.flatMap(d => d.totals.map(t => ({ run: d.r.name, time: d.r.time, timeTics: d.r.timeTics, ...t })));
+      out({ rows: long }, long, ['run', 'time', 'timeTics', 'group', 'firstTic', 'tics'], table(txt, cols));
       break;
     }
     case 'ammo': {
@@ -1349,20 +1345,22 @@ function main() {
       const killOut = k => ({ tic: k.tic, id: k.id, name: names.type(k.type, k.thing), thing: k.thing,
         from: regions.name(k.spawn.region), to: regions.name(k.death.region), moved: k.moved, spawn: k.spawn, death: k.death,
         blow: k.blow, damage: k.damage, share: k.share });
-      const fightOut = f => ({ start: f.start, end: f.end, region: f.region, name: regions.name(f.region),
-        regions: f.regions.map(regions.name), kills: f.kills.length, strays: f.strays.map(killOut) });
+      // BL24 AC17: the fight row both commands share (fightRows + the region names)
+      const fightRowsOf = (name, h) => fightRows(name, h).map(f => ({ ...f, regionName: regions.name(f.region), regionNames: f.regions.map(regions.name) }));
       if (!allRuns) {
         const r = pickAny(args[0]);
         const h = herding(r.events, ctx);
-        const data = { run: r.name, time: r.time, params: h.params, summary: h.summary, fights: h.fights.map(fightOut) };
-        const frows = data.fights.map((f, i) => ({ fight: i + 1, region: f.name ?? '-', start: formatTics(f.start),
-          end: formatTics(f.end), kills: f.kills, strays: f.strays.length, also: f.regions.filter(n => n !== f.name).join(', ') }));
+        const fr = fightRowsOf(r.name, h);
+        const strayKills = h.fights.flatMap((f, i) => f.strays.map(k => ({ fight: i + 1, ...killOut(k) })));
+        const data = { run: r.name, time: r.time, params: h.params, summary: h.summary };
+        const frows = fr.map(f => ({ fight: f.fight, region: f.regionName ?? '-', start: formatTics(f.startTic),
+          end: formatTics(f.endTic), kills: f.kills, strays: f.strays, also: f.regionNames.filter(n => n !== f.regionName).join(', ') }));
         const scols = ['fight', 'at', 'monster', 'id', 'from', 'moved', 'to', 'blow', 'direct%', 'splash%', 'infight%'];
-        const srows = data.fights.flatMap((f, i) => f.strays.map(s => ({ fight: i + 1, at: formatTics(s.tic), monster: s.name,
+        const srows = strayKills.map(s => ({ fight: s.fight, at: formatTics(s.tic), monster: s.name,
           id: s.id, from: s.from, moved: s.moved, to: s.to, blow: blowText(s.blow),
-          'direct%': pct(s.share.direct), 'splash%': pct(s.share.projectile), 'infight%': pct(s.share.infight) })));
+          'direct%': pct(s.share.direct), 'splash%': pct(s.share.projectile), 'infight%': pct(s.share.infight) }));
         const sm = h.summary, p = h.params;
-        out({ rows: data.fights, run: data.run, time: data.time, params: data.params, summary: data.summary }, srows, scols,
+        out({ rows: fr, run: data.run, time: data.time, params: data.params, summary: data.summary, strayKills }, srows, scols,
           `${r.name} ${r.time}: ${sm.bigFights} big fights (${p.minFightKills}+ kills, gaps <= ${sec(p.fightGap)} s) with ` +
           `${sm.inBigFights} of ${sm.kills} kills (lost souls ignored); ${sm.strays} strays herded ` +
           `(${sm.byBlow.projectile} by splash, ${sm.byBlow.infight} by infighting, ${sm.byBlow.other} other)` + NL +
@@ -1373,7 +1371,10 @@ function main() {
       }
       const results = all().map(r => ({ name: r.name, time: r.time, timeTics: r.timeTics, end: r.end, herding: herding(r.events, ctx) }));
       const x = herdingAcross(results);
-      const data = { rows: x.runs, regions: x.regions.map(id => ({ region: id, name: regions.name(id) })) };
+      const fightsOf = new Map(results.map(r => [r.name, fightRowsOf(r.name, r.herding)]));
+      const data = { rows: x.runs.flatMap(r => fightsOf.get(r.name)),
+        runs: x.runs.map(r => ({ run: r.name, time: r.time, timeTics: r.timeTics, strays: r.strays, fights: fightsOf.get(r.name).length })),
+        regions: x.regions.map(id => ({ region: id, regionName: regions.name(id) })) };
       // text: the 6 regions with the most strays, the rest summed as 'other' (--json has every region)
       const shown = x.regions.slice(0, 6), rest = x.regions.slice(6);
       const rows = x.runs.map(r => ({ run: r.name, time: r.time, strays: r.strays,
@@ -1391,11 +1392,12 @@ function main() {
           for (const id of ids) {
             const k = r.herding.kills.filter(q => q.id === id).at(-1);
             const f = k ? r.herding.fights.find(g => g.kills.includes(k)) : null;
-            const row = k ? { run: r.name, time: r.time, ...killOut(k), stray: !!f?.strays.includes(k), fight: f ? regions.name(f.region) : null }
-              : { run: r.name, time: r.time, id, tic: null, stray: false, fight: null };
+            const fx = { fight: f ? r.herding.fights.indexOf(f) + 1 : null, fightRegion: f ? f.region : null, fightRegionName: f ? regions.name(f.region) : null };
+            const row = k ? { run: r.name, time: r.time, ...killOut(k), stray: !!f?.strays.includes(k), ...fx }
+              : { run: r.name, time: r.time, id, tic: null, stray: false, ...fx };
             data.things.push(row);
             trows.push({ run: r.name, time: r.time, thing: `thing ${id}`, died: k ? formatTics(k.tic) : 'alive', from: row.from ?? '-',
-              to: row.to ?? '-', moved: row.moved ?? '', blow: k ? blowText(k.blow) : '', fight: row.fight ?? '-', stray: row.stray ? 'yes' : '' });
+              to: row.to ?? '-', moved: row.moved ?? '', blow: k ? blowText(k.blow) : '', fight: row.fightRegionName ?? '-', stray: row.stray ? 'yes' : '' });
           }
         }
         text += NL + NL + `the things' last death in each run (fight: the big fight it died in)` + NL +

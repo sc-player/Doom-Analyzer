@@ -176,7 +176,7 @@ describe('attempts as runs: commands over every run', () => {
   test('herding --all has a row per run, attempts included', (t) => {
     const sb = setup(t);
     withRegions(sb);
-    assert.deepEqual(json(cli(sb, ['strg/strg04', 'stats', 'herding', '--cat', 'm', '--json'])).rows.map(r => r.name),
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'stats', 'herding', '--cat', 'm', '--json'])).runs.map(r => r.run),
       ['strg04m-00189', 'strg04m-00239', 'strg04m-00001', 'strg04m-00002']);
   });
 });

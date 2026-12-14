@@ -37,3 +37,13 @@ export function resolveGroups(config, regions) {
   }
   return { groups, warnings };
 }
+
+// Per group over all its spans: the first entry and the total time, one row per group in the groups' order (dense: a
+// group never entered has firstTic null and tics 0). spans: groupSpans()'s result.
+// -> [{ group, firstTic, tics }]
+export function groupTotals(spans, groups) {
+  return groups.map(g => {
+    const mine = spans.filter(s => s.group === g.name);
+    return { group: g.name, firstTic: mine.length ? Math.min(...mine.map(s => s.enter)) : null, tics: mine.reduce((n, s) => n + s.tics, 0) };
+  });
+}

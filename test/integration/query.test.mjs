@@ -168,7 +168,7 @@ describe('BL14: herding on the real strg04 runs', () => {
     if (!ready(t)) return;
     const h = q(['run', 'herding', '189', '--cat', 'm']);
     assert.equal(h.summary.kills, 224);
-    const strays = h.rows.flatMap(f => f.strays.map(s => ({ ...s, fight: f.name })));
+    const strays = h.strayKills.map(s => ({ ...s, fight: h.rows[s.fight - 1].regionName }));
     const caco = id => strays.find(s => s.id === id);
     assert.deepEqual([caco(711).tic, caco(711).from, caco(711).fight, caco(711).blow.kind],
       [6945, 'north-east water trench', 'north gorge', 'projectile']);
@@ -184,7 +184,7 @@ describe('BL14: herding on the real strg04 runs', () => {
     const r239 = x.things.filter(k => k.run === 'strg04m-00239');
     assert.deepEqual(r239.map(k => [k.id, k.to, k.stray]), [[710, 'north-east water trench', false], [711, 'north-east water trench', false]]);
     assert.ok(Math.abs(r239[0].tic - r239[1].tic) <= 70);
-    assert.equal(x.rows[0].name, 'strg04m-01114');   // fastest first: the record since 2026-12-01
+    assert.equal(x.runs[0].run, 'strg04m-01114');   // fastest first: the record since 2026-12-01
     const r = spawnSync(process.execPath, [CLI, 'strg/strg04', 'stats', 'herding', '--cat', 'm', '--finished'], { env, encoding: 'utf8', timeout: 60000 });
     assert.equal(r.status, 0, r.stderr);
     const header = r.stdout.split(/\r?\n/).find(l => l.startsWith('run '));

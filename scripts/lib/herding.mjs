@@ -141,3 +141,10 @@ export function herdingAcross(runs) {
       byRegion: Object.fromEntries(regions.map(g => [g, by.get(g) ?? 0])) })),
   };
 }
+
+// The fight rows of one run, as both herding commands print them (ids only; the command adds region names).
+// h: herding()'s result. -> [{ run, fight (1-based), region, regions, startTic, endTic, kills (count), strays (count) }]
+export function fightRows(name, h) {
+  return h.fights.map((f, i) => ({ run: name, fight: i + 1, region: f.region, regions: f.regions, startTic: f.start,
+    endTic: f.end, kills: f.kills.length, strays: f.strays.length }));
+}
