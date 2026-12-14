@@ -42,17 +42,17 @@ describe('BL6: query CLI on the real strg04 runs', () => {
     assert.deepEqual(runs.rows.filter(r => r.pb).map(r => r.name), ['strg04m-01114']);
     const ms = q(['run', 'milestones', '189', '--cat', 'm']);
     // (with region-map.json present each milestone also names its region)
-    const { id, tic, kind, label } = ms.at(-1);
+    const { id, tic, kind, label } = ms.rows.at(-1);
     assert.deepEqual({ id, tic, kind, label }, { id: 'exit', tic: 12955, kind: 'exit', label: 'exit' });
     for (const id of ['secret:73', 'secret:103', 'secret:591', 'key:blue-card', 'key:red-card']) {
-      assert.ok(ms.some(m => m.id === id), `${id} missing`);
+      assert.ok(ms.rows.some(m => m.id === id), `${id} missing`);
     }
   });
 
   test('compare: 239 is 13.46 s faster than 189 from secret 2 to the blue key', (t) => {
     if (!ready(t)) return;
     const c = q(['run', 'compare', '189', '239', '--cat', 'm']);
-    const s = c.segments.find(x => x.from === 'secret:103' && x.to === 'key:blue-card');
+    const s = c.rows.find(x => x.from === 'secret:103' && x.to === 'key:blue-card');
     assert.ok(s, 'no secret:103 -> key:blue-card segment');
     assert.deepEqual([s.kind, s.a.tics, s.b.tics, s.delta], ['same', 3376, 2905, -471]);
     assert.deepEqual(c.total, { a: 12955, b: 13023, delta: 68 });
@@ -93,8 +93,8 @@ describe('BL7+BL8: routes and deaths by region on the real strg04 data', () => {
   test('route 189 starts in the start region and ends in the exit region; its route group includes it at 12,955', (t) => {
     if (!ready(t)) return;
     const r = q(['run', 'route', '189', '--cat', 'm']);
-    assert.equal(r[0].region, 'start');
-    assert.equal(r.at(-1).region, 'exit:5874');
+    assert.equal(r.rows[0].region, 'start');
+    assert.equal(r.rows.at(-1).region, 'exit:5874');
     const g = q(['routes', 'regions', '--cat', 'm']);
     const mine = g.rows.find(x => x.runs.includes('strg04m-00189'));
     assert.equal(mine.best, 12955);
@@ -133,26 +133,26 @@ describe('BL16: ammo on the real strg04 runs', () => {
   test('ammo 189: visits chain, ammo balances per type, every fire and tic row counted once', (t) => {
     if (!ready(t)) return;
     const a = q(['run', 'ammo', '189', '--cat', 'm']);
-    assert.equal(a.visits[0].enter, 0);
-    for (let i = 1; i < a.visits.length; i++) {
-      assert.deepEqual(a.visits[i - 1].exit, a.visits[i].entry, `visit ${i}`);
-      assert.equal(a.visits[i - 1].end, a.visits[i].enter);
+    assert.equal(a.rows[0].enter, 0);
+    for (let i = 1; i < a.rows.length; i++) {
+      assert.deepEqual(a.rows[i - 1].exit, a.rows[i].entry, `visit ${i}`);
+      assert.equal(a.rows[i - 1].end, a.rows[i].enter);
     }
     for (const k of ['clip', 'shell', 'misl', 'cell']) {
       assert.equal(a.total.entry[k] + a.total.pickedUp[k] - a.total.spent[k], a.total.exit[k], k);
-      assert.equal(a.visits.reduce((s, v) => s + v.spent[k], 0), a.total.spent[k], `${k} spent per visit adds up`);
+      assert.equal(a.rows.reduce((s, v) => s + v.spent[k], 0), a.total.spent[k], `${k} spent per visit adds up`);
     }
     assert.equal(a.total.entry.clip, 42);
     assert.equal(sum(a.total.fires), 737);
     assert.equal(sum(a.total.weaponTics), 12956);
-    assert.equal(a.visits.reduce((s, v) => s + sum(v.fires), 0), 737);
+    assert.equal(a.rows.reduce((s, v) => s + sum(v.fires), 0), 737);
   });
 
   test('compare 189 239 --by regions: ammo spent on both sides of every stretch', (t) => {
     if (!ready(t)) return;
     const c = q(['run', 'compare', '189', '239', '--by', 'regions', '--cat', 'm']);
-    for (const s of c.segments) for (const side of [s.a, s.b]) assert.deepEqual(Object.keys(side.ammo), ['clip', 'shell', 'misl', 'cell']);
-    assert.ok(c.segments.some(s => s.a.ammo.clip > 100), 'no stretch where 189 spends 100+ bullets');
+    for (const s of c.rows) for (const side of [s.a, s.b]) assert.deepEqual(Object.keys(side.ammo), ['clip', 'shell', 'misl', 'cell']);
+    assert.ok(c.rows.some(s => s.a.ammo.clip > 100), 'no stretch where 189 spends 100+ bullets');
   });
 });
 
@@ -168,7 +168,7 @@ describe('BL14: herding on the real strg04 runs', () => {
     if (!ready(t)) return;
     const h = q(['run', 'herding', '189', '--cat', 'm']);
     assert.equal(h.summary.kills, 224);
-    const strays = h.fights.flatMap(f => f.strays.map(s => ({ ...s, fight: f.name })));
+    const strays = h.rows.flatMap(f => f.strays.map(s => ({ ...s, fight: f.name })));
     const caco = id => strays.find(s => s.id === id);
     assert.deepEqual([caco(711).tic, caco(711).from, caco(711).fight, caco(711).blow.kind],
       [6945, 'north-east water trench', 'north gorge', 'projectile']);

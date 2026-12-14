@@ -95,8 +95,8 @@ describe('scripts/query.mjs (BL6 AC7)', () => {
   test('milestones <run> takes a unique part of the name or pb', (t) => {
     const sb = setup(t);
     const ms = json(cli(sb, ['strg/strg04', 'run', 'milestones', '239', '--cat', 'm', '--json']));
-    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 30], ['tag:4', 70], ['line:12', 120], ['exit', 120]]);
-    assert.deepEqual(json(cli(sb, ['strg/strg04', 'run', 'milestones', 'pb', '--cat', 'm', '--json']))[0], {
+    assert.deepEqual(ms.rows.map(m => [m.id, m.tic]), [['tag:3', 30], ['tag:4', 70], ['line:12', 120], ['exit', 120]]);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'run', 'milestones', 'pb', '--cat', 'm', '--json'])).rows[0], {
       id: 'tag:3', tic: 20, kind: 'line', label: 'S1 Floor lower to lowest adjacent (tag 3, line 10)' });
   });
 
@@ -114,7 +114,7 @@ describe('scripts/query.mjs (BL6 AC7)', () => {
     const sb = setup(t);
     const c = json(cli(sb, ['strg/strg04', 'run', 'compare', '239', '--cat', 'm', '--json']));
     assert.deepEqual(c.total, { a: 120, b: 100, delta: -20 });
-    assert.deepEqual(c.segments.map(s => [s.from, s.to, s.kind, s.delta]),
+    assert.deepEqual(c.rows.map(s => [s.from, s.to, s.kind, s.delta]),
       [['start', 'tag:3', 'same', -10], ['tag:3', 'tag:4', 'same', 0], ['tag:4', 'line:12', 'same', -10], ['line:12', 'exit', 'same', 0]]);
     const txt = cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--cat', 'm']);
     assert.equal(txt.code, 0, txt.stderr);
@@ -138,13 +138,13 @@ describe('scripts/query.mjs (BL6 AC7)', () => {
   test('pickups <run> shows placed items only unless --all; placed items are matched with things.json', (t) => {
     const sb = setup(t);
     const d = json(cli(sb, ['strg/strg04', 'run', 'pickups', '239', '--cat', 'm', '--json']));
-    assert.deepEqual(d.onlyPb.map(i => [i.thing, i.tx, i.ty, i.placed]), [['MEDI', 64, 32, true]]);
-    assert.deepEqual(d.onlyRun, []);
+    assert.deepEqual(d.rows.filter(i => i.who === 'strg04m-00189').map(i => [i.thing, i.tx, i.ty, i.placed]), [['MEDI', 64, 32, true]]);
+    assert.deepEqual(d.rows.filter(i => i.who === 'strg04m-00239'), []);
   });
 
   test('sectors <a> <b> lists first entries relative to --from, with the delta', (t) => {
     const sb = setup(t);
-    const rows = json(cli(sb, ['strg/strg04', 'run', 'sectors', '239', 'pb', '--cat', 'm', '--from', 'tag:3', '--to', 'exit', '--json']));
+    const rows = json(cli(sb, ['strg/strg04', 'run', 'sectors', '239', 'pb', '--cat', 'm', '--from', 'tag:3', '--to', 'exit', '--json'])).rows;
     assert.deepEqual(rows.map(r => [r.sector, r.a, r.b, r.delta]), [[2, 0, 0, 0], [3, 40, 40, 0]]);
   });
 
@@ -200,8 +200,8 @@ describe('scripts/query.mjs with regions (BL5 AC7)', () => {
     const sb = setup(t);
     withRegions(sb);
     const ms = json(cli(sb, ['strg/strg04', 'run', 'milestones', '239', '--cat', 'm', '--json']));
-    assert.deepEqual(ms.map(m => [m.id, m.region]), [['tag:3', 'hall'], ['tag:4', 'exit room'], ['line:12', 'exit room'], ['exit', 'exit room']]);
-    const rows = json(cli(sb, ['strg/strg04', 'run', 'sectors', '239', 'pb', '--cat', 'm', '--json']));
+    assert.deepEqual(ms.rows.map(m => [m.id, m.region]), [['tag:3', 'hall'], ['tag:4', 'exit room'], ['line:12', 'exit room'], ['exit', 'exit room']]);
+    const rows = json(cli(sb, ['strg/strg04', 'run', 'sectors', '239', 'pb', '--cat', 'm', '--json'])).rows;
     assert.deepEqual(rows.map(r => [r.sector, r.region]), [[1, 'yard'], [2, 'hall'], [3, 'exit room']]);
   });
 
@@ -229,7 +229,7 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
   test('route <run>: the regions in entry order with entry tic and time spent', (t) => {
     const sb = setup(t);
     withRegions(sb);
-    assert.deepEqual(json(cli(sb, ['strg/strg04', 'run', 'route', '239', '--cat', 'm', '--json'])), [
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'run', 'route', '239', '--cat', 'm', '--json'])).rows, [
       { region: 'yard', name: 'yard', enter: 0, tics: 30 }, { region: 'hall', name: 'hall', enter: 30, tics: 40 },
       { region: 'exit', name: 'exit room', enter: 70, tics: 51 },
     ]);
@@ -242,7 +242,7 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
     const p = join(sb.paths.runs, 'strg', 'strg04', 'map', 'region-map.json');
     writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, 'utf8')),
       regionGroups: [{ name: 'outside', regions: ['yard'] }, { name: 'building', regions: ['hall', 'exit'] }] }));
-    assert.deepEqual(json(cli(sb, ['strg/strg04', 'run', 'groups', '239', '--cat', 'm', '--json'])), [
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'run', 'groups', '239', '--cat', 'm', '--json'])).rows, [
       { group: 'outside', enter: 0, leave: 30, tics: 30 }, { group: 'building', enter: 30, leave: 121, tics: 91 },
     ]);
     const txt = cli(sb, ['strg/strg04', 'run', 'groups', '239', '--cat', 'm']);
@@ -409,7 +409,7 @@ describe('scripts/query.mjs names things (BL15 a)', () => {
     const sb = setup(t);
     writeFileSync(join(sb.paths.runs, 'strg', 'strg04', 'map', 'things.json'), JSON.stringify([{ ...THINGS[0], mtIndex: 60 }]));
     const d = json(cli(sb, ['strg/strg04', 'run', 'pickups', '239', '--cat', 'm', '--json']));
-    assert.deepEqual(d.onlyPb.map(i => [i.thing, i.name]), [['MEDI', 'medikit']]);
+    assert.deepEqual(d.rows.filter(i => i.who === 'strg04m-00189').map(i => [i.thing, i.name]), [['MEDI', 'medikit']]);
     assert.match(cli(sb, ['strg/strg04', 'run', 'pickups', '239', '--cat', 'm']).stdout, /medikit/);
   });
 
@@ -429,7 +429,7 @@ describe('scripts/query.mjs compare --by regions and route end time', () => {
     const sb = setup(t);
     withRegions(sb);
     const c = json(cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm', '--json']));
-    assert.deepEqual(c.segments.map(s => [s.from, s.to, s.delta]), [['start', 'yard', 0], ['yard', 'hall', -10], ['hall', 'exit', 0]]);
+    assert.deepEqual(c.rows.map(s => [s.from, s.to, s.delta]), [['start', 'yard', 0], ['yard', 'hall', -10], ['hall', 'exit', 0]]);
     const txt = cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm']);
     assert.equal(txt.code, 0, txt.stderr);
     assert.match(txt.stdout, /yard -> hall/);
@@ -443,7 +443,7 @@ describe('scripts/query.mjs compare --by regions and route end time', () => {
     writeFileSync(join(sb.paths.runs, 'strg', 'strg04', 'runs', '0003.43_strg04m-00239', 'trace.csv'),
       runTrace({ t3: 30, t4: 70, end: 120, kills: [10, 11, 12], damage: [[40, 15], [45, 5], [70, 9]] }));
     const c = json(cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm', '--json']));
-    assert.deepEqual(c.segments.map(s => [s.from, s.to, s.a.kills, s.a.damage, s.b.kills, s.b.damage]), [
+    assert.deepEqual(c.rows.map(s => [s.from, s.to, s.a.kills, s.a.damage, s.b.kills, s.b.damage]), [
       ['start', 'yard', 0, 0, 0, 0], ['yard', 'hall', 3, 0, 3, 0], ['hall', 'exit', 0, 20, 0, 0],
     ]);
     const txt = cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm']);
@@ -501,9 +501,9 @@ describe('scripts/query.mjs ammo (BL16 step 2)', () => {
     const a = json(cli(sb, ['strg/strg04', 'run', 'ammo', '239', '--cat', 'm', '--json']));
     assert.equal(a.run, 'strg04m-00239');
     assert.deepEqual(a.labels, { clip: 'bullets', shell: 'shells', misl: '40mm', cell: '.223' });
-    assert.deepEqual(a.visits.map(v => [v.region, v.name, v.enter, v.tics, v.end]),
+    assert.deepEqual(a.rows.map(v => [v.region, v.name, v.enter, v.tics, v.end]),
       [['yard', 'yard', 0, 30, 30], ['hall', 'hall', 30, 40, 70], ['exit', 'exit room', 70, 51, null]]);
-    const [yard, hall, exit] = a.visits;
+    const [yard, hall, exit] = a.rows;
     assert.deepEqual([yard.entry, yard.exit, yard.spent, yard.pickedUp, yard.fires, yard.weaponTics],
       [A(50), A(49), A(1), A(0), { 1: 1 }, { 1: 30 }]);
     assert.deepEqual([hall.entry, hall.exit, hall.spent, hall.pickedUp, hall.fires, hall.weaponTics],
@@ -545,7 +545,7 @@ describe('scripts/query.mjs compare --by regions with ammo (BL16 step 2)', () =>
     withRegions(sb);
     put239(sb, ammoTrace());
     const c = json(cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm', '--json']));
-    assert.deepEqual(c.segments.map(s => [s.from, s.to, s.a.ammo, s.b.ammo]), [
+    assert.deepEqual(c.rows.map(s => [s.from, s.to, s.a.ammo, s.b.ammo]), [
       ['start', 'yard', A(0), null], ['yard', 'hall', A(1), null], ['hall', 'exit', A(0, 2), null],
     ]);
     const txt = cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm']);
@@ -587,14 +587,14 @@ describe('scripts/query.mjs herding (BL14)', () => {
     assert.equal(h.run, 'strg04m-00189');
     assert.equal(h.time, '0:02.86');
     assert.equal(h.params.minFightKills, 6);
-    assert.equal(h.fights.length, 1);
-    const f = h.fights[0];
+    assert.equal(h.rows.length, 1);
+    const f = h.rows[0];
     assert.deepEqual([f.start, f.end, f.region, f.name, f.kills], [80, 85, 'exit', 'exit room', 6]);
     assert.deepEqual(f.strays.map(s => [s.id, s.name, s.from, s.to, s.moved, s.blow.kind]),
       IMPS.map(t => [t.id, 'imp', 'yard', 'exit room', 418, 'projectile']));
     assert.deepEqual(h.summary, { kills: 6, bigFights: 1, inBigFights: 6, strays: 6, byBlow: { projectile: 6, infight: 0, other: 0 } });
     const none = json(cli(sb, ['strg/strg04', 'run', 'herding', '239', '--cat', 'm', '--json']));
-    assert.equal(none.fights[0].strays.length, 0);
+    assert.equal(none.rows[0].strays.length, 0);
     assert.equal(none.summary.strays, 0);
   });
 
@@ -830,31 +830,31 @@ describe('query CLI: a player\'s run names (BL19 AC14)', () => {
   test('someplayer/st04m603 resolves to their finished run', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     const ms = json(cli(sb, ['strg/strg04', 'run', 'milestones', 'someplayer/st04m603', '--cat', 'm', '--json']));
-    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 40], ['line:12', 88], ['exit', 88]]);
+    assert.deepEqual(ms.rows.map(m => [m.id, m.tic]), [['tag:3', 40], ['line:12', 88], ['exit', 88]]);
   });
 
   test('someplayer/st04m604 resolves to their attempt, which ends at its death', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     const ms = json(cli(sb, ['strg/strg04', 'run', 'milestones', 'someplayer/st04m604', '--cat', 'm', '--json']));
-    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 20], ['tag:4', 95]]);
+    assert.deepEqual(ms.rows.map(m => [m.id, m.tic]), [['tag:3', 20], ['tag:4', 95]]);
   });
 
   test('a bare run name resolves to the user\'s run only, never to a player\'s run of the same name', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     const ms = json(cli(sb, ['strg/strg04', 'run', 'milestones', 'st04m602', '--cat', 'm', '--json']));
-    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 20], ['tag:4', 95], ['line:12', 100], ['exit', 100]]);
+    assert.deepEqual(ms.rows.map(m => [m.id, m.tic]), [['tag:3', 20], ['tag:4', 95], ['line:12', 100], ['exit', 100]]);
   });
 
   test('someplayer/st04m602 resolves to the player\'s own run, not the user\'s (same file name)', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     const ms = json(cli(sb, ['strg/strg04', 'run', 'milestones', 'someplayer/st04m602', '--cat', 'm', '--json']));
-    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 20], ['tag:4', 95], ['line:12', 160], ['exit', 160]]);
+    assert.deepEqual(ms.rows.map(m => [m.id, m.tic]), [['tag:3', 20], ['tag:4', 95], ['line:12', 160], ['exit', 160]]);
   });
 
   test('SomePlayer/st04m603 resolves: the owner name is matched case-insensitively', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     const ms = json(cli(sb, ['strg/strg04', 'run', 'milestones', 'SomePlayer/st04m603', '--cat', 'm', '--json']));
-    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 40], ['line:12', 88], ['exit', 88]]);
+    assert.deepEqual(ms.rows.map(m => [m.id, m.tic]), [['tag:3', 40], ['line:12', 88], ['exit', 88]]);
   });
 
   test('nobody/st04m602 is an error that names the player', (t) => {
@@ -874,7 +874,7 @@ describe('query CLI: a player\'s run names (BL19 AC14)', () => {
   test('pb names the user\'s run even when a player\'s demo has the same file name (the player\'s run is never pb: true)', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     const pb = json(cli(sb, ['strg/strg04', 'run', 'milestones', 'pb', '--cat', 'm', '--json']));
-    assert.deepEqual(pb.map(m => [m.id, m.tic]), [['tag:3', 20], ['tag:4', 95], ['line:12', 100], ['exit', 100]]);
+    assert.deepEqual(pb.rows.map(m => [m.id, m.tic]), [['tag:3', 20], ['tag:4', 95], ['line:12', 100], ['exit', 100]]);
     const rg = cli(sb, ['strg/strg04', 'stats', 'regions', '--cat', 'm', '--json']);
     assert.equal(rg.code, 0, rg.stderr);
     assert.doesNotMatch(rg.stdout, /someplayer/);
@@ -883,7 +883,7 @@ describe('query CLI: a player\'s run names (BL19 AC14)', () => {
   test('someplayer/pb is that player\'s fastest finished run', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     const ms = json(cli(sb, ['strg/strg04', 'run', 'milestones', 'someplayer/pb', '--cat', 'm', '--json']));
-    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 20], ['tag:4', 95], ['line:12', 160], ['exit', 160]]);
+    assert.deepEqual(ms.rows.map(m => [m.id, m.tic]), [['tag:3', 20], ['tag:4', 95], ['line:12', 160], ['exit', 160]]);
   });
 
   test('pb with no user PB fails as today: a player\'s fastest run is never the user\'s PB', (t) => {
@@ -898,7 +898,7 @@ describe('query CLI: a player\'s run names (BL19 AC14)', () => {
   test('a player\'s run resolves on a map with no user runs', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb, { user: false });
     const ms = json(cli(sb, ['strg/strg04', 'run', 'milestones', 'someplayer/st04m603', '--cat', 'm', '--json']));
-    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 40], ['line:12', 88], ['exit', 88]]);
+    assert.deepEqual(ms.rows.map(m => [m.id, m.tic]), [['tag:3', 40], ['line:12', 88], ['exit', 88]]);
   });
 });
 
@@ -1201,7 +1201,7 @@ describe('query CLI: routes --match <run> (BL19 AC16)', () => {
 describe('query CLI: per-run commands give the player\'s own values (BL19 AC15 gaps)', () => {
   test('route someplayer/st04m603 gives the player\'s region visits, not the user\'s', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const visits = json(cli(sb, ['strg/strg04', 'run', 'route', 'someplayer/st04m603', '--cat', 'm', '--json']))
+    const visits = json(cli(sb, ['strg/strg04', 'run', 'route', 'someplayer/st04m603', '--cat', 'm', '--json'])).rows
       .filter(s => 'region' in s).map(s => [s.region, s.enter]);
     // the user's st04m602 enters hall at 20; the player's enters it at 40
     assert.deepEqual(visits, [['yard', 0], ['hall', 40]]);
@@ -1209,7 +1209,7 @@ describe('query CLI: per-run commands give the player\'s own values (BL19 AC15 g
 
   test('sectors someplayer/st04m603 st04m602 takes the player\'s run as side a and uses its entries', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const rows = json(cli(sb, ['strg/strg04', 'run', 'sectors', 'someplayer/st04m603', 'st04m602', '--cat', 'm', '--json']));
+    const rows = json(cli(sb, ['strg/strg04', 'run', 'sectors', 'someplayer/st04m603', 'st04m602', '--cat', 'm', '--json'])).rows;
     const s2 = rows.find(r => r.sector === 2);
     assert.ok(s2, 'sector 2 is in both runs');
     assert.equal(s2.a, 40);
@@ -1222,13 +1222,13 @@ describe('query CLI: per-run commands give the player\'s own values (BL19 AC15 g
     writeFileSync(join(sb.paths.runs, 'strg', 'strg04', 'runs', 'someplayer_0002.50_st04m603', 'trace.csv'),
       simpleTrace({ t3: 40, end: 88, finished: true, medi: true }));
     const d = json(cli(sb, ['strg/strg04', 'run', 'pickups', 'someplayer/st04m603', 'st04m602', '--cat', 'm', '--all', '--json']));
-    assert.ok(d.onlyRun.some(i => i.tic === 5 && i.thing === 'MEDI'), JSON.stringify(d.onlyRun));
-    assert.deepEqual(d.onlyPb, []);
+    assert.ok(d.rows.some(i => i.who === 'someplayer/st04m603' && i.tic === 5 && i.thing === 'MEDI'), JSON.stringify(d.rows));
+    assert.deepEqual(d.rows.filter(i => i.who === 'st04m602'), []);
   });
 
   test('groups someplayer/st04m603 gives the player\'s front span: entered at 0, left at the exit room', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const data = json(cli(sb, ['strg/strg04', 'run', 'groups', 'someplayer/st04m603', '--cat', 'm', '--json']));
+    const data = json(cli(sb, ['strg/strg04', 'run', 'groups', 'someplayer/st04m603', '--cat', 'm', '--json'])).rows;
     assert.equal(data.length, 1);
     assert.equal(data[0].group, 'front');
     assert.equal(data[0].enter, 0);
@@ -1267,7 +1267,7 @@ describe('query CLI: pinned current behaviour (BL19 AC15)', () => {
   test('outline st04m602 --cat m --json works on a trace without ammo columns', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     const d = json(cli(sb, ['strg/strg04', 'run', 'outline', 'st04m602', '--cat', 'm', '--json']));
-    assert.ok(Array.isArray(d) && d.length > 0, 'a non-empty outline');
+    assert.ok(Array.isArray(d.rows) && d.rows.length > 0, 'a non-empty outline');
   });
 
   test('deaths with no user attempts.csv still answers when a player has demos here', (t) => {
@@ -1310,7 +1310,7 @@ describe('scripts/query.mjs groups: the run group (BL22 AC1)', () => {
   test('run milestones and run compare print exactly what the migrated tests assert (text and --json)', (t) => {
     const sb = setup(t);
     const ms = json(cli(sb, ['strg/strg04', 'run', 'milestones', '239', '--cat', 'm', '--json']));
-    assert.deepEqual(ms.map(m => [m.id, m.tic]), [['tag:3', 30], ['tag:4', 70], ['line:12', 120], ['exit', 120]]);
+    assert.deepEqual(ms.rows.map(m => [m.id, m.tic]), [['tag:3', 30], ['tag:4', 70], ['line:12', 120], ['exit', 120]]);
     const txt = cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--cat', 'm']);
     assert.equal(txt.code, 0, txt.stderr);
     assert.match(txt.stdout, /strg04m-00239 vs strg04m-00189/);
@@ -2492,5 +2492,99 @@ describe('stats group --json shape (BL24 AC13)', () => {
     assertShape(out, { min: 0, extras: WEAPON_EXTRAS });
     assert.deepEqual(out.rows, []);
     assert.deepEqual(out.runs, []);
+  });
+});
+
+// BL24 AC14: the table commands of the run group print --json as { rows, ...extras } (run outline is in
+// query-stats-json-shape.test.mjs and, with --weapons, query-fights.test.mjs). Each subtest builds its own sandbox.
+describe('run group --json shape (BL24 AC14)', () => {
+  const regionGroups = sb => {
+    const p = join(sb.paths.runs, 'strg', 'strg04', 'map', 'region-map.json');
+    writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, 'utf8')),
+      regionGroups: [{ name: 'outside', regions: ['yard'] }, { name: 'building', regions: ['hall', 'exit'] }] }));
+  };
+  const withBal = sb => writeFileSync(join(sb.paths.runs, 'strg', 'balance.json'),
+    JSON.stringify({ weapons: { 2: { name: 'boomstick' } }, ammo: { misl: { name: '40mm', worth: 10 } } }));
+  const regionsSb = t => { const sb = setup(t); withRegions(sb); regionGroups(sb); return sb; };
+  const run = (sb, ...args) => json(cli(sb, ['strg/strg04', 'run', ...args, '--cat', 'm', '--json']));
+
+  test('run group --json: every table command is { rows, ...extras } and the old names are gone', async (t) => {
+    await t.test('run milestones', (t) => {
+      const out = run(regionsSb(t), 'milestones', '239');
+      assertShape(out, { min: 4 }, 'run milestones');
+      assert.deepEqual(out.rows.map(m => m.id), ['tag:3', 'tag:4', 'line:12', 'exit']);
+      assert.equal(out.rows[0].region, 'hall');
+    });
+
+    await t.test('run compare (milestones)', (t) => {
+      const out = run(setup(t), 'compare', '239', 'pb');
+      assertShape(out, { extras: ['a', 'b', 'total'], gone: ['segments'], min: 4 }, 'run compare');
+      assert.deepEqual(out.a, { name: 'strg04m-00239' });
+      assert.deepEqual(out.b, { name: 'strg04m-00189' });
+      assert.deepEqual(out.total, { a: 120, b: 100, delta: -20 });
+    });
+
+    await t.test('run compare --by regions', (t) => {
+      const out = run(regionsSb(t), 'compare', '239', 'pb', '--by', 'regions');
+      assertShape(out, { extras: ['total'], gone: ['segments', 'a', 'b'], min: 3 }, 'run compare --by regions');
+      assert.deepEqual(out.rows.map(s => [s.from, s.to]), [['start', 'yard'], ['yard', 'hall'], ['hall', 'exit']]);
+      assert.ok('ammo' in out.rows[0].a, 'rows[0].a has ammo');
+    });
+
+    await t.test('run pickups', (t) => {
+      const out = run(setup(t), 'pickups', '239');
+      assertShape(out, { gone: ['onlyRun', 'onlyPb'] }, 'run pickups');
+      assert.equal(out.rows.length, 1);
+      assert.equal(out.rows[0].who, 'strg04m-00189');
+      assert.equal(out.rows[0].thing, 'MEDI');
+      assert.equal(out.rows[0].placed, true);
+    });
+
+    await t.test('run sectors', (t) => {
+      const out = run(regionsSb(t), 'sectors', '239', 'pb');
+      assertShape(out, { min: 3 }, 'run sectors');
+      assert.deepEqual(out.rows.map(r => r.sector), [1, 2, 3]);
+    });
+
+    await t.test('run route', (t) => {
+      const out = run(regionsSb(t), 'route', '239');
+      assertShape(out, { min: 3 }, 'run route');
+      assert.deepEqual(out.rows.map(r => r.region), ['yard', 'hall', 'exit']);
+    });
+
+    await t.test('run ammo', (t) => {
+      const sb = regionsSb(t); put239(sb, ammoTrace());
+      const out = run(sb, 'ammo', '239');
+      assertShape(out, { extras: ['run', 'labels', 'total'], gone: ['visits'], min: 3 }, 'run ammo');
+      assert.equal(out.run, 'strg04m-00239');
+      assert.deepEqual(out.rows.map(v => v.region), ['yard', 'hall', 'exit']);
+    });
+
+    await t.test('run herding', (t) => {
+      const sb = regionsSb(t); withHerding(sb);
+      const out = run(sb, 'herding', '189');
+      assertShape(out, { extras: ['run', 'time', 'params', 'summary'], gone: ['fights'] }, 'run herding');
+      assert.equal(out.rows.length, 1);
+      assert.equal(out.rows[0].region, 'exit');
+    });
+
+    await t.test('run herding, no big fight', (t) => {
+      const sb = regionsSb(t); withHerding(sb);
+      const out = run(sb, 'herding', '239');
+      assertShape(out, { extras: ['run', 'time', 'params', 'summary'], gone: ['fights'] }, 'run herding 239');
+      assert.equal(out.rows[0].strays.length, 0);
+    });
+
+    await t.test('run groups', (t) => {
+      const out = run(regionsSb(t), 'groups', '239');
+      assertShape(out, { min: 2 }, 'run groups');
+      assert.deepEqual(out.rows.map(r => r.group), ['outside', 'building']);
+    });
+
+    await t.test('run weapons (pin)', (t) => {
+      const sb = setup(t); put239(sb, ammoTrace()); withBal(sb);
+      const out = run(sb, 'weapons', '239');
+      assertShape(out, { extras: ['runs', 'gameData', 'ammo', 'monsters', 'notes'], gone: ['weapons'] }, 'run weapons');
+    });
   });
 });

@@ -131,11 +131,11 @@ describe('run outline on the catalogue routes (BL23 AC15)', () => {
     assert.doesNotMatch(r.stdout, /nomo/);
   });
 
-  test('--json keeps the steps array and puts the propose message on stderr', t => {
+  test('--json keeps the steps as rows and puts the propose message on stderr', t => {
     const s = setup(t, { record2: true });
     a607(s);
     const r = O(s, 'st04m607', '--json');
-    const steps = json(r);
+    const steps = json(r).rows;
     assert.ok(Array.isArray(steps));
     assert.deepEqual(steps.filter(x => x.kind === 'milestone').map(x => x.id), ['start', 'tag:3', 'tag:4']);
     assert.ok(!steps.some(x => x.kind === 'fight'));

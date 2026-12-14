@@ -946,7 +946,7 @@ function main() {
       const r = pickAny(args[0]);
       const data = r.milestones.map(m => withRegion(m, r, m.tic));
       const rows = data.map(m => ({ ...m, time: formatTics(m.tic) }));
-      out(data, rows, ['tic', 'time', 'id', ...rc, 'label']);
+      out({ rows: data }, rows, ['tic', 'time', 'id', ...rc, 'label']);
       break;
     }
     case 'compare': {
@@ -976,7 +976,7 @@ function main() {
           'a kills': s.a.kills, 'b kills': s.b.kills, 'a dmg': s.a.damage, 'b dmg': s.b.damage,
           via: s.kind === 'route' ? `${s.a.ids.map(nm).join(' > ') || '-'} | ${s.b.ids.map(nm).join(' > ') || '-'}` : '' }));
         const cols = ['step', a.name, b.name, 'delta', 'gap', 'a ammo', 'b ammo', 'a kills', 'b kills', 'a dmg', 'b dmg', 'via'];
-        out(c, rows, cols, `${a.name} vs ${b.name} by region (delta, gap = ${b.name} - ${a.name}; via: where the routes differ)` +
+        out({ rows: c.segments, ...Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'segments')) }, rows, cols, `${a.name} vs ${b.name} by region (delta, gap = ${b.name} - ${a.name}; via: where the routes differ)` +
           String.fromCharCode(10) + `a = ${a.name}, b = ${b.name}; kills, dmg (damage taken) and ammo = spent (` +
           AMMO_TYPES.map(k => `${short[k]} ${long[k]}`).join(', ') + ') per stretch' +
           String.fromCharCode(10) + table(rows, cols) + String.fromCharCode(10) + `end: ${a.name} ${a.time}, ${b.name} ${b.time}`);
@@ -986,7 +986,7 @@ function main() {
       const rows = c.segments.map(s => ({ kind: s.kind, from: s.from, to: s.to, [a.name]: sec(s.a.tics), [b.name]: sec(s.b.tics),
         delta: sec(s.delta), cumulative: sec(s.cumulative), route: s.kind === 'route' ? `${s.a.ids.join(' ')} | ${s.b.ids.join(' ')}` : '' }));
       const cols = ['kind', 'from', 'to', a.name, b.name, 'delta', 'cumulative', 'route'];
-      out({ a: { name: a.name }, b: { name: b.name }, ...c }, rows, cols, `${a.name} vs ${b.name} (delta = ${b.name} - ${a.name})\n${table(rows, cols)}\n` +
+      out({ rows: c.segments, a: { name: a.name }, b: { name: b.name }, ...Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'segments')) }, rows, cols, `${a.name} vs ${b.name} (delta = ${b.name} - ${a.name})\n${table(rows, cols)}\n` +
         `total ${sec(c.total.a)} vs ${sec(c.total.b)}  delta ${sec(c.total.delta)}`);
       break;
     }
@@ -1181,7 +1181,7 @@ function main() {
       const data = { onlyRun: mark(d.onlyRun).map(i => withRegion(i, a, i.tic)), onlyPb: mark(d.onlyPb).map(i => withRegion(i, b, i.tic)) };
       const rows = [...data.onlyRun.map(i => ({ who: a.name, ...i })), ...data.onlyPb.map(i => ({ who: b.name, ...i }))]
         .map(i => ({ ...i, at: formatTics(i.tic), section: `${i.from} -> ${i.to}`, runS: sec(i.runTics), pbS: sec(i.pbTics) }));
-      out(data, rows, ['who', 'name', 'thing', 'tx', 'ty', 'at', ...rc, 'section', 'runS', 'pbS']);
+      out({ rows: [...data.onlyRun.map(i => ({ who: a.name, ...i })), ...data.onlyPb.map(i => ({ who: b.name, ...i }))] }, rows, ['who', 'name', 'thing', 'tx', 'ty', 'at', ...rc, 'section', 'runS', 'pbS']);
       break;
     }
     case 'sectors': {
@@ -1190,7 +1190,7 @@ function main() {
       try { rows = sectorDeltas(a, b, o.from, o.to); } catch (e) { fail(e.message); }
       rows = rows.map(r => withRegion(r, a, a.tl.firstEntry[r.sector]));
       const txt = rows.map(r => ({ sector: r.sector, region: r.region, [a.name]: sec(r.a), [b.name]: sec(r.b), delta: sec(r.delta) }));
-      out(rows, rows, ['sector', ...rc, 'a', 'b', 'delta'], `delta = ${b.name} - ${a.name}, seconds after ${o.from}\n` +
+      out({ rows }, rows, ['sector', ...rc, 'a', 'b', 'delta'], `delta = ${b.name} - ${a.name}, seconds after ${o.from}\n` +
         table(txt, ['sector', ...rc, a.name, b.name, 'delta']));
       break;
     }
@@ -1203,7 +1203,7 @@ function main() {
         : { got: s.item, kind: s.kind, tic: s.tic }));
       const txt = steps.map(s => (s.kind === 'visit' ? { at: formatTics(s.enter), step: regions.name(s.region), time: sec(s.tics) }
         : { at: formatTics(s.tic), step: `  got ${s.item}`, time: '' }));
-      out(data, txt, ['at', 'step', 'time'], table(txt, ['at', 'step', 'time']) + String.fromCharCode(10) + `end ${r.time}`);
+      out({ rows: data }, txt, ['at', 'step', 'time'], table(txt, ['at', 'step', 'time']) + String.fromCharCode(10) + `end ${r.time}`);
       break;
     }
     case 'groups': {
@@ -1216,7 +1216,7 @@ function main() {
         const r = pickAny(args[0]);
         const data = spansOf(r);
         const txt = data.map(s => ({ group: s.group, enter: formatTics(s.enter), leave: formatTics(s.leave), time: sec(s.tics) }));
-        out(data, txt, ['group', 'enter', 'leave', 'time'], table(txt, ['group', 'enter', 'leave', 'time']) + String.fromCharCode(10) + `end ${r.time}`);
+        out({ rows: data }, txt, ['group', 'enter', 'leave', 'time'], table(txt, ['group', 'enter', 'leave', 'time']) + String.fromCharCode(10) + `end ${r.time}`);
         break;
       }
       const data = runs.map(r => {
@@ -1245,7 +1245,7 @@ function main() {
         ...Object.fromEntries(AMMO_TYPES.map(k => [labels[k], ammoCell(v, k)])), weapons: weaponList(v, 3) }));
       const cols = ['at', 'region', 'time', ...AMMO_TYPES.map(k => labels[k]), 'weapons'];
       const NL = String.fromCharCode(10);
-      out(data, txt, cols, `${r.name}: ammo per region visit (held at entry->exit, -spent, +picked up; a visit runs to the next ` +
+      out({ rows: data.visits, run: data.run, labels: data.labels, total: data.total }, txt, cols, `${r.name}: ammo per region visit (held at entry->exit, -spent, +picked up; a visit runs to the next ` +
         'entry; weapons: time held and attacks)' + NL + table(txt, cols) + NL +
         'total: ' + AMMO_TYPES.map(k => `${labels[k]} ${ammoCell(a.total, k)}`).join('; ') + NL +
         'weapons: ' + weaponList(a.total) + NL + `end ${r.time}`);
@@ -1350,7 +1350,7 @@ function main() {
           id: s.id, from: s.from, moved: s.moved, to: s.to, blow: blowText(s.blow),
           'direct%': pct(s.share.direct), 'splash%': pct(s.share.projectile), 'infight%': pct(s.share.infight) })));
         const sm = h.summary, p = h.params;
-        out(data, srows, scols,
+        out({ rows: data.fights, run: data.run, time: data.time, params: data.params, summary: data.summary }, srows, scols,
           `${r.name} ${r.time}: ${sm.bigFights} big fights (${p.minFightKills}+ kills, gaps <= ${sec(p.fightGap)} s) with ` +
           `${sm.inBigFights} of ${sm.kills} kills (lost souls ignored); ${sm.strays} strays herded ` +
           `(${sm.byBlow.projectile} by splash, ${sm.byBlow.infight} by infighting, ${sm.byBlow.other} other)` + NL +
@@ -1623,7 +1623,7 @@ function main() {
       }
       const noFights = route.fights.length ? null : `no fights on ${route.id}: routes fights --propose ${r.name} --route ${route.id} --write`;
       if (noFights && o.json) console.error(noFights);
-      if (o.json) { console.log(JSON.stringify(g ? { gameData: g.source, model: g.model, complevel: g.complevel, steps } : steps, null, 2)); break; }
+      if (o.json) { console.log(JSON.stringify(g ? { rows: steps, gameData: g.source, model: g.model, complevel: g.complevel } : { rows: steps }, null, 2)); break; }
       // weapons and ammo named the WAD's way (its balance.json over the Doom II names)
       const ob = readBalance(getConfig().runsDir, r.wad || wad);
       const slotName = w => ob.weapons[w]?.name ?? WEAPON_NAMES[w] ?? 'weapon ' + w;

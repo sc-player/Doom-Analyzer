@@ -62,3 +62,38 @@ describe('stats group --json: { rows, ...extras } (BL24 AC13)', () => {
     });
   });
 });
+
+// BL24 AC14: run outline prints its --json as { rows } (the steps); the old top-level steps array is gone.
+describe('run outline --json: { rows } (BL24 AC14)', () => {
+  test('run outline --json is { rows }', async (t) => {
+    const s = setup(t, { record2: true });
+    addAttempt(s.sb, 'st04m607', { t3: 20, t4: 95, end: 165 });
+    s.edit(d => {
+      d.fights.push({ id: 'fight-2', name: 'fight 2', from: 'tag:3', to: 'tag:4' });
+      d.routes.find(r => r.id === 'attempts-only').fights = ['fight-2'];
+    });
+    const O = (...a) => json(s.q('run', 'outline', ...a, '--cat', 'm', '--json'));
+    const ids = out => out.rows.filter(x => x.kind === 'milestone').map(x => x.id);
+
+    await t.test('outline of a run on the default route', () => {
+      const out = O('st04m602');
+      assertShape(out, { min: 4 }, 'run outline st04m602');
+      assert.equal(out.steps, undefined);
+      assert.ok(out.rows.some(x => x.kind === 'fight'), 'a fight row');
+    });
+
+    await t.test('outline of an attempt', () => {
+      const out = O('st04m607');
+      assertShape(out, { min: 4 }, 'run outline st04m607');
+      assert.equal(out.steps, undefined);
+      assert.deepEqual(ids(out).slice(0, 3), ['start', 'tag:3', 'tag:4']);
+    });
+
+    await t.test('outline --route', () => {
+      const out = O('st04m607', '--route', 'record2');
+      assertShape(out, { min: 3 }, 'run outline --route');
+      assert.equal(out.steps, undefined);
+      assert.deepEqual(ids(out).slice(0, 3), ['start', 'tag:3', 'tag:4']);
+    });
+  });
+});

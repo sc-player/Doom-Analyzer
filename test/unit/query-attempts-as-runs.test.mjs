@@ -158,7 +158,7 @@ describe('attempts as runs: outline', () => {
       rows.push(`${t},tic,0,0,0,90,0,${t < 25 ? 1 : 2},100,0,1,${t < 30 ? 0 : 1},0,0,0,0,0,0,50,0,0,0,`);
     }
     writeFileSync(join(md, 'attempts', 'strg04m-00001.csv.gz'), gzipSync([head, ...rows].join('\n') + '\n'));
-    const steps = json(cli(sb, ['strg/strg04', 'run', 'outline', '00001', '--cat', 'm', '--json']));
+    const steps = json(cli(sb, ['strg/strg04', 'run', 'outline', '00001', '--cat', 'm', '--json'])).rows;
     const last = steps.at(-1);
     assert.deepEqual([last.kind, last.id, last.start, last.end, last.ended, last.stats.kills.length], ['fight', 'f2', 25, 45, 'death', 1]);
     assert.match(cli(sb, ['strg/strg04', 'run', 'outline', '00001', '--cat', 'm']).stdout, /\[hall fight\]\s+died after 0\.57 s, 1 kills/);
@@ -189,7 +189,7 @@ describe('which trace is read (user, 2026-12-06: both are always written; the ev
     writeFileSync(join(md, 'runs', '0002.86_strg04m-00189', 'trace-detail.csv.gz'), gzipSync(trace({ t3: 33, t4: 60, end: 100 })));
     writeFileSync(join(md, 'runs', '0003.43_strg04m-00239', 'trace-detail.csv.gz'), gzipSync(trace({ t3: 30, t4: 70, end: 120 })));
     writeFileSync(join(md, 'attempts', 'strg04m-00001.detail.csv.gz'), gzipSync(trace({ t3: 40, t4: 999, end: 45, finished: false })));
-    const tag3 = args => json(cli(sb, ['strg/strg04', 'run', 'milestones', ...args, '--cat', 'm', '--json'])).find(m => m.id === 'tag:3').tic;
+    const tag3 = args => json(cli(sb, ['strg/strg04', 'run', 'milestones', ...args, '--cat', 'm', '--json'])).rows.find(m => m.id === 'tag:3').tic;
     assert.equal(tag3(['pb']), 20);
     assert.equal(tag3(['pb', '--detail']), 33);
     assert.equal(tag3(['00001']), 25);
@@ -223,13 +223,13 @@ describe('attempts as runs: loading and runs', () => {
 
   test('a run name may be an attempt: milestones <attempt> lists what it reached before it ended', (t) => {
     const sb = setup(t);
-    assert.deepEqual(json(cli(sb, ['strg/strg04', 'run', 'milestones', '00001', '--cat', 'm', '--json'])).map(m => [m.id, m.tic]), [['tag:3', 25]]);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'run', 'milestones', '00001', '--cat', 'm', '--json'])).rows.map(m => [m.id, m.tic]), [['tag:3', 25]]);
   });
 
   test('compare <attempt> <run> compares as far as the attempt got (no trailing stretch for what it never reached)', (t) => {
     const sb = setup(t);
     const c = json(cli(sb, ['strg/strg04', 'run', 'compare', '00001', 'pb', '--cat', 'm', '--json']));
-    assert.deepEqual(c.segments.map(x => [x.from, x.to, x.a.tics, x.b.tics]), [['start', 'tag:3', 25, 20]]);
+    assert.deepEqual(c.rows.map(x => [x.from, x.to, x.a.tics, x.b.tics]), [['start', 'tag:3', 25, 20]]);
     assert.deepEqual(c.total, { a: 25, b: 20, delta: -5 });
   });
 
@@ -487,7 +487,7 @@ describe('BL24 AC9: map runs reads the stored count', () => {
   test('no other command is affected by the stored count', (t) => {
     const sb = setup(t, { stored: ALL });
     const ms = json(cli(sb, ['strg/strg04', 'run', 'milestones', '00189', '--cat', 'm', '--json']));
-    assert.equal(ms.length, 4);
+    assert.equal(ms.rows.length, 4);
     const a = json(cli(sb, ['strg/strg04', 'map', 'attempts', '--cat', 'm', '--json']));
     const cause = file => a.rows.find(x => x.file === file)?.cause;
     assert.deepEqual([cause('strg04m-00001.lmp'), cause('strg04m-00002.lmp')], ['death', 'reset']);

@@ -13,6 +13,7 @@ import { INDEX_COLUMNS } from '../../scripts/lib/category.mjs';
 import { parseCsv, toCsv } from '../../scripts/lib/demo.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
 import { mapWithOthers } from '../helpers/others-fixture.mjs';
+import { assertShape } from '../helpers/json-shape.mjs';
 
 const CLI = fileURLToPath(new URL('../../scripts/query.mjs', import.meta.url));
 const GAME = fileURLToPath(new URL('../../data/game/doom2/', import.meta.url));
@@ -124,7 +125,7 @@ describe('query outline', () => {
   test('the route as milestones and fights, with kills, damage and attacks per fight', (t) => {
     const { q } = setup(t);
     q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
-    const steps = JSON.parse(q('run', 'outline', 'pb', '--json').stdout);
+    const steps = JSON.parse(q('run', 'outline', 'pb', '--json').stdout).rows;
     assert.deepEqual(steps.map(s => s.kind === 'fight' ? `[${s.name}]` : s.id), ['start', 'got:shotgun', '[fight 1]', 'got:chaingun', '[fight 2]', 'tag:3', 'line:12', 'exit']);   // the exit switch is an S1 line
     const f2 = steps.find(s => s.name === 'fight 2');
     assert.deepEqual([f2.stats.kills.length, f2.stats.damage, f2.stats.attacks['3']], [3, 12, 60]);
@@ -155,6 +156,7 @@ describe('query outline', () => {
     const r = q('run', 'outline', 'pb', '--weapons', '--json');
     assert.equal(r.status, 0, r.stderr);
     const out = JSON.parse(r.stdout);
+    assertShape(out, { extras: ['gameData', 'model', 'complevel'], gone: ['steps'] }, 'run outline --weapons');
     assert.deepEqual([out.model, out.complevel], ['boom', 9]);
   });
 
@@ -164,7 +166,7 @@ describe('query outline', () => {
     const r = q('run', 'outline', 'pb', '--weapons', '--json');
     assert.equal(r.status, 0, r.stderr);
     const out = JSON.parse(r.stdout);
-    const f1 = out.steps.find(s => s.name === 'fight 1'), f2 = out.steps.find(s => s.name === 'fight 2');
+    const f1 = out.rows.find(s => s.name === 'fight 1'), f2 = out.rows.find(s => s.name === 'fight 2');
     assert.equal(out.model, 'vanilla');
     // fight 1: 18 pistol shots (252 tics) where every shot landing would take 3 x 6.13; the shotgun in hand was faster
     assert.equal(f1.weapons.actual.tics, 18 * 14);
@@ -270,7 +272,7 @@ describe('query weapons on the game data (BL16)', () => {
     const r = q('run', 'outline', 'pb', '--weapons');
     assert.equal(r.status, 0, r.stderr);
     assert.doesNotMatch(r.stdout, /you: 0\.00 s/);
-    const steps = JSON.parse(q('run', 'outline', 'pb', '--weapons', '--json').stdout).steps;
+    const steps = JSON.parse(q('run', 'outline', 'pb', '--weapons', '--json').stdout).rows;
     const f2 = steps.find(s => s.kind === 'fight' && s.from === 'got:chaingun');
     assert.deepEqual(f2.stats.stateIn.player, { health: 100, armor: 0, weapon: 1 });   // the chaingun comes up on the fight's first tic
     assert.ok(f2.stats.stateIn.monsters.some(m => m.thing === 'SARG' && m.health === 150 && m.killed));
