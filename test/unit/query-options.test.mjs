@@ -25,7 +25,8 @@ const OPTIONS = {
   'map brief': ['owner'],
   'map weapons': [],
   'map pickups': [],
-  'routes list': [...RUNLOAD, 'by', 'all', 'owner', 'route', 'match'],
+  'routes list': [...RUNLOAD, 'owner', 'route', 'match'],
+  'routes regions': [...RUNLOAD, 'all', 'owner'],
   'routes fights': [...RUNLOAD, 'route', 'propose', 'write', 'min-kills'],
   'routes deaths': [...RUNLOAD, 'owner', 'route'],
   'routes build': [...RUNLOAD],
@@ -53,7 +54,7 @@ const OPTIONS = {
 };
 const TABLES = {
   map: ['runs', 'deaths', 'attempts', 'regions', 'brief', 'weapons', 'pickups'],
-  routes: ['list', 'fights', 'build', 'deaths'],
+  routes: ['list', 'regions', 'fights', 'build', 'deaths'],
   stats: ['regions', 'brief', 'sections', 'bursts', 'herding', 'groups', 'fights', 'attempts', 'weapons', 'pickups', 'ammo'],
   run: ['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline', 'herding', 'groups', 'weapons'],
 };
@@ -93,7 +94,7 @@ const stranger = (group, name) => (OPTIONS[`${group} ${name}`].includes('n') ? [
 
 // variants of "all the declared options" where existing checks exclude some together
 const VARIANTS = {
-  'routes list': [['cat', 'by', 'all', 'finished', 'detail', 'owner'], ['cat', 'match', 'route', 'finished', 'detail']],
+  'routes list': [['cat', 'finished', 'detail', 'owner'], ['cat', 'match', 'route', 'finished', 'detail']],
   'routes fights': [['propose', 'write', 'route', 'min-kills', 'cat', 'finished', 'detail']],
 };
 
@@ -195,6 +196,7 @@ describe('query CLI: declared options (BL24 AC1, AC2)', () => {
       [['routes', 'deaths', '--all'], 'routes', 'deaths', 'all'],
       [['stats', 'attempts', '--all'], 'stats', 'attempts', 'all'],
       [['stats', 'bursts', '--by', 'regions'], 'stats', 'bursts', 'by'],
+      [['routes', 'list', '--by', 'regions'], 'routes', 'list', 'by'],
     ];
     for (const [args, g, n, opt] of cases) refuse(cli(sb, [MAP, ...args]), g, n, opt, args.join(' '));
     const r = cli(sb, [MAP, 'routes', 'build', '--owner', 'x']);
@@ -252,7 +254,7 @@ describe('query CLI: declared options (BL24 AC1, AC2)', () => {
     msg(['routes', 'fights'], /drafts the catalogue/);
     msg(['routes', 'list', '--match', 'x', '--owner', 'p'], /cannot be combined/);
     msg(['stats', 'fights', '--owner', 'p'], /takes it only with --build/);
-    msg(['routes', 'list', '--match', 'x', '--by', 'regions'], /drop --by regions/);
+    msg(['routes', 'list', '--match', 'x', '--by', 'regions'], /routes list takes no --by: use routes regions/, /drop --by regions/);
     msg(['stats', 'herding', RUN], /takes no run/);
     msg(['run', 'herding'], /needs a run/);
   });
@@ -261,7 +263,7 @@ describe('query CLI: declared options (BL24 AC1, AC2)', () => {
     const sb = setup(t);
     let r = cli(sb, [MAP, 'stats', 'bursts', '--cat', 'm', '--n', '1']);
     assert.match(r.stderr, /--n must be a whole number/);
-    r = cli(sb, [MAP, 'routes', 'list', '--by', 'x', '--cat', 'm']);
+    r = cli(sb, [MAP, 'run', 'compare', RUN, '--by', 'x', '--cat', 'm']);
     assert.match(r.stderr, /--by must be/);
   });
 

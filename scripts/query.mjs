@@ -98,7 +98,8 @@ const USAGE = [
   '    | map regions   (the regions with group, sectors, monsters; map-level: no --owner, needs no runs)',
   '    | map weapons   (the WAD\'s weapons, ammo worth and caps, and this map\'s monsters with advice; map-level: no --owner, needs no runs)',
   '    | map pickups   (the items the map places per region and kind, secret ones counted; map-level: no --owner, needs no runs)',
-  '  routes <command>: routes list [--match <run>] [--by regions] [--owner <player>]',
+  '  routes <command>: routes list [--match <run>] [--route R] [--owner <player>]',
+  '    | routes regions [--all] [--owner <player>]   (runs grouped by region route: best time, sum of best; where routes differ)',
   '    | routes fights --propose [<run>] [--write] [--route R] [--min-kills N]',
   '    | routes deaths [--route R] [--owner <player>]   (per catalogue route: finished, attempts, finish rate, deaths, top region and killer)',
   '    | routes build [--cat <code>]   (writes the catalogue routes into fights.json from the runs and attempts of every owner)',
@@ -128,7 +129,7 @@ const USAGE = [
 // the old flat command went.
 const GROUPS = {
   map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions', brief: 'map-brief', weapons: 'map-weapons', pickups: 'map-pickups' },
-  routes: { list: 'routes', fights: 'fights', build: 'routes-build', deaths: 'routes-deaths' },
+  routes: { list: 'routes', fights: 'fights', build: 'routes-build', regions: 'routes-regions', deaths: 'routes-deaths' },
   stats: { regions: 'regions', brief: 'stats-brief', sections: 'sections', bursts: 'bursts', herding: 'herding', groups: 'groups', fights: 'fights', attempts: 'attempts', weapons: 'weapons', pickups: 'stats-pickups', ammo: 'stats-ammo' },
   run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline', 'herding', 'groups', 'weapons'].map(c => [c, c])),
 };
@@ -155,7 +156,8 @@ const OPTIONS = {
   'map brief': ['owner'],
   'map weapons': [],
   'map pickups': [],
-  'routes list': [...RUNLOAD, 'by', 'all', 'owner', 'route', 'match'],
+  'routes list': [...RUNLOAD, 'owner', 'route', 'match'],
+  'routes regions': [...RUNLOAD, 'all', 'owner'],
   'routes fights': [...RUNLOAD, 'route', 'propose', 'write', 'min-kills'],
   'routes deaths': [...RUNLOAD, 'owner', 'route'],
   'routes build': [...RUNLOAD],
@@ -189,6 +191,7 @@ const OWNER_REASON = {
   'routes build': 'the catalogue is built from every owner',
 };
 
+const OPTION_REASON = { 'routes list': { by: 'use routes regions' } };
 const fail = msg => { console.error(msg); process.exit(1); };
 const usage = msg => fail(`${msg ? msg + '\n' : ''}${USAGE}`);
 const sec = t => (t == null ? '-' : (t / 35).toFixed(2));
@@ -760,7 +763,8 @@ function main() {
   const takes = OPTIONS[key];
   for (const t of parsed.tokens) {
     if (t.kind !== 'option' || t.name === 'json' || t.name === 'csv' || takes.includes(t.name)) continue;
-    const why = t.name === 'owner' ? `: ${OWNER_REASON[key] ?? 'a run is named <player>/<run>'}` : '';
+    const why = t.name === 'owner' ? `: ${OWNER_REASON[key] ?? 'a run is named <player>/<run>'}`
+      : OPTION_REASON[key]?.[t.name] ? `: ${OPTION_REASON[key][t.name]}` : '';
     usage(`${key} takes no --${t.name}${why}`);
   }
   if (o.json && o.csv) usage('--json and --csv cannot be combined: pick one');
@@ -1018,13 +1022,34 @@ function main() {
         'work than the PB (see the kills): judge comparability case by case');
       break;
     }
+    case 'routes-regions': {
+      if (!pbRun) { noPb('routes regions', { routes: [], blocks: [] }); break; }
+      needRegions();
+      // named regions only (unnamed ones are section:N) unless --all: small unnamed sections would split every route
+      const only = o.all ? null : new Set(regions.list.map(r => r.id).filter(id => !String(id).startsWith('section:')));
+      const g = regionRouteGroups(runs, pbRun.name, { only });
+      // a repeat visit's id is region#k: the region's name, then #k
+      const nm = id => {
+        if (String(id).startsWith('got:')) return 'got ' + String(id).slice(4);
+        const [r, k] = String(id).split('#'); return (regions.name(r) ?? r) + (k ? ` #${k}` : '');
+      };
+      const rows = g.routes.map((x, i) => ({ route: `route ${i + 1}`, runs: x.runs.length, best: sec(x.best), sumOfBest: sec(x.sumOfBest),
+        fastest: x.runs[0], members: x.runs.map(n => n.replace(/^.*-/, '')).join(' ') }));
+      const brows = g.blocks.flatMap(b => b.variants.map(v => ({ block: `${nm(b.from) ?? b.from} -> ${nm(b.to) ?? b.to}`, pb: v.pb ? '*' : '',
+        best: sec(v.best), median: sec(v.median), runs: v.runs.length, via: v.ids.map(nm).join(' > ') })));
+      const NL = String.fromCharCode(10);
+      out(g, rows, ['route', 'runs', 'best', 'sumOfBest', 'fastest', 'members'],
+        `${g.routes.length} region routes over ${runs.length} runs (${o.all ? 'every region' : 'named regions only; --all for every region'}); full routes in --json` + NL +
+        table(rows, ['route', 'runs', 'best', 'sumOfBest', 'fastest', 'members']) +
+        (brows.length ? NL + NL + 'where routes differ (* = the PB)' + NL + table(brows, ['block', 'pb', 'best', 'median', 'runs', 'via']) : ''));
+      break;
+    }
     case 'routes': {
       const lbl = k => String(k).split('+').map(id => id.replace(/^got:/, 'got ').replace(/^key:/, 'key ').replace(/-card$/, '')).join(' + ');
       const NL = String.fromCharCode(10);
       // BL19 AC16: the catalogue's routes (fights.json, this category's) that a run follows, by its raw unit keys (no merge:
       // the catalogue stores raw keys). Needs no user PB: the run is any owner's (pickAny).
       if (o.match !== undefined) {
-        if (o.by === 'regions') fail('routes --match takes the milestone routes only: drop --by regions');
         const r = pickAny(o.match);
         const keys = unitsOf(r).map(u => u.key);
         const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} routes fights --propose --write`);
@@ -1051,28 +1076,6 @@ function main() {
       // the user has runs on the map, only none in this category (a cat-less route is UV Speed): the catalogue is still listed
       const userHasRuns = !o.owner && existsSync(join(dir, 'index.csv')) && parseCsv(readFileSync(join(dir, 'index.csv'), 'utf8')).some(r => !r.owner && !r.error);
       if (!pbRun && !(userHasRuns && catalogueRoutes(readFights(dir), o.cat).length)) { noPb('routes', { routes: [], branches: [], none: [] }); break; }
-      if (o.by !== 'milestones' && o.by !== 'regions') fail(`--by must be regions or milestones (got ${o.by})`);
-      if (o.by === 'regions') {
-        needRegions();
-        // named regions only (unnamed ones are section:N) unless --all: small unnamed sections would split every route
-        const only = o.all ? null : new Set(regions.list.map(r => r.id).filter(id => !String(id).startsWith('section:')));
-        const g = regionRouteGroups(runs, pbRun.name, { only });
-        // a repeat visit's id is region#k: the region's name, then #k
-        const nm = id => {
-          if (String(id).startsWith('got:')) return 'got ' + String(id).slice(4);
-          const [r, k] = String(id).split('#'); return (regions.name(r) ?? r) + (k ? ` #${k}` : '');
-        };
-        const rows = g.routes.map((x, i) => ({ route: `route ${i + 1}`, runs: x.runs.length, best: sec(x.best), sumOfBest: sec(x.sumOfBest),
-          fastest: x.runs[0], members: x.runs.map(n => n.replace(/^.*-/, '')).join(' ') }));
-        const brows = g.blocks.flatMap(b => b.variants.map(v => ({ block: `${nm(b.from) ?? b.from} -> ${nm(b.to) ?? b.to}`, pb: v.pb ? '*' : '',
-          best: sec(v.best), median: sec(v.median), runs: v.runs.length, via: v.ids.map(nm).join(' > ') })));
-        const NL = String.fromCharCode(10);
-        out(g, rows, ['route', 'runs', 'best', 'sumOfBest', 'fastest', 'members'],
-          `${g.routes.length} region routes over ${runs.length} runs (${o.all ? 'every region' : 'named regions only; --all for every region'}); full routes in --json` + NL +
-          table(rows, ['route', 'runs', 'best', 'sumOfBest', 'fastest', 'members']) +
-          (brows.length ? NL + NL + 'where routes differ (* = the PB)' + NL + table(brows, ['block', 'pb', 'best', 'median', 'runs', 'via']) : ''));
-        break;
-      }
       // BL23 AC8, AC9: one row per catalogue route of the category, counts live from this owner's rows; no catalogue: a hint
       const catRoutes = catalogueRoutes(readFights(dir), o.cat);
       if (!catRoutes.length) {

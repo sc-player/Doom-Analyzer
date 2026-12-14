@@ -220,9 +220,11 @@ describe('routes list --match on the catalogue (BL23 AC10)', () => {
     assert.deepEqual(d.branches[0].sides.map(x => x.key).sort(), ['exit+line:12+tag:4', 'tag:4']);
   });
 
-  test('routes list --match still refuses --by regions and --owner', t => {
+  test('routes list --match refuses --by and --owner', t => {
     const s = setup(t);
-    assert.equal(s.q('routes', 'list', '--match', 'st04m602', '--by', 'regions').status, 1);
+    const by = s.q('routes', 'list', '--match', 'st04m602', '--by', 'regions');
+    assert.equal(by.status, 1);
+    assert.match(by.stderr, /routes list takes no --by/);
     assert.equal(s.q('routes', 'list', '--match', 'st04m602', '--owner', 'someplayer').status, 1);
   });
 });

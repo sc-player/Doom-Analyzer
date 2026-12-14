@@ -347,10 +347,10 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
     assert.deepEqual(j.map.unprocessedOthers, [{ owner: 'someplayer', count: 1 }]);
   });
 
-  test('routes --by regions groups runs by region route with best time and sum of best', (t) => {
+  test('routes regions groups runs by region route with best time and sum of best', (t) => {
     const sb = setup(t);
     withRegions(sb);
-    const g = json(cli(sb, ['strg/strg04', 'routes', 'list', '--by', 'regions', '--cat', 'm', '--json']));
+    const g = json(cli(sb, ['strg/strg04', 'routes', 'regions', '--cat', 'm', '--json']));
     assert.deepEqual(g.routes.map(x => [x.regions, x.runs, x.best, x.sumOfBest]),
       [[['yard', 'hall', 'exit'], ['strg04m-00189', 'strg04m-00300', 'strg04m-00239'], 100, 100]]);
     assert.deepEqual(g.blocks, []);
@@ -366,9 +366,9 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
     ]);
   });
 
-  test('route, routes --by regions and deaths need regions; deaths needs attempts.csv; --by takes regions or milestones', (t) => {
+  test('route, routes regions and deaths need regions; deaths needs attempts.csv; run compare --by takes regions or milestones', (t) => {
     const sb = setup(t);
-    for (const args of [['run', 'route', '239'], ['routes', 'list', '--by', 'regions'], ['map', 'deaths']]) {
+    for (const args of [['run', 'route', '239'], ['routes', 'regions'], ['map', 'deaths']]) {
       const r = cli(sb, ['strg/strg04', ...args, '--cat', 'm']);
       assert.equal(r.code, 1, args.join(' '));
       assert.match(r.stderr, /no regions for this map/);
@@ -377,7 +377,7 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
     const d = cli(sb, ['strg/strg04', 'map', 'deaths', '--cat', 'm']);
     assert.equal(d.code, 1);
     assert.match(d.stderr, /no attempts\.csv/);
-    const b = cli(sb, ['strg/strg04', 'routes', 'list', '--by', 'sectors', '--cat', 'm']);
+    const b = cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--by', 'sectors', '--cat', 'm']);
     assert.equal(b.code, 1);
     assert.match(b.stderr, /--by must be regions or milestones/);
   });
@@ -978,9 +978,9 @@ describe('query CLI: a player\'s run names are qualified (BL19 AC19)', () => {
     assert.deepEqual(bareNames(r), [], 'bare run names');
   });
 
-  test('routes --by regions --owner someplayer names fastest, members and runs qualified', (t) => {
+  test('routes regions --owner someplayer names fastest, members and runs qualified', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
-    const r = json(cli(sb, ['strg/strg04', 'routes', 'list', '--owner', 'someplayer', '--cat', 'm', '--by', 'regions', '--json']));
+    const r = json(cli(sb, ['strg/strg04', 'routes', 'regions', '--owner', 'someplayer', '--cat', 'm', '--json']));
     assert.ok(runNames(r).length > 0, 'the region routes name some run');
     assert.deepEqual(bareNames(r), [], 'bare run names');
   });
@@ -1138,11 +1138,12 @@ describe('query CLI: routes --match <run> (BL19 AC16)', () => {
     assert.match(r.stderr, /no player nobody on this map/);
   });
 
-  test('routes --match with --by regions is a usage error', (t) => {
+  test('routes list --match with --by is the takes-no-by usage error', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     const r = cli(sb, ['strg/strg04', 'routes', 'list', '--match', 'someplayer/st04m602', '--by', 'regions', '--cat', 'm']);
     assert.equal(r.code, 1);
-    assert.match(r.stderr, /--match[^\n]*--by regions|--by regions[^\n]*--match/);
+    assert.match(r.stderr, /routes list takes no --by: use routes regions/);
+    assert.doesNotMatch(r.stderr, /drop --by regions/);
   });
 
   test('routes --owner someplayer --match is a usage error: the message names both flags, then the usage', (t) => {
@@ -1381,15 +1382,118 @@ describe('scripts/query.mjs groups: the routes group, list (BL22 AC2)', () => {
     assert.deepEqual(d.branches, []);
   });
 
-  test('routes list --by regions prints the region routes with best time and sum of best', (t) => {
+  test('routes regions prints the region routes with best time and sum of best', (t) => {
     const sb = setup(t);
     withRegions(sb);
-    const text = cli(sb, ['strg/strg04', 'routes', 'list', '--by', 'regions', '--cat', 'm']);
+    const text = cli(sb, ['strg/strg04', 'routes', 'regions', '--cat', 'm']);
     assert.equal(text.code, 0, text.stderr);
-    const g = json(cli(sb, ['strg/strg04', 'routes', 'list', '--by', 'regions', '--cat', 'm', '--json']));
+    const g = json(cli(sb, ['strg/strg04', 'routes', 'regions', '--cat', 'm', '--json']));
     assert.deepEqual(g.routes.map(x => [x.regions, x.runs, x.best, x.sumOfBest]),
       [[['yard', 'hall', 'exit'], ['strg04m-00189', 'strg04m-00300', 'strg04m-00239'], 100, 100]]);
     assert.deepEqual(g.blocks, []);
+  });
+
+  // BL24 AC6: routes regions is the old routes list --by regions, same text and JSON
+  test('routes regions prints the region routes in text: header, row, best and sum of best', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const r = cli(sb, ['strg/strg04', 'routes', 'regions', '--cat', 'm']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stdout, /1 region routes over 3 runs \(named regions only; --all for every region\); full routes in --json/);
+    assert.match(r.stdout, /route 1/);
+    assert.match(r.stdout, /strg04m-00189/);
+    assert.match(r.stdout, /route 1\s+3\s+2\.86\s+2\.86\s+strg04m-00189/);
+  });
+
+  test('routes regions --all says every region', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const r = cli(sb, ['strg/strg04', 'routes', 'regions', '--all', '--cat', 'm']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stdout, /1 region routes over 3 runs \(every region\)/);
+  });
+
+  test('routes regions --csv prints the route rows', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const r = cli(sb, ['strg/strg04', 'routes', 'regions', '--cat', 'm', '--csv']);
+    assert.equal(r.code, 0, r.stderr);
+    const lines = r.stdout.split('\n').filter(l => l.trim());
+    assert.equal(lines[0], 'route,runs,best,sumOfBest,fastest,members');
+    assert.equal(lines.length, 2);
+    assert.match(lines[1], /^route 1,3,2\.86,2\.86,strg04m-00189,/);
+  });
+
+  test('routes regions needs regions', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, ['strg/strg04', 'routes', 'regions', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no regions for this map/);
+  });
+
+  test('routes regions refuses options it does not take, with the usage text', (t) => {
+    const sb = setup(t);
+    for (const [opt, val] of [['match', 'x'], ['route', 'r'], ['by', 'regions'], ['n', '3']]) {
+      const r = cli(sb, ['strg/strg04', 'routes', 'regions', '--' + opt, val, '--cat', 'm']);
+      assert.equal(r.code, 1, opt);
+      assert.equal(r.stdout, '', opt);
+      assert.ok(r.stderr.startsWith('routes regions takes no --' + opt), opt + ': ' + r.stderr.split('\n')[0]);
+      assert.ok(r.stderr.includes('usage: node scripts/query.mjs'), opt + ': usage text');
+    }
+  });
+
+  // BL24 AC7: --by leaves routes list (run compare keeps it); --all too, it only belonged to the regions listing
+  test('routes list --by regions is a usage error pointing at routes regions', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const r = cli(sb, ['strg/strg04', 'routes', 'list', '--by', 'regions', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.equal(r.stdout, '');
+    assert.ok(r.stderr.startsWith('routes list takes no --by: use routes regions'), r.stderr.split('\n')[0]);
+    assert.ok(r.stderr.includes('usage: node scripts/query.mjs'));
+  });
+
+  test('routes list refuses --by in every form and value', (t) => {
+    const sb = setup(t);
+    for (const extra of [['--by', 'milestones'], ['--by=regions'], ['--by', 'sectors', '--cat', 'm']]) {
+      const r = cli(sb, ['strg/strg04', 'routes', 'list', ...extra]);
+      assert.equal(r.code, 1, extra.join(' '));
+      assert.equal(r.stdout, '', extra.join(' '));
+      assert.ok(r.stderr.startsWith('routes list takes no --by: use routes regions'), extra.join(' ') + ': ' + r.stderr.split('\n')[0]);
+    }
+  });
+
+  test('routes list --by is refused before any data is read', (t) => {
+    const sb = withSandbox(t, {});
+    const r = cli(sb, ['nowad/nomap99', 'routes', 'list', '--by', 'regions']);
+    assert.equal(r.code, 1);
+    assert.ok(r.stderr.startsWith('routes list takes no --by'), r.stderr.split('\n')[0]);
+    assert.doesNotMatch(r.stderr, /no map data/);
+  });
+
+  test('routes list --match with --by gives the takes-no-by error, not the old drop text', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = cli(sb, ['strg/strg04', 'routes', 'list', '--match', 'someplayer/st04m602', '--by', 'regions', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /routes list takes no --by: use routes regions/);
+    assert.doesNotMatch(r.stderr, /drop --by regions/);
+  });
+
+  test('routes list without --by still lists, and run compare still takes --by', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const l = cli(sb, ['strg/strg04', 'routes', 'list', '--cat', 'm']);
+    assert.doesNotMatch(l.stderr, /takes no --by/);
+    const c = cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm']);
+    assert.equal(c.code, 0, c.stderr);
+    assert.notEqual(c.stdout, '');
+  });
+
+  test('routes list refuses --all: it only belonged to the regions listing', (t) => {
+    const sb = setup(t);
+    const r = cli(sb, ['strg/strg04', 'routes', 'list', '--all', '--cat', 'm']);
+    assert.equal(r.code, 1);
+    assert.ok(r.stderr.startsWith('routes list takes no --all'), r.stderr.split('\n')[0]);
   });
 
   test('routes list --match <run> marks the matched route, in text and --json', (t) => {
@@ -1436,6 +1540,7 @@ describe('scripts/query.mjs groups: the routes group, list (BL22 AC2)', () => {
       const r = cli(sb, ['strg/strg04', ...args]);
       assert.equal(r.code, 1, args.join(' '));
       assert.match(r.stderr, /\blist\b/, args.join(' '));
+      assert.match(r.stderr, /\bregions\b/, args.join(' '));
       assert.equal(r.stdout, '', args.join(' '));
     }
   });

@@ -95,7 +95,7 @@ describe('BL7+BL8: routes and deaths by region on the real strg04 data', () => {
     const r = q(['run', 'route', '189', '--cat', 'm']);
     assert.equal(r[0].region, 'start');
     assert.equal(r.at(-1).region, 'exit:5874');
-    const g = q(['routes', 'list', '--by', 'regions', '--cat', 'm']);
+    const g = q(['routes', 'regions', '--cat', 'm']);
     const mine = g.routes.find(x => x.runs.includes('strg04m-00189'));
     assert.equal(mine.best, 12955);
     assert.ok(mine.sumOfBest <= mine.best);
