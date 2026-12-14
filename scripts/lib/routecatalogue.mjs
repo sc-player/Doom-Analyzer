@@ -1,6 +1,6 @@
 // BL23 routes catalogue (see .tdd/bl23-routes-catalogue/feature-plan.md). Pure functions, no I/O.
 import { createHash } from 'node:crypto';
-import { routeTree, mergeUnits } from './routetree.mjs';
+import { routeTree, mergeUnits, followsRoute } from './routetree.mjs';
 
 // Stable route id: 8 lower case hex characters, sha1 of the JSON of [category, ordered unit keys].
 // JSON keeps boundaries between the category and the keys unambiguous.
@@ -246,4 +246,50 @@ export function listRoutes(routes, rows, { onlyFollowed = false } = {}) {
     }),
     none, noUnits,
   };
+}
+
+// The reference run of a catalogue route (BL23 AC13): the run the route's statistics are measured against. runs: [{ name,
+// owner ('' = the user), end ('exit' | other), pb (boolean), tics (finish time / end tic), units: [{ key, tic, end? }] }] in the
+// order the caller holds them. An unfinished route: the attempt that got furthest along it (most units, then the earliest
+// last unit, then owner order: the user first, then names ascending). A finished route: the owner's PB on exactly this
+// route (owner order), else the fastest finished run on it (ties: owner order). Returns an element of runs, or null. Pure.
+export function referenceFor(route, runs) {
+  if (!route?.units?.length) return null;
+  const known = new Set(route.units.filter((k) => k.includes('+')));
+  const owners = [...new Set(runs.map((r) => r.owner ?? ''))].sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a < b ? -1 : a > b ? 1 : 0));
+  const rank = new Map(owners.map((o, i) => [o, i]));
+  const pos = new Map(runs.map((r, i) => [r, i]));
+  const cands = runs.map((r) => ({ r, merged: mergeUnits(r.units ?? [], known) }));
+  const keysOf = (c) => c.merged.map((u) => u.key);
+  const byOwner = (a, b) => rank.get(a.r.owner ?? '') - rank.get(b.r.owner ?? '') || pos.get(a.r) - pos.get(b.r);
+  const first = (list, cmp) => list.reduce((best, c) => (best === null || cmp(c, best) < 0 ? c : best), null)?.r ?? null;
+  if (route.finished) {
+    const on = cands.filter((c) => c.r.end === 'exit' && keysOf(c).length === route.units.length && keysOf(c).every((k, i) => k === route.units[i]));
+    const pbs = on.filter((c) => c.r.pb);
+    if (pbs.length) return first(pbs, byOwner);
+    return first(on, (a, b) => a.r.tics - b.r.tics || byOwner(a, b));
+  }
+  const on = cands.filter((c) => c.r.end !== 'exit' && c.merged.length > 0 && c.merged.length <= route.units.length
+    && keysOf(c).every((k, i) => k === route.units[i]));
+  const lastT = (c) => { const u = c.merged.at(-1); return u.end ?? u.tic; };
+  return first(on, (a, b) => b.merged.length - a.merged.length || lastT(a) - lastT(b) || byOwner(a, b));
+}
+
+// The catalogue routes a run follows by its units (BL23 AC15): routes with units whose units the run's complete units match
+// (followsRoute: a finished run needs them all, an attempt a prefix). Finished routes first; only when none follows, the
+// unfinished ones. routes: catalogueRoutes output; units: [{ key }]. Pure; returns route objects of `routes` (maybe none).
+export function followedRoutes(routes, units, { attempt = false } = {}) {
+  const fits = routes.filter((r) => !r.noUnits && followsRoute(units, r.units, { attempt }).match);
+  const fin = fits.filter((r) => r.finished);
+  return fin.length ? fin : fits.filter((r) => !r.finished);
+}
+
+// An unfinished route's outline stops at its last unit (BL23 AC15): steps (outline output) up to and including the last
+// milestone whose id is one of the route's unit keys' parts; later milestones and fights are left out. Finished routes
+// and routes without units keep every step. Pure.
+export function cutAfterLastUnit(steps, route) {
+  if (route.finished || route.noUnits || !route.units.length) return steps;
+  const ids = new Set(route.units.flatMap((k) => k.split('+')));
+  const last = steps.findLastIndex((s) => s.kind === 'milestone' && ids.has(s.id));
+  return steps.slice(0, Math.max(last + 1, 1));
 }

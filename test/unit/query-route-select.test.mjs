@@ -177,13 +177,11 @@ describe('stats attempts and stats fights --build on the catalogue (BL23 AC11)',
     assert.deepEqual(ids(data(s)).sort(), ['attempts-only', 'record', 'record2']);
   });
 
-  test('stats fights --describe --route R and stats fights --route R stay usage errors', t => {
+  test('stats fights --propose --route R stays a usage error', t => {
     const s = setup(t);
-    for (const args of [['--describe', '--route', 'record'], ['--route', 'record']]) {
-      const r = s.q('stats', 'fights', ...args);
-      assert.equal(r.status, 1);
-      assert.match(r.stderr, /PB view/);
-    }
+    const r = s.q('stats', 'fights', '--propose', '--route', 'record');
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /routes fights/);
   });
 
   test('an unfinished route is finished false in the fight data whatever the stored flag says', t => {

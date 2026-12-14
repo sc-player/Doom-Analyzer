@@ -3,7 +3,7 @@
   "slug": "bl23-routes-catalogue",
   "status": "building",
   "created": "2026-12-13T20:28:59.206Z",
-  "updated": "2026-12-14T00:12:34.341Z",
+  "updated": "2026-12-14T00:35:59.575Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -257,7 +257,8 @@
       "touches": [
         "scripts/lib/routecatalogue.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "GREEN 1819 unit, 66 integration, 3 slow (one AC14 expectation corrected: a run that joins tag:3 into a unit has no boundary there)"
     },
     {
       "id": "AC14",
@@ -273,7 +274,8 @@
         "scripts/query.mjs",
         "scripts/lib/timeline.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "GREEN 1819 unit, 66 integration, 3 slow (one AC14 expectation corrected: a run that joins tag:3 into a unit has no boundary there)"
     },
     {
       "id": "AC15",
@@ -289,7 +291,8 @@
         "scripts/query.mjs",
         "scripts/lib/attempts.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "GREEN 1819 unit, 66 integration, 3 slow (one AC14 expectation corrected: a run that joins tag:3 into a unit has no boundary there)"
     },
     {
       "id": "AC16",
@@ -306,7 +309,8 @@
         "scripts/query.mjs",
         "scripts/lib/fightdescribe.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "GREEN 1819 unit, 66 integration, 3 slow (one AC14 expectation corrected: a run that joins tag:3 into a unit has no boundary there)"
     },
     {
       "id": "AC17",
@@ -467,6 +471,38 @@
     {
       "at": "2026-12-14T00:12:34.341Z",
       "note": "AC12 done: GREEN 1741 unit, 66 integration, 3 slow (AC11 test for --owner --route corrected to bare names per BL19 AC19)"
+    },
+    {
+      "at": "2026-12-14T00:26:31.403Z",
+      "note": "AC13 red: failing as planned"
+    },
+    {
+      "at": "2026-12-14T00:26:31.474Z",
+      "note": "AC14 red: failing as planned"
+    },
+    {
+      "at": "2026-12-14T00:26:31.558Z",
+      "note": "AC15 red: failing as planned"
+    },
+    {
+      "at": "2026-12-14T00:26:31.631Z",
+      "note": "AC16 red: failing as planned"
+    },
+    {
+      "at": "2026-12-14T00:35:59.373Z",
+      "note": "AC13 done: GREEN 1819 unit, 66 integration, 3 slow (one AC14 expectation corrected: a run that joins tag:3 into a unit has no boundary there)"
+    },
+    {
+      "at": "2026-12-14T00:35:59.441Z",
+      "note": "AC14 done: GREEN 1819 unit, 66 integration, 3 slow (one AC14 expectation corrected: a run that joins tag:3 into a unit has no boundary there)"
+    },
+    {
+      "at": "2026-12-14T00:35:59.508Z",
+      "note": "AC15 done: GREEN 1819 unit, 66 integration, 3 slow (one AC14 expectation corrected: a run that joins tag:3 into a unit has no boundary there)"
+    },
+    {
+      "at": "2026-12-14T00:35:59.575Z",
+      "note": "AC16 done: GREEN 1819 unit, 66 integration, 3 slow (one AC14 expectation corrected: a run that joins tag:3 into a unit has no boundary there)"
     }
   ]
 }

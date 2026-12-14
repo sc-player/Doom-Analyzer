@@ -562,7 +562,7 @@ describe('query fights: stats fights (BL22 AC10)', () => {
     });
   }
 
-  for (const flags of [['--propose'], ['--write'], ['--route', 'again'], ['--propose', '--write']]) {
+  for (const flags of [['--propose'], ['--write'], ['--propose', '--route', 'again'], ['--propose', '--write']]) {
     test(`stats fights ${flags.join(' ')} is a usage error naming routes fights`, (t) => {
       const { md, q } = setup(t);
       const r = q('stats', 'fights', ...flags);

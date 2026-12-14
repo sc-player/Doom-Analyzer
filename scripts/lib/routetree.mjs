@@ -28,6 +28,26 @@ export function mergeUnits(units, known) {
   return out;
 }
 
+// The same route split differently, the other way (BL23 AC15): a run's unit whose milestones together are the milestones of
+// several consecutive route units (the run did them under 2 s apart, the route's run did not) counts as those units. Only
+// when the route has them at that place; other units pass through. Pure.
+export function splitUnits(units, routeUnits) {
+  const out = [];
+  let at = 0;
+  for (const u of units) {
+    const ids = u.key.split('+').sort().join('+');
+    let take = 0;
+    if (routeUnits[at] !== u.key && u.key.includes('+')) {
+      for (let n = 2; n <= routeUnits.length - at; n++) {
+        const union = routeUnits.slice(at, at + n).flatMap(k => k.split('+')).sort().join('+');
+        if (union === ids) { take = n; break; }
+      }
+    }
+    if (take) { for (const key of routeUnits.slice(at, at + take)) out.push({ ...u, key }); at += take; } else { out.push(u); at++; }
+  }
+  return out;
+}
+
 export function routeTree(input) {
   // the same route split differently: consecutive units whose milestones together make a unit some finished run has are
   // merged into it (unit keys are milestone ids joined with '+'), so a run that reached two milestones a bit over 2 s
@@ -133,6 +153,6 @@ export function matchRoutes(routes, units, { prefix = false } = {}) {
 // -> a matchRoutes entry { route, match, at, routeUnit, runUnit }
 export function followsRoute(units, routeUnits, { attempt = false } = {}) {
   const known = new Set(routeUnits.filter(k => k.includes('+')));
-  const keys = mergeUnits(units, known).map(u => u.key);
+  const keys = splitUnits(mergeUnits(units, known), routeUnits).map(u => u.key);
   return matchRoutes([{ units: routeUnits }], keys, { prefix: attempt }).routes[0];
 }

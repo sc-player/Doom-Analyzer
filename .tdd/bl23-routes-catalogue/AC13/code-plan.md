@@ -1,0 +1,3 @@
+# AC13 code plan
+- `scripts/lib/routecatalogue.mjs`: new pure `referenceFor(route, runs)`. Merges each run's units with `mergeUnits` (known = the route's `+` keys), ranks owners ('' first, then names), then: unfinished route = non-finished runs whose merged keys are a non-empty prefix, most units, earliest `end ?? tic` of the last unit, owner order; finished route = finished runs on exactly the route's keys, a PB first (owner order), else smallest `tics`, owner order. Returns an element of `runs` or null.
+- query.mjs keeps its local closure `referenceFor` (routes fights --propose); the new function is used through `routesections.mjs`, so no name clash.

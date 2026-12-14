@@ -919,3 +919,160 @@ describe('pickRoute (BL23 AC7)', () => {
     assert.deepEqual(routes, before);
   });
 });
+
+describe('referenceFor (BL23 AC13)', () => {
+  const deepFreeze = o => { for (const v of Object.values(o)) if (v && typeof v === 'object') deepFreeze(v); return Object.freeze(o); };
+  const U = { id: 'u', finished: false, units: ['a', 'b', 'c'] };
+  const F = { id: 'f', finished: true, units: ['a', 'exit'] };
+  // R(name, { owner, end, pb, tics, keys, at, ends }): units [{ key, tic: at[i] }], default at = 10, 20, 30...
+  const R = (name, { owner = '', end = 'death', pb = false, tics = 100, keys = [], at, ends } = {}) => ({
+    name, owner, end, pb, tics,
+    units: keys.map((key, i) => ({ key, tic: (at ?? keys.map((_, j) => 10 * (j + 1)))[i], ...(ends ? { end: ends[i] } : {}) })),
+  });
+  // frozen in place: the result is an element of runs
+  const pick = (route, runs) => catalogue.referenceFor(deepFreeze(route), deepFreeze(runs));
+
+  test('an unfinished route\'s reference is the attempt that got furthest, not a faster one that got less far', () => {
+    const A1 = R('A1', { keys: ['a', 'b'], at: [10, 20], tics: 30 });
+    const A2 = R('A2', { keys: ['a', 'b', 'c'], at: [50, 100, 150], tics: 400 });
+    assert.strictEqual(pick(U, [A1, A2]), A2);
+  });
+
+  test('among attempts equally far the fastest to the last unit wins', () => {
+    const A1 = R('A1', { keys: ['a', 'b', 'c'], at: [10, 20, 200], tics: 205 });
+    const A2 = R('A2', { keys: ['a', 'b', 'c'], at: [10, 20, 150], tics: 400 });
+    assert.strictEqual(pick(U, [A1, A2]), A2);
+  });
+
+  test('time to the last unit uses the unit\'s end when it has one', () => {
+    const A1 = R('A1', { keys: ['a', 'b', 'c'], at: [10, 50, 100], ends: [15, 60, 190] });
+    const A2 = R('A2', { keys: ['a', 'b', 'c'], at: [10, 50, 150], ends: [15, 60, 160] });
+    assert.strictEqual(pick(U, [A1, A2]), A2);
+  });
+
+  test('a tie goes to the user, even when a player\'s run is listed first', () => {
+    const P = R('P', { owner: 'bob', keys: ['a', 'b'] });
+    const X = R('X', { owner: '', keys: ['a', 'b'] });
+    assert.strictEqual(pick(U, [P, X]), X);
+  });
+
+  test('a tie between players goes to the first name in owner order', () => {
+    const bob = R('bob1', { owner: 'bob', keys: ['a', 'b'] });
+    const alice = R('alice1', { owner: 'alice', keys: ['a', 'b'] });
+    assert.strictEqual(pick(U, [bob, alice]), alice);
+  });
+
+  test('a tie within one owner goes to the first listed', () => {
+    const A = R('A', { keys: ['a', 'b'] });
+    const B = R('B', { keys: ['a', 'b'] });
+    assert.strictEqual(pick(U, [A, B]), A);
+    assert.strictEqual(pick(U, [B, A]), B);
+  });
+
+  test('an attempt that stops short of the route\'s last unit is the reference when no attempt got further', () => {
+    const A1 = R('A1', { keys: ['a'] });
+    assert.strictEqual(pick(U, [A1]), A1);
+  });
+
+  test('an attempt that leaves the route is no candidate', () => {
+    const A1 = R('A1', { keys: ['a', 'c'] });
+    const A2 = R('A2', { keys: ['b'] });
+    assert.equal(pick(U, [A1, A2]), null);
+  });
+
+  test('an attempt with no complete unit is no candidate', () => {
+    assert.equal(pick(U, [R('A', { keys: [] })]), null);
+  });
+
+  test('a finished run is never the reference of an unfinished route', () => {
+    const run = R('run', { end: 'exit', keys: ['a', 'b', 'c'] });
+    assert.equal(pick(U, [run]), null);
+    const A = R('A', { keys: ['a', 'b'] });
+    assert.strictEqual(pick(U, [run, A]), A);
+  });
+
+  test('units the route joins are merged before comparing', () => {
+    const route = { id: 'j', finished: false, units: ['a', 'b+c'] };
+    const A1 = R('A1', { keys: ['a'], at: [10] });
+    const A2 = R('A2', { keys: ['a', 'b', 'c'], at: [10, 20, 30] });
+    assert.strictEqual(pick(route, [A1, A2]), A2);
+  });
+
+  test('a finished route\'s reference is the user\'s PB on it, even when another run is faster', () => {
+    const PB = R('PB', { end: 'exit', pb: true, tics: 300, keys: ['a', 'exit'] });
+    const Q = R('Q', { owner: 'bob', end: 'exit', tics: 250, keys: ['a', 'exit'] });
+    assert.strictEqual(pick(F, [Q, PB]), PB);
+  });
+
+  test('the PB wins over a faster non-PB run of the same owner', () => {
+    const PB = R('PB', { end: 'exit', pb: true, tics: 300, keys: ['a', 'exit'] });
+    const N = R('N', { end: 'exit', tics: 280, keys: ['a', 'exit'] });
+    assert.strictEqual(pick(F, [N, PB]), PB);
+  });
+
+  test('with no PB the fastest finished run on the route is the reference, any owner', () => {
+    const user = R('user', { end: 'exit', tics: 300, keys: ['a', 'exit'] });
+    const bob = R('bob1', { owner: 'bob', end: 'exit', tics: 250, keys: ['a', 'exit'] });
+    assert.strictEqual(pick(F, [user, bob]), bob);
+  });
+
+  test('a PB that is not on this route is not the reference', () => {
+    const PB = R('PB', { end: 'exit', pb: true, tics: 100, keys: ['a', 'z', 'exit'] });
+    const other = R('other', { end: 'exit', tics: 300, keys: ['a', 'exit'] });
+    assert.strictEqual(pick(F, [PB, other]), other);
+  });
+
+  test('a tie on the fastest finished run goes to the user, then to the first listed', () => {
+    const bob = R('bob1', { owner: 'bob', end: 'exit', tics: 250, keys: ['a', 'exit'] });
+    const user = R('user', { end: 'exit', tics: 250, keys: ['a', 'exit'] });
+    assert.strictEqual(pick(F, [bob, user]), user);
+    const u1 = R('u1', { end: 'exit', tics: 250, keys: ['a', 'exit'] });
+    const u2 = R('u2', { end: 'exit', tics: 250, keys: ['a', 'exit'] });
+    assert.strictEqual(pick(F, [u1, u2]), u1);
+  });
+
+  test('several PBs: owner order decides', () => {
+    const user = R('user', { end: 'exit', pb: true, tics: 400, keys: ['a', 'exit'] });
+    const alice = R('alice1', { owner: 'alice', end: 'exit', pb: true, tics: 200, keys: ['a', 'exit'] });
+    const bob = R('bob1', { owner: 'bob', end: 'exit', pb: true, tics: 100, keys: ['a', 'exit'] });
+    assert.strictEqual(pick(F, [bob, alice, user]), user);
+    assert.strictEqual(pick(F, [bob, alice]), alice);
+  });
+
+  test('a finished route compares finish time, not the last unit\'s tic', () => {
+    const X = R('X', { end: 'exit', tics: 300, keys: ['a', 'exit'], at: [50, 100] });
+    const Y = R('Y', { end: 'exit', tics: 250, keys: ['a', 'exit'], at: [50, 200] });
+    assert.strictEqual(pick(F, [X, Y]), Y);
+  });
+
+  test('an attempt is never the reference of a finished route', () => {
+    const A = R('A', { keys: ['a'] });
+    assert.equal(pick(F, [A]), null);
+    const run = R('run', { end: 'exit', tics: 300, keys: ['a', 'exit'] });
+    assert.strictEqual(pick(F, [A, run]), run);
+  });
+
+  test('a finished run on another route is not a candidate', () => {
+    assert.equal(pick(F, [R('run', { end: 'exit', keys: ['a', 'b', 'exit'] })]), null);
+  });
+
+  test('merged units equal the finished route', () => {
+    const route = { id: 'j', finished: true, units: ['a', 'b+c'] };
+    const run = R('run', { end: 'exit', keys: ['a', 'b', 'c'] });
+    assert.strictEqual(pick(route, [run]), run);
+  });
+
+  test('no runs, or a route with no units, gives null', () => {
+    assert.equal(pick(U, []), null);
+    assert.equal(pick({ id: 'e', finished: false, units: [] }, [R('A', { keys: ['a'] })]), null);
+  });
+
+  test('the inputs are not changed and the result is one of the input objects', () => {
+    const A1 = R('A1', { keys: ['a', 'b'] });
+    const A2 = R('A2', { keys: ['a', 'b', 'c'] });
+    const runs = [A1, A2];
+    let got;
+    assert.doesNotThrow(() => { got = pick(U, runs); });
+    assert.ok(runs.includes(got));
+  });
+});

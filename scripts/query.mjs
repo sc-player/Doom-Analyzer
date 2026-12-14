@@ -76,7 +76,8 @@ import { attemptProgress, bestRoute } from './lib/attempts.mjs';
 import { groupSpans } from './lib/groups.mjs';
 import { accessGraph, reachableWith } from './lib/access.mjs';
 import { briefMapText, briefStatsText } from './lib/brief.mjs';
-import { buildCatalogue, catalogueRoutes, listRoutes, pickRoute } from './lib/routecatalogue.mjs';
+import { buildCatalogue, catalogueRoutes, listRoutes, pickRoute, followedRoutes, cutAfterLastUnit } from './lib/routecatalogue.mjs';
+import { routeSections } from './lib/routesections.mjs';
 
 const USAGE = [
   'usage: node scripts/query.mjs <map path> <group> <command> [args] [--cat <code>] [--json | --csv]',
@@ -680,7 +681,7 @@ function main() {
     if (group === 'run' && !args.length) usage(`run ${name} needs a run: for every run use stats ${name}`);
   }
   if (group === 'routes' && command === 'fights' && !o.propose) usage(`routes fights drafts the catalogue: add --propose [<run>] [--write] [--route R]; the fights with their PB spans are query.mjs ${mapPath} stats fights`);
-  if (group === 'stats' && command === 'fights' && (o.propose || o.write || (o.route !== undefined && !o.build))) usage(`stats fights shows the PB view; drafting is query.mjs ${mapPath} routes fights --propose [<run>] [--write] [--route R]`);
+  if (group === 'stats' && command === 'fights' && (o.propose || o.write)) usage(`stats fights shows the PB view; drafting is query.mjs ${mapPath} routes fights --propose [<run>] [--write] [--route R]`);
   // --owner (BL19 AC10, AC13): a player's aggregates; per-run commands take <player>/<run> instead (OWNER_RULES)
   if (o.owner) {
     const key = `${group} ${name}`;
@@ -754,6 +755,34 @@ function main() {
       return d;
     }
     try { return limitToRoute(all_, pickRoute(catalogueRoutes(all_), o.route).id); } catch (e) { return fail(e.message); }
+  };
+  // stats sections --route (BL23 AC14): the stretches between the route's units against its reference run
+  const sectionsOnRoute = () => {
+    const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} routes fights --propose --write`);
+    let route;
+    try { route = pickRoute(catalogueRoutes(doc), o.route); } catch (e) { return fail(e.message); }
+    const runsIn = all().map(r => ({ name: r.name, kind: r.kind, end: r.end, endTic: r.endTic, timeTics: r.timeTics, pb: r.pb || r === pbRun, events: r.events, units: unitsOf(r) }));
+    const res = route.noUnits ? null : routeSections(route, runsIn, { all: o.all });
+    if (!res) {
+      const note = `no run of ${o.owner || 'yours'} on route ${route.id}: sections has nothing to show`;
+      if (o.json) console.log(JSON.stringify({ note, sections: [] }, null, 2)); else console.log(note);
+      return;
+    }
+    const { reference, sections, total } = res;
+    const named = route.name !== route.id ? ` "${route.name}"` : '';
+    const how = reference.pb ? 'PB' : reference.kind === 'run' ? 'finished run, not a PB' : 'attempt, not a PB';
+    const head = `route ${route.id}${named} (${route.finished ? 'finished' : 'unfinished'}): reference ${reference.name} (${how})`;
+    const kills = s => `${s.pbKills ?? '-'}/${s.bestKills ?? '-'}`;
+    const rows = sections.map(s => ({ ...s, pbS: sec(s.pb), refS: sec(s.pb), bestS: sec(s.best), medianS: sec(s.median), lossS: sec(s.pbLoss),
+      'kills pb/best': kills(s), 'kills ref/best': kills(s) }));
+    const cols = reference.pb ? ['from', 'to', 'runs', 'pbS', 'bestS', 'bestRun', 'kills pb/best', 'medianS', 'lossS', 'deaths', 'resets']
+      : ['from', 'to', 'runs', 'refS', 'bestS', 'bestRun', 'kills ref/best', 'medianS', 'deaths', 'resets'];
+    const totalLine = reference.pb ? `PB ${sec(total.reference)}  sum of best ${sec(total.sumOfBest)}  loss ${sec(total.loss)}`
+      : `reference ${sec(total.reference)}  sum of best ${sec(total.sumOfBest)}  (no loss: the reference is not a PB)`;
+    const NL = String.fromCharCode(10);
+    out({ route: { id: route.id, name: route.name, finished: route.finished, furthest: route.furthest }, reference, sections, total }, rows, cols,
+      head + NL + table(rows, cols) + NL + totalLine + NL + 'runs include attempts (--finished: finished runs only); a best may do less ' +
+      'work than the PB (see the kills): judge comparability case by case');
   };
   const rc = regions ? ['region'] : [];
   // any owner's finished run in the category (a zero-user map still answers; BL19 AC13)
@@ -836,6 +865,7 @@ function main() {
       break;
     }
     case 'sections': {
+      if (o.route !== undefined) { sectionsOnRoute(); break; }
       if (!pbRun) { noPb('sections', { sections: [] }); break; }
       // every run, attempts included: an attempt has a time for each stretch it completed; the stretch it ended in (from its
       // last milestone, on the PB's route when one is) counts its death or reset
@@ -1333,9 +1363,16 @@ function main() {
       }
       const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} routes fights --propose --write`);
       if (args[0] === undefined && !pbRun) { noPb('fights', { spans: [] }); break; }
+      // the category's routes (BL23 AC16); --route limits it to one route of any category; a file without routes is one implicit route
+      const scoped = doc.routes?.length || o.route !== undefined ? routeScope(doc) : doc;
       const r = pickAny(args[0]);
       const ms = routeMilestones(r.tl, lines);
-      const spans = routesOf(doc).flatMap(route => fightSpans(ms, route.fights, visitsOf(r)).map(f => ({ route: route.id, ...f })));
+      if (o.route !== undefined && !routesOf(scoped).some(x => x.fights.length)) {
+        const note = `no fights on ${scoped.routes[0].id}: routes fights --propose ${r.name} --route ${scoped.routes[0].id} --write`;
+        if (o.json) { console.error(note); console.log('[]'); } else console.log(note);
+        break;
+      }
+      const spans = routesOf(scoped).flatMap(route => fightSpans(ms, route.fights, visitsOf(r)).map(f => ({ route: route.id, ...f })));
       out(spans, spans.map(s => ({ route: s.route, id: s.id, name: s.name, from: s.from, to: s.to, start: s.start == null ? '-' : formatTics(s.start),
         time: s.start == null ? '-' : sec(s.end - s.start) })), ['route', 'id', 'name', 'from', 'to', 'start', 'time']);
       break;
@@ -1382,9 +1419,22 @@ function main() {
       const catRoutes = routes.filter((x, i) => (doc.routes?.[i]?.cat ?? 'm') === o.cat);
       const kills = r.events.filter(e => e.type === 'kill').map(e => e.tic);
       if (!o.route && !catRoutes.length) fail(`fights.json has no routes for category ${o.cat}`);
-      const route = o.route ? routes.find(x => x.id === o.route) ?? fail(`no route ${o.route} in fights.json (routes: ${routes.map(x => x.id).join(', ')})`)
-        : bestRoute(catRoutes, x => attemptProgress(ms, x.fights, { visits: visitsOf(r), kills, end: r.endTic, cause: r.end })).route;
-      const steps = outline(ms, route.fights, visitsOf(r));
+      // the catalogue route (BL23 AC15): --route takes an id, a name or an id prefix (any category); without it the run fits among
+      // the category's routes it follows by its units (finished routes first), else among all of them by fight progress
+      const cat = catalogueRoutes(doc);
+      let picked = null;
+      if (o.route !== undefined) {
+        if (cat.length) { try { picked = pickRoute(cat, o.route); } catch (e) { fail(e.message); } }
+        else if (!routes.some(x => x.id === o.route)) fail(`no route ${o.route} in fights.json (routes: ${routes.map(x => x.id).join(', ')})`);
+      }
+      const progressOf = x => attemptProgress(ms, x.fights, { visits: visitsOf(r), kills, end: r.endTic, cause: r.end });
+      const byId = id => routes.find(x => x.id === id);
+      const catIds = new Set(catRoutes.map(x => x.id));
+      const followed = picked ? [] : followedRoutes(cat.filter(x => catIds.has(x.id)), unitsOf(r), { attempt: r.kind === 'attempt' }).map(x => byId(x.id));
+      const route = picked ? byId(picked.id) : o.route !== undefined ? byId(o.route)
+        : bestRoute(followed.length ? followed : catRoutes, progressOf).route;
+      const crt = cat.find(x => x.id === route.id);
+      const steps = crt ? cutAfterLastUnit(outline(ms, route.fights, visitsOf(r)), crt) : outline(ms, route.fights, visitsOf(r));
       // an attempt ends with the fight it ended in (from its start there to the end of the attempt)
       if (r.kind === 'attempt') {
         const p = attemptProgress(ms, route.fights, { visits: visitsOf(r), kills, end: r.endTic, cause: r.end });
@@ -1402,6 +1452,8 @@ function main() {
             monsters: s.stats.stateIn.monsters, landed: s.stats.landed, blasts: s.stats.blasts }, g.game);
         }
       }
+      const noFights = route.fights.length ? null : `no fights on ${route.id}: routes fights --propose ${r.name} --route ${route.id} --write`;
+      if (noFights && o.json) console.error(noFights);
       if (o.json) { console.log(JSON.stringify(g ? { gameData: g.source, model: g.model, complevel: g.complevel, steps } : steps, null, 2)); break; }
       // weapons and ammo named the WAD's way (its balance.json over the Doom II names)
       const ob = readBalance(getConfig().runsDir, r.wad || wad);
@@ -1425,6 +1477,7 @@ function main() {
           if (w.unknown.length) lineOut.push(`            not counted: ${w.unknown.join(', ')}`);
         }
       }
+      if (noFights) lineOut.push(noFights);
       console.log(lineOut.join('\n') + `\nend ${r.time}` + (g ? ` (${g.source} game data, ${g.model} numbers)` : ''));
       break;
     }
