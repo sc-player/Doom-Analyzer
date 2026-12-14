@@ -135,7 +135,7 @@ describe('stats pickups (BL25 AC4)', () => {
     assert.equal(out.runs, 3);
     assert.equal(out.rows.length, 7);
     const by = id => out.rows.find(i => i.id === id);
-    assert.deepEqual(by(4), { id: 4, name: 'thing 4', kind: 'health', x: 40, y: 80, region: 'hall', regionName: 'hall', secret: false, took: 2, runs: 3, medianTic: 45, firstTic: 40, lastTic: 50 });
+    assert.deepEqual(by(4), { id: 4, name: 'thing 4', kind: 'health', x: 40, y: 80, region: 'hall', regionName: 'hall', regions: ['hall'], secret: false, took: 2, runs: 3, medianTic: 45, firstTic: 40, lastTic: 50 });
     assert.equal(by(3).medianTic, null);
     assert.equal(by(6).secret, true);
   });
@@ -246,6 +246,29 @@ describe('stats pickups (BL25 AC4)', () => {
     assert.match(rowOf(text, 11), /^11\s+thing 11\s+ammo\s+-\s+0\/3\s+-$/);
     const ls = lines(text);
     assert.ok(/^11\s/.test(ls[ls.length - 1]), 'sorted last');
+  });
+
+  // BL24 AC22: rows carry the ids of their sector's regions; no name -> id lookup
+  const setRegions = (sb, regions) => {
+    const p = join(mapDir(sb), 'region-map.json');
+    writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, 'utf8')), regions }));
+  };
+
+  test('rows carry regions: the ids of the sector\'s regions', (t) => {
+    const two = json(run(setup(t, { sectorRegions: { ...SECTOR_REGIONS, 2: ['hall', 'yard'] } }), '--json')).rows.find(i => i.id === 4);
+    assert.deepEqual([two.region, two.regionName, two.regions], [null, 'hall / yard', ['hall', 'yard']]);
+    const none = json(run(setup(t, { things: [...THINGS, thing(11, 'ammo', 4)] }), '--json')).rows.find(i => i.id === 11);
+    assert.deepEqual(none.regions, []);
+  });
+
+  test('a region named like two joined regions does not take their items', (t) => {
+    const sb = setup(t, { things: [thing(1, 'ammo', 0), thing(2, 'ammo', 1), thing(3, 'ammo', 2)], sectorRegions: { 0: ['a', 'b'], 1: ['c'], 2: ['a'], 3: ['b'] } });
+    setRegions(sb, [{ id: 'a', name: 'north' }, { id: 'b', name: 'south' }, { id: 'c', name: 'north / south' }]);
+    const rows = json(run(sb, '--json')).rows;
+    const by = id => rows.find(i => i.id === id);
+    assert.deepEqual([by(1).region, by(1).regionName, by(1).regions], [null, 'north / south', ['a', 'b']]);
+    assert.deepEqual([by(2).region, by(2).regionName, by(2).regions], ['c', 'north / south', ['c']]);
+    assert.equal(by(3).region, 'a');
   });
 
   test('usage text lists stats pickups', (t) => {

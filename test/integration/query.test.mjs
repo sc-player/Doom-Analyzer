@@ -170,10 +170,10 @@ describe('BL14: herding on the real strg04 runs', () => {
     assert.equal(h.summary.kills, 224);
     const strays = h.strayKills.map(s => ({ ...s, fight: h.rows[s.fight - 1].regionName }));
     const caco = id => strays.find(s => s.id === id);
-    assert.deepEqual([caco(711).tic, caco(711).from, caco(711).fight, caco(711).blow.kind],
+    assert.deepEqual([caco(711).tic, caco(711).fromRegionName, caco(711).fight, caco(711).blow.kind],
       [6945, 'north-east water trench', 'north gorge', 'projectile']);
-    assert.deepEqual([caco(710).tic, caco(710).from, caco(710).fight, caco(710).blow.inflictor], [11863, 'north-east water trench', 'final arena', 'MISL']);
-    for (const s of strays) assert.ok(s.from && s.to && s.from !== s.to && s.moved >= 256 && s.share.direct < 0.5, JSON.stringify(s));
+    assert.deepEqual([caco(710).tic, caco(710).fromRegionName, caco(710).fight, caco(710).blow.inflictor], [11863, 'north-east water trench', 'final arena', 'MISL']);
+    for (const s of strays) assert.ok(s.fromRegion && s.toRegion && s.fromRegion !== s.toRegion && s.moved >= 256 && s.share.direct < 0.5, JSON.stringify(s));
     assert.equal(h.summary.strays, strays.length);
   });
 
@@ -182,7 +182,7 @@ describe('BL14: herding on the real strg04 runs', () => {
     // finished runs only: with attempts as runs, 927 more (and over the time limit while the suite runs in parallel)
     const x = q(['stats', 'herding', '--things', '710,711', '--cat', 'm', '--finished']);
     const r239 = x.things.filter(k => k.run === 'strg04m-00239');
-    assert.deepEqual(r239.map(k => [k.id, k.to, k.stray]), [[710, 'north-east water trench', false], [711, 'north-east water trench', false]]);
+    assert.deepEqual(r239.map(k => [k.id, k.toRegionName, k.stray]), [[710, 'north-east water trench', false], [711, 'north-east water trench', false]]);
     assert.ok(Math.abs(r239[0].tic - r239[1].tic) <= 70);
     assert.equal(x.runs[0].run, 'strg04m-01114');   // fastest first: the record since 2026-12-01
     const r = spawnSync(process.execPath, [CLI, 'strg/strg04', 'stats', 'herding', '--cat', 'm', '--finished'], { env, encoding: 'utf8', timeout: 60000 });

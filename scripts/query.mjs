@@ -688,13 +688,19 @@ function loadPlaced(mapPath) {
     secrets = new Set((Array.isArray(sj) ? sj : sj.sectors ?? []).filter(s => s.secret).map(s => s.id));
   }
   const placed = placedPickups(Array.isArray(raw) ? raw : raw.things ?? [], regionOfSector, secrets);
-  // BL24 AC15: region = the id (null for no region or a sector in two regions), regionName = the name (joined with ' / ' for two)
-  const idOfName = new Map((rm.regions ?? []).map(r => [r.name, r.id]));
-  const split = (name, rest) => ({ region: name == null ? null : (idOfName.get(name) ?? null), regionName: name, ...rest });
-  return {
-    items: placed.items.map(({ region, secret, ...i }) => ({ ...i, ...split(region, { secret }) })),
-    counts: placed.counts.map(({ region, kind, ...c }) => ({ ...split(region, { kind }), ...c })),
-  };
+  // BL24 AC15, AC22: region = the id when the sector is in exactly one region (null for none or two), regionName = the name
+  // (joined with ' / ' for two), regions = the ids; the ids come from sectorRegions, never looked up by name
+  const sectorOf = new Map((Array.isArray(raw) ? raw : raw.things ?? []).map(t => [t.id, t.sector]));
+  const items = placed.items.map(({ region, secret, ...i }) => {
+    const regs = rm.sectorRegions?.[sectorOf.get(i.id)] ?? [];
+    return { ...i, region: regs.length === 1 ? regs[0] : null, regionName: region, regions: regs, secret };
+  });
+  // a count row groups by name; its region is the id its items share, else null
+  const counts = placed.counts.map(({ region, kind, ...c }) => {
+    const ids = new Set(items.filter(i => i.regionName === region && i.kind === kind).map(i => i.region));
+    return { region: ids.size === 1 ? [...ids][0] : null, regionName: region, kind, ...c };
+  });
+  return { items, counts };
 }
 
 function mapPickups(mapPath, o) {
@@ -900,9 +906,10 @@ function main() {
     if (o.json) console.log(JSON.stringify(data, null, 2));
     else if (o.csv) process.stdout.write(toCsv(rows, cols));
     else if (text != null) console.log(text);
-    else if (cols.includes('regionName')) console.log(table(rows.map(r => ('regionName' in r ? { ...r, region: r.regionName } : r)), cols.filter(c => c !== 'regionName')));
-    else console.log(table(rows, cols));   // text shows the region's name where CSV and JSON have id and name (BL24 AC15)
+    else console.log(table(rows, cols));
   };
+  // text shows the region's name where CSV and JSON have id and name (BL24 AC15): the table for callers that pass no text
+  const nameTable = (rows, cols) => table(rows.map(r => ('regionName' in r ? { ...r, region: r.regionName } : r)), cols.filter(c => c !== 'regionName'));
   switch (command) {
     case 'runs': {
       const data = all().map(r => ({ name: r.name, time: r.time, timeTics: r.timeTics, end: r.end, milestones: r.count, pb: r.pb }));
@@ -962,7 +969,7 @@ function main() {
       const r = pickAny(args[0]);
       const data = r.milestones.map(m => withRegion(m, r, m.tic));
       const rows = data.map(m => ({ ...m, time: formatTics(m.tic) }));
-      out({ rows: data }, rows, ['tic', 'time', 'id', ...rc, 'label']);
+      { const cols = ['tic', 'time', 'id', ...rc, 'label']; out({ rows: data }, rows, cols, nameTable(rows, cols)); }
       break;
     }
     case 'compare': {
@@ -1185,7 +1192,7 @@ function main() {
       const rows = b.map(x => ({ section: `${x.from} -> ${x.to}`, run: x.best.run, start: formatTics(x.best.startTic),
         best: sec(x.best.tics), pb: sec(x.pb?.tics), gain: sec(x.gainTics), things: [...new Set(x.best.names)].join(', '),
         ...(regions ? { region: x.region, regionName: x.regionName } : {}) }));
-      out({ rows: b }, rows, ['section', ...rc, 'run', 'start', 'best', 'pb', 'gain', 'things']);
+      { const cols = ['section', ...rc, 'run', 'start', 'best', 'pb', 'gain', 'things']; out({ rows: b }, rows, cols, nameTable(rows, cols)); }
       break;
     }
     case 'pickups': {
@@ -1197,7 +1204,8 @@ function main() {
       const data = { onlyRun: mark(d.onlyRun).map(i => withRegion(i, a, i.tic)), onlyPb: mark(d.onlyPb).map(i => withRegion(i, b, i.tic)) };
       const rows = [...data.onlyRun.map(i => ({ who: a.name, ...i })), ...data.onlyPb.map(i => ({ who: b.name, ...i }))]
         .map(i => ({ ...i, at: formatTics(i.tic), section: `${i.from} -> ${i.to}`, runS: sec(i.runTics), pbS: sec(i.pbTics) }));
-      out({ rows: [...data.onlyRun.map(i => ({ who: a.name, ...i })), ...data.onlyPb.map(i => ({ who: b.name, ...i }))] }, rows, ['who', 'name', 'thing', 'tx', 'ty', 'at', ...rc, 'section', 'runS', 'pbS']);
+      const pcols = ['who', 'name', 'thing', 'tx', 'ty', 'at', ...rc, 'section', 'runS', 'pbS'];
+      out({ rows: [...data.onlyRun.map(i => ({ who: a.name, ...i })), ...data.onlyPb.map(i => ({ who: b.name, ...i }))] }, rows, pcols, nameTable(rows, pcols));
       break;
     }
     case 'sectors': {
@@ -1351,9 +1359,11 @@ function main() {
       };
       // a kill for output: names instead of sprites and region ids
       const killOut = k => ({ tic: k.tic, id: k.id, name: names.type(k.type, k.thing), thing: k.thing,
-        from: regions.name(k.spawn.region), to: regions.name(k.death.region), moved: k.moved, spawn: k.spawn, death: k.death,
+        fromRegion: k.spawn.region ?? null, fromRegionName: regions.name(k.spawn.region), toRegion: k.death.region ?? null, toRegionName: regions.name(k.death.region), moved: k.moved, spawn: k.spawn, death: k.death,
         blow: k.blow, damage: k.damage, share: k.share });
       // BL24 AC17: the fight row both commands share (fightRows + the region names)
+      const FIGHT_COLS = ['run', 'fight', 'region', 'regionName', 'startTic', 'endTic', 'regions', 'regionNames', 'kills', 'strays'];
+      const csvFights = rows => rows.map(f => ({ ...f, regions: f.regions.join(';'), regionNames: f.regionNames.join(';') }));
       const fightRowsOf = (name, h) => fightRows(name, h).map(f => ({ ...f, regionName: regions.name(f.region), regionNames: f.regions.map(regions.name) }));
       if (!allRuns) {
         const r = pickAny(args[0]);
@@ -1365,10 +1375,10 @@ function main() {
           end: formatTics(f.endTic), kills: f.kills, strays: f.strays, also: f.regionNames.filter(n => n !== f.regionName).join(', ') }));
         const scols = ['fight', 'at', 'monster', 'id', 'from', 'moved', 'to', 'blow', 'direct%', 'splash%', 'infight%'];
         const srows = strayKills.map(s => ({ fight: s.fight, at: formatTics(s.tic), monster: s.name,
-          id: s.id, from: s.from, moved: s.moved, to: s.to, blow: blowText(s.blow),
+          id: s.id, from: s.fromRegionName, moved: s.moved, to: s.toRegionName, blow: blowText(s.blow),
           'direct%': pct(s.share.direct), 'splash%': pct(s.share.projectile), 'infight%': pct(s.share.infight) }));
         const sm = h.summary, p = h.params;
-        out({ rows: fr, run: data.run, time: data.time, params: data.params, summary: data.summary, strayKills }, srows, scols,
+        out({ rows: fr, run: data.run, time: data.time, params: data.params, summary: data.summary, strayKills }, csvFights(fr), FIGHT_COLS,
           `${r.name} ${r.time}: ${sm.bigFights} big fights (${p.minFightKills}+ kills, gaps <= ${sec(p.fightGap)} s) with ` +
           `${sm.inBigFights} of ${sm.kills} kills (lost souls ignored); ${sm.strays} strays herded ` +
           `(${sm.byBlow.projectile} by splash, ${sm.byBlow.infight} by infighting, ${sm.byBlow.other} other)` + NL +
@@ -1380,8 +1390,9 @@ function main() {
       const results = all().map(r => ({ name: r.name, time: r.time, timeTics: r.timeTics, end: r.end, herding: herding(r.events, ctx) }));
       const x = herdingAcross(results);
       const fightsOf = new Map(results.map(r => [r.name, fightRowsOf(r.name, r.herding)]));
+      const endOf = new Map(results.map(r => [r.name, r.end]));
       const data = { rows: x.runs.flatMap(r => fightsOf.get(r.name)),
-        runs: x.runs.map(r => ({ run: r.name, time: r.time, timeTics: r.timeTics, strays: r.strays, fights: fightsOf.get(r.name).length })),
+        runs: x.runs.map(r => ({ run: r.name, time: r.time, timeTics: r.timeTics, end: endOf.get(r.name), strays: r.strays, fights: fightsOf.get(r.name).length, byRegion: r.byRegion })),
         regions: x.regions.map(id => ({ region: id, regionName: regions.name(id) })) };
       // text: the 6 regions with the most strays, the rest summed as 'other' (--json has every region)
       const shown = x.regions.slice(0, 6), rest = x.regions.slice(6);
@@ -1404,14 +1415,14 @@ function main() {
             const row = k ? { run: r.name, time: r.time, ...killOut(k), stray: !!f?.strays.includes(k), ...fx }
               : { run: r.name, time: r.time, id, tic: null, stray: false, ...fx };
             data.things.push(row);
-            trows.push({ run: r.name, time: r.time, thing: `thing ${id}`, died: k ? formatTics(k.tic) : 'alive', from: row.from ?? '-',
-              to: row.to ?? '-', moved: row.moved ?? '', blow: k ? blowText(k.blow) : '', fight: row.fightRegionName ?? '-', stray: row.stray ? 'yes' : '' });
+            trows.push({ run: r.name, time: r.time, thing: `thing ${id}`, died: k ? formatTics(k.tic) : 'alive', from: row.fromRegionName ?? '-',
+              to: row.toRegionName ?? '-', moved: row.moved ?? '', blow: k ? blowText(k.blow) : '', fight: row.fightRegionName ?? '-', stray: row.stray ? 'yes' : '' });
           }
         }
         text += NL + NL + `the things' last death in each run (fight: the big fight it died in)` + NL +
           table(trows, ['run', 'time', 'thing', 'died', 'from', 'to', 'moved', 'blow', 'fight', 'stray']);
       }
-      out(data, rows, cols, text);
+      out(data, csvFights(data.rows), FIGHT_COLS, text);
       break;
     }
     case 'fights': {

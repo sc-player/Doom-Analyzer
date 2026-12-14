@@ -125,6 +125,51 @@ describe('map pickups (BL25 AC2)', () => {
     assert.equal(item.regionName, 'hall / yard');
   });
 
+  // BL24 AC22: items carry the ids of their sector's regions; no name -> id lookup
+  const setRegions = (sb, regions) => {
+    const p = join(mapDir(sb), 'region-map.json');
+    writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, 'utf8')), regions }));
+  };
+
+  test('items carry the ids of every region of their sector', (t) => {
+    const sb = setup(t, { sectorRegions: { ...SECTOR_REGIONS, 2: ['hall', 'yard'] } });
+    const out = json(cli(sb, [MAP, 'map', 'pickups', '--json']));
+    const by = id => out.items.find(i => i.id === id);
+    assert.deepEqual([by(4).regions, by(4).region, by(4).regionName], [['hall', 'yard'], null, 'hall / yard']);
+    assert.deepEqual([by(1).regions, by(1).region], [['yard'], 'yard']);
+    assert.deepEqual(by(6).regions, ['exit']);
+    for (const i of out.items) assert.ok(Array.isArray(i.regions), JSON.stringify(i));
+    for (const r of out.rows) assert.equal('regions' in r, false);
+  });
+
+  test('a sector in no region has an empty regions list', (t) => {
+    const sb = setup(t, { things: [...THINGS, thing(11, 'ammo', 4)] });
+    const item = json(cli(sb, [MAP, 'map', 'pickups', '--json'])).items.find(i => i.id === 11);
+    assert.deepEqual([item.regions, item.region, item.regionName], [[], null, null]);
+  });
+
+  test('a region named like two joined regions does not take their items', (t) => {
+    const sb = setup(t, { things: [thing(1, 'ammo', 0), thing(2, 'ammo', 1), thing(3, 'ammo', 2)], sectorRegions: { 0: ['a', 'b'], 1: ['c'], 2: ['a'], 3: ['b'] } });
+    setRegions(sb, [{ id: 'a', name: 'north' }, { id: 'b', name: 'south' }, { id: 'c', name: 'north / south' }]);
+    const items = json(cli(sb, [MAP, 'map', 'pickups', '--json'])).items;
+    const by = id => items.find(i => i.id === id);
+    assert.deepEqual([by(1).region, by(1).regionName, by(1).regions], [null, 'north / south', ['a', 'b']]);
+    assert.deepEqual([by(2).region, by(2).regionName, by(2).regions], ['c', 'north / south', ['c']]);
+    assert.equal(by(3).region, 'a');
+  });
+
+  test('two regions with one name keep their own ids on the items', (t) => {
+    const sb = setup(t, { things: [thing(1, 'ammo', 0), thing(2, 'ammo', 1)], sectorRegions: { 0: ['r1'], 1: ['r2'] } });
+    setRegions(sb, [{ id: 'r1', name: 'cave' }, { id: 'r2', name: 'cave' }]);
+    const out = json(cli(sb, [MAP, 'map', 'pickups', '--json']));
+    const by = id => out.items.find(i => i.id === id);
+    assert.deepEqual([by(1).region, by(1).regionName], ['r1', 'cave']);
+    assert.deepEqual([by(2).region, by(2).regionName], ['r2', 'cave']);
+    assert.deepEqual(out.rows, [{ region: null, regionName: 'cave', kind: 'ammo', count: 2, secret: 0 }]);
+    const text = cli(sb, [MAP, 'map', 'pickups']);
+    assert.ok(text.stdout.split(/\r?\n/).some(l => /^cave\s+ammo\s+2\s+0$/.test(l)), text.stdout);
+  });
+
   test('works for a map with no runs of the user\'s and no PB', (t) => {
     const sb = setup(t, {}, { user: false });
     const r = cli(sb, [MAP, 'map', 'pickups', '--json']);

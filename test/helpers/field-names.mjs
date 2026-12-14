@@ -138,6 +138,8 @@ export const BARE = ['start', 'end', 'enter', 'leave', 'best', 'median', 'pb', '
 export const AMMO_BARE = ['pb', 'best', 'median', 'held', 'spent', 'pickedUp'];
 
 // every property at any depth: { path, key, value }
+// maps keyed by data (region ids), not by field names: their keys are not column names
+const DATA_KEYED = ['byRegion'];
 export function walk(value, path = '') {
   const out = [];
   if (Array.isArray(value)) value.forEach((v, i) => out.push(...walk(v, `${path}[${i}]`)));
@@ -145,7 +147,7 @@ export function walk(value, path = '') {
     for (const [key, v] of Object.entries(value)) {
       const p = path ? `${path}.${key}` : key;
       out.push({ path: p, key, value: v });
-      out.push(...walk(v, p));
+      if (!DATA_KEYED.includes(key)) out.push(...walk(v, p));
     }
   }
   return out;

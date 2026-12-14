@@ -281,7 +281,7 @@ Commands:
   fight row, `{run, fight, region, regionName, startTic, endTic, regions, regionNames, kills, strays}` (`strays` a count;
   `fightRows` in `herding.mjs`); `run herding` adds `summary`, `params` and `strayKills` (one row per stray, with `fight`);
   `stats herding` adds `runs` (one per run, also those with no big fight) and `regions`; `--things` rows carry `fight`,
-  `fightRegion`, `fightRegionName`.
+  `fightRegion`, `fightRegionName`. BL24 AC22: `--csv` of both is the fight rows (`regions`, `regionNames` joined with `;`); kill rows (`strayKills`, `--things`) have `fromRegion`, `fromRegionName`, `toRegion`, `toRegionName` (ids, `null` when none) in place of `from`/`to`; `stats herding` `runs[]` = `{run, time, timeTics, end, strays, fights, byRegion}` (`end` = `exit`|`death`|`reset`; `byRegion` keyed by region id, zero-filled in `regions` order). `map pickups` / `stats pickups` items carry `regions` (ids); `region` is the id only for a sector in exactly one region, else `null`.
 - `stats weapons` / `run weapons <run>` (BL16 step 3, `scripts/lib/balance.mjs`): each weapon measured from the traces (attacks, ammo type,
   ammo and tics per attack, damage per attack capped at the target's health, dps, damage per ammo and per ammo worth) and
   the monsters killed with suited weapons. Names, ammo worth and pairings: `DOOM2_BALANCE` with

@@ -679,7 +679,7 @@ describe('scripts/query.mjs herding (BL14)', () => {
     assert.equal(h.time, '0:02.86');
     assert.equal(h.params.minFightKills, 6);
     assert.deepEqual(h.rows, [ROW189]);
-    assert.deepEqual(h.strayKills.map(s => [s.fight, s.id, s.name, s.from, s.to, s.moved, s.blow.kind]),
+    assert.deepEqual(h.strayKills.map(s => [s.fight, s.id, s.name, s.fromRegionName, s.toRegionName, s.moved, s.blow.kind]),
       IMPS.map(t => [1, t.id, 'imp', 'yard', 'exit room', 418, 'projectile']));
     assert.deepEqual(h.summary, { kills: 6, bigFights: 1, inBigFights: 6, strays: 6, byBlow: { projectile: 6, infight: 0, other: 0 } });
   });
@@ -696,9 +696,9 @@ describe('scripts/query.mjs herding (BL14)', () => {
     assertShape(x, { extras: ['runs', 'regions'], gone: ['byRegion'] }, 'stats herding');
     assert.deepEqual(x.rows, [ROW189, ROW239]);
     assert.deepEqual(x.runs, [
-      { run: 'strg04m-00189', time: '0:02.86', timeTics: 100, strays: 6, fights: 1 },
-      { run: 'strg04m-00300', time: '0:03.14', timeTics: 110, strays: 0, fights: 0 },
-      { run: 'strg04m-00239', time: '0:03.43', timeTics: 120, strays: 0, fights: 1 },
+      { run: 'strg04m-00189', time: '0:02.86', timeTics: 100, end: 'exit', strays: 6, fights: 1, byRegion: { exit: 6 } },
+      { run: 'strg04m-00300', time: '0:03.14', timeTics: 110, end: 'exit', strays: 0, fights: 0, byRegion: { exit: 0 } },
+      { run: 'strg04m-00239', time: '0:03.43', timeTics: 120, end: 'exit', strays: 0, fights: 1, byRegion: { exit: 0 } },
     ]);
     assert.deepEqual(x.regions, [{ region: 'exit', regionName: 'exit room' }]);
     for (const r of x.rows) { assert.equal('byRegion' in r, false); assert.equal('name' in r, false); }
@@ -729,15 +729,91 @@ describe('scripts/query.mjs herding (BL14)', () => {
     const th = herdCli(sb, ['stats', 'herding', '--things', '1,2']);
     assertShape(th, { extras: ['runs', 'regions', 'things'], gone: ['byRegion'] }, 'stats herding --things');
     const pick = run => th.things.filter(k => k.run === run);
-    assert.deepEqual(pick('strg04m-00189').map(k => [k.id, k.tic, k.to, k.stray, k.fight, k.fightRegion, k.fightRegionName]),
+    assert.deepEqual(pick('strg04m-00189').map(k => [k.id, k.tic, k.toRegionName, k.stray, k.fight, k.fightRegion, k.fightRegionName]),
       [[1, 80, 'exit room', true, 1, 'exit', 'exit room'], [2, 81, 'exit room', true, 1, 'exit', 'exit room']]);
-    assert.deepEqual(pick('strg04m-00239').map(k => [k.id, k.to, k.stray, k.fight, k.fightRegion, k.fightRegionName]),
+    assert.deepEqual(pick('strg04m-00239').map(k => [k.id, k.toRegionName, k.stray, k.fight, k.fightRegion, k.fightRegionName]),
       [[1, 'yard', false, 1, 'yard', 'yard'], [2, 'yard', false, 1, 'yard', 'yard']]);
     for (const k of th.things.filter(k => k.fight !== null)) {
       const f = th.rows.find(r => r.run === k.run && r.fight === k.fight);
       assert.ok(f, JSON.stringify(k));
       assert.equal(f.region, k.fightRegion);
     }
+  });
+
+  // BL24 AC22
+  const HEAD = 'run,fight,region,regionName,startTic,endTic,regions,regionNames,kills,strays';
+  const csvOf = (sb, args) => { const r = cli(sb, ['strg/strg04', ...args, '--cat', 'm', '--csv']); assert.equal(r.code, 0, r.stderr); return r.stdout; };
+  const hallEdit = sb => {
+    const f = join(sb.paths.runs, 'strg', 'strg04', 'runs', '0002.86_strg04m-00189', 'trace.csv');
+    const lines = readFileSync(f, 'utf8').split('\n').map(l => (/,kill,/.test(l) && /;id=[56]$/.test(l) ? l.replace(/tx=450/, 'tx=300') : l));
+    writeFileSync(f, lines.join('\n'));
+  };
+  const renamed = sb => {
+    const p = join(sb.paths.runs, 'strg', 'strg04', 'map', 'region-map.json');
+    const rm = JSON.parse(readFileSync(p, 'utf8'));
+    const nm = { yard: 'front yard', exit: 'exit room', hall: 'main hall' };
+    rm.regions = rm.regions.map(r => ({ ...r, name: nm[r.id] ?? r.name }));
+    writeFileSync(p, JSON.stringify(rm));
+  };
+
+  test('stats herding --csv is the fight rows', (t) => {
+    const out = csvOf(herdingSb(t), ['stats', 'herding']);
+    assert.equal(out, [HEAD, 'strg04m-00189,1,exit,exit room,80,85,exit,exit room,6,6', 'strg04m-00239,1,yard,yard,10,15,yard,yard,6,0'].join('\n') + '\n');
+  });
+
+  test('run herding --csv is the fight row, regions joined with a semicolon', (t) => {
+    const sb = herdingSb(t);
+    hallEdit(sb);
+    const strays = herdCli(sb, ['run', 'herding', '189']).rows[0].strays;
+    const lines = csvOf(sb, ['run', 'herding', '189']).split('\n');
+    assert.equal(lines.length, 3);
+    assert.equal(lines[2], '');
+    assert.equal(lines[0], HEAD);
+    assert.equal(lines[1], `strg04m-00189,1,exit,exit room,80,85,exit;hall,exit room;hall,6,${strays}`);
+  });
+
+  test('herding --csv rows equal the --json rows', (t) => {
+    const sb = herdingSb(t);
+    hallEdit(sb);
+    for (const args of [['run', 'herding', '189'], ['stats', 'herding']]) {
+      const want = herdCli(sb, args).rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Array.isArray(v) ? v.join(';') : v === null ? '' : String(v)])));
+      assert.ok(want.length > 0);
+      assert.deepEqual(parseCsv(csvOf(sb, args)), want, args.join(' '));
+    }
+  });
+
+  test('run herding strayKills carry region ids and names', (t) => {
+    const sb = herdingSb(t);
+    renamed(sb);
+    const h = herdCli(sb, ['run', 'herding', '189']);
+    assert.equal(h.strayKills.length, 6);
+    for (const s of h.strayKills) {
+      assert.deepEqual([s.fromRegion, s.fromRegionName, s.toRegion, s.toRegionName], ['yard', 'front yard', 'exit', 'exit room']);
+      assert.equal('from' in s, false);
+      assert.equal('to' in s, false);
+      assert.equal(s.spawn.region, 'yard');
+      assert.equal(s.death.region, 'exit');
+    }
+  });
+
+  test('stats herding --things rows carry region ids and names', (t) => {
+    const sb = herdingSb(t);
+    renamed(sb);
+    const th = herdCli(sb, ['stats', 'herding', '--things', '1,2']);
+    const pick = run => th.things.filter(k => k.run === run).map(k => [k.id, k.fromRegion, k.fromRegionName, k.toRegion, k.toRegionName]);
+    assert.deepEqual(pick('strg04m-00189'), [[1, 'yard', 'front yard', 'exit', 'exit room'], [2, 'yard', 'front yard', 'exit', 'exit room']]);
+    assert.deepEqual(pick('strg04m-00239'), [[1, 'yard', 'front yard', 'yard', 'front yard'], [2, 'yard', 'front yard', 'yard', 'front yard']]);
+    for (const k of th.things) { assert.equal('from' in k, false); assert.equal('to' in k, false); }
+  });
+
+  test('stats herding runs carry end and byRegion keyed by region id, zero-filled', (t) => {
+    const x = herdCli(herdingSb(t), ['stats', 'herding']);
+    assert.deepEqual(x.runs, [
+      { run: 'strg04m-00189', time: '0:02.86', timeTics: 100, end: 'exit', strays: 6, fights: 1, byRegion: { exit: 6 } },
+      { run: 'strg04m-00300', time: '0:03.14', timeTics: 110, end: 'exit', strays: 0, fights: 0, byRegion: { exit: 0 } },
+      { run: 'strg04m-00239', time: '0:03.43', timeTics: 120, end: 'exit', strays: 0, fights: 1, byRegion: { exit: 0 } },
+    ]);
+    for (const r of x.runs) assert.deepEqual(Object.keys(r.byRegion), x.regions.map(g => g.region));
   });
 
   test('a thing never killed has fight null', (t) => {
@@ -2883,7 +2959,7 @@ describe('region and regionName on every command (BL24 AC15)', () => {
     assert.equal(by(4).regionName, null);
     assert.equal(by(3).region, 'exit');
     assert.equal(by(3).regionName, 'exit room');
-    for (const i of out.items) assert.deepEqual(Object.keys(i).sort(), ['id', 'name', 'kind', 'x', 'y', 'region', 'regionName', 'secret'].sort());
+    for (const i of out.items) assert.deepEqual(Object.keys(i).sort(), ['id', 'name', 'kind', 'x', 'y', 'region', 'regionName', 'regions', 'secret'].sort());
   });
 
   test('map pickups --csv header and empty cells', (t) => {
@@ -2940,6 +3016,32 @@ describe('region and regionName on every command (BL24 AC15)', () => {
         assert.ok(!('regionName' in r), `${args.join(' ')}: ${JSON.stringify(r)}`);
       }
     }
+  });
+
+  // BL24 AC22: golden strings captured from the code before out() lost its hidden regionName -> region rewrite
+  test('run milestones, stats bursts and run pickups text show the region name in the region column', (t) => {
+    const sb = regionSb(t);
+    const GOLDEN = [
+      [['run', 'milestones', '239'], "tic  time     id       region     label\n30   0:00.86  tag:3    main hall  S1 Floor lower to lowest adjacent (tag 3, line 10)\n70   0:02.00  tag:4    exit room  S1 Door open stay (tag 4, line 11)\n120  0:03.43  line:12  exit room  S1 Exit level (line 12)\n120  0:03.43  exit     exit room  exit\n"],
+      [['stats', 'bursts', '--n', '3'], "section         region      run            start    best  pb    gain  things\nstart -> tag:3  front yard  strg04m-00239  0:00.29  0.06  0.11  0.06  imp\n"],
+      [['run', 'pickups', '239'], "who            name  thing  tx  ty  at       region      section         runS  pbS\nstrg04m-00189  MEDI  MEDI   64  32  0:00.14  front yard  start -> tag:3  0.86  0.57\n"],
+    ];
+    for (const [args, golden] of GOLDEN) {
+      const r = q(sb, args);
+      assert.equal(r.code, 0, r.stderr);
+      assert.equal(r.stdout, golden, args.join(' '));
+    }
+  });
+
+  test('out has no region-name rewrite and the three callers pass their text', () => {
+    const src = readFileSync(CLI, 'utf8').split('\n');
+    const start = src.findIndex(l => /^\s*const out = \(/.test(l));
+    assert.ok(start >= 0, 'const out not found');
+    let end = start + 1;
+    while (end < src.length && !/^\s*};?\s*$/.test(src[end])) end++;
+    const body = src.slice(start, end).join('\n');
+    assert.doesNotMatch(body, /'regionName' in r \? \{ \.\.\.r, region: r\.regionName \}/, 'out still rewrites regionName');
+    assert.match(src[end - 1].trim(), /^else console\.log\(table\(rows, cols\)\)/, 'last text line of out');
   });
 
   test('text tables keep the names (pin)', (t) => {

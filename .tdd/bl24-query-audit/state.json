@@ -1,7 +1,7 @@
 {
   "feature": "Audit the query command surface",
   "slug": "bl24-query-audit",
-  "status": "building",
+  "status": "done",
   "created": "2026-12-14T09:03:10.447Z",
   "updated": "2026-12-14T09:03:10.453Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
@@ -105,6 +105,11 @@
     {
       "id": "AC21",
       "status": "pending"
+    },
+    {
+      "id": "AC22",
+      "title": "Review fixes: herding CSV = rows, kill rows ids, runs end/byRegion, items regions, out() without hidden rewrite",
+      "status": "done"
     }
   ],
   "log": [

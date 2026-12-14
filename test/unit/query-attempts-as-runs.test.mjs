@@ -188,6 +188,9 @@ describe('attempts as runs: commands over every run', () => {
     withRegions(sb);
     assert.deepEqual(json(cli(sb, ['strg/strg04', 'stats', 'herding', '--cat', 'm', '--json'])).runs.map(r => r.run),
       ['strg04m-00189', 'strg04m-00239', 'strg04m-00001', 'strg04m-00002']);
+    // BL24 AC22: runs carry end as map runs does (exit | death | reset)
+    const ends = json(cli(sb, ['strg/strg04', 'stats', 'herding', '--cat', 'm', '--json'])).runs.map(r => r.end);
+    assert.deepEqual(ends, ['exit', 'exit', 'death', 'reset']);
   });
 });
 
