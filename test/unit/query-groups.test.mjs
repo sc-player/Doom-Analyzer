@@ -14,7 +14,7 @@ const MAP = 'strg/strg04';
 const TABLES = {
   map: ['runs', 'deaths', 'attempts', 'regions', 'brief', 'weapons', 'pickups'],
   routes: ['list', 'fights', 'build'],
-  stats: ['regions', 'brief', 'sections', 'bursts', 'herding', 'groups', 'fights', 'attempts', 'weapons', 'pickups'],
+  stats: ['regions', 'brief', 'sections', 'bursts', 'herding', 'groups', 'fights', 'attempts', 'weapons', 'pickups', 'ammo'],
   run: ['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline', 'herding', 'groups', 'weapons'],
 };
 
@@ -73,7 +73,7 @@ describe('query CLI: the grouped command surface (BL22 AC15)', () => {
     const accepted = [
       ['map', 'runs'], ['map', 'deaths'], ['map', 'attempts'], ['map', 'brief'], ['routes', 'list'],
       ['stats', 'regions'], ['stats', 'brief'], ['stats', 'sections'], ['stats', 'bursts'], ['stats', 'herding'],
-      ['stats', 'groups'], ['stats', 'attempts'], ['stats', 'weapons'], ['stats', 'pickups'], ['stats', 'fights', '--build'],
+      ['stats', 'groups'], ['stats', 'attempts'], ['stats', 'weapons'], ['stats', 'pickups'], ['stats', 'ammo'], ['stats', 'fights', '--build'],
     ];
     for (const a of accepted) {
       const r = cli(sb, [MAP, ...a, '--owner', 'someplayer']);

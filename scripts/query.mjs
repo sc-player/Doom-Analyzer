@@ -31,6 +31,8 @@
 //                                 with how many are in secret sectors; map-level (no --owner), needs region-map.json (BL25)
 //   stats pickups [--owner p]     per placed item (as map pickups): in how many finished runs of the owner it was picked up
 //                                 (took/runs) and the median tic; position match; attempts never read; needs region-map.json (BL25)
+//   stats ammo [--owner p]        per region and ammo type over the owner's finished runs: the PB's spent, best, median spent,
+//                                 median picked up, runs; runs without ammo columns are left out; needs region-map.json (BL25)
 //   stats weapons [--owner p]     weapons measured from the traces (every run of the view, attempts included), and
 //   run weapons <run>             one run's: attacks, ammo
 //                                 and tics per attack, damage per attack, dps, damage per ammo and per ammo worth; the
@@ -83,6 +85,7 @@ import { briefMapText, briefStatsText } from './lib/brief.mjs';
 import { buildCatalogue, catalogueRoutes, listRoutes, pickRoute, followedRoutes, cutAfterLastUnit } from './lib/routecatalogue.mjs';
 import { routeSections } from './lib/routesections.mjs';
 import { placedPickups, pickupStats } from './lib/pickups.mjs';
+import { ammoStats } from './lib/ammostats.mjs';
 
 const USAGE = [
   'usage: node scripts/query.mjs <map path> <group> <command> [args] [--cat <code>] [--json | --csv]',
@@ -106,6 +109,7 @@ const USAGE = [
   '    | stats attempts [--owner <player>]   (per fight: how many entered, got through, died or reset there)',
   '    | stats weapons [--owner <player>]   (weapons measured from every run of the view, attempts included)',
   '    | stats pickups [--owner <player>]   (per placed item: runs that took it and the median tic, from the finished runs)',
+  '    | stats ammo [--owner <player>]   (per region and ammo type: PB, best and median spent, median picked up, from the finished runs)',
   "  run <command> (one run; another player's run is named <player>/<run>):",
   '    run milestones <run> | run compare <a> [b] [--by regions] | run pickups <run> [b] [--all] | run sectors <a> [b] [--from M] [--to M]',
   '    | run route <run> | run ammo <run> | run outline <run> [--weapons] [--route R]',
@@ -121,7 +125,7 @@ const USAGE = [
 const GROUPS = {
   map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions', brief: 'map-brief', weapons: 'map-weapons', pickups: 'map-pickups' },
   routes: { list: 'routes', fights: 'fights', build: 'routes-build' },
-  stats: { regions: 'regions', brief: 'stats-brief', sections: 'sections', bursts: 'bursts', herding: 'herding', groups: 'groups', fights: 'fights', attempts: 'attempts', weapons: 'weapons', pickups: 'stats-pickups' },
+  stats: { regions: 'regions', brief: 'stats-brief', sections: 'sections', bursts: 'bursts', herding: 'herding', groups: 'groups', fights: 'fights', attempts: 'attempts', weapons: 'weapons', pickups: 'stats-pickups', ammo: 'stats-ammo' },
   run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline', 'herding', 'groups', 'weapons'].map(c => [c, c])),
 };
 // Where each old flat command went (the final places, for the usage error).
@@ -138,7 +142,7 @@ const MOVED = {
 // takes it only with --build, 'routes list' not with --match (checked in main()). Every other pair refuses it with the
 // reason in OWNER_REFUSED (the run commands: a run is named <player>/<run>).
 const OWNER_RULES = new Set(['map runs', 'map deaths', 'map attempts', 'map brief', 'routes list', 'stats regions', 'stats brief',
-  'stats sections', 'stats bursts', 'stats herding', 'stats groups', 'stats fights', 'stats attempts', 'stats weapons', 'stats pickups']);
+  'stats sections', 'stats bursts', 'stats herding', 'stats groups', 'stats fights', 'stats attempts', 'stats weapons', 'stats pickups', 'stats ammo']);
 const OWNER_REFUSED = {
   'map regions': 'not for map regions, the listing is map-level',
   'map weapons': 'not for map weapons, the reference is map-level',
@@ -823,7 +827,7 @@ function main() {
   };
   const rc = regions ? ['region'] : [];
   // any owner's finished run in the category (a zero-user map still answers; BL19 AC13)
-  if (command !== 'map-attempts' && command !== 'stats-pickups' && !L.hasRuns()) fail(`no finished runs for category '${o.cat}' in ${mapPath}`);
+  if (command !== 'map-attempts' && command !== 'stats-pickups' && command !== 'stats-ammo' && !L.hasRuns()) fail(`no finished runs for category '${o.cat}' in ${mapPath}`);
   // things by name (things.json, DEHACKED renames included; sprites paired with types by the runs' kill/pickup rows)
   let names = thingNamer({ things, events: runs.flatMap(r => r.events) });
 
@@ -1040,6 +1044,36 @@ function main() {
         took: `${i.took}/${i.runs}`, median: i.medianTic == null ? '-' : formatTics(i.medianTic) })),
       ['id', 'name', 'kind', 'region', 'secret', 'took', 'median']);
       out({ runs: runs.length, items }, rows, ['id', 'name', 'kind', 'region', 'secret', 'took', 'runs', 'medianTic', 'firstTic', 'lastTic'], text);
+      break;
+    }
+    case 'stats-ammo': {
+      needRegions();
+      if (!runs.length) { noPb('ammo', { runs: 0, skipped: 0, rows: [] }); break; }
+      const labels = ammoLabels(wad).long;
+      const perRun = [];
+      let skipped = 0;
+      for (const r of runs) {
+        const rows = ammoRows(r);
+        if (!rows) { skipped++; continue; }
+        perRun.push({ run: r.name, visits: ammoByVisit(rows, regionRoute(r.regionByTic)).visits });
+      }
+      const skipNote = skipped ? `${skipped} run${skipped === 1 ? '' : 's'} without ammo columns left out (retrace: node scripts/category.mjs update ${mapPath} --retrace)` : '';
+      if (!perRun.length) {
+        const note = `no ammo columns in the traces of these runs (retrace: node scripts/category.mjs update ${mapPath} --retrace)`;
+        if (o.json) console.log(JSON.stringify({ note, runs: 0, skipped, rows: [] }, null, 2)); else console.log(note);
+        break;
+      }
+      const stats = ammoStats(perRun, pbRun?.name);
+      const rows = stats.map(s => ({ region: s.region, name: regions.name(s.region), key: s.key, ammo: labels[s.key],
+        pb: s.pb, best: s.best, median: s.median, pickedUp: s.pickedUp, runs: s.runs }));
+      const csvRows = rows.map(r => ({ region: r.region, name: r.name, key: r.key, ammo: r.ammo, pb: r.pb?.spent ?? '',
+        pbPickedUp: r.pb?.pickedUp ?? '', pbHeld: r.pb?.held ?? '', best: r.best, median: r.median, pickedUp: r.pickedUp, runs: r.runs }));
+      const txt = rows.map(r => ({ region: r.name, ammo: r.ammo, pb: r.pb ? r.pb.spent : '-', best: r.best, median: r.median, picked: r.pickedUp, runs: r.runs }));
+      const tcols = ['region', 'ammo', 'pb', 'best', 'median', 'picked', 'runs'];
+      const NL = String.fromCharCode(10);
+      out({ runs: perRun.length, skipped, labels, rows }, csvRows,
+        ['region', 'name', 'key', 'ammo', 'pb', 'pbPickedUp', 'pbHeld', 'best', 'median', 'pickedUp', 'runs'],
+        table(txt, tcols) + (skipNote ? NL + skipNote : ''));
       break;
     }
     case 'bursts': {
