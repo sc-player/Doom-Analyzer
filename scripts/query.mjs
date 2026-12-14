@@ -7,7 +7,7 @@
 // Commands:
 //   runs                          finished runs of the category, fastest first
 //   milestones <run>              keys, secrets, trigger lines (by tag), exit
-//   compare <a> [<b>=pb] [--by regions]  segments between shared milestones (or region-route steps with --by regions):
+//   compare <a> [<b>=pb] [--by regions]  (the only command with --by)  segments between shared milestones (or region-route steps with --by regions):
 //                                 same section or route difference, running gap; --by regions also kills,
 //                                 damage taken and ammo spent per stretch for both runs
 //   routes deaths [--route R] [--owner p]  per catalogue route: finished runs, attempts that match it (kept traces), finish rate,
@@ -19,7 +19,7 @@
 //   sectors <a> [<b>=pb] [--from M] [--to M]  first sector entries after milestone M (default start), relative times
 //   stats regions [--owner <p>]   time spent in each region: PB, best, median (needs scripts/regions.mjs); flat `regions` moved (BL22 AC6)
 //   route <run>                   a run's regions in entry order, with time spent in each
-//   routes --by regions           runs grouped by region route: best time, sum of best; where routes differ
+//   routes regions [--all]        runs grouped by region route: best time, sum of best; where routes differ (was routes --by regions)
 //   deaths                        where attempts of the category end, per region: deaths, resets, killers
 //   ammo <run>                    ammo per region visit: held at entry -> exit, spent, picked up; time and attacks per
 //                                 weapon; run totals (BL16; needs regions and a trace with ammo columns)
@@ -55,7 +55,9 @@
 //                                 need their kept traces (attempts/<stem>.csv.gz); --cat filters by intended category
 // With map/region-map.json (scripts/regions.mjs), milestones, sectors, bursts and pickups also name the region.
 // Monsters and items are shown by name (things.json, DEHACKED renames included), not by sprite (BL15).
-// Times in text output are seconds; --json / --csv print the raw rows (tics).
+// Times in text output are seconds; --json / --csv print the raw rows (tics). BL24: every command declares its options (OPTIONS; an
+// undeclared one is a usage error); --json prints { rows, ...extras }, region = id and regionName = name, tic columns end in
+// Tic/Tics, ammo columns in Spent/PickedUp/Held (scripts/CLAUDE.md).
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { join, relative } from 'node:path';

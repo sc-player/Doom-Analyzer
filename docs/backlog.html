@@ -87,7 +87,7 @@
     <div class="frame"><table>
       <thead><tr><th class="n">#</th><th>Phase and items</th><th>Goal</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL24</span> audit the query command surface (last)</td>
+        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL27</span> <span class="id">BL28</span> <span class="id">BL29</span> <span class="id">BL30</span> follow-ups of the query audit</td>
           <td>Finish the core analysis loop so it gives useful, trustworthy results on a real map: Phase 1 finishes every open BL item,
           and BL items found along the way join it (user, 2026-12-06). BL16 (ammo and
           weapon efficiency) is done. The weapon simulator items (BE) are not blockers.</td></tr>
@@ -119,14 +119,17 @@
     BL6</s> done (query CLI); (5) <s>regions BL5</s> done (seeds in <code>regions.json</code>);
     (6) <s>routes and deaths per region BL7+BL8</s> done; (7) <s>map briefing BL9</s> done (brief and notes, context for Claude).</p>
     <ol class="items">
-      <li><span class="id">BL24</span><div class="body"><span class="title">Audit the query command surface</span>
-        <span class="why">User, 2026-12-13: audit every command of <code>query.mjs</code> (and the other entry points that overlap it) for
-        redundancy and refactors, in the same vein as BL22. Known candidates: commands that give a run-level and a bulk answer
-        under one name (<code>weapons</code>, <code>groups</code>, <code>herding</code>); <code>route</code> and <code>outline</code> and
-        <code>routes --by regions</code>; <code>milestones</code> and <code>compare --by milestones</code>; options that only some
-        commands take (<code>--owner</code>, <code>--cat</code>, <code>--by</code>); <code>regions</code> having no <code>--owner</code>.
-        Output: a table of every command (what it reads, whose data, what it answers, overlap) and a proposal of what to merge, rename
-        or remove, to feed BL22.</span></div>
+      <li><span class="id">BL27</span><div class="body"><span class="title">Align the stats attempts early-reset rule</span>
+        <span class="why">BL24 follow-up (2026-12-14): <code>routes list</code> and <code>routes deaths</code> count an attempt on every route its completed units prefix-match, and an attempt with no completed unit is an early reset on none. <code>stats attempts</code> (fight data) puts an attempt with no completed unit on the finished routes only. Decide which is right and make the fight data and the docs agree.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BL28</span><div class="body"><span class="title">Auto route names in fights.json: raw milestone keys and duplicates</span>
+        <span class="why">BL23 follow-up, seen after the BL24 retrace of STRG MAP04: some auto names (<code>autoNames</code>) contain raw milestone keys (<code>tag:4</code>, <code>secret:...</code>) instead of the milestone names, and two routes can get the same name. Use the names from <code>fights.json</code> <code>milestones</code> where they exist, and make duplicates unique.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BL29</span><div class="body"><span class="title">strg04m-00079 shows a check flag after the retrace</span>
+        <span class="why">After the BL24 retrace of STRG MAP04, <code>strg04m-00079</code> carries a flag in the <code>check</code> column of <code>index.csv</code>. Find out which check (complevel, WAD, map, category) and whether the demo or the check is wrong.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BL30</span><div class="body"><span class="title">map regions --csv has no id column; map runs lost its outside-every-region note</span>
+        <span class="why">Two gaps left by BL24. <code>map regions --csv</code> has no region id column (JSON has it as <code>region</code>). <code>map runs</code> reads the stored milestone count and skips the region load, so the note that a run spends time outside every region is gone: restore it from stored data, or drop it.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
     </ol>
   </section>
@@ -426,7 +429,7 @@
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
       <li><span class="id">BS5</span><div class="body"><span class="title">Query tool reads the database</span>
         <span class="why">Move <code>query.mjs</code> commands onto the database one at a time (today each query parses about 1,000
-        traces, about 7.6 s on STRG MAP04). Commands keep their output; analysis can also query the database directly.</span></div>
+        traces, about 7.6 s on STRG MAP04). Commands keep their output; analysis can also query the database directly. Composition between query groups, and joins across them, belong here (BL24 left them out; user, 2026-12-14).</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
       <li><span class="id">BS6</span><div class="body"><span class="title">What else moves, what stays files</span>
         <span class="why">Decide per file: the category views (<code>category.json</code>, <code>analysis/pb.json</code>,

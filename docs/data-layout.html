@@ -80,9 +80,9 @@
             │
             ├── <span class="t">regions.json ★</span>               <span class="c">region seeds + your names, exclusions, sector pins (scripts/regions.mjs)</span>
             ├── <span class="t">index.csv ★</span>                  <span class="c">every demo in the folder, any category: file, owner (blank = you; a player's name for others/&lt;player&gt;/), intended code (? = unknown),</span>
-            │                              <span class="c">source, SHA1, recorded, recorded WAD/map, tics, finished, time, K/I/S, satisfied</span>
+            │                              <span class="c">source, SHA1, recorded, recorded WAD/map, tics, finished, time, K/I/S, satisfied, milestones (count; empty until processed or retraced)</span>
             ├── <span class="t">intent.csv ★</span>                 <span class="c">your fixes for misnamed demos: file,code (optional)</span>
-            ├── <span class="t">attempts.csv ★</span>               <span class="c">every unfinished demo: file, end tic/time, sector, health, cause (death | reset), deathTic, killer, inflictor, damage, endX/endY, deathX/deathY</span>
+            ├── <span class="t">attempts.csv ★</span>               <span class="c">every unfinished demo: file, end tic/time, sector, health, cause (death | reset), deathTic, killer, inflictor, damage, endX/endY, deathX/deathY, milestones (count)</span>
             ├── attempts/&lt;player&gt;/          <span class="c">a player's unfinished demos: attempts.csv (same columns as yours) and their traces</span>
             ├── runs/                      <span class="c">every finished run on the map, folder = &lt;m&gt;&lt;ss.cc&gt;_&lt;demo file name&gt;</span>
             │                              <span class="c">   (a player's: &lt;player&gt;_&lt;m&gt;&lt;ss.cc&gt;_&lt;demo file name&gt;, run.json names the owner)</span>

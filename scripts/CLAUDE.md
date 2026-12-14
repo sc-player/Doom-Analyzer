@@ -118,6 +118,9 @@ every category view of the map (`<map><code>/`: category.json, analysis/pb.json,
 Codes are DSDA letters; UV Speed has none and is implied. The file name is the identifier; the intended code is the
 letters after the map number (`?` if none), fixable in `intent.csv`. `update strg/strg04` = the .lmp files directly in
 that folder. Long runs (the whole folder) go in the background.
+`index.csv` and every `attempts.csv` carry a `milestones` column (BL24: the milestone count `query` would compute, stored at
+processing time from `map/lines.json`; empty when the map has none or the row predates the column). `map runs` reads it
+without loading the trace and falls back to the trace for an empty cell; `update --retrace` fills it for every row.
 
 Demo checks (BL18, user, 2026-12-06; `demoChecks`, `complevelCheck` in `scripts/lib/category.mjs`): what a demo's names
 say against what it records, from the widest setting down. Complevel: the WAD's COMPLVL lump, else the level most of the
@@ -164,9 +167,22 @@ error that says where it went (the old flat names are gone). `--owner <player>` 
 | group | reads | commands |
 |-------|-------|----------|
 | `map` | the map's own data: runs, attempts, regions, game data | `runs`, `deaths`, `attempts` (the attempts.csv rows), `regions` (the listing, no PB needed), `brief` (the map part), `weapons` (game data and balance only, reads no runs), `pickups` (the placed items by region and kind, secrets marked; reads no runs) |
-| `routes` | the shared catalogue (`fights.json`) | `build [--cat c]` (writes the routes into the catalogue), `list [--match <run>] [--route R] [--by regions]`, `fights --propose [<run>] [--write] [--route R]`, `deaths [--route R]` (per route: finished, attempts, finish rate, deaths, top region and killer) |
+| `routes` | the shared catalogue (`fights.json`) | `build [--cat c]` (writes the routes into the catalogue), `list [--match <run>] [--route R]`, `regions [--all]` (region routes from the runs; was `list --by regions`), `fights --propose [<run>] [--write] [--route R]`, `deaths [--route R]` (per route: finished, attempts, finish rate, deaths, top region and killer) |
 | `stats` | one owner's statistics (the user's unless `--owner`) | `regions` (time per region), `brief` (categories; `--cat`: that category), `sections`, `bursts`, `herding`, `groups`, `fights` (PB view, `--describe`, `--build`), `attempts` (per-fight counts), `weapons`, `pickups` (per placed pickup, how many runs took it and when), `ammo` (ammo spent and picked up per region and type) |
 | `run` | one run (a player's is `<player>/<run>`, so no `--owner`) | `milestones`, `compare`, `pickups`, `sectors`, `route`, `ammo`, `outline`, `herding`, `groups`, `weapons` |
+
+Options (BL24, user, 2026-12-14): `OPTIONS` in `query.mjs` declares, per `<group> <command>`, the options it takes. An undeclared
+option is a usage error (`<group> <command> takes no --<opt>` plus the usage; an explicit `--cat ''` counts as given), as is
+`--json` with `--csv`. `--by` exists only on `run compare`. `--owner` is refused through the same table, with its reason.
+
+JSON contract (BL24; breaking, no script reads it but the tests): every command prints `{ rows, ...extras }`. `rows` is the
+table the text prints first; extras keep their names (`total`, `notes`, `labels`, `note`, `summary`, `params`, a second table
+beside it). An empty result is `{ note, rows: [] }`. `map brief` is `{ map }` (not a table); `stats brief` is
+`{ rows: categories, cat }`. Field names (audit: `docs/query-audit.html`; names aimed at the BS schema keys, no composition
+layer or SQL): `region` is always the region id and `regionName` the name (JSON and CSV; text tables show names); tic values end
+in `Tic` (a position) or `Tics` (a duration), bare `tic` / `tics` accepted; ammo counts end in `Spent`, `PickedUp` or `Held`
+(`stats ammo`: `pbSpent`, `bestSpent`, `medianSpent`, `medianPickedUp`); display strings (`time`, `endTime`, the seconds columns of
+the CSV) stay text-only and are never tic fields. A bare `best`, `median`, `start` or `end` holding a number is a bug.
 
 Data flow of the groups: https://claude.ai/artifact/YGBTsH3kgKhWdtAjj112dT. In the notes below a command is named by its group.
 
@@ -185,9 +201,9 @@ Commands:
 - `run milestones <run>`: keys, secrets, first activation of one-shot switches S1 and shoot-switches G1 keyed by tag, exit.
   Walk-overs, repeatable switches and exit lines are not milestones ("a specific action you do").
 - `run compare <a> [b] [--by regions]`, `stats sections` (PB/best/median, sum of best), `stats regions` (time per region), `run route <run>`,
-  `routes list [--by regions]` (named regions only unless `--all`), `stats bursts`, `run pickups`, `run sectors`, `map deaths` (where attempts
+  `routes regions [--all]` (named regions only unless `--all`), `stats bursts`, `run pickups` (one table, a `who` column says which run took the item; was two lists), `run sectors`, `map deaths` (where attempts
   end, per region: a full analysis of deaths by region, read from attempts.csv), `run outline <run> [--weapons]`, `stats attempts`, `map attempts` (the attempts.csv rows with a kept-trace flag).
-- `map brief` and `stats brief [--cat <code>]` (BL9, split in two by BL22 AC7: `stats brief` without `--cat` prints the categories overview, JSON `{categories, cat}`; `map brief` JSON `{map}`; the map part and the statistics part of one briefing, `scripts/lib/brief.mjs`; user, 2026-12-06): the briefing, Claude's context before an
+- `map brief` and `stats brief [--cat <code>]` (BL9, split in two by BL22 AC7: `stats brief` without `--cat` prints the categories overview, JSON `{rows: categories, cat}`; `map brief` JSON `{map}`; the map part and the statistics part of one briefing, `scripts/lib/brief.mjs`; user, 2026-12-06): the briefing, Claude's context before an
   analysis (not a page for the user). Condenses what exists: the map (WAD, complevel, game data and weapon names, regions
   by group, what each key is needed for from the access layer, milestone names), a line per category (PB, finished,
   attempts); with --cat, that category's routes, the PB per region group, fights by deaths, the funnel per route. Ends with
@@ -200,7 +216,9 @@ Commands:
 - `stats groups` / `run groups <run>` (BL20, `scripts/lib/groups.mjs`; user, 2026-12-06): region groups, named areas made of regions, kept in
   regions.json `regionGroups` ({ "group": [region names] }, a region may be in several; unknown names are warned about by
   regions.mjs) and resolved into region-map.json. `run groups <run>`: each stretch it spends in a group (enter, leave, time); `stats groups`:
-  every finished run's first entry and total time per group. Groups are proposed by Claude from the map and corrected by the
+  every finished run's first entry and total time per group (JSON/CSV: one row per run and group, `{run, time, timeTics, group,
+  firstTic, tics}`, a group never entered has `firstTic: null, tics: 0`; `run groups` rows `{group, enterTic, leaveTic, tics}`;
+  text unchanged: BL24). Groups are proposed by Claude from the map and corrected by the
   user, like region names. STRG MAP04: lower base, lower canyon, upper base, upper canyon (the covered bridge is the line
   between the lower base and the lower canyon). A region goes with the group it is reached from: one that can only be
   dropped out of into another group belongs to the group you get into it from (user, 2026-12-06: the trench walkway is
@@ -228,19 +246,17 @@ Commands:
 - `routes list` (BL23): one row per catalogue route of the category: `route` (name), `id`, `finished` (count of finished runs),
   attempts, best, furthest, fastest, owners, units; counts and times computed live from the runs (the user's, or the
   `--owner` player's, who then sees only the routes their rows follow). With no catalogue it says so and names `routes build`.
-  The branch table (where runs split) stays live from the runs. Before BL23 this was the route tree over every run
-  (`scripts/lib/routetree.mjs`):
-  routes = every finished milestone-unit order plus
-  every place attempts went that no other run continued past (attempts-only routes, with how far and how fast they got;
-  user, 2026-12-06); a route that only splits another's unit is the same route. Attempts on each, and every branch point.
-  An attempt is on a route when every milestone unit it completed matches it in order (the stretch it died in does not
-  count against it): on every finished route it matches (before routes part, several), else on the attempts-only routes
-  it matches. Early resets: attempts that completed no unit, or only a first unit no route has (an attempts-only branch
-  of one milestone is no route).
+  The branch table (where runs split) stays live from the runs (`scripts/lib/routetree.mjs`); attempts-only routes (how far
+  and how fast they got; user, 2026-12-06) are routes too. Attempt prefix rule (BL24, user, 2026-12-14; one function,
+  `attemptsByRoute` in `routetree.mjs`, used by `routes list`, `routes deaths` and the fight data): an attempt is on every route,
+  finished or not, whose units its completed units prefix-match (the stretch it died in does not count against it), so one attempt
+  can be on several routes and `routes list` attempts equal `routes deaths` attempts per route. Early resets: attempts that match
+  no route. `stats attempts` uses the same rule except for an attempt with no completed unit, which its fight data puts on the
+  finished routes only (BL27 asks whether to align it).
 - `routes list --match <run> [--route R]` (BL19 AC16, BL23; the run may be `<player>/<run>`): which routes in `fights.json` (the catalogue, not the
   routes built from the runs) the run's milestone units follow, in order: `finished`, `furthest` and `match` columns (yes / -) and, for a route it
   doesn't follow, where it first differs (an attempt follows a route when its completed units are a prefix of it) (`differs`: index, the route's unit and the run's unit). Needs no PB of the user's.
-  `--by regions` and `--owner` are usage errors with it. The `routes list` without `--match` reads the catalogue too (BL23).
+  `--owner` is a usage error with it. The `routes list` without `--match` reads the catalogue too (BL23).
 - `run outline <run> [--weapons]`: per fight time, kills, damage, attacks, on the route the run fits among its category's
   routes (`--route <id>` picks any); `--weapons` compares, in trigger time (attack
   cycles x held cycle; the chaingun fires 2 bullets a cycle), what you did, the same kills with every attack hitting
@@ -257,11 +273,15 @@ Commands:
   one attack; `model.blasts`). The alternatives still count rockets per target.
 - `run ammo <run>` (BL16; `scripts/lib/ammo.mjs`): per region visit ammo held at entry/exit, spent, picked up, time and
   attacks per weapon; generic keys clip/shell/misl/cell, labelled per WAD in text.
-- BL25 cross commands (user, 2026-12-14; the other empty cells of the topic-by-group table were judged not useful): `map pickups` (`scripts/lib/pickups.mjs`) lists every placed weapon, ammo, health, armor, powerup and key by region and kind, a secret sector's items counted apart (JSON `{regions, items}`); `stats pickups [--cat c]` gives per placed pickup how many of the owner's finished runs took it and the median tic (first pickup per run; position match, as `run pickups`; items stacked at one position are taken one pickup each); `stats ammo [--cat c]` (`scripts/lib/ammostats.mjs`) gives per region and ammo type the PB run's spend, the best (least) and the median spent and the median picked up, across the owner's finished runs (runs without ammo columns are left out with a `--retrace` note); `routes deaths [--route R] [--cat c]` (`scripts/lib/routedeaths.mjs`) gives per catalogue route the finished runs, the attempts that follow it by prefix (an attempt counts on every route it matches, unlike `routes list`, which puts it on the finished routes it starts), finish rate, deaths, resets and the region and killer with most deaths.
+- BL25 cross commands (user, 2026-12-14; the other empty cells of the topic-by-group table were judged not useful): `map pickups` (`scripts/lib/pickups.mjs`) lists every placed weapon, ammo, health, armor, powerup and key by region and kind, a secret sector's items counted apart (JSON `rows` = the items, `regions` = the per-region counts); `stats pickups [--cat c]` gives per placed pickup how many of the owner's finished runs took it and the median tic (first pickup per run; position match, as `run pickups`; items stacked at one position are taken one pickup each); `stats ammo [--cat c]` (`scripts/lib/ammostats.mjs`) gives per region and ammo type the PB run's spend, the best (least) and the median spent and the median picked up, across the owner's finished runs (runs without ammo columns are left out with a `--retrace` note); `routes deaths [--route R] [--cat c]` (`scripts/lib/routedeaths.mjs`) gives per catalogue route the finished runs, the attempts that follow it by prefix (an attempt counts on every route it matches), finish rate, deaths, resets and the region and killer with most deaths, then a de-duplicated `total` row (each attempt once; the route rows are not additive).
 - `run herding <run>` / `stats herding [--things 710,711]` (BL14, `scripts/lib/herding.mjs`): big fights (6+ kills, gaps
   <= 3 s; lost souls and `id=-` kills ignored) and the herded strays each collected: killed away from a known spawn
   region (closet monsters never count), moved 256+, killing blow not the player's direct fire and under 50% of its damage
-  direct. Thresholds: `HERDING_DEFAULTS`; decisions in `.tdd/bl14-herding/interview.md`.
+  direct. Thresholds: `HERDING_DEFAULTS`; decisions in `.tdd/bl14-herding/interview.md`. BL24: both commands' `rows` are the same
+  fight row, `{run, fight, region, regionName, startTic, endTic, regions, regionNames, kills, strays}` (`strays` a count;
+  `fightRows` in `herding.mjs`); `run herding` adds `summary`, `params` and `strayKills` (one row per stray, with `fight`);
+  `stats herding` adds `runs` (one per run, also those with no big fight) and `regions`; `--things` rows carry `fight`,
+  `fightRegion`, `fightRegionName`.
 - `stats weapons` / `run weapons <run>` (BL16 step 3, `scripts/lib/balance.mjs`): each weapon measured from the traces (attacks, ammo type,
   ammo and tics per attack, damage per attack capped at the target's health, dps, damage per ammo and per ammo worth) and
   the monsters killed with suited weapons. Names, ammo worth and pairings: `DOOM2_BALANCE` with

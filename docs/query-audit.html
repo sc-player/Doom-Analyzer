@@ -28,6 +28,22 @@
 <h1>Query command surface audit (BL24)</h1>
 <p class="muted">2026-12-14. Every command of <code>scripts/query.mjs</code> run with <code>--json</code> on STRG MAP04 (UV Max: 28 finished runs, 1,089 attempts, the catalogue's 11 routes). Scope agreed with the user: a plain audit and refactor proposal. No composition layer and no database work; that is BS5. Where the audit proposes renames, it aims at names the BS schema will need (<code>run</code>, <code>region</code>, <code>route</code> id, <code>fight</code>, <code>pickup</code> id, <code>owner</code>).</p>
 
+<h2>Outcome (2026-12-14)</h2>
+<p>BL24 is done; the work followed the suggested order, and the user decided there is no composition layer and no SQL (that is BS5). What happened to each finding:</p>
+<ul>
+<li><b>F1</b> done: one function, <code>attemptsByRoute</code>, puts an attempt on every route its completed units prefix-match; <code>routes list</code>, <code>routes deaths</code> and the fight data use it, so the counts agree. <code>routes deaths</code> has a de-duplicated <code>total</code> row. <code>stats attempts</code> still differs for an attempt with no completed unit (BL27).</li>
+<li><b>F2</b> done: <code>region</code> is the id and <code>regionName</code> the name in the JSON and CSV of every command that names a region; text tables still show names.</li>
+<li><b>F3</b> done: every <code>--json</code> is <code>{ rows, ...extras }</code>; an empty result is <code>{ note, rows: [] }</code>; <code>map brief</code> stays <code>{ map }</code>, <code>stats brief</code> is <code>{ rows, cat }</code>; <code>run pickups</code> is one table with a <code>who</code> column.</li>
+<li><b>F4</b> done: <code>stats groups</code> is one row per run and group; <code>stats herding</code> and <code>run herding</code> share one fight row (<code>strayKills</code> beside it for the run).</li>
+<li><b>F5</b> done: an <code>OPTIONS</code> table; an option a command does not take, and <code>--json</code> with <code>--csv</code>, are usage errors.</li>
+<li><b>F6</b> done: <code>routes regions</code> is its own command; <code>--by</code> exists only on <code>run compare</code>.</li>
+<li><b>F7</b> left as proposed: the writers stay in their groups (BS3 replaces <code>--build</code>).</li>
+<li><b>F8</b> done for <code>map runs</code>: the milestone count is stored in <code>index.csv</code> and <code>attempts.csv</code> (filled by <code>update --retrace</code>), so listing no longer loads every trace. The other slow commands wait for BS5.</li>
+<li><b>F9</b> left as proposed: the authoring tools (<code>regions.mjs</code>) stay apart.</li>
+<li><b>F10</b> done: tic columns end in <code>Tic</code> or <code>Tics</code>, ammo columns in <code>Spent</code>, <code>PickedUp</code> or <code>Held</code>; display strings stay text-only.</li>
+</ul>
+<p>Follow-ups in the backlog: BL27 (early-reset rule of <code>stats attempts</code>), BL28 (auto route names with raw milestone keys and duplicates), BL29 (a check flag on strg04m-00079 after the retrace), BL30 (<code>map regions --csv</code> id column; the lost outside-every-region note on <code>map runs</code>). The command table below is the state before the work.</p>
+
 <h2>Findings, with a proposal and a recommendation</h2>
 
 <div class="find"><h3><span class="tag">F1</span>Attempts are counted by two different rules</h3>
