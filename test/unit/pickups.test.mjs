@@ -2,7 +2,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { placedPickups } from '../../scripts/lib/pickups.mjs';
+import * as P from '../../scripts/lib/pickups.mjs'; const { placedPickups } = P;
 
 const T = (id, category, sector, extra = {}) => ({
   id, x: id * 10, y: id * 20, type: 2000 + id, name: `thing ${id}`, category, sector, spawns: true, ...extra,
@@ -118,6 +118,126 @@ describe('placedPickups (BL25 AC1)', () => {
     const things = deepFreeze(SHUFFLED());
     const a = run(things);
     const b = run(things);
+    assert.deepEqual(a, b);
+  });
+});
+
+// BL25 AC3: pickupStats(placed, runs), how many of a category's runs took each placed pickup and when.
+const I = (id, x, y, extra = {}) => ({ id, name: `thing ${id}`, kind: 'ammo', x, y, region: 'yard', secret: false, ...extra });
+const pk = (tic, tx, ty) => ({ type: 'pickup', tic, detail: { thing: 'SHOT', tx: String(tx), ty: String(ty) } });
+const R = (name, ...events) => ({ name, events });
+const A = () => I(1, 10, 20);
+const B = () => I(2, 30, 40);
+const C = () => I(3, 50, 60);
+const D = () => I(4, 70, 80);
+const ABCD = () => [A(), B(), C(), D()];
+const statsOf = (placed, runs) => P.pickupStats(placed, runs);
+const rowFor = (rows, id) => rows.find(r => r.id === id);
+
+describe('pickupStats (BL25 AC3)', () => {
+  test('took counts the runs that took the item and runs is the total', () => {
+    const rows = statsOf(ABCD(), [
+      R('r1', pk(10, 10, 20), pk(11, 30, 40)),
+      R('r2', pk(10, 10, 20), pk(12, 30, 40)),
+      R('r3', pk(10, 10, 20)),
+    ]);
+    assert.equal(rowFor(rows, 1).took, 3);
+    assert.equal(rowFor(rows, 2).took, 2);
+    assert.equal(rowFor(rows, 3).took, 0);
+    assert.ok(rows.every(r => r.runs === 3));
+  });
+
+  test('a repeat pickup in one run counts once and keeps the first tic', () => {
+    const rows = statsOf([A()], [R('r1', pk(40, 10, 20), pk(60, 10, 20)), R('r2', pk(50, 10, 20))]);
+    assert.equal(rows[0].took, 2);
+    assert.equal(rows[0].firstTic, 40);
+    assert.equal(rows[0].lastTic, 50);
+    assert.equal(rows[0].medianTic, 45);
+  });
+
+  test('an item nobody took is listed with took 0 and null times', () => {
+    const rows = statsOf(ABCD(), [R('r1', pk(10, 10, 20))]);
+    const c = rowFor(rows, 3);
+    assert.ok(c);
+    assert.equal(c.took, 0);
+    assert.equal(c.medianTic, null);
+    assert.equal(c.firstTic, null);
+    assert.equal(c.lastTic, null);
+  });
+
+  test('medianTic is the middle tic for an odd count', () => {
+    const rows = statsOf([A()], [R('a', pk(10, 10, 20)), R('b', pk(20, 10, 20)), R('c', pk(90, 10, 20))]);
+    assert.equal(rows[0].medianTic, 20);
+  });
+
+  test('medianTic is the mean of the middle two for an even count', () => {
+    const rows = statsOf([A()], [R('a', pk(10, 10, 20)), R('b', pk(20, 10, 20)), R('c', pk(30, 10, 20)), R('d', pk(41, 10, 20))]);
+    assert.equal(rows[0].medianTic, 25);
+  });
+
+  test('firstTic and lastTic are the earliest and latest first-take over the runs', () => {
+    const rows = statsOf([A()], [R('a', pk(30, 10, 20)), R('b', pk(10, 10, 20)), R('c', pk(20, 10, 20))]);
+    assert.equal(rows[0].firstTic, 10);
+    assert.equal(rows[0].lastTic, 30);
+  });
+
+  test('rows keep placed order and every item field, plus the five stats', () => {
+    const placed = [D(), A(), C(), B()];
+    const rows = statsOf(placed, [R('a', pk(10, 10, 20))]);
+    assert.deepEqual(rows.map(r => r.id), [4, 1, 3, 2]);
+    assert.deepEqual(rows[1], { ...A(), took: 1, runs: 1, medianTic: 10, firstTic: 10, lastTic: 10 });
+    assert.deepEqual(rows[0], { ...D(), took: 0, runs: 1, medianTic: null, firstTic: null, lastTic: null });
+  });
+
+  test('only pickup events at the item\'s position count', () => {
+    const rows = statsOf([A()], [R('a',
+      { type: 'kill', tic: 5, detail: { thing: 'TROO', tx: '10', ty: '20' } },
+      pk(6, 10, 21),
+      pk(7, 11, 20))]);
+    assert.equal(rows[0].took, 0);
+  });
+
+  test('a pickup at no placed position (a monster drop) is ignored and not listed', () => {
+    const placed = ABCD();
+    const rows = statsOf(placed, [R('a', pk(10, 10, 20), pk(11, 999, 999))]);
+    assert.equal(rows.length, placed.length);
+    assert.ok(!rows.some(r => r.x === 999));
+    assert.equal(rowFor(rows, 1).took, 1);
+    assert.equal(rowFor(rows, 2).took, 0);
+  });
+
+  test('a negative coordinate matches', () => {
+    const rows = statsOf([I(1, -96, -64)], [R('a', pk(10, -96, -64))]);
+    assert.equal(rows[0].took, 1);
+  });
+
+  test('two placed items at one position are both credited', () => {
+    const rows = statsOf([A(), I(9, 10, 20)], [R('a', pk(10, 10, 20))]);
+    assert.equal(rows[0].took, 1);
+    assert.equal(rows[1].took, 1);
+  });
+
+  test('no runs gives took 0 and runs 0 for every item', () => {
+    const rows = statsOf(ABCD(), []);
+    assert.equal(rows.length, 4);
+    for (const r of rows) {
+      assert.equal(r.took, 0);
+      assert.equal(r.runs, 0);
+      assert.equal(r.medianTic, null);
+      assert.equal(r.firstTic, null);
+      assert.equal(r.lastTic, null);
+    }
+  });
+
+  test('no placed items gives an empty array', () => {
+    assert.deepEqual(statsOf([], [R('a', pk(10, 10, 20))]), []);
+  });
+
+  test('inputs are not mutated', () => {
+    const placed = deepFreeze(ABCD());
+    const runs = deepFreeze([R('a', pk(10, 10, 20)), R('b', pk(20, 30, 40))]);
+    const a = statsOf(placed, runs);
+    const b = statsOf(placed, runs);
     assert.deepEqual(a, b);
   });
 });

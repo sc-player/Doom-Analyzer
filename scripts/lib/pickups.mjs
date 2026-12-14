@@ -20,3 +20,25 @@ export function placedPickups(things, regionOfSector, secretSectors) {
   }
   return { items, counts };
 }
+
+const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+// BL25 AC4: per placed item, how many runs took it and when (pure). placed: placedPickups items; runs: [{ name, events }].
+// A pickup matches an item by position only; a run's take time is its first matching pickup; unplaced pickups are ignored.
+export function pickupStats(placed, runs) {
+  const perRun = runs.map(r => {
+    const m = new Map();
+    for (const e of r.events ?? []) {
+      if (e.type !== 'pickup') continue;
+      const k = `${Number(e.detail?.tx)},${Number(e.detail?.ty)}`;
+      if (!m.has(k) || e.tic < m.get(k)) m.set(k, e.tic);
+    }
+    return m;
+  });
+  return placed.map(item => {
+    const k = `${item.x},${item.y}`;
+    const tics = perRun.filter(m => m.has(k)).map(m => m.get(k));
+    return { ...item, took: tics.length, runs: runs.length,
+      medianTic: tics.length ? median(tics) : null, firstTic: tics.length ? Math.min(...tics) : null, lastTic: tics.length ? Math.max(...tics) : null };
+  });
+}
