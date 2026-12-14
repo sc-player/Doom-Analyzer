@@ -382,7 +382,14 @@
         "vile-room-and-stone-corridor",
         "soulsphere-room-and-spiral-stairs",
         "final-fight"
-      ]
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "name": "adds blue key",
+      "autoName": true
     },
     {
       "id": "old",
@@ -420,7 +427,14 @@
         "vile-room-and-stone-corridor",
         "soulsphere-room-and-spiral-stairs",
         "final-fight"
-      ]
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "name": "SSG before chaingun",
+      "autoName": true
     },
     {
       "id": "old-cg-before-ssg",
@@ -456,7 +470,14 @@
         "red-key-pool",
         "vile-room-and-stone-corridor",
         "soulsphere-room-and-spiral-stairs"
-      ]
+      ],
+      "finished": false,
+      "furthest": "tag:30",
+      "owners": [
+        ""
+      ],
+      "name": "hell knight switch before SSG",
+      "autoName": true
     },
     {
       "id": "record-chainsaw",
@@ -494,7 +515,14 @@
         "red-key-pool",
         "vile-room-and-stone-corridor",
         "soulsphere-room-and-spiral-stairs"
-      ]
+      ],
+      "finished": false,
+      "furthest": "tag:30",
+      "owners": [
+        ""
+      ],
+      "name": "adds chainsaw",
+      "autoName": true
     },
     {
       "id": "old-cg-between",
@@ -521,7 +549,14 @@
         "high-south-east-ledge-and-terraces",
         "south-canyon-river-after-the-secret",
         "terraces-and-north-gorge-after-the-secret"
-      ]
+      ],
+      "finished": false,
+      "furthest": "key:blue-card",
+      "owners": [
+        ""
+      ],
+      "name": "SSG before hell knight switch",
+      "autoName": true
     },
     {
       "id": "record-red-switch-first-ssg",
@@ -544,7 +579,14 @@
         "switch-cave-and-central-hall-to-the-ssg",
         "chaingunner-loft-from-the-ssg",
         "raised-shotgun-loft-to-the-central-hall-secret"
-      ]
+      ],
+      "finished": false,
+      "furthest": "secret:103",
+      "owners": [
+        ""
+      ],
+      "name": "SSG before backpack nook switch",
+      "autoName": true
     },
     {
       "id": "record-red-switch-first",
@@ -567,7 +609,14 @@
         "switch-cave-to-the-chaingunner-loft",
         "raised-shotgun-loft-to-the-central-hall-secret",
         "drop-to-the-ssg"
-      ]
+      ],
+      "finished": false,
+      "furthest": "got:super shotgun",
+      "owners": [
+        ""
+      ],
+      "name": "backpack nook switch before SSG",
+      "autoName": true
     },
     {
       "id": "old-no-secret-73",
@@ -590,7 +639,14 @@
         "hell-knight-switch-cave-from-the-chaingun",
         "chaingunner-loft",
         "raised-shotgun-loft-to-the-central-hall-secret"
-      ]
+      ],
+      "finished": false,
+      "furthest": "secret:103",
+      "owners": [
+        ""
+      ],
+      "name": "skips got:rocket launcher+got:shotgun+secret:73",
+      "autoName": true
     },
     {
       "id": "record-no-ssg-switch",
@@ -609,7 +665,14 @@
         "hell-knight-switch-cave-from-the-chaingun",
         "chaingunner-loft",
         "raised-shotgun-loft-to-the-central-hall-secret"
-      ]
+      ],
+      "finished": false,
+      "furthest": "secret:103",
+      "owners": [
+        ""
+      ],
+      "name": "skips SSG platform switch",
+      "autoName": true
     },
     {
       "id": "record-red-key-first",
@@ -635,7 +698,14 @@
         "drop-to-the-ssg",
         "ssg-platform-and-central-hall-to-the-red-key",
         "riverbed-red-key-first"
-      ]
+      ],
+      "finished": false,
+      "furthest": "key:red-card",
+      "owners": [
+        ""
+      ],
+      "name": "skips blue key",
+      "autoName": true
     },
     {
       "id": "record-late-chainsaw",
@@ -660,7 +730,14 @@
         "chaingunner-loft",
         "raised-shotgun-loft-to-the-central-hall-secret",
         "drop-to-the-ssg"
-      ]
+      ],
+      "finished": false,
+      "furthest": "got:super shotgun",
+      "owners": [
+        ""
+      ],
+      "name": "adds chainsaw 2",
+      "autoName": true
     },
     {
       "id": "nomo",
@@ -684,7 +761,14 @@
         "covered-bridge-to-the-final-arena",
         "final-arena-to-the-final-switch",
         "final-fight"
-      ]
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "name": "skips backpack nook switch",
+      "autoName": true
     },
     {
       "id": "skip",
@@ -701,7 +785,14 @@
         "blue-key-to-the-final-switch",
         "final-switch-to-the-covered-bridge-switch",
         "covered-bridge-switch-to-the-exit"
-      ]
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "name": "skips got:shotgun+tag:7",
+      "autoName": true
     },
     {
       "id": "speed-skip",
@@ -722,7 +813,14 @@
         "final-switch-to-the-covered-bridge-switch",
         "covered-bridge-to-the-chaingun",
         "stone-corridor-to-the-exit"
-      ]
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "name": "skips SSG platform switch 2",
+      "autoName": true
     },
     {
       "id": "speed",
@@ -752,7 +850,14 @@
         "stone-corridor-to-the-soulsphere-switch",
         "soulsphere-room-and-spiral-stairs",
         "final-fight"
-      ]
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "name": "skips got:rocket launcher+got:shotgun+secret:73 2",
+      "autoName": true
     },
     {
       "id": "speed-rl-first",
@@ -770,7 +875,366 @@
         "hell-knight-switch-to-the-blue-key",
         "north-gorge-and-trench",
         "riverbed-to-the-red-key"
-      ]
+      ],
+      "finished": false,
+      "furthest": "key:red-card",
+      "owners": [
+        ""
+      ],
+      "name": "skips SSG platform switch",
+      "autoName": true
+    },
+    {
+      "id": "093e777b",
+      "cat": "",
+      "units": [
+        "key:blue-card",
+        "got:chaingun+tag:30",
+        "tag:2",
+        "exit"
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "fights": [],
+      "name": "skips got:rocket launcher+got:shotgun+secret:73",
+      "autoName": true
+    },
+    {
+      "id": "e11f0acd",
+      "cat": "",
+      "units": [
+        "got:rocket launcher+got:shotgun+secret:73",
+        "got:chaingun",
+        "tag:8",
+        "tag:7",
+        "tag:16",
+        "secret:103",
+        "got:super shotgun",
+        "key:blue-card",
+        "key:red-card",
+        "tag:2",
+        "secret:591+tag:46",
+        "tag:30",
+        "exit"
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "fights": [],
+      "name": "chaingun first",
+      "autoName": true
+    },
+    {
+      "id": "765aeeae",
+      "cat": "",
+      "units": [
+        "got:rocket launcher+got:shotgun+secret:73",
+        "tag:8",
+        "got:super shotgun",
+        "got:chaingun",
+        "tag:7",
+        "tag:16",
+        "secret:103",
+        "key:blue-card",
+        "key:red-card",
+        "tag:2",
+        "secret:591+tag:46",
+        "tag:30",
+        "exit"
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "fights": [],
+      "name": "SSG platform switch first",
+      "autoName": true
+    },
+    {
+      "id": "feed3bef",
+      "cat": "",
+      "units": [
+        "got:rocket launcher+secret:73",
+        "key:blue-card"
+      ],
+      "finished": false,
+      "furthest": "key:blue-card",
+      "owners": [
+        ""
+      ],
+      "fights": [],
+      "name": "skips shotgun",
+      "autoName": true
+    },
+    {
+      "id": "213a0170",
+      "cat": "p",
+      "units": [
+        "key:blue-card",
+        "got:chaingun+tag:30",
+        "tag:2",
+        "exit"
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "fights": [],
+      "name": "to exit",
+      "autoName": true
+    },
+    {
+      "id": "d9595bc8",
+      "cat": "o",
+      "units": [
+        "got:shotgun+tag:7",
+        "tag:16",
+        "got:rocket launcher+secret:103",
+        "secret:73",
+        "key:blue-card",
+        "tag:30",
+        "key:red-card",
+        "tag:2",
+        "secret:591+tag:46",
+        "exit"
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "fights": [],
+      "name": "final switch before red key",
+      "autoName": true
+    },
+    {
+      "id": "e886c8d1",
+      "cat": "o",
+      "units": [
+        "got:shotgun+tag:7",
+        "tag:16",
+        "got:rocket launcher+secret:103",
+        "secret:73",
+        "key:blue-card",
+        "key:red-card",
+        "tag:2",
+        "tag:46",
+        "tag:30",
+        "secret:591",
+        "exit"
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "fights": [],
+      "name": "red key before final switch",
+      "autoName": true
+    },
+    {
+      "id": "6e15ad9b",
+      "cat": "o",
+      "units": [
+        "got:shotgun+tag:7",
+        "tag:16",
+        "secret:103",
+        "got:rocket launcher+secret:73",
+        "key:blue-card",
+        "key:red-card",
+        "tag:2",
+        "tag:46",
+        "tag:30",
+        "secret:591",
+        "exit"
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "fights": [],
+      "name": "skips got:rocket launcher+secret:103",
+      "autoName": true
+    },
+    {
+      "id": "00efc4a2",
+      "cat": "os",
+      "units": [
+        "got:shotgun+tag:7",
+        "tag:16",
+        "got:rocket launcher+secret:103",
+        "secret:73",
+        "key:blue-card",
+        "tag:30",
+        "key:red-card",
+        "tag:2",
+        "secret:591+tag:46",
+        "exit"
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "fights": [],
+      "name": "final switch before red key",
+      "autoName": true
+    },
+    {
+      "id": "b851b0a0",
+      "cat": "os",
+      "units": [
+        "got:shotgun+tag:7",
+        "tag:16",
+        "got:rocket launcher+secret:103",
+        "secret:73",
+        "key:blue-card",
+        "key:red-card",
+        "tag:2",
+        "tag:46",
+        "tag:30",
+        "secret:591",
+        "exit"
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "fights": [],
+      "name": "skips secret:591+tag:46",
+      "autoName": true
+    },
+    {
+      "id": "1b4bafe3",
+      "cat": "os",
+      "units": [
+        "got:shotgun+tag:7",
+        "tag:16",
+        "secret:103",
+        "got:rocket launcher+secret:73",
+        "key:blue-card",
+        "key:red-card",
+        "tag:2",
+        "tag:46",
+        "tag:30",
+        "secret:591",
+        "exit"
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "fights": [],
+      "name": "skips got:rocket launcher+secret:103",
+      "autoName": true
+    },
+    {
+      "id": "a2e9da48",
+      "cat": "os",
+      "units": [
+        "got:rocket launcher+secret:73",
+        "got:shotgun+tag:7",
+        "tag:16",
+        "secret:103",
+        "key:blue-card",
+        "key:red-card"
+      ],
+      "finished": false,
+      "furthest": "key:red-card",
+      "owners": [
+        ""
+      ],
+      "fights": [],
+      "name": "adds backpack nook switch",
+      "autoName": true
+    },
+    {
+      "id": "3b6e3532",
+      "cat": "os",
+      "units": [
+        "got:shotgun+tag:7",
+        "got:rocket launcher+secret:73",
+        "key:blue-card",
+        "key:red-card",
+        "tag:2",
+        "tag:46",
+        "tag:30"
+      ],
+      "finished": false,
+      "furthest": "tag:30",
+      "owners": [
+        ""
+      ],
+      "fights": [],
+      "name": "skips backpack nook switch",
+      "autoName": true
+    },
+    {
+      "id": "a4bd0a30",
+      "cat": "os",
+      "units": [
+        "got:rocket launcher+secret:73",
+        "got:shotgun+tag:7",
+        "key:blue-card"
+      ],
+      "finished": false,
+      "furthest": "key:blue-card",
+      "owners": [
+        ""
+      ],
+      "fights": [],
+      "name": "skips backpack nook switch 2",
+      "autoName": true
+    },
+    {
+      "id": "1223e2cb",
+      "cat": "os",
+      "units": [
+        "got:shotgun+tag:7",
+        "tag:16",
+        "got:rocket launcher+secret:103",
+        "secret:73",
+        "key:blue-card",
+        "key:red-card",
+        "tag:2",
+        "secret:591+tag:46"
+      ],
+      "finished": false,
+      "furthest": "secret:591+tag:46",
+      "owners": [
+        ""
+      ],
+      "fights": [],
+      "name": "skips soulsphere switch",
+      "autoName": true
+    },
+    {
+      "id": "c441c12b",
+      "cat": "os",
+      "units": [
+        "got:shotgun+tag:7",
+        "got:chaingun",
+        "tag:16",
+        "got:rocket launcher+secret:103"
+      ],
+      "finished": false,
+      "furthest": "got:rocket launcher+secret:103",
+      "owners": [
+        ""
+      ],
+      "fights": [],
+      "name": "adds chaingun",
+      "autoName": true
     }
   ]
 }
