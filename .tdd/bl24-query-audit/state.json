@@ -1,0 +1,108 @@
+{
+  "feature": "Audit the query command surface",
+  "slug": "bl24-query-audit",
+  "status": "building",
+  "created": "2026-12-14T09:03:10.447Z",
+  "updated": "2026-12-14T09:03:10.453Z",
+  "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
+  "testCommand": "npm test",
+  "testSingleCommand": "node --test {file}",
+  "settings": {
+    "commitPerAC": true,
+    "approveEachStep": false,
+    "autoAdvanceOnGates": true
+  },
+  "backlogId": "BL24",
+  "backlogFile": "docs/backlog.html",
+  "followUps": [],
+  "acs": [
+    {
+      "id": "AC1",
+      "status": "pending"
+    },
+    {
+      "id": "AC2",
+      "status": "pending"
+    },
+    {
+      "id": "AC3",
+      "status": "pending"
+    },
+    {
+      "id": "AC4",
+      "status": "pending"
+    },
+    {
+      "id": "AC5",
+      "status": "pending"
+    },
+    {
+      "id": "AC6",
+      "status": "pending"
+    },
+    {
+      "id": "AC7",
+      "status": "pending"
+    },
+    {
+      "id": "AC8",
+      "status": "pending"
+    },
+    {
+      "id": "AC9",
+      "status": "pending"
+    },
+    {
+      "id": "AC10",
+      "status": "pending"
+    },
+    {
+      "id": "AC11",
+      "status": "pending"
+    },
+    {
+      "id": "AC12",
+      "status": "pending"
+    },
+    {
+      "id": "AC13",
+      "status": "pending"
+    },
+    {
+      "id": "AC14",
+      "status": "pending"
+    },
+    {
+      "id": "AC15",
+      "status": "pending"
+    },
+    {
+      "id": "AC16",
+      "status": "pending"
+    },
+    {
+      "id": "AC17",
+      "status": "pending"
+    },
+    {
+      "id": "AC18",
+      "status": "pending"
+    },
+    {
+      "id": "AC19",
+      "status": "pending"
+    },
+    {
+      "id": "AC20",
+      "status": "pending"
+    },
+    {
+      "id": "AC21",
+      "status": "pending"
+    }
+  ],
+  "log": [
+    "interview from the audit page decisions 2026-12-14",
+    "feature plan: 21 ACs; open questions resolved by the orchestrator"
+  ]
+}

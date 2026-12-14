@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Query command surface audit (BL24)</title>
+<meta name="claude:search" content="Audit of the 33 commands of the Doom run analyzer's query tool: a table of what each reads, whose data it answers for, its output shape and run time, then numbered findings with a proposal and a recommendation for each. A review page for deciding what to merge, rename or fix; resembles a code audit report.">
+<style>
+  :root { color-scheme: light dark; --bg:#f5f6f7; --fg:#1b1f24; --muted:#5d6670; --line:#c9ced4; --surface:#fff; --acc:#2a6fc4; --warn:#b3261e; --ok:#1f7a3d; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16191d; --fg:#e6e8eb; --muted:#9aa3ad; --line:#3a4048; --surface:#1f2328; --acc:#6aa8f0; --warn:#ff8a80; --ok:#7fd49a; } }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width:1200px; margin:0 auto; padding:24px 20px 56px; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:17px; margin:34px 0 8px; } h3 { font-size:15px; margin:0 0 4px; }
+  p, li { max-width:90ch; } .muted { color:var(--muted); }
+  table { border-collapse:collapse; width:100%; background:var(--surface); border:1px solid var(--line); font-size:13px; }
+  th, td { border:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:top; }
+  th { background:var(--bg); position:sticky; top:0; }
+  code { background:var(--bg); padding:1px 4px; border-radius:3px; font-size:90%; }
+  td.n { text-align:right; white-space:nowrap; } .slow { color:var(--warn); font-weight:600; }
+  .find { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:10px 0; }
+  .find .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:10px; border:1px solid var(--line); margin-right:6px; color:var(--muted); }
+  .find .rec { color:var(--ok); font-weight:600; } .find .ask { color:var(--acc); font-weight:600; }
+  .wrap { overflow-x:auto; }
+</style>
+</head>
+<body>
+<main>
+<h1>Query command surface audit (BL24)</h1>
+<p class="muted">2026-12-14. Every command of <code>scripts/query.mjs</code> run with <code>--json</code> on STRG MAP04 (UV Max: 28 finished runs, 1,089 attempts, the catalogue's 11 routes). Scope agreed with the user: a plain audit and refactor proposal. No composition layer and no database work; that is BS5. Where the audit proposes renames, it aims at names the BS schema will need (<code>run</code>, <code>region</code>, <code>route</code> id, <code>fight</code>, <code>pickup</code> id, <code>owner</code>).</p>
+
+<h2>Findings, with a proposal and a recommendation</h2>
+
+<div class="find"><h3><span class="tag">F1</span>Attempts are counted by two different rules</h3>
+<p><code>routes list</code> puts an attempt on the finished routes it starts, or on the attempts-only routes when it starts no finished one. <code>routes deaths</code> and <code>stats attempts</code> count it on every route it prefix-matches (your BL23 rule). The same route therefore shows different attempt counts in <code>routes list</code> and <code>routes deaths</code>.</p>
+<p><span class="rec">Recommend:</span> one rule, the prefix match, in a single shared function. <code>routes list</code> changes its counts; the old rule goes. Add a de-duplicated total row to <code>routes deaths</code>, so a reader can see the sum is not additive. <span class="ask">Decide:</span> OK to change <code>routes list</code> counts?</p></div>
+
+<div class="find"><h3><span class="tag">F2</span><code>region</code> means an id in some outputs and a name in others</h3>
+<p>Id with a separate <code>name</code>: <code>stats regions</code>, <code>stats ammo</code> (ids like <code>weapon:229</code>), <code>map deaths</code>, <code>map regions</code>, <code>run route</code>, <code>run ammo</code>. A name in <code>region</code> with no id: <code>map pickups</code> (items and counts), <code>stats pickups</code>, <code>run milestones</code>, <code>run sectors</code>, <code>stats bursts</code>. A join on <code>region</code> across commands (and later across tables) would silently mismatch.</p>
+<p><span class="rec">Recommend:</span> <code>region</code> is always the id and <code>regionName</code> (or <code>name</code> beside it, as the first group does) the display name, in JSON and CSV. Text tables keep showing names. This changes the JSON of the five name-only commands.</p></div>
+
+<div class="find"><h3><span class="tag">F3</span>JSON top level: bare arrays versus wrapped objects</h3>
+<p>Bare arrays: <code>map runs</code>, <code>map deaths</code>, <code>run milestones</code>, <code>run route</code>, <code>run outline</code>, <code>run sectors</code>, <code>run groups</code>, <code>stats regions</code>, <code>stats bursts</code>, <code>stats fights</code>, <code>stats groups</code>. Objects with a named table: the rest, with differing key names (<code>routes</code>, <code>items</code>, <code>rows</code>, <code>segments</code>, <code>sections</code>, <code>attempts</code>, <code>visits</code>). A bare array has no room for notes or totals, so some commands already needed a wrapper.</p>
+<p><span class="rec">Recommend:</span> every command returns <code>{ rows: [...], ...extras }</code>; extras keep their names (<code>total</code>, <code>notes</code>, <code>labels</code>, <code>note</code>). Where a command has two tables (<code>stats attempts</code>, <code>routes list</code>) they keep their own names beside <code>rows</code> for the main one. Breaking for any script that reads the JSON (<code>category.mjs</code> reads <code>stats fights --build</code> output only as a file write; tests will need updating). <span class="ask">Decide:</span> worth the churn now, or leave for BS5 (where each command is rewritten anyway)?</p></div>
+
+<div class="find"><h3><span class="tag">F4</span>Run versus bulk: same topic, different shapes</h3>
+<p>The topic-by-group design gives the same topic at different levels, which is fine. But some pairs disagree on shape without a reason: <code>stats groups</code> returns a <code>groups</code> object keyed by group name (names as data keys) where <code>run groups</code> returns an array of spans; <code>run herding</code> (<code>{run,time,params,summary,fights}</code>) and <code>stats herding</code> (<code>{regions,runs[{byRegion}]}</code>) share no fields; <code>run ammo</code> (visits) and <code>stats ammo</code> (region rows) answer at different levels, which is fine. <code>run weapons</code> and <code>stats weapons</code> already share one shape (good).</p>
+<p><span class="rec">Recommend:</span> turn <code>stats groups</code> into rows with a <code>group</code> column (one row per run and group); give <code>stats herding</code> and <code>run herding</code> the same fight row fields; leave the rest.</p></div>
+
+<div class="find"><h3><span class="tag">F5</span>Options accepted and silently ignored</h3>
+<p>Checked: <code>map regions --cat m --finished --detail</code>, <code>map brief --finished</code> (and <code>map brief --cat</code>), <code>map pickups --by regions</code> and <code>stats pickups --by regions</code> all run without a word. <code>--owner</code> is refused properly (a usage error with the reason), <code>--by</code> only means something on <code>run compare</code> and <code>routes list</code>.</p>
+<p><span class="rec">Recommend:</span> make every command declare the options it takes (like <code>OWNER_RULES</code> does for <code>--owner</code>), and refuse the rest with "<code>map regions</code> takes no <code>--cat</code>". One table for <code>--cat</code>, <code>--by</code>, <code>--finished</code>, <code>--detail</code>, <code>--owner</code> and <code>--json/--csv</code>. Small code change, tests per option.</p></div>
+
+<div class="find"><h3><span class="tag">F6</span><code>routes list --by regions</code> does not read the catalogue</h3>
+<p>Every other <code>routes</code> command reads <code>fights.json</code> (BL23). <code>--by regions</code> still builds a live region-route tree from the runs (24 region routes and 71 blocks here), and its JSON (<code>{routes:{regions,runs,best,sumOfBest}, blocks}</code>) has nothing in common with the catalogue rows. It is also the bulk of <code>run route</code> (one run's region steps).</p>
+<p><span class="rec">Recommend:</span> make it its own command, <code>routes regions</code> (name says what it is), and drop the <code>--by</code> option from <code>routes list</code>. Then <code>--by</code> exists only on <code>run compare</code>. <span class="ask">Decide:</span> do you still use it? If not, remove it (and keep <code>run route</code>).</p></div>
+
+<div class="find"><h3><span class="tag">F7</span>Writers sitting in read groups</h3>
+<p>Three commands write files: <code>routes build</code> (the catalogue), <code>routes fights --propose --write</code>, and <code>stats fights --build</code> (<code>fight-data.json</code>, a stats-group command). <code>stats fights</code> without <code>--build</code> prints the catalogue's fights with PB spans, which is catalogue data. <code>--build</code> is the only mode that needs <code>--owner</code>/<code>--cat</code> as inputs. <code>stats fights --describe</code> is a naming aid for you and Claude, not a statistic.</p>
+<p><span class="rec">Recommend:</span> leave as is: BS3 replaces <code>--build</code> with a rebuild hook, and the writers are all documented. Not worth a rename now. Noted for BS.</p></div>
+
+<div class="find"><h3><span class="tag">F8</span>Speed: 8 commands take 10 to 20 s, the rest 0.2 to 3 s</h3>
+<p>The slow ones load every attempt's trace: <code>map runs</code> 11.8 s (it only lists runs), <code>stats regions</code> 11.6 s, <code>stats sections</code> 11.6 s, <code>routes list</code> 12.7 s, <code>routes deaths</code> 12.4 s, <code>stats attempts</code> 10.7 s, <code>stats weapons</code> 18.2 s, <code>stats herding</code> 20.5 s. The finished-run commands (<code>stats pickups</code>, <code>stats ammo</code>) take 1.5 to 2.8 s. This is the cost BS5 removes. The only one that looks wrong for what it does is <code>map runs</code>: it lists runs and needs their milestone count.</p>
+<p><span class="rec">Recommend:</span> leave speed to BS5, except <code>map runs</code>: write the milestone count into <code>index.csv</code> or <code>run.json</code> at processing time so listing does not replay every trace. Small, and it makes the most-used listing instant. <span class="ask">Decide:</span> do it here or leave for BS5?</p></div>
+
+<div class="find"><h3><span class="tag">F9</span>Other entry points that overlap <code>query.mjs</code></h3>
+<p><code>regions.mjs --describe</code> prints landmarks, monsters and neighbours per region, <code>map regions</code> prints region, group, sectors, monsters, and <code>map brief</code> prints the regions by group: three views of the region data with different purposes (naming aid, listing, briefing). <code>regions.mjs --reach</code> and <code>--check-runs</code> are queries too, but about the map's access graph and the runs' coverage, not about the stats.</p>
+<p><span class="rec">Recommend:</span> no change; they are authoring tools (they write <code>region-map.json</code>), not statistics. Make <code>map regions</code> JSON carry the region's id (it does) and let <code>regions.mjs --describe</code> keep its text form.</p></div>
+
+<div class="find"><h3><span class="tag">F10</span>Units and names inside JSON</h3>
+<p>Times are tics (<code>tic</code>, <code>tics</code>, <code>timeTics</code>, <code>start/end</code>, <code>medianTic</code>, <code>best</code>, <code>median</code>, <code>pb</code>) but some are named without saying so, and <code>map runs</code>/<code>stats groups</code> also carry display strings (<code>time:"6:02.94"</code>). <code>stats ammo</code>'s <code>pb</code>, <code>best</code>, <code>median</code> are ammo counts, while <code>stats regions</code>'s <code>pb</code>, <code>best</code>, <code>median</code> are tics.</p>
+<p><span class="rec">Recommend:</span> tic columns end in <code>Tic</code> or <code>Tics</code>; ammo columns end in <code>Spent</code> / <code>PickedUp</code>; display strings stay text-only. Do together with F2 and F3 if you take them.</p></div>
+
+<h2>Suggested order if you take them</h2>
+<ol>
+<li><b>F5</b> (declared options) and <b>F1</b> (one attempt rule): behaviour, small, no JSON shape change.</li>
+<li><b>F6</b> (<code>routes regions</code>) and the <b>F8</b> fix for <code>map runs</code>.</li>
+<li><b>F2, F3, F4, F10</b> (JSON shapes and names) in one go, with the before and after outputs diffed as in BL22.</li>
+</ol>
+<p class="muted">Leave F7 and F9 as they are.</p>
+
+<h2>Every command</h2>
+<p class="muted">Reads: F = finished runs, A = attempts, C = the routes catalogue (<code>fights.json</code>), M = map data. Owner: yes = takes <code>--owner</code> (the user's data by default), no = map-level or one run. Time: wall time on STRG MAP04.</p>
+<div class="wrap"><table>
+<thead><tr><th>Command</th><th>Reads</th><th>Owner</th><th>Answers</th><th>JSON top level</th><th class="n">Time</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>map runs</code></td><td>F A</td><td>yes</td><td>list of runs, PB flag</td><td>array</td><td class="n slow">11.8 s</td><td>F8</td></tr>
+<tr><td><code>map deaths</code></td><td>A</td><td>yes</td><td>where attempts end, by region</td><td>array</td><td class="n">1.6 s</td><td></td></tr>
+<tr><td><code>map attempts</code></td><td>A</td><td>yes</td><td>the attempts.csv rows</td><td>{attempts}</td><td class="n">1.6 s</td><td></td></tr>
+<tr><td><code>map regions</code></td><td>M</td><td>no</td><td>regions with group, sectors, monsters</td><td>{regions, groups}</td><td class="n">0.1 s</td><td>F5</td></tr>
+<tr><td><code>map brief</code></td><td>M</td><td>yes</td><td>map part of the briefing</td><td>{map}</td><td class="n">0.6 s</td><td>F5</td></tr>
+<tr><td><code>map weapons</code></td><td>M</td><td>no</td><td>weapons, ammo, the map's monsters with advice</td><td>{weapons, ammo, monsters, notes}</td><td class="n">0.2 s</td><td>F5</td></tr>
+<tr><td><code>map pickups</code></td><td>M</td><td>no</td><td>placed items by region and kind</td><td>{regions, items}</td><td class="n">0.2 s</td><td>F2, F5</td></tr>
+<tr><td><code>routes list</code></td><td>C F A</td><td>yes</td><td>catalogue routes with live counts, branches</td><td>{routes, branches, none, noUnits}</td><td class="n slow">12.7 s</td><td>F1, F6</td></tr>
+<tr><td><code>routes list --by regions</code></td><td>F A</td><td>yes</td><td>region routes and blocks</td><td>{routes, blocks}</td><td class="n">1.6 s</td><td>F6</td></tr>
+<tr><td><code>routes list --match</code></td><td>C, one run</td><td>no</td><td>which routes a run follows</td><td>{run, units, routes}</td><td class="n">1.5 s</td><td></td></tr>
+<tr><td><code>routes fights</code></td><td>M, one run</td><td>no</td><td>drafts fights (--propose, --write)</td><td>{map, reference, fights}</td><td class="n">1.6 s</td><td>F7</td></tr>
+<tr><td><code>routes build</code></td><td>F A, all owners</td><td>no</td><td>writes the catalogue</td><td>text</td><td class="n">n/a</td><td>F7</td></tr>
+<tr><td><code>routes deaths</code></td><td>C F A</td><td>yes</td><td>finished, attempts, deaths per route</td><td>{routes}</td><td class="n slow">12.4 s</td><td>F1</td></tr>
+<tr><td><code>stats regions</code></td><td>F A</td><td>yes</td><td>time per region from the PB</td><td>array</td><td class="n slow">11.6 s</td><td>F2</td></tr>
+<tr><td><code>stats brief</code></td><td>F A C</td><td>yes</td><td>categories; one category's routes, fights, funnel</td><td>{categories, cat}</td><td class="n">2.0 s</td><td></td></tr>
+<tr><td><code>stats sections</code></td><td>F A</td><td>yes</td><td>per-section PB, best, median</td><td>{sections, pbRoute}</td><td class="n slow">11.6 s</td><td></td></tr>
+<tr><td><code>stats bursts</code></td><td>F</td><td>yes</td><td>fastest kills per section</td><td>array</td><td class="n">1.4 s</td><td>F2</td></tr>
+<tr><td><code>stats herding</code></td><td>F A</td><td>yes</td><td>big fights and herded strays, per run</td><td>{regions, runs}</td><td class="n slow">20.5 s</td><td>F4</td></tr>
+<tr><td><code>stats groups</code></td><td>F</td><td>yes</td><td>entry and time per region group, per run</td><td>array, object-keyed groups</td><td class="n">1.5 s</td><td>F4</td></tr>
+<tr><td><code>stats fights</code></td><td>C F</td><td>yes (--build)</td><td>catalogue fights with PB spans; --build writes fight data; --describe</td><td>array</td><td class="n">1.5 s</td><td>F7</td></tr>
+<tr><td><code>stats attempts</code></td><td>C A F</td><td>yes</td><td>per fight: entered, through, died, reset</td><td>{routes, fights, attempts, summary, noTrace}</td><td class="n slow">10.7 s</td><td></td></tr>
+<tr><td><code>stats weapons</code></td><td>F A</td><td>yes</td><td>weapons measured from the traces</td><td>{runs, weapons, monsters, ...}</td><td class="n slow">18.2 s</td><td>same shape as <code>run weapons</code></td></tr>
+<tr><td><code>stats pickups</code></td><td>M F</td><td>yes</td><td>per placed item, runs that took it</td><td>{runs, items}</td><td class="n">1.5 s</td><td>F2</td></tr>
+<tr><td><code>stats ammo</code></td><td>F</td><td>yes</td><td>ammo spent and picked up per region</td><td>{runs, skipped, labels, rows}</td><td class="n">2.8 s</td><td>F2, F10</td></tr>
+<tr><td><code>run milestones</code></td><td>one run</td><td>no</td><td>keys, secrets, switches, exit</td><td>array</td><td class="n">1.5 s</td><td>F2</td></tr>
+<tr><td><code>run compare</code></td><td>two runs</td><td>no</td><td>time difference per milestone (or region)</td><td>{segments, total}</td><td class="n">1.5 s</td><td>--by only here (F6)</td></tr>
+<tr><td><code>run pickups</code></td><td>two runs</td><td>no</td><td>items one takes and the other skips</td><td>{onlyRun, onlyPb}</td><td class="n">1.4 s</td><td></td></tr>
+<tr><td><code>run sectors</code></td><td>two runs</td><td>no</td><td>time per sector, difference</td><td>array</td><td class="n">1.5 s</td><td>F2</td></tr>
+<tr><td><code>run route</code></td><td>one run</td><td>no</td><td>region visits and items in order</td><td>array</td><td class="n">1.5 s</td><td>overlaps <code>routes list --by regions</code></td></tr>
+<tr><td><code>run ammo</code></td><td>one run</td><td>no</td><td>ammo per region visit</td><td>{run, labels, visits, total}</td><td class="n">1.6 s</td><td></td></tr>
+<tr><td><code>run outline</code></td><td>C, one run</td><td>no</td><td>time, kills, damage per fight on its route</td><td>array</td><td class="n">1.6 s</td><td>milestone and fight view of one run</td></tr>
+<tr><td><code>run herding</code></td><td>one run</td><td>no</td><td>big fights and strays</td><td>{run, params, summary, fights}</td><td class="n">1.6 s</td><td>F4</td></tr>
+<tr><td><code>run groups</code></td><td>one run</td><td>no</td><td>stretches per region group</td><td>array</td><td class="n">1.5 s</td><td>F4</td></tr>
+<tr><td><code>run weapons</code></td><td>one run</td><td>no</td><td>weapons measured from the trace</td><td>{runs, weapons, monsters, ...}</td><td class="n">1.6 s</td><td></td></tr>
+</tbody></table></div>
+</main>
+</body>
+</html>

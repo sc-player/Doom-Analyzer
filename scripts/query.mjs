@@ -124,7 +124,7 @@ const USAGE = [
 // BL22: <map> <group> <command>. GROUPS is the command surface: group -> { command -> the internal case name of the switch
 // in main() }. The internal name equals the command unless two groups share it (map attempts / stats attempts), then the
 // map one is 'map-attempts'; map brief, map regions and map weapons have their own functions. A command is added here (and
-// to USAGE, and to OWNER_RULES when it takes --owner); a name that is not a group is a usage error, with MOVED saying where
+// to USAGE, and to OPTIONS); a name that is not a group is a usage error, with MOVED saying where
 // the old flat command went.
 const GROUPS = {
   map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions', brief: 'map-brief', weapons: 'map-weapons', pickups: 'map-pickups' },
@@ -142,17 +142,51 @@ const MOVED = {
   outline: 'run outline <run>', groups: 'stats groups and run groups <run>', herding: 'stats herding and run herding <run>',
   weapons: 'map weapons, stats weapons and run weapons <run>',
 };
-// The one place that says where --owner (a player's aggregates) is accepted: these '<group> <command>' pairs. 'stats fights'
-// takes it only with --build, 'routes list' not with --match (checked in main()). Every other pair refuses it with the
-// reason in OWNER_REFUSED (the run commands: a run is named <player>/<run>).
-const OWNER_RULES = new Set(['map runs', 'map deaths', 'map attempts', 'map brief', 'routes list', 'routes deaths', 'stats regions', 'stats brief',
-  'stats sections', 'stats bursts', 'stats herding', 'stats groups', 'stats fights', 'stats attempts', 'stats weapons', 'stats pickups', 'stats ammo']);
-const OWNER_REFUSED = {
-  'map regions': 'not for map regions, the listing is map-level',
-  'map weapons': 'not for map weapons, the reference is map-level',
-  'map pickups': 'not for map pickups, the listing is map-level',
-  'routes fights': 'not for routes fights, a run is named <player>/<run>',
-  'routes build': 'not for routes build, the catalogue is built from every owner',
+// The one place that says which options each command takes (BL24): one '<group> <command>' key per GROUPS pair. An option
+// outside the list is a usage error (--json and --csv are taken by every command, and are not listed). --detail and --finished
+// go with every command that loads runs; 'stats fights' takes --owner only with --build, 'routes list' not with --match
+// (checked in main()). Reasons for a refused --owner are in OWNER_REASON (the run commands: a run is named <player>/<run>).
+const RUNLOAD = ['cat', 'finished', 'detail'];
+const OPTIONS = {
+  'map runs': [...RUNLOAD, 'owner'],
+  'map deaths': [...RUNLOAD, 'owner'],
+  'map attempts': [...RUNLOAD, 'owner'],
+  'map regions': [],
+  'map brief': ['owner'],
+  'map weapons': [],
+  'map pickups': [],
+  'routes list': [...RUNLOAD, 'by', 'all', 'owner', 'route', 'match'],
+  'routes fights': [...RUNLOAD, 'route', 'propose', 'write', 'min-kills'],
+  'routes deaths': [...RUNLOAD, 'owner', 'route'],
+  'routes build': [...RUNLOAD],
+  'stats regions': [...RUNLOAD, 'owner'],
+  'stats brief': [...RUNLOAD, 'owner'],
+  'stats sections': [...RUNLOAD, 'all', 'owner', 'route'],
+  'stats bursts': [...RUNLOAD, 'n', 'owner'],
+  'stats herding': [...RUNLOAD, 'owner', 'things'],
+  'stats groups': [...RUNLOAD, 'owner'],
+  'stats fights': [...RUNLOAD, 'owner', 'route', 'build', 'describe'],
+  'stats attempts': [...RUNLOAD, 'owner', 'route'],
+  'stats weapons': [...RUNLOAD, 'owner'],
+  'stats pickups': [...RUNLOAD, 'owner'],
+  'stats ammo': [...RUNLOAD, 'owner'],
+  'run milestones': [...RUNLOAD],
+  'run route': [...RUNLOAD],
+  'run ammo': [...RUNLOAD],
+  'run herding': [...RUNLOAD],
+  'run groups': [...RUNLOAD],
+  'run weapons': [...RUNLOAD],
+  'run compare': [...RUNLOAD, 'by'],
+  'run pickups': [...RUNLOAD, 'all'],
+  'run sectors': [...RUNLOAD, 'from', 'to'],
+  'run outline': [...RUNLOAD, 'weapons', 'route'],
+};
+const OWNER_REASON = {
+  'map regions': 'the listing is map-level',
+  'map weapons': 'the reference is map-level',
+  'map pickups': 'the listing is map-level',
+  'routes fights': 'a run is named <player>/<run>',
+  'routes build': 'the catalogue is built from every owner',
 };
 
 const fail = msg => { console.error(msg); process.exit(1); };
@@ -703,7 +737,7 @@ function main() {
       by: { type: 'string', default: 'milestones' }, propose: { type: 'boolean' }, build: { type: 'boolean' }, describe: { type: 'boolean' }, write: { type: 'boolean' }, route: { type: 'string' },
       owner: { type: 'string', default: '' }, match: { type: 'string' },
       weapons: { type: 'boolean' }, 'min-kills': { type: 'string', default: '0' }, finished: { type: 'boolean' }, detail: { type: 'boolean' },
-    } });
+    }, tokens: true });
   } catch (e) { usage(e.message); }
   const { values: o, positionals: [mapPath, first, ...rest] } = parsed;
   if (!mapPath || !first) usage('');
@@ -721,11 +755,17 @@ function main() {
   }
   if (group === 'routes' && command === 'fights' && !o.propose) usage(`routes fights drafts the catalogue: add --propose [<run>] [--write] [--route R]; the fights with their PB spans are query.mjs ${mapPath} stats fights`);
   if (group === 'stats' && command === 'fights' && (o.propose || o.write)) usage(`stats fights shows the PB view; drafting is query.mjs ${mapPath} routes fights --propose [<run>] [--write] [--route R]`);
-  // --owner (BL19 AC10, AC13): a player's aggregates; per-run commands take <player>/<run> instead (OWNER_RULES)
+  // BL24: an option the command does not take is a usage error, before any data is read
+  const key = `${group} ${name}`;
+  const takes = OPTIONS[key];
+  for (const t of parsed.tokens) {
+    if (t.kind !== 'option' || t.name === 'json' || t.name === 'csv' || takes.includes(t.name)) continue;
+    const why = t.name === 'owner' ? `: ${OWNER_REASON[key] ?? 'a run is named <player>/<run>'}` : '';
+    usage(`${key} takes no --${t.name}${why}`);
+  }
+  if (o.json && o.csv) usage('--json and --csv cannot be combined: pick one');
+  // --owner (BL19 AC10, AC13): a player's aggregates; per-run commands take <player>/<run> instead
   if (o.owner) {
-    const key = `${group} ${name}`;
-    if (group === 'run') usage('--owner: not for run commands, a run is named <player>/<run>');
-    if (!OWNER_RULES.has(key)) usage(`--owner: ${OWNER_REFUSED[key]}`);
     if (!/^[a-z0-9-]+$/.test(o.owner)) usage('--owner: a player name [a-z0-9-]+ (a folder under others/)');
     if (key === 'stats fights' && !o.build) usage('--owner: stats fights takes it only with --build (the player\'s fight data)');
     if (key === 'routes list' && o.match !== undefined) usage('routes --owner and --match cannot be combined: --match names its run (<player>/<run>)');

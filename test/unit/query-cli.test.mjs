@@ -1055,7 +1055,7 @@ describe('query CLI: a player\'s run names are qualified (BL19 AC19)', () => {
   test('the user\'s outputs keep bare names when another player\'s runs are on the map (no --owner)', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb); killsInSecondRun(sb);
     for (const args of [['map', 'runs', '--json'], ['run', 'compare', 'st04m602', 'st04m601', '--json'], ['stats', 'herding', '--json'], ['map', 'brief', '--json'], ['stats', 'brief', '--json']]) {
-      const r = cli(sb, ['strg/strg04', ...args, '--cat', 'm']);
+      const r = cli(sb, ['strg/strg04', ...args, ...(args[1] === 'brief' && args[0] === 'map' ? [] : ['--cat', 'm'])]);   // BL24: map brief takes no --cat
       assert.equal(r.code, 0, `${args[0]}: ${r.stderr}`);
       const doc = JSON.parse(r.stdout);
       assert.deepEqual(strings(doc).filter(s => s.startsWith('someplayer/')), [], `${args[0]}: qualified names`);
@@ -1673,9 +1673,9 @@ describe('scripts/query.mjs groups: map regions (BL22 AC5)', () => {
     assert.doesNotMatch(r.stderr, /unknown command/);
   });
 
-  test('map regions accepts --cat and lists the same regions', (t) => {
+  test('map regions takes no --cat (BL24) and lists the same regions without it', (t) => {
     const sb = setupMap(t);
-    assert.deepEqual(json(cli(sb, ['strg/strg04', 'map', 'regions', '--cat', 'o', '--json'])).regions, EXPECTED);
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'map', 'regions', '--json'])).regions, EXPECTED);
   });
 
   test('map regions --owner is a usage error: the listing is map-level', (t) => {
@@ -2067,7 +2067,7 @@ describe('scripts/query.mjs groups: map weapons (BL22 AC13)', () => {
     assert.equal(json(cli(sb, [...MW, '--json'])).monsters[0].count, 3);
     rmSync(join(md, 'index.csv'));
     rmSync(join(md, 'runs'), { recursive: true, force: true });
-    assert.equal(json(cli(sb, [...MW, '--cat', 'm', '--json'])).monsters[0].count, 3);
+    assert.equal(json(cli(sb, [...MW, '--json'])).monsters[0].count, 3);
   });
 
   test('map weapons works for a map where the user has no runs (only another player\'s)', (t) => {

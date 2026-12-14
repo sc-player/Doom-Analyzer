@@ -261,7 +261,7 @@ describe('query routes build (BL23 AC5)', () => {
   test('routes build refuses --owner', t => {
     const s = setup(t, { fights: null });
     const r = s.q('routes', 'build', '--owner', 'someplayer');
-    assert.match(r.stderr, /--owner: not for routes build/);
+    assert.match(r.stderr, /routes build takes no --owner: the catalogue is built from every owner/);
     assert.equal(r.status, 1);
     assert.equal(existsSync(s.file), false);
   });

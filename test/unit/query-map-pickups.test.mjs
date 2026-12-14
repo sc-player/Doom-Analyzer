@@ -158,9 +158,9 @@ describe('map pickups (BL25 AC2)', () => {
     assert.ok(out.items.every(i => i.secret === false));
   });
 
-  test('accepts --cat', (t) => {
+  test('takes no --cat (BL24) and lists the same without it', (t) => {
     const sb = setup(t);
-    const r = cli(sb, [MAP, 'map', 'pickups', '--cat', 'o', '--json']);
+    const r = cli(sb, [MAP, 'map', 'pickups', '--json']);
     assert.equal(r.code, 0, r.stderr);
     assert.deepEqual(json(r).regions, COUNTS);
   });
@@ -169,7 +169,7 @@ describe('map pickups (BL25 AC2)', () => {
     const sb = setup(t);
     const r = cli(sb, [MAP, 'map', 'pickups', '--owner', 'someplayer']);
     assert.equal(r.code, 1);
-    assert.ok(r.stderr.includes('not for map pickups, the listing is map-level'), r.stderr);
+    assert.ok(r.stderr.includes('map pickups takes no --owner: the listing is map-level'), r.stderr);
     assert.equal(r.stdout, '');
   });
 

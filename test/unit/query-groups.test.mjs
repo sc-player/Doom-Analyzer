@@ -122,7 +122,7 @@ describe('query CLI: the --owner name format (BL22 review)', () => {
     const sb = setup(t);
     for (const args of [['map', 'runs'], ['routes', 'list'], ['stats', 'sections'], ['stats', 'brief'], ['map', 'brief']]) {
       for (const bad of ['../x', 'Bad_Name']) {
-        const r = cli(sb, [MAP, ...args, '--owner', bad, '--cat', 'm']);
+        const r = cli(sb, [MAP, ...args, '--owner', bad, ...(args[0] === 'map' && args[1] === 'brief' ? [] : ['--cat', 'm'])]);   // BL24: map brief takes no --cat
         assert.equal(r.code, 1, args.join(' ') + ' ' + bad);
         assert.match(r.stderr, /--owner: a player name/, args.join(' ') + ' ' + bad);
         assert.equal(r.stdout, '');
