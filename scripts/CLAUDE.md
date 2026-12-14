@@ -33,7 +33,7 @@ Shared code is in `scripts/lib/` (pure where possible: buffer/text in, data out;
 
 ## prepare-map.mjs: map prep
 `node scripts/prepare-map.mjs`: parses geometry, things and line specials, resolves tag → sector effects, finds teleport
-closets and their triggers, keys, secrets and the exit; writes `data/runs/<wad>/<wad><map#>/map/` and
+closets and their triggers, keys, secrets and the exit; every `things.json` row carries the thing's spawn `sprite` (from the engine's `info.c` with DEHACKED applied, `null` for markers and unknown types: BL26), which `map weapons` uses to find a monster's health and advice; writes `data/runs/<wad>/<wad><map#>/map/` and
 `data/runs/<wad>/wad.json`. Once per map; redo only if the WAD changes. A change to its output means regenerating
 `data/runs/strg/strg04/map` (the trace integration test compares it).
 

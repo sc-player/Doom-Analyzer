@@ -99,6 +99,7 @@ const things = geo.things.map(t => {
     ambush: !!(t.flags & 8),
     countKill: !!def?.countKill, countItem: !!def?.countItem,
     key: def?.key || null,
+    sprite: def?.sprite ?? null,
     sector: sectorAt(t.x, t.y),
   };
 });

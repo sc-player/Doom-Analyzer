@@ -557,12 +557,6 @@ const monsterAdvice = (bal, wadBal, wname, sprite) => ({
   advice: wadBal.monsters?.[sprite]?.use ? 'wad' : 'doom2',
 });
 
-// doomednum of the monsters the balance knows -> sprite (map weapons needs it without game data; DEHACKED does not change it).
-// Kept by hand (BL22 AC15): things.json carries no sprite and the only doomednum->sprite source, the engine info.c read by
-// prepare-map, is not reachable from scripts/ without regenerating map data; a follow-up could write the sprite into things.json.
-const MONSTER_SPRITE = { 3004: 'POSS', 9: 'SPOS', 65: 'CPOS', 3001: 'TROO', 3002: 'SARG', 58: 'SARG', 3006: 'SKUL', 3005: 'HEAD',
-  69: 'BOS2', 3003: 'BOSS', 66: 'SKEL', 67: 'FATT', 68: 'BSPI', 71: 'PAIN', 64: 'VILE', 7: 'SPID', 16: 'CYBR', 84: 'SSWV' };
-
 // map weapons (BL22 AC13): the reference for the map's WAD (the first folder of the map path): weapons with their engine
 // numbers, ammo worth and caps, and the monsters map/things.json places with advice. No runs, no PB, no trace.
 function mapWeapons(mapPath, o) {
@@ -578,10 +572,11 @@ function mapWeapons(mapPath, o) {
   const weapons = Object.keys(bal.weapons).map(Number).sort((a, b) => a - b)
     .map(w => ({ weapon: w, name: wname(w), ammoType: bal.weapons[w].ammo ?? null, engine: engineOf(w) }));
   const counts = new Map();
+  let noSprite = 0;
   for (const t of placed) {
     if (t.category !== 'monster' || t.spawns === false) continue;
-    const sprite = MONSTER_SPRITE[t.type];
-    if (!sprite) continue;
+    const sprite = t.sprite;
+    if (!sprite) { noSprite++; continue; }
     const c = counts.get(sprite) ?? { n: 0, name: String(t.name ?? sprite).toLowerCase() };
     c.n++; counts.set(sprite, c);
   }
@@ -591,7 +586,8 @@ function mapWeapons(mapPath, o) {
       const m = bal.monsters[sprite] ?? {};
       return { sprite, name: m.name ?? c.name, count: c.n, health: g?.health[sprite] ?? m.health ?? null, ...monsterAdvice(bal, wadBal, wname, sprite) };
     });
-  const data = { gameData: g?.source ?? null, ammo: bal.ammo, weapons, monsters, notes: bal.notes ?? [] };
+  const data = { gameData: g?.source ?? null, ammo: bal.ammo, weapons, monsters, notes: [...(bal.notes ?? []),
+    ...(noSprite ? [`${noSprite} placed monster${noSprite === 1 ? ' has' : 's have'} no sprite in things.json: rerun prepare-map for this map`] : [])] };
   const dash = v => (v == null ? '-' : String(v));
   const wtxt = weapons.map(w => ({ weapon: w.name, ammo: w.ammoType ? bal.ammo[w.ammoType]?.name ?? w.ammoType : '-',
     shots: dash(w.engine?.shots), pellets: dash(w.engine?.pellets), 'ammo used': w.engine ? (w.engine.ammo ? w.engine.ammoPerAttack : '-') : '-',

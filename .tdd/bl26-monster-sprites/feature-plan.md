@@ -1,0 +1,4 @@
+# BL26 feature plan
+- AC1 (unit, test/unit/prepare-map.test.mjs): prepare-map on the synthetic WAD writes `sprite` on every things.json row: zombieman `POSS`, shotgun guy `SPOS`, a marker/player start `null`; an item row has its pickup sprite.
+- AC2 (unit, new test/unit/query-map-weapons-sprite.test.mjs or the existing map weapons test): `map weapons` takes the sprite from things.json; a monster not in the old table (e.g. sprite `CPOS` replaced by a custom/MBF dog `DOGS`) with a sprite in the row is counted; a placed monster row with no sprite is reported in a note (text and JSON `notes`), not skipped silently; `MONSTER_SPRITE` no longer exists in query.mjs.
+- AC3: docs/changelog/backlog (BL26 removed, republished); regenerate the real STRG MAP04 map data after the user agrees; trace integration test green.

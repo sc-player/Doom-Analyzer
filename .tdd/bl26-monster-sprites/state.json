@@ -1,0 +1,39 @@
+{
+  "feature": "Monster sprites from the map data",
+  "slug": "bl26-monster-sprites",
+  "status": "done",
+  "created": "2026-12-14T05:25:16.003Z",
+  "updated": "2026-12-14T05:52:56.777Z",
+  "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
+  "testCommand": "npm test",
+  "testSingleCommand": "node --test {file}",
+  "settings": {
+    "commitPerAC": true,
+    "approveEachStep": false,
+    "autoAdvanceOnGates": true
+  },
+  "backlogId": "BL26",
+  "backlogFile": "docs/backlog.html",
+  "followUps": [],
+  "acs": [
+    {
+      "id": "AC1",
+      "title": "prepare-map writes sprite",
+      "status": "done"
+    },
+    {
+      "id": "AC2",
+      "title": "map weapons reads the sprite, notes the missing",
+      "status": "done"
+    },
+    {
+      "id": "AC3",
+      "title": "docs, backlog, real map data",
+      "status": "done"
+    }
+  ],
+  "log": [
+    "started 2026-12-14",
+    "done; real map things.json regenerated with user approval"
+  ]
+}

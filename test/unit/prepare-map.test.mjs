@@ -182,6 +182,19 @@ describe('scripts/prepare-map.mjs', () => {
     assert.deepEqual(failing, [], `failing checks: ${failing.map((c) => `${c.name} (${c.detail})`).join('; ')}`);
   });
 
+  test("prepare-map writes each thing's sprite from the thing table", () => {
+    assert.equal(run.code, 0, run.stderr);
+    const things = readJson(mapDir, 'things.json');
+    assert.deepEqual(things.map((x) => x.sprite), [null, 'CLIP', 'POSS', 'SPOS', 'CPOS']);
+  });
+
+  test('every things.json row has a sprite key, null when the thing has none', () => {
+    assert.equal(run.code, 0, run.stderr);
+    const things = readJson(mapDir, 'things.json');
+    for (const x of things) assert.ok(Object.hasOwn(x, 'sprite'), `row ${x.id} has no sprite key`);
+    assert.equal(things[0].sprite, null);
+  });
+
   test('regression: monster drops flagged as unexplained pickups', () => {
     assert.equal(run.code, 0, run.stderr);
     const v = readJson(mapDir, 'validation.json');
@@ -239,6 +252,40 @@ test('regression: prepare-map filed data under a registry id with capitals as wr
   assert.deepEqual(listDir(sb6.paths.runs), ['myset']);
   assert.equal(readJson(join(sb6.paths.runs, 'myset', 'wad.json')).wad, 'myset');
   assert.deepEqual(listDir(join(sb6.paths.runs, 'myset')), ['myset01', 'wad.json']);
+});
+
+// ---- BL26: things.json carries the sprite of every thing, custom monsters included
+
+const DOG_PWAD = buildWad({
+  lumps: mapLumps('MAP01', {
+    ...twoRoomMap(),
+    THINGS: encodeThings([
+      { x: 64, y: 64, angle: 90, type: 1, flags: 7 },
+      { x: 200, y: 32, type: 888, flags: 7 }, // MBF dog
+      { x: 220, y: 64, type: 9999, flags: 7 }, // in no table
+    ]),
+  }),
+});
+describe('prepare-map sprites of custom and unknown thing types (BL26)', () => {
+  let dogThings;
+  let sb2;
+  before(() => {
+    sb2 = makeSandbox({ wads: { 'DOOM2.WAD': IWAD, 'Dog.wad': DOG_PWAD } });
+    prepare(sb2, [], { trace: null, pwads: ['Dog.wad'] }); // exits 1 for the unknown type; the files are still written
+    dogThings = readJson(sb2.paths.runs, 'dog', 'dog01', 'map', 'things.json');
+  });
+  after(() => sb2?.cleanup());
+
+  test("prepare-map names a custom monster's sprite (dog, MBF doomednum 888)", () => {
+    assert.equal(dogThings[1].type, 888);
+    assert.equal(dogThings[1].sprite, 'DOGS');
+    assert.equal(dogThings[1].category, 'monster');
+  });
+
+  test('prepare-map writes sprite: null for a type the table does not know', () => {
+    assert.equal(dogThings[2].name, 'Unknown type 9999');
+    assert.equal(dogThings[2].sprite, null);
+  });
 });
 
 // ---- BL2: empty traces and the exit code

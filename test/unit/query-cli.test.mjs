@@ -1993,9 +1993,9 @@ describe('query CLI: stats and run herding and groups (BL22 AC9)', () => {
 // map places (map/things.json). It reads no runs: no index.csv, PB or trace.
 describe('scripts/query.mjs groups: map weapons (BL22 AC13)', () => {
   const GAME_DIR = fileURLToPath(new URL('../../data/game/doom2/', import.meta.url));
-  const T = (id, type, name, category) => ({ id, x: id * 64, y: 0, angle: 0, type, flags: 7, name, category, spawns: true, countKill: category === 'monster' });
-  const THINGS_MAP = [T(0, 3001, 'Imp', 'monster'), T(1, 3001, 'Imp', 'monster'), T(2, 9, 'Shotgun guy', 'monster'),
-    T(3, 3001, 'Imp', 'monster'), T(4, 2012, 'Medikit', 'health'), T(5, 9, 'Shotgun guy', 'monster')];
+  const T = (id, type, name, category, sprite) => ({ id, x: id * 64, y: 0, angle: 0, type, flags: 7, name, category, sprite, spawns: true, countKill: category === 'monster' });
+  const THINGS_MAP = [T(0, 3001, 'Imp', 'monster', 'TROO'), T(1, 3001, 'Imp', 'monster', 'TROO'), T(2, 9, 'Shotgun guy', 'monster', 'SPOS'),
+    T(3, 3001, 'Imp', 'monster', 'TROO'), T(4, 2012, 'Medikit', 'health', 'MEDI'), T(5, 9, 'Shotgun guy', 'monster', 'SPOS')];
   const putMap = (sb, things = THINGS_MAP) => {
     const p = join(sb.paths.runs, 'strg', 'strg04', 'map');
     mkdirSync(p, { recursive: true });
@@ -2110,6 +2110,64 @@ describe('scripts/query.mjs groups: map weapons (BL22 AC13)', () => {
     assert.match(r.stderr, /--owner/);
     assert.doesNotMatch(r.stderr, /unknown command/);
     assert.equal(r.stdout, '');
+  });
+
+  // BL26: the sprite comes from things.json (written by prepare-map), not from a table in query.mjs
+  const noSprite = n => n.includes('no sprite') || /no sprite/i.test(n);
+  const withThings = (t, things) => {
+    const sb = withSandbox(t, {});
+    putMap(sb, things); balanceFor(sb); gameFor(sb, 'doom2');
+    return sb;
+  };
+  const IMP = () => T(0, 3001, 'Imp', 'monster', 'TROO');
+
+  test('map weapons counts a monster with a sprite the old table lacked (dog)', (t) => {
+    const sb = withThings(t, [T(0, 888, 'Dog', 'monster', 'DOGS'), T(1, 888, 'Dog', 'monster', 'DOGS'), { ...IMP(), id: 2 }]);
+    const d = json(cli(sb, [...MW, '--json']));
+    assert.deepEqual(d.monsters.map(m => [m.sprite, m.count]), [['DOGS', 2], ['TROO', 1]]);
+    const dog = d.monsters[0];
+    assert.equal(dog.name, 'dog');
+    assert.equal(dog.health, null);
+    assert.deepEqual(dog.use, []);
+    assert.equal(dog.advice, 'doom2');
+  });
+
+  test('map weapons takes the sprite from the row, not the type', (t) => {
+    const sb = withThings(t, [T(0, 3001, 'Imp', 'monster', 'SPOS'), T(1, 9, 'Shotgun guy', 'monster', 'SPOS')]);
+    const d = json(cli(sb, [...MW, '--json']));
+    assert.deepEqual(d.monsters.map(m => [m.sprite, m.count]), [['SPOS', 2]]);
+  });
+
+  test('map weapons notes a placed monster that has no sprite and does not count it', (t) => {
+    const sb = withThings(t, [IMP(), T(7, 3004, 'Zombieman', 'monster'), { ...T(8, 3004, 'Zombieman', 'monster'), sprite: null }]);
+    const d = json(cli(sb, [...MW, '--json']));
+    assert.deepEqual(d.monsters.map(m => [m.sprite, m.count]), [['TROO', 1]]);
+    assert.ok(d.notes.some(n => /2 .*no sprite/i.test(n)), JSON.stringify(d.notes));
+  });
+
+  test('map weapons text prints the no-sprite note', (t) => {
+    const sb = withThings(t, [IMP(), T(7, 3004, 'Zombieman', 'monster'), { ...T(8, 3004, 'Zombieman', 'monster'), sprite: null }]);
+    const r = cli(sb, MW);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stdout, /^note: .*no sprite/m);
+    assert.match(r.stdout, /^imp\b/m);
+  });
+
+  test('map weapons does not note rows that never spawn or are not monsters', (t) => {
+    const sb = withThings(t, [IMP(), { ...T(9, 3004, 'Zombieman', 'monster'), spawns: false }, T(10, 2012, 'Medikit', 'health')]);
+    const d = json(cli(sb, [...MW, '--json']));
+    assert.ok(!d.notes.some(noSprite), JSON.stringify(d.notes));
+    assert.deepEqual(d.monsters.map(m => [m.sprite, m.count]), [['TROO', 1]]);
+  });
+
+  test('map weapons has no note when every placed monster has a sprite', (t) => {
+    const sb = bare(t);
+    const d = json(cli(sb, [...MW, '--json']));
+    assert.ok(!d.notes.some(noSprite), JSON.stringify(d.notes));
+  });
+
+  test('the hand-kept doomednum table is gone from query.mjs', () => {
+    assert.doesNotMatch(readFileSync(CLI, 'utf8'), /MONSTER_SPRITE/);
   });
 
   test('map with no command lists weapons among its commands', (t) => {
