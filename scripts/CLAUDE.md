@@ -163,9 +163,9 @@ error that says where it went (the old flat names are gone). `--owner <player>` 
 
 | group | reads | commands |
 |-------|-------|----------|
-| `map` | the map's own data: runs, attempts, regions, game data | `runs`, `deaths`, `attempts` (the attempts.csv rows), `regions` (the listing, no PB needed), `brief` (the map part), `weapons` (game data and balance only, reads no runs) |
-| `routes` | the shared catalogue (`fights.json`) | `build [--cat c]` (writes the routes into the catalogue), `list [--match <run>] [--route R] [--by regions]`, `fights --propose [<run>] [--write] [--route R]` |
-| `stats` | one owner's statistics (the user's unless `--owner`) | `regions` (time per region), `brief` (categories; `--cat`: that category), `sections`, `bursts`, `herding`, `groups`, `fights` (PB view, `--describe`, `--build`), `attempts` (per-fight counts), `weapons` |
+| `map` | the map's own data: runs, attempts, regions, game data | `runs`, `deaths`, `attempts` (the attempts.csv rows), `regions` (the listing, no PB needed), `brief` (the map part), `weapons` (game data and balance only, reads no runs), `pickups` (the placed items by region and kind, secrets marked; reads no runs) |
+| `routes` | the shared catalogue (`fights.json`) | `build [--cat c]` (writes the routes into the catalogue), `list [--match <run>] [--route R] [--by regions]`, `fights --propose [<run>] [--write] [--route R]`, `deaths [--route R]` (per route: finished, attempts, finish rate, deaths, top region and killer) |
+| `stats` | one owner's statistics (the user's unless `--owner`) | `regions` (time per region), `brief` (categories; `--cat`: that category), `sections`, `bursts`, `herding`, `groups`, `fights` (PB view, `--describe`, `--build`), `attempts` (per-fight counts), `weapons`, `pickups` (per placed pickup, how many runs took it and when), `ammo` (ammo spent and picked up per region and type) |
 | `run` | one run (a player's is `<player>/<run>`, so no `--owner`) | `milestones`, `compare`, `pickups`, `sectors`, `route`, `ammo`, `outline`, `herding`, `groups`, `weapons` |
 
 Data flow of the groups: https://claude.ai/artifact/YGBTsH3kgKhWdtAjj112dT. In the notes below a command is named by its group.
@@ -175,7 +175,7 @@ the user's PB, progress, counts or brief. A player's run is named `<player>/<run
 (`pick`: case-insensitive player, `<player>/pb` = their fastest finished run; a bare name never matches a player's run; a
 name with a player that has no demos on the map says `no player <name> on this map`; `<player>/<prefix>` that matches
 several lists the candidates). `--owner <player>` on `map brief`, `map runs`, `map attempts`, `map deaths`, `routes list`, `stats brief`, `stats regions`, `stats sections`, `stats bursts`,
-`stats herding`, `stats groups`, `stats attempts`, `stats weapons` and `stats fights --build` gives that player's own aggregates from their rows alone (not `map regions`, `map weapons`, `routes fights` or the `run` commands;
+`stats herding`, `stats groups`, `stats attempts`, `stats weapons`, `stats pickups`, `stats ammo`, `routes deaths` and `stats fights --build` gives that player's own aggregates from their rows alone (not `map regions`, `map weapons`, `map pickups`, `routes fights` or the `run` commands;
 `routes list --match` takes no `--owner`: name the run `<player>/<run>`). Nothing pools the two. A map with no runs of the user's
 works from the players' alone: the commands that need the user's PB (`stats regions`, `stats sections`, `routes list`, `stats bursts`, `stats fights`) print a note
 and exit 0. `routes fights --propose <player>/<run>` may take a player's run as a route's reference only when the user has no run
@@ -257,6 +257,7 @@ Commands:
   one attack; `model.blasts`). The alternatives still count rockets per target.
 - `run ammo <run>` (BL16; `scripts/lib/ammo.mjs`): per region visit ammo held at entry/exit, spent, picked up, time and
   attacks per weapon; generic keys clip/shell/misl/cell, labelled per WAD in text.
+- BL25 cross commands (user, 2026-12-14; the other empty cells of the topic-by-group table were judged not useful): `map pickups` (`scripts/lib/pickups.mjs`) lists every placed weapon, ammo, health, armor, powerup and key by region and kind, a secret sector's items counted apart (JSON `{regions, items}`); `stats pickups [--cat c]` gives per placed pickup how many of the owner's finished runs took it and the median tic (first pickup per run; position match, as `run pickups`); `stats ammo [--cat c]` (`scripts/lib/ammostats.mjs`) gives per region and ammo type the PB run's spend, the best (least) and the median spent and the median picked up, across the owner's finished runs (runs without ammo columns are left out with a `--retrace` note); `routes deaths [--route R] [--cat c]` (`scripts/lib/routedeaths.mjs`) gives per catalogue route the finished runs, the attempts that follow it by prefix (an attempt counts on every route it matches, unlike `routes list`, which puts it on the finished routes it starts), finish rate, deaths, resets and the region and killer with most deaths.
 - `run herding <run>` / `stats herding [--things 710,711]` (BL14, `scripts/lib/herding.mjs`): big fights (6+ kills, gaps
   <= 3 s; lost souls and `id=-` kills ignored) and the herded strays each collected: killed away from a known spawn
   region (closet monsters never count), moved 256+, killing blow not the player's direct fire and under 50% of its damage

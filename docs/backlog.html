@@ -87,7 +87,7 @@
     <div class="frame"><table>
       <thead><tr><th class="n">#</th><th>Phase and items</th><th>Goal</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL25</span> cross commands between the query groups<br><span class="id">BL26</span> monster sprites from the map data<br><span class="id">BL24</span> audit the query command surface (last)</td>
+        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL26</span> monster sprites from the map data<br><span class="id">BL24</span> audit the query command surface (last)</td>
           <td>Finish the core analysis loop so it gives useful, trustworthy results on a real map: Phase 1 finishes every open BL item,
           and BL items found along the way join it (user, 2026-12-06). BL16 (ammo and
           weapon efficiency) is done. The weapon simulator items (BE) are not blockers.</td></tr>
@@ -119,14 +119,6 @@
     BL6</s> done (query CLI); (5) <s>regions BL5</s> done (seeds in <code>regions.json</code>);
     (6) <s>routes and deaths per region BL7+BL8</s> done; (7) <s>map briefing BL9</s> done (brief and notes, context for Claude).</p>
     <ol class="items">
-      <li><span class="id">BL25</span><div class="body"><span class="title">Cross commands between the query groups</span>
-        <span class="why">User, 2026-12-13: with the commands grouped (BL22: map, routes, stats, run) the topics form a table, topic by group, and its empty
-        cells are possible new commands (for example <code>run ammo</code> exists, but no <code>map ammo</code> or <code>stats ammo</code>; whether
-        either would be useful is the question). Work through the table (the first draft is in the data-flow page,
-        https://claude.ai/artifact/YGBTsH3kgKhWdtAjj112dT): for each empty cell, say what it would answer and who would use it, then build the ones
-        worth having. Also look at whether <code>map</code> should take on more of the map-level data (regions first). BL22 is done. BL24
-        (the audit) follows it, last, to catch what BL22, BL23 and BL25 introduced.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">M</span></div></li>
       <li><span class="id">BL26</span><div class="body"><span class="title">Monster sprites from the map data, not a hand-kept table</span>
         <span class="why">From BL22 (user, 2026-12-13): <code>map weapons</code> needs each placed monster's sprite to find its health and advice, and
         <code>things.json</code> carries only the editor number, so <code>scripts/query.mjs</code> keeps a hand-written table (<code>MONSTER_SPRITE</code>,

@@ -1,9 +1,9 @@
 {
   "feature": "Cross commands between the query groups",
   "slug": "bl25-cross-commands",
-  "status": "building",
+  "status": "done",
   "created": "2026-12-14T02:00:00.000Z",
-  "updated": "2026-12-14T02:00:00.000Z",
+  "updated": "2026-12-14T03:56:49.569Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -15,61 +15,64 @@
   },
   "backlogId": "BL25",
   "backlogFile": "docs/backlog.html",
-  "followUps": [],
+  "followUps": [
+    "routes deaths counts an attempt on every prefix-matching route; routes list puts it only on the finished routes it starts: unify in BL24 audit"
+  ],
   "acs": [
     {
       "id": "AC1",
       "title": "placedPickups lists placed items by region and kind",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC2",
       "title": "map pickups prints placed items per region",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC3",
       "title": "pickupStats per placed pickup",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC4",
       "title": "stats pickups table",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC5",
       "title": "ammoStats per region and type",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC6",
       "title": "stats ammo table",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC7",
       "title": "routeDeaths per route",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC8",
       "title": "routes deaths table",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC9",
       "title": "four commands on real STRG data",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC10",
       "title": "docs, changelog, backlog",
-      "status": "pending"
+      "status": "done"
     }
   ],
   "log": [
     "interview confirmed by the user's picks (2026-12-14)",
-    "feature plan: 10 ACs; secret items = item in a sector with the secret flag in sectors.json"
+    "feature plan: 10 ACs; secret items = item in a sector with the secret flag in sectors.json",
+    "all ACs done; slow real-data test test/slow/query-cross.test.mjs; backlog BL25 removed and republished"
   ]
 }
