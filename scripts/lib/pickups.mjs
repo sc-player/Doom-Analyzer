@@ -26,18 +26,25 @@ const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
 // BL25 AC4: per placed item, how many runs took it and when (pure). placed: placedPickups items; runs: [{ name, events }].
 // A pickup matches an item by position only; a run's take time is its first matching pickup; unplaced pickups are ignored.
 export function pickupStats(placed, runs) {
+  // a run's pickup tics at each position, in order: stacked items (several placed at one position, e.g. health bonuses)
+  // are taken one by one, so the nth placed item there is taken once the run has picked up n things there
   const perRun = runs.map(r => {
     const m = new Map();
     for (const e of r.events ?? []) {
       if (e.type !== 'pickup') continue;
       const k = `${Number(e.detail?.tx)},${Number(e.detail?.ty)}`;
-      if (!m.has(k) || e.tic < m.get(k)) m.set(k, e.tic);
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(e.tic);
     }
+    for (const list of m.values()) list.sort((x, y) => x - y);
     return m;
   });
+  const seen = new Map();
   return placed.map(item => {
     const k = `${item.x},${item.y}`;
-    const tics = perRun.filter(m => m.has(k)).map(m => m.get(k));
+    const nth = seen.get(k) ?? 0;
+    seen.set(k, nth + 1);
+    const tics = perRun.filter(m => (m.get(k)?.length ?? 0) > nth).map(m => m.get(k)[nth]);
     return { ...item, took: tics.length, runs: runs.length,
       medianTic: tics.length ? median(tics) : null, firstTic: tics.length ? Math.min(...tics) : null, lastTic: tics.length ? Math.max(...tics) : null };
   });

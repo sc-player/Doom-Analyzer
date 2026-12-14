@@ -211,10 +211,11 @@ describe('pickupStats (BL25 AC3)', () => {
     assert.equal(rows[0].took, 1);
   });
 
-  test('two placed items at one position are both credited', () => {
-    const rows = statsOf([A(), I(9, 10, 20)], [R('a', pk(10, 10, 20))]);
-    assert.equal(rows[0].took, 1);
+  test('regression: stacked items at one position are taken one pickup each (review: one pickup credited both)', () => {
+    const rows = statsOf([A(), I(9, 10, 20)], [R('a', pk(10, 10, 20)), R('b', pk(10, 10, 20), pk(30, 10, 20))]);
+    assert.equal(rows[0].took, 2);
     assert.equal(rows[1].took, 1);
+    assert.equal(rows[1].medianTic, 30);
   });
 
   test('no runs gives took 0 and runs 0 for every item', () => {

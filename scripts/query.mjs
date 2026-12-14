@@ -873,7 +873,8 @@ function main() {
         break;
       }
       const lower = new Map(loadAttempts().map(r => [stem(r.file).toLowerCase(), r]));
-      const att = (existsSync(join(dir, ...attemptsFile(o.owner).split('/'))) ? parseCsv(readFileSync(join(dir, ...attemptsFile(o.owner).split('/')), 'utf8')) : [])
+      const attRows = existsSync(join(dir, ...attemptsFile(o.owner).split('/'))) ? parseCsv(readFileSync(join(dir, ...attemptsFile(o.owner).split('/')), 'utf8')) : [];
+      const att = attRows
         .map(a => ({ a, r: lower.get(stem(a.file).toLowerCase()) })).filter(x => x.r)
         .map(({ a, r }) => ({ ...a, name: r.name, units: unitsOf(r).map(u => u.key) }));
       const fin = runs.map(r => ({ name: r.name, units: unitsOf(r).map(u => u.key) }));
@@ -886,7 +887,8 @@ function main() {
       const txt = rows.map(x => ({ ...x, finishRate: x.finishRate == null ? '-' : `${Math.round(100 * x.finishRate)}%`,
         topRegion: x.topRegion ?? (x._noRegion ? '(no region)' : '-'), topKiller: x.topKiller ?? '-' }));
       out({ routes: data }, data, cols, `${res.length} route${res.length === 1 ? '' : 's'} of ${o.owner || 'yours'}: finish rate = finished / (finished + attempts); ` +
-        'an attempt counts on every route its units so far match' + String.fromCharCode(10) + table(txt, cols));
+        'an attempt counts on every route its units so far match' + String.fromCharCode(10) + table(txt, cols) +
+        (attRows.length > att.length ? String.fromCharCode(10) + `note: ${attRows.length - att.length} of ${attRows.length} attempts have no kept trace and are not counted` : ''));
       break;
     }
     case 'milestones': {
