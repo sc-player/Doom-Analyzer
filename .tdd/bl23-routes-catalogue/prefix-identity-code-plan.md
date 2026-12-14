@@ -1,0 +1,4 @@
+# BL23 prefix identity and missing cat: code plan
+1. scripts/lib/routecatalogue.mjs: a missing `cat` is '' (UV Speed) in mergeRoutes (key, auth), catalogueRoutes, buildCatalogue (catOf, count); same for scripts/query.mjs (routeScope, outline) and scripts/category.mjs (buildFightData).
+2. mergeRoutes: before the merge loop, each built route no stored route equals adopts the first stored unfinished route with fights, same cat, whose units are a proper prefix of it (one adopter per old route, built order). The adopted route keeps every key; units, finished, furthest, owners come from the built route; it is reported as kept and changed. Unadopted routes behave as before. buildCatalogue's `changed` compares units too.
+3. routes list: when the user has runs on the map but none in the category, still list the catalogue's routes of that category.

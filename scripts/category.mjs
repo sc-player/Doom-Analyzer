@@ -121,7 +121,7 @@ function buildRoutes(maps) {
 }
 
 // Fight data (user, 2026-12-06): rebuilt after processing for every map written that has a fights.json, once per category
-// its routes are declared for (a route's cat, default m). A failure is a warning: the demos are processed either way.
+// its routes are declared for (a route's cat, default none = UV Speed). A failure is a warning: the demos are processed either way.
 // Per owner (BL19 AC10): the user's (when the map has an error-free user row) and each player's with an error-free row
 // and a view folder for the category; onlyOwner (update <map>/others/<player>) builds that player's only.
 function buildFightData(maps, onlyOwner) {
@@ -133,7 +133,7 @@ function buildFightData(maps, onlyOwner) {
     try { doc = JSON.parse(readFileSync(fj, 'utf8')); } catch (e) { console.error(`warning: ${fj}: not valid JSON (${e.message}); fight data not built`); continue; }
     const mapDir = join(getConfig().runsDir, ...key.split('/'));
     const owners = onlyOwner !== undefined ? [onlyOwner] : ownersWithRows(mapDir);
-    for (const cat of [...new Set((doc.routes ?? []).map(r => r.cat ?? 'm'))]) {
+    for (const cat of [...new Set((doc.routes ?? []).map(r => r.cat ?? ''))]) {
       for (const owner of owners) {
         if (owner && !isDir(join(mapDir, owner + cat))) continue;
         const r = spawnSync(process.execPath, [QUERY, key, 'stats', 'fights', '--build', '--cat', cat, ...(owner ? ['--owner', owner] : [])], { encoding: 'utf8' });

@@ -25,13 +25,23 @@ export function buildRoutes(runs, { cat } = {}) {
 
 // Merge built routes into a fights.json doc (pure; inputs are not changed). Routes match on cat + exact units. Routes of
 // the authoritative cats (default: the cats in `built`) that no built route supports are removed when they have no real
-// name (none, or autoName) and no fights, else kept with owners cleared. Routes without units are left alone.
+// name (none, or autoName) and no fights, else kept with owners cleared. Routes without units are left alone. A route with no
+// cat is UV Speed (''). Prefix identity: see the adopt step below.
 // Returns { doc, added, removed, kept, changed } (route ids).
 export function mergeRoutes(doc, built, { cats } = {}) {
   const auth = new Set(cats ?? built.map(b => b.cat));
-  const key = (cat, units) => JSON.stringify([cat ?? 'm', units]);
+  const key = (cat, units) => JSON.stringify([cat ?? '', units]);
   const byKey = new Map(built.map(b => [key(b.cat, b.units), b]));
   const used = new Set();
+  // prefix identity: a built route that properly extends (same cat) a stored unfinished route with fights or a typed name that no built route equals adopts it
+  const equalled = new Set((doc.routes ?? []).filter(o => Array.isArray(o.units)).map(o => key(o.cat, o.units)));
+  const adopt = new Map();
+  for (const b of built) {
+    if (equalled.has(key(b.cat, b.units))) continue;
+    const old = (doc.routes ?? []).find(o => Array.isArray(o.units) && !adopt.has(o) && o.finished !== true && (o.fights?.length || (o.name !== undefined && o.autoName !== true)) && (o.cat ?? '') === b.cat
+      && !byKey.has(key(o.cat, o.units)) && o.units.length < b.units.length && o.units.every((u, i) => u === b.units[i]));
+    if (old) adopt.set(old, b);
+  }
   const routes = [];
   const removed = [];
   const kept = [];
@@ -40,17 +50,21 @@ export function mergeRoutes(doc, built, { cats } = {}) {
     if (!Array.isArray(old.units)) { routes.push(structuredClone(old)); kept.push(old.id); continue; }
     const b = byKey.get(key(old.cat, old.units));
     let next;
-    if (b) {
+    if (adopt.has(old)) {
+      const a = adopt.get(old);
+      used.add(a);
+      next = { ...structuredClone(old), units: [...a.units], finished: a.finished, furthest: a.furthest, owners: [...a.owners] };
+    } else if (b) {
       used.add(b);
       next = { ...structuredClone(old), finished: b.finished, furthest: b.furthest, owners: [...b.owners] };
-    } else if (auth.has(old.cat ?? 'm')) {
+    } else if (auth.has(old.cat ?? '')) {
       const named = old.name !== undefined && old.autoName !== true;
       if (!named && !(old.fights?.length)) { removed.push(old.id); continue; }
       next = { ...structuredClone(old), owners: [] };
     } else { routes.push(structuredClone(old)); kept.push(old.id); continue; }
     routes.push(next);
     kept.push(old.id);
-    if (['finished', 'furthest', 'owners'].some(k => JSON.stringify(old[k]) !== JSON.stringify(next[k]))) changed.push(old.id);
+    if (['units', 'finished', 'furthest', 'owners'].some(k => JSON.stringify(old[k]) !== JSON.stringify(next[k]))) changed.push(old.id);
   }
   const added = [];
   for (const b of built) {
@@ -70,7 +84,7 @@ const isExitUnit = (key) => typeof key === 'string' && key.split('+').includes('
 export function catalogueRoutes(doc, cat) {
   const out = [];
   for (const stored of doc?.routes ?? []) {
-    const c = stored.cat ?? 'm';
+    const c = stored.cat ?? '';
     if (cat !== undefined && c !== cat) continue;
     const hasUnits = Array.isArray(stored.units);
     const units = hasUnits ? [...stored.units] : [];
@@ -145,7 +159,7 @@ export function autoNames(routes, { milestoneName, regionOf } = {}) {
 // categories' routes are left alone. Returns { doc, categories: [{ cat, added, removed, kept, changed, routes }] } (ids; routes
 // = how many routes the category has in the result; a report line counts its own category's ids only).
 export function buildCatalogue(doc, groups, { milestoneName } = {}) {
-  const catOf = new Map((doc.routes ?? []).map(r => [r.id, r.cat ?? 'm']));
+  const catOf = new Map((doc.routes ?? []).map(r => [r.id, r.cat ?? '']));
   const origById = new Map((doc.routes ?? []).map(r => [r.id, r]));
   let cur = doc;
   const reports = [];
@@ -159,11 +173,11 @@ export function buildCatalogue(doc, groups, { milestoneName } = {}) {
   const routes = (cur.routes ?? []).map(r => (names.has(r.id) ? { ...r, name: names.get(r.id), autoName: true } : r));
   const final = { ...cur, routes };
   const finalById = new Map(routes.map(r => [r.id, r]));
-  const same = (a, b) => ['finished', 'furthest', 'owners', 'name', 'autoName'].every(k => JSON.stringify(a?.[k]) === JSON.stringify(b?.[k]));
+  const same = (a, b) => ['units', 'finished', 'furthest', 'owners', 'name', 'autoName'].every(k => JSON.stringify(a?.[k]) === JSON.stringify(b?.[k]));
   const categories = reports.map(r => ({
     ...r,
     changed: r.kept.filter(id => !same(origById.get(id), finalById.get(id))),
-    routes: routes.filter(x => (x.cat ?? 'm') === r.cat).length,
+    routes: routes.filter(x => (x.cat ?? '') === r.cat).length,
   }));
   return { doc: final, categories };
 }

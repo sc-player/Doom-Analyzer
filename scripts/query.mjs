@@ -746,11 +746,11 @@ function main() {
     if (!keepLast && r.kind === 'attempt' && us.length && r.endTic - us.at(-1).end < WITHIN) us.pop();
     return us;
   };
-  // the routes fights.json declares for this category (a route's cat, default m), or with --route the one route (any category)
+  // the routes fights.json declares for this category (a route's cat, default none = UV Speed), or with --route the one route (any category)
   // and the fights it uses (BL23 AC11)
   const routeScope = all_ => {
     if (o.route === undefined) {
-      const d = { ...all_, routes: (all_.routes ?? []).filter(r => (r.cat ?? 'm') === o.cat) };
+      const d = { ...all_, routes: (all_.routes ?? []).filter(r => (r.cat ?? '') === o.cat) };
       if (!d.routes.length) fail(`fights.json has no routes for category ${o.cat}`);
       return d;
     }
@@ -933,7 +933,9 @@ function main() {
           rows, rcols, head + NL + table(rows, rcols) + note);
         break;
       }
-      if (!pbRun) { noPb('routes', { routes: [], branches: [], none: [] }); break; }
+      // the user has runs on the map, only none in this category (a cat-less route is UV Speed): the catalogue is still listed
+      const userHasRuns = !o.owner && existsSync(join(dir, 'index.csv')) && parseCsv(readFileSync(join(dir, 'index.csv'), 'utf8')).some(r => !r.owner && !r.error);
+      if (!pbRun && !(userHasRuns && catalogueRoutes(readFights(dir), o.cat).length)) { noPb('routes', { routes: [], branches: [], none: [] }); break; }
       if (o.by !== 'milestones' && o.by !== 'regions') fail(`--by must be regions or milestones (got ${o.by})`);
       if (o.by === 'regions') {
         needRegions();
@@ -1274,7 +1276,7 @@ function main() {
       if (o.build || o.describe) {
         // the view's fight data (user, 2026-12-06): generated for analysis from every run and attempt of the category
         const all_ = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} routes fights --propose --write`);
-        // the routes declared for this category (a route's cat, default m)
+        // the routes declared for this category (a route's cat, default none = UV Speed)
         // a route with no units array (legacy, hand-made) has nothing to follow: left out, like followedRoutes does
         const scoped = routeScope(all_);
         const doc = { ...scoped, routes: scoped.routes.filter(r => Array.isArray(r.units)) };
@@ -1415,10 +1417,10 @@ function main() {
       // the trace's rows (ammo columns when it has them: a trace from before BL16 has none, and the outline still works)
       const rows = ammoRows(r) ?? parseTrace(traceText(r));
       const ms = routeMilestones(r.tl, lines);
-      // the route the run fits among its category's routes (a route's cat, default m; 2026-12-07: fitting every category's
+      // the route the run fits among its category's routes (a route's cat, default none = UV Speed; 2026-12-07: fitting every category's
       // routes gave a UV Speed attempt UV Max's fights), or --route (any category)
       const routes = routesOf(doc);
-      const catRoutes = routes.filter((x, i) => (doc.routes?.[i]?.cat ?? 'm') === o.cat);
+      const catRoutes = routes.filter((x, i) => (doc.routes?.[i]?.cat ?? '') === o.cat);
       const kills = r.events.filter(e => e.type === 'kill').map(e => e.tic);
       if (!o.route && !catRoutes.length) fail(`fights.json has no routes for category ${o.cat}`);
       // the catalogue route (BL23 AC15): --route takes an id, a name or an id prefix (any category); without it the run fits among

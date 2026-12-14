@@ -140,7 +140,7 @@ describe('attempts as runs: outline', () => {
     writeFileSync(join(md, 'fights.json'), JSON.stringify({
       fights: [{ id: 'f1', name: 'yard fight', from: 'start', to: 'tag:3' }, { id: 'f2', name: 'hall fight', from: 'tag:3', to: 'tag:4' },
         { id: 'f3', name: 'exit fight', from: 'tag:4', to: 'exit' }],
-      routes: [{ id: 'route', reference: 'strg04m-00189', fights: ['f1', 'f2', 'f3'] }],
+      routes: [{ id: 'route', cat: 'm', reference: 'strg04m-00189', fights: ['f1', 'f2', 'f3'] }],
     }));
     // attempt 00001 with ammo columns: tag 3 at 25, a kill at 30, dies at 45
     const head = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,ammo_clip,ammo_shell,ammo_misl,ammo_cell,detail';

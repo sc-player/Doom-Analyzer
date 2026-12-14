@@ -3,7 +3,7 @@
   "slug": "bl23-routes-catalogue",
   "status": "done",
   "created": "2026-12-13T20:28:59.206Z",
-  "updated": "2026-12-14T01:00:34.744Z",
+  "updated": "2026-12-14T01:50:32.050Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -21,7 +21,6 @@
     "Fight data shows the id for auto-named routes: resolve the name from the catalogue at display time",
     "catalogueRoutes defaults a route with no cat to the empty category, other code to m: unify (real routes all carry a cat)",
     "sectionTable: run units under 2 s apart join; a player run that joins a boundary gives no section boundary on a route that keeps it apart",
-    "Route id when an unfinished route is extended by a later attempt: the longer route gets a new id and any fights proposed on the old one stay on an orphan (decide: let the longer route adopt the old id and fights, which breaks id = hash of units)",
     "routes list: a finished run that matches no catalogue route is in no row and not in none",
     "routes fights --propose --route accepts an exact id or name only, not an id prefix",
     "stats sections --route on a route with no units says no run is on it: give it its own message; other stats commands ignore --route silently"
@@ -522,6 +521,10 @@
     {
       "at": "2026-12-14T01:00:34.744Z",
       "note": "code review (medium): fixed the crash on routes without units in stats fights --build and the missing-cat default (UV Max everywhere); UV Speed through category.mjs checked (works, guards added); the rest are follow-ups. BL23 done."
+    },
+    {
+      "at": "2026-12-14T01:50:32.050Z",
+      "note": "user decisions: a route with no cat is UV Speed; prefix identity (a longer run keeps the id, name and fights of the unfinished route it extends; adopted when the old route has fights or a typed name)"
     }
   ]
 }

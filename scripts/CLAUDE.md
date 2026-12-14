@@ -210,8 +210,10 @@ Commands:
 - `routes build [--cat c]` (BL23; user, 2026-12-13): builds the routes of every category from every owner's runs and attempts
   (`scripts/lib/routetree.mjs` through `buildRoutes`) and merges them into `fights.json` (the catalogue), `scripts/lib/routecatalogue.mjs`.
   A route stores `{ id, name?, autoName?, cat, units, finished, furthest, owners, reference?, fights }`: no counts or times
-  (those are computed live per owner). `id` = 8 hex of the category and the ordered unit keys, so a route keeps its id as runs
-  come and go. A route no finished run follows (attempts only) is in the same list, `finished: false`, `furthest` its last
+  (those are computed live per owner). `id` = 8 hex of the category and the ordered unit keys when the route is first built; a
+  route that a later run extends (an unfinished route whose units are a proper prefix of a built route, same category, no
+  built route equal to it) keeps its id, name and fights (adopted only when it has fights or a typed name; otherwise it is removed and the built route is added new), with the longer units (the first built route in built order adopts
+  it; a finished route is never extended). A route with no `cat` is UV Speed (user, 2026-12-13). A route no finished run follows (attempts only) is in the same list, `finished: false`, `furthest` its last
   unit. The merge adds new routes, keeps every route with a name you typed or with fights (clearing `owners` when no run
   follows it any more), removes unnamed routes no run supports, and reports added/removed/kept/changed per category;
   a second run changes nothing. `category.mjs add` / `update` run it before the fight data. Auto names (`autoNames`): a route
@@ -284,7 +286,7 @@ Commands:
   wrong place is fixed in the region map, not by the fight rule.
 - `stats fights --build [--cat c] [--owner p]` (`scripts/lib/fightdata.mjs`; user, 2026-12-06): generates the view's fight data,
   `<view>/analysis/fight-data.json` (not tracked: rebuilt from the traces, which are not tracked either), from every run and attempt of the category and the routes fights.json
-  declares for it (a route's `cat`, default m). It is data for analysis, not analysis: `milestones` (reached, best,
+  declares for it (a route's `cat`, none = UV Speed). It is data for analysis, not analysis: `milestones` (reached, best,
   median), `fights` (the catalogue, each counted once per attempt: entered, through, died, reset, undecided, best,
   median, kills, cast), `routes` (ordered `items`: milestone, fight, milestone ... each instance with the runs on that
   route: entered, through, died here, reset here, times, kills, the state going in), `attempts` (routes matched, fights

@@ -398,17 +398,20 @@ describe('mergeRoutes (BL23 AC3)', () => {
     assert.equal(added.finished, true);
   });
 
-  test('the same, when the attempts-only route has a name: it stays', () => {
+  test('the same, when the attempts-only route has a typed name: the finished route is that route, it keeps its id and name (prefix identity, user 2026-12-13)', () => {
     const open = ['a', 'd', 'e'];
     const done = ['a', 'd', 'e', 'exit'];
     const doc = { routes: [stored('old', 'm', open, { name: 'deep', finished: false, furthest: 'e', owners: ['player'] })] };
     const b = mk('m', done);
     const r = merge(doc, [b]);
-    const old = r.doc.routes.find((x) => x.id === 'old');
-    assert.ok(old);
-    assert.deepEqual(old.owners, []);
-    assert.ok(r.doc.routes.some((x) => x.id === b.id));
+    assert.equal(r.doc.routes.length, 1);
+    const old = r.doc.routes[0];
+    assert.equal(old.id, 'old');
+    assert.equal(old.name, 'deep');
+    assert.deepEqual(old.units, done);
+    assert.equal(old.finished, true);
     assert.deepEqual(r.removed, []);
+    assert.deepEqual(r.added, []);
   });
 
   test('routes of a category the build did not cover are untouched', () => {
@@ -568,10 +571,10 @@ describe('catalogueRoutes (BL23 AC4)', () => {
       { id: 'n1', units: ['a'] },
       route('m2', 'm', ['b']),
     ] };
-    // BL23 review: a route with no cat is UV Max (scripts/CLAUDE.md), not UV Speed
-    assert.deepEqual(cr(doc, 'm').map((r) => r.id), ['m1', 'n1', 'm2']);
+    // user, 2026-12-13: a route with no cat is UV Speed ('', the --cat default)
+    assert.deepEqual(cr(doc, 'm').map((r) => r.id), ['m1', 'm2']);
     const speed = cr(doc, '');
-    assert.deepEqual(speed.map((r) => r.id), ['s1']);
+    assert.deepEqual(speed.map((r) => r.id), ['s1', 'n1']);
     assert.ok(speed.every((r) => r.cat === ''));
     assert.deepEqual(cr(doc, 'x'), []);
   });
@@ -1078,21 +1081,21 @@ describe('referenceFor (BL23 AC13)', () => {
   });
 });
 
-describe('missing cat means UV Max (BL23 review)', () => {
+describe('missing cat means UV Speed (BL23 review, user 2026-12-13)', () => {
   const noCat = { id: 'old', units: ['a', 'exit'], fights: ['f1'], name: 'my route' };
   const doc = { routes: [noCat] };
   const built = (cat, units) => ({ id: catalogue.routeId(cat, units), cat, units, finished: true, furthest: 'exit', owners: [''] });
 
-  test('regression: catalogueRoutes(doc, "m") includes a route with no cat', () => {
-    assert.deepEqual(catalogue.catalogueRoutes(doc, 'm').map(r => r.id), ['old']);
+  test('regression: catalogueRoutes(doc, "") includes a route with no cat', () => {
+    assert.deepEqual(catalogue.catalogueRoutes(doc, '').map(r => r.id), ['old']);
   });
 
-  test('regression: catalogueRoutes(doc, "") does not include a route with no cat', () => {
-    assert.deepEqual(catalogue.catalogueRoutes(doc, '').map(r => r.id), []);
+  test('regression: catalogueRoutes(doc, "m") does not include a route with no cat', () => {
+    assert.deepEqual(catalogue.catalogueRoutes(doc, 'm').map(r => r.id), []);
   });
 
-  test('regression: mergeRoutes matches a built route in cat m to a cat-less stored route with the same units', () => {
-    const r = catalogue.mergeRoutes(doc, [built('m', ['a', 'exit'])]);
+  test('regression: mergeRoutes matches a built route in cat "" to a cat-less stored route with the same units', () => {
+    const r = catalogue.mergeRoutes(doc, [built('', ['a', 'exit'])]);
     assert.equal(r.doc.routes.length, 1, JSON.stringify(r.doc.routes.map(x => x.id)));
     assert.deepEqual(r.added, []);
     const kept = r.doc.routes[0];
@@ -1101,10 +1104,140 @@ describe('missing cat means UV Max (BL23 review)', () => {
     assert.deepEqual(kept.fights, ['f1']);
   });
 
-  test('regression: a build for cat "" does not touch or remove a cat-less route', () => {
-    const r = catalogue.mergeRoutes({ routes: [{ id: 'old', units: ['a', 'exit'], fights: [] }] }, [built('', ['b', 'exit'])]);
+  test('regression: a build for cat "m" does not touch or remove a cat-less route', () => {
+    const r = catalogue.mergeRoutes({ routes: [{ id: 'old', units: ['a', 'exit'], fights: [] }] }, [built('m', ['b', 'exit'])]);
     assert.deepEqual(r.removed, []);
     assert.ok(r.doc.routes.some(x => x.id === 'old'));
     assert.deepEqual(r.doc.routes.find(x => x.id === 'old'), { id: 'old', units: ['a', 'exit'], fights: [] });
+  });
+});
+
+describe('prefix identity (BL23)', () => {
+  const id = catalogue.routeId;
+  const built = (cat, units, extra = {}) => ({ id: id(cat, units), cat, units, finished: false, furthest: units.at(-1), owners: [''], ...extra });
+  const stored = (over = {}) => ({
+    id: 'old1', cat: 'm', units: ['a', 'b'], finished: false, furthest: 'b', owners: [''], fights: ['f1'], ...over,
+  });
+  const merge = (routes, b) => catalogue.mergeRoutes({ routes }, b);
+
+  test('a built route that extends an unsupported unfinished route adopts it: id, name, fights and other keys stay', () => {
+    const old = stored({ name: 'my route', reference: 'run1', note: 'x' });
+    const r = merge([old], [built('m', ['a', 'b', 'c'])]);
+    assert.equal(r.doc.routes.length, 1, JSON.stringify(r.doc.routes.map(x => x.id)));
+    const got = r.doc.routes[0];
+    assert.equal(got.id, 'old1');
+    assert.equal(got.name, 'my route');
+    assert.deepEqual(got.fights, ['f1']);
+    assert.equal(got.reference, 'run1');
+    assert.equal(got.note, 'x');
+    assert.deepEqual(got.units, ['a', 'b', 'c']);
+    assert.equal(got.furthest, 'c');
+    assert.equal(got.finished, false);
+  });
+
+  test('autoName flag is kept and finished, furthest and owners are refreshed from the built route', () => {
+    const old = stored({ name: 'to b', autoName: true, owners: ['p1'] });
+    const r = merge([old], [built('m', ['a', 'b', 'exit'], { finished: true, furthest: 'exit', owners: ['', 'p2'] })]);
+    const got = r.doc.routes[0];
+    assert.equal(got.id, 'old1');
+    assert.equal(got.autoName, true);
+    assert.equal(got.finished, true);
+    assert.equal(got.furthest, 'exit');
+    assert.deepEqual(got.owners, ['', 'p2']);
+  });
+
+  test('the report lists the adopted route as kept and changed, not added or removed', () => {
+    const r = merge([stored()], [built('m', ['a', 'b', 'c'])]);
+    assert.deepEqual(r.added, []);
+    assert.deepEqual(r.removed, []);
+    assert.deepEqual(r.kept, ['old1']);
+    assert.deepEqual(r.changed, ['old1']);
+  });
+
+  test('no orphan: the old unit list is gone and no route has the built hash id', () => {
+    const r = merge([stored()], [built('m', ['a', 'b', 'c'])]);
+    assert.ok(!r.doc.routes.some(x => x.id === id('m', ['a', 'b', 'c'])), JSON.stringify(r.doc.routes.map(x => x.id)));
+    assert.ok(!r.doc.routes.some(x => JSON.stringify(x.units) === JSON.stringify(['a', 'b'])));
+  });
+
+  test('when several built routes extend the same old route the first in built order adopts it, the others are new', () => {
+    const b1 = built('m', ['a', 'b', 'c']);
+    const b2 = built('m', ['a', 'b', 'd']);
+    const r = merge([stored()], [b1, b2]);
+    assert.equal(r.doc.routes.length, 2, JSON.stringify(r.doc.routes.map(x => x.id)));
+    const adopted = r.doc.routes.find(x => x.id === 'old1');
+    assert.deepEqual(adopted.units, ['a', 'b', 'c']);
+    assert.deepEqual(adopted.fights, ['f1']);
+    assert.deepEqual(r.added, [b2.id]);
+    const fresh = r.doc.routes.find(x => x.id === b2.id);
+    assert.deepEqual(fresh.units, ['a', 'b', 'd']);
+    assert.deepEqual(fresh.fights, []);
+  });
+
+  test('an old route no built route extends behaves as before: removed when unnamed without fights', () => {
+    const r = merge([stored({ fights: [] })], [built('m', ['x', 'y'])]);
+    assert.deepEqual(r.removed, ['old1']);
+    assert.ok(!r.doc.routes.some(x => x.id === 'old1'));
+  });
+
+  test('an old route no built route extends behaves as before: kept with owners [] when it has fights', () => {
+    const r = merge([stored()], [built('m', ['x', 'y'])]);
+    const got = r.doc.routes.find(x => x.id === 'old1');
+    assert.deepEqual(got.units, ['a', 'b']);
+    assert.deepEqual(got.owners, []);
+  });
+
+  test('an old finished route is never adopted: the longer built route is new and the old one is handled as before', () => {
+    const old = stored({ units: ['a', 'exit'], finished: true, furthest: 'exit', fights: ['f1'] });
+    const b = built('m', ['a', 'exit', 'z']);
+    const r = merge([old], [b]);
+    assert.deepEqual(r.added, [b.id]);
+    const got = r.doc.routes.find(x => x.id === 'old1');
+    assert.deepEqual(got.units, ['a', 'exit']);
+    assert.deepEqual(got.owners, []);
+    assert.ok(r.doc.routes.some(x => x.id === b.id));
+  });
+
+  test('an old route in another category is not adopted', () => {
+    const r = merge([stored({ cat: 'o' })], [built('m', ['a', 'b', 'c'])]);
+    assert.deepEqual(r.added, [id('m', ['a', 'b', 'c'])]);
+    assert.deepEqual(r.doc.routes.find(x => x.id === 'old1').units, ['a', 'b']);
+  });
+
+  test('an old route that a built route equals is not adopted from: it matches that route', () => {
+    const r = merge([stored()], [built('m', ['a', 'b']), built('m', ['a', 'b', 'c'])]);
+    assert.equal(r.doc.routes.find(x => x.id === 'old1').units.length, 2);
+    assert.equal(r.doc.routes.length, 2);
+    assert.equal(r.added.length, 1);
+  });
+
+  test('a second merge changes nothing', () => {
+    const b = [built('m', ['a', 'b', 'c'])];
+    const once = merge([stored()], b);
+    const twice = catalogue.mergeRoutes(once.doc, b);
+    assert.deepEqual(twice.doc, once.doc);
+    assert.deepEqual(twice.added, []);
+    assert.deepEqual(twice.removed, []);
+    assert.deepEqual(twice.changed, []);
+  });
+
+  test('the inputs are not changed', () => {
+    const doc = { routes: [stored()] };
+    const copy = structuredClone(doc);
+    const b = [built('m', ['a', 'b', 'c'])];
+    const bc = structuredClone(b);
+    catalogue.mergeRoutes(doc, b);
+    assert.deepEqual(doc, copy);
+    assert.deepEqual(b, bc);
+  });
+
+  test('buildCatalogue keeps the id of an extended unfinished route and its fights', () => {
+    const doc = { routes: [stored({ units: ['tag:3', 'tag:4'] })] };
+    const runs = [{ name: 'att', end: 'death', units: [{ key: 'tag:3', tic: 20, end: 20 }, { key: 'tag:4', tic: 95, end: 95 }, { key: 'secret:3', tic: 200, end: 200 }], owner: '' }];
+    const r = catalogue.buildCatalogue(doc, [{ cat: 'm', runs }]);
+    assert.equal(r.doc.routes.length, 1, JSON.stringify(r.doc.routes.map(x => x.id)));
+    assert.equal(r.doc.routes[0].id, 'old1');
+    assert.deepEqual(r.doc.routes[0].units, ['tag:3', 'tag:4', 'secret:3']);
+    assert.deepEqual(r.doc.routes[0].fights, ['f1']);
   });
 });
