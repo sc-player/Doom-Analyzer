@@ -14,27 +14,29 @@
   },
   "backlogId": "BL24",
   "backlogFile": "docs/backlog.html",
-  "followUps": [],
+  "followUps": [
+    "stats attempts route attempts still add attempts with no completed unit (early resets) to the finished routes (fight data rule); routes list/deaths leave them out of the routes: document in AC21"
+  ],
   "acs": [
     {
       "id": "AC1",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC2",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC3",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC4",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC5",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC6",

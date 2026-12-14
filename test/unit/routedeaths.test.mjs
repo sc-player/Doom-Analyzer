@@ -135,3 +135,53 @@ describe('routeDeaths', () => {
     assert.equal(r.topKiller, 'POSS');
   });
 });
+
+// BL24 AC5: one de-duplicated total over the listed routes.
+describe('routeDeathsTotal (BL24 AC5)', () => {
+  const total = async (routes, runs, attempts) => {
+    const { routeDeathsTotal } = await import('../../scripts/lib/routedeaths.mjs');
+    return routeDeathsTotal(routes, runs, attempts);
+  };
+
+  test('the total counts each attempt once though it is on several routes', async () => {
+    const d = shared();
+    const t = await total(d.routes, d.runs, d.attempts);
+    assert.equal(t.attempts, 4);   // A1 A2 A3 A4; A5 has no units
+    assert.equal(t.deaths, 3);     // A1 A2 A3
+    assert.equal(t.resets, 1);     // A4
+  });
+
+  test('the total counts each finished run once', async () => {
+    const d = shared();
+    const t = await total(d.routes, d.runs, d.attempts);
+    assert.equal(t.finished, 2);   // f3 [a, c+exit] follows no route
+    assert.ok(Math.abs(t.finishRate - 2 / 6) < 1e-9, String(t.finishRate));
+  });
+
+  test('a finished run that follows two routes counts once', async () => {
+    const x = { id: 'x', name: 'x', units: ['a', 'b+exit'], finished: true };
+    const y = { id: 'y', name: 'y', units: ['a', 'b+exit'], finished: true };
+    const rows = routeDeaths([x, y], [run('f', ['a', 'b+exit'])], [], regionAt);
+    assert.deepEqual(rows.map(r => r.finished), [1, 1]);
+    const t = await total([x, y], [run('f', ['a', 'b+exit'])], []);
+    assert.equal(t.finished, 1);
+  });
+
+  test('a route list of one route gives that route\'s numbers', async () => {
+    const d = shared();
+    const t = await total([R1], d.runs, d.attempts);
+    assert.equal(t.finished, 2);
+    assert.equal(t.attempts, 3);
+    assert.equal(t.deaths, 2);
+    assert.equal(t.resets, 1);
+    assert.ok(Math.abs(t.finishRate - 0.4) < 1e-9, String(t.finishRate));
+  });
+
+  test('nothing followed gives zeros and a null rate', async () => {
+    const d = shared();
+    const zero = { finished: 0, attempts: 0, finishRate: null, deaths: 0, resets: 0 };
+    assert.deepEqual(await total([R3], d.runs, d.attempts), zero);
+    const nu = { id: 'n', name: 'n', units: [], finished: false, noUnits: true };
+    assert.deepEqual(await total([nu], d.runs, d.attempts), zero);
+  });
+});

@@ -88,7 +88,7 @@ import { buildCatalogue, catalogueRoutes, listRoutes, pickRoute, followedRoutes,
 import { routeSections } from './lib/routesections.mjs';
 import { placedPickups, pickupStats } from './lib/pickups.mjs';
 import { ammoStats } from './lib/ammostats.mjs';
-import { routeDeaths } from './lib/routedeaths.mjs';
+import { routeDeaths, routeDeathsTotal } from './lib/routedeaths.mjs';
 
 const USAGE = [
   'usage: node scripts/query.mjs <map path> <group> <command> [args] [--cat <code>] [--json | --csv]',
@@ -915,6 +915,7 @@ function main() {
         .map(({ a, r }) => ({ ...a, name: r.name, units: unitsOf(r).map(u => u.key) }));
       const fin = runs.map(r => ({ name: r.name, units: unitsOf(r).map(u => u.key) }));
       const res = routeDeaths(cat, fin, att, (sector, x, y) => regions.at({ sector, x, y }));
+      const total = routeDeathsTotal(cat, fin, att);
       const rows = res.map(x => ({ route: x.name, id: x.id, finished: x.finished, attempts: x.attempts, finishRate: x.finishRate,
         deaths: x.deaths, resets: x.resets, topRegion: x.topRegion == null ? null : regions.name(x.topRegion), topKiller: x.topKiller == null ? null : names.sprite(x.topKiller),
         _noRegion: x.topRegion == null && x.topRegionDeaths > 0 }));
@@ -922,8 +923,11 @@ function main() {
       const data = rows.map(({ _noRegion, ...x }) => x);
       const txt = rows.map(x => ({ ...x, finishRate: x.finishRate == null ? '-' : `${Math.round(100 * x.finishRate)}%`,
         topRegion: x.topRegion ?? (x._noRegion ? '(no region)' : '-'), topKiller: x.topKiller ?? '-' }));
-      out({ routes: data }, data, cols, `${res.length} route${res.length === 1 ? '' : 's'} of ${o.owner || 'yours'}: finish rate = finished / (finished + attempts); ` +
-        'an attempt counts on every route its units so far match' + String.fromCharCode(10) + table(txt, cols) +
+      const totalRow = { route: 'total', id: '', finished: total.finished, attempts: total.attempts,
+        finishRate: total.finishRate == null ? '-' : `${Math.round(100 * total.finishRate)}%`, deaths: total.deaths, resets: total.resets, topRegion: '-', topKiller: '-' };
+      out({ routes: data, total }, data, cols, `${res.length} route${res.length === 1 ? '' : 's'} of ${o.owner || 'yours'}: finish rate = finished / (finished + attempts); ` +
+        'an attempt counts on every route its units so far match' + String.fromCharCode(10) + table([...txt, totalRow], cols) +
+        String.fromCharCode(10) + 'note: route rows are not additive: an attempt on several routes is in each row and once in the total' +
         (attRows.length > att.length ? String.fromCharCode(10) + `note: ${attRows.length - att.length} of ${attRows.length} attempts have no kept trace and are not counted` : ''));
       break;
     }
@@ -1092,13 +1096,12 @@ function main() {
       const brows = tree.branches.flatMap(b => b.sides.map((sd, i) => ({ after: i ? '' : (b.after.length ? lbl(b.after.at(-1)) : 'start'),
         next: lbl(sd.key), route: sd.route ? 'yes' : '-', reached: sd.reached, finished: sd.finished, 'ended there': sd.endedHere, best: sec(sd.best) })));
       // an attempt counts on every route its completed units match, so the per-route counts can add up to more than the total
-      const onFinished = new Set(tree.routes.filter(x => x.finished).flatMap(x => x.attempts));
-      const onOthers = new Set(tree.routes.filter(x => !x.finished).flatMap(x => x.attempts));
+      const onRoute = new Set(tree.routes.flatMap(x => x.attempts));
       const nDone = tree.routes.filter(x => x.finished).length;
       const nNo = tree.noUnits.length;
       out(tree, rrows, rcols,
         `${plural(tree.routes.length, 'route')}: ${nDone} finished (${plural(nFin, 'finished run')}), ${tree.routes.length - nDone} from attempts only; ` +
-        `${plural(nAtt, 'attempt')}: ${onFinished.size} on a finished route, ${onOthers.size} on attempts-only routes, ${tree.none.length} early resets` +
+        `${plural(nAtt, 'attempt')}: ${onRoute.size} on a route, ${tree.none.length} early resets` +
         NL + '(an attempt counts on every route its milestones so far match)' + NL + table(rrows, rcols) +
         (brows.length ? NL + NL + 'where runs split (route: a finished run went that way; ended there: attempts that died or reset after reaching it)' +
           NL + table(brows, bcols) : '') +

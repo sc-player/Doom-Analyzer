@@ -218,3 +218,56 @@ describe('matchRoutes (BL19 AC12)', () => {
     assert.equal(t.none, false);
   });
 });
+
+// BL24 AC4: one attempt-counting function. An attempt is on every route its units so far are a prefix of.
+describe('attemptsByRoute (BL24 AC4)', () => {
+  const routes = [
+    { id: 'F1', units: ['a', 'b', 'exit'] }, { id: 'F2', units: ['a', 'c', 'exit'] },
+    { id: 'U1', units: ['a', 'b'] }, { id: 'U2', units: ['z'] }, { id: 'nu', units: [], noUnits: true },
+  ];
+  const at = (name, keys) => ({ name, units: keys.map(key => ({ key })) });
+
+  test('an attempt is on every route its units are a prefix of', async () => {
+    const { attemptsByRoute } = await load();
+    const r = attemptsByRoute(routes, [at('A', ['a']), at('B', ['a', 'b']), at('C', ['a', 'c']), at('G', ['z'])]);
+    assert.deepEqual(r.byRoute.get('F1'), ['A', 'B']);
+    assert.deepEqual(r.byRoute.get('F2'), ['A', 'C']);
+    assert.deepEqual(r.byRoute.get('U1'), ['A', 'B']);
+    assert.deepEqual(r.byRoute.get('U2'), ['G']);
+    assert.deepEqual(r.none, []);
+  });
+
+  test('an attempt with no units or matching no route is in none', async () => {
+    const { attemptsByRoute } = await load();
+    const r = attemptsByRoute(routes, [at('D', []), at('E', ['q']), at('H', ['a', 'b', 'x'])]);
+    assert.deepEqual(r.none, ['D', 'E', 'H']);
+    for (const id of ['F1', 'F2', 'U1', 'U2']) assert.deepEqual(r.byRoute.get(id), [], id);
+  });
+
+  test('a route without units has no entry, other routes an empty list', async () => {
+    const { attemptsByRoute } = await load();
+    const r = attemptsByRoute(routes, []);
+    assert.equal(r.byRoute.has('nu'), false);
+    for (const id of ['F1', 'F2', 'U1', 'U2']) assert.deepEqual(r.byRoute.get(id), [], id);
+  });
+
+  test('names keep input order', async () => {
+    const { attemptsByRoute } = await load();
+    const r = attemptsByRoute(routes, [at('A', ['a']), at('B', ['a', 'b']), at('A2', ['a'])]);
+    assert.deepEqual(r.byRoute.get('F1'), ['A', 'B', 'A2']);
+  });
+
+  test('units are merged where the route joins them', async () => {
+    const { attemptsByRoute } = await load();
+    const r = attemptsByRoute([{ id: 'R', units: ['a+b', 'exit'] }], [at('x', ['a', 'b'])]);
+    assert.deepEqual(r.byRoute.get('R'), ['x']);
+  });
+
+  test('extra fields on units (tic) are ignored', async () => {
+    const { attemptsByRoute } = await load();
+    const withTic = { name: 'T', units: [{ key: 'a', tic: 5 }, { key: 'b', tic: 9 }] };
+    const r = attemptsByRoute(routes, [withTic]);
+    assert.deepEqual(r.byRoute.get('F1'), ['T']);
+    assert.deepEqual(r.byRoute.get('U1'), ['T']);
+  });
+});

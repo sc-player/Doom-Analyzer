@@ -1241,3 +1241,33 @@ describe('prefix identity (BL23)', () => {
     assert.deepEqual(r.doc.routes[0].fights, ['f1']);
   });
 });
+
+// BL24 AC4: listRoutes puts an attempt on every route its units start (finished or not), as routeDeaths does.
+describe('listRoutes attempts (BL24 AC4)', () => {
+  const F = { id: 'F', units: ['a', 'b', 'exit'], finished: true, furthest: 'exit', owners: [] };
+  const U = { id: 'U', units: ['a', 'b'], finished: false, furthest: 'b', owners: [] };
+  const mk = (name, end, list) => ({ name, end, units: list.map(([key, tic]) => ({ key, tic })) });
+  const rows = (extra = []) => [
+    mk('r1', 'exit', [['a', 10], ['b', 30], ['exit', 50]]),
+    mk('t0', 'death', []), mk('t1', 'death', [['a', 10]]), mk('t2', 'death', [['a', 10], ['b', 30]]), ...extra,
+  ];
+  const byId = (l, id) => l.routes.find(r => r.id === id);
+
+  test('an attempt is on a finished route and on an unfinished one it also starts', () => {
+    const l = catalogue.listRoutes([F, U], rows());
+    assert.deepEqual(byId(l, 'F').attempts, ['t1', 't2']);
+    assert.deepEqual(byId(l, 'U').attempts, ['t1', 't2']);
+    assert.deepEqual(l.none, ['t0']);
+  });
+
+  test('furthest of an unfinished route is the attempt that reached its last unit', () => {
+    const u = byId(catalogue.listRoutes([F, U], rows()), 'U');
+    assert.equal(u.furthest, 30);
+    assert.equal(u.furthestRun, 't2');
+  });
+
+  test('none is unchanged: attempts with no units or matching nothing', () => {
+    const l = catalogue.listRoutes([F, U], rows([mk('qq', 'death', [['q', 5]])]));
+    assert.deepEqual(l.none, ['t0', 'qq']);
+  });
+});

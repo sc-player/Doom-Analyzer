@@ -5,7 +5,7 @@
 // count against it), finished routes first. Pure: runs in, data out.
 import { attemptProgress } from './attempts.mjs';
 import { routesOf } from './fights.mjs';
-import { mergeUnits } from './routetree.mjs';
+import { mergeUnits, attemptsByRoute } from './routetree.mjs';
 
 // The player's state at any tic from a trace (event log or detail trace): the last row at or before the tic gives health,
 // armor, the weapon in hand (slot) and ammo; weapons owned: fist and pistol plus every got:<weapon> milestone before it.
@@ -46,12 +46,19 @@ export function fightData({ doc, runs }) {
   const routes = routesOf(doc).map((r, i) => ({ ...r, units: doc.routes?.[i]?.units ?? [] }));
   const known = new Set(routes.flatMap(r => r.units).filter(k => k.includes('+')));
   // which routes each run is on
+  const attemptRoutes = attemptsByRoute(routes, runs.filter(r => r.kind !== 'run').map(r => ({ name: r.name, units: r.units })));
   const matched = runs.map(r => {
     const keys = mergeUnits(r.units, known).map(u => u.key);
-    const matches = route => (r.kind === 'run' ? keys.length === route.units.length : keys.length <= route.units.length)
-      && keys.every((k, i) => route.units[i] === k);
-    const fin = routes.filter(g => isFinished(g) && matches(g));
-    const on = fin.length ? fin : routes.filter(g => !isFinished(g) && matches(g));
+    const matches = route => keys.length === route.units.length && keys.every((k, i) => route.units[i] === k);
+    let on;
+    if (r.kind === 'run') {
+      const fin = routes.filter(g => isFinished(g) && matches(g));
+      on = fin.length ? fin : routes.filter(g => !isFinished(g) && matches(g));
+    } else if (!keys.length) {
+      // an attempt with no complete unit is on every route (it has not left the start yet)
+      const fin = routes.filter(g => isFinished(g));
+      on = fin.length ? fin : routes;
+    } else on = routes.filter(g => attemptRoutes.byRoute.get(g.id)?.includes(r.name));
     const kills = r.kills.map(k => k.tic);
     const progress = new Map(on.map(g => [g.id, attemptProgress(r.ms, g.fights, { visits: r.visits, kills, end: r.endTic,
       cause: r.end === 'exit' ? null : r.end })]));

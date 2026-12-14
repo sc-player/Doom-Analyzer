@@ -138,3 +138,18 @@ describe('stateFromTrace', () => {
     assert.equal(stateFromTrace(text.split('\n')[0])(5), null);
   });
 });
+
+// BL24 AC4: fightData uses the shared prefix rule: an attempt is on an unfinished route too when it starts it.
+describe('fightData attempts on finished and unfinished routes (BL24 AC4)', () => {
+  test('an attempt is on an unfinished route as well as on the finished one it starts', async () => {
+    const { fightData } = await load();
+    const d2 = { fights: [{ id: 'g0', from: 'start', to: 'a' }, { id: 'g1', from: 'a', to: 'b' }, { id: 'g2', from: 'b', to: 'exit' }],
+      routes: [{ id: 'rf', units: ['a', 'b', 'exit'], fights: ['g0', 'g1', 'g2'] }, { id: 'ru', units: ['a', 'b'], fights: ['g0', 'g1'] }] };
+    const rs = [run('run1', 'run', 'exit', 400, [['a', 50], ['b', 200], ['exit', 400]]),
+      run('p', 'attempt', 'death', 300, [['a', 50], ['b', 200]])];
+    const d = fightData({ doc: d2, runs: rs });
+    assert.deepEqual(d.attempts.find(a => a.name === 'p').routes, ['rf', 'ru']);
+    assert.deepEqual(d.routes.find(r => r.id === 'ru').attempts, ['p']);
+    assert.equal(d.summary.onRoutes, 1);
+  });
+});

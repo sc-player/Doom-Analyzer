@@ -1,6 +1,6 @@
 // BL23 routes catalogue (see .tdd/bl23-routes-catalogue/feature-plan.md). Pure functions, no I/O.
 import { createHash } from 'node:crypto';
-import { routeTree, mergeUnits, followsRoute } from './routetree.mjs';
+import { routeTree, mergeUnits, followsRoute, attemptsByRoute } from './routetree.mjs';
 
 // Stable route id: 8 lower case hex characters, sha1 of the JSON of [category, ordered unit keys].
 // JSON keeps boundaries between the category and the keys unambiguous.
@@ -229,20 +229,17 @@ export function listRoutes(routes, rows, { onlyFollowed = false } = {}) {
       if (e.best === null || t < e.best) e.best = t;
     }
   }
-  const none = [];
-  for (const r of merged) {
-    if (r.end === 'exit') continue;
-    const k = keysOf(r);
-    if (!k.length) { none.push(r.name); continue; }
-    const starts = (e) => k.length <= e.route.units.length && k.every((x, i) => e.route.units[i] === x);
-    const fin = entries.filter((e) => e.route.finished && starts(e));
-    const on = fin.length ? fin : entries.filter((e) => !e.route.finished && starts(e));
-    if (!on.length) none.push(r.name);
-    for (const e of on) {
-      e.attempts.push(r.name);
+  const atts = rows.filter((r) => r.end !== 'exit');
+  const { byRoute, none } = attemptsByRoute(usable, atts);
+  const attByName = new Map(merged.map((r) => [r.name, r]));
+  for (const e of entries) {
+    for (const name of byRoute.get(e.route.id)) {
+      e.attempts.push(name);
+      const r = attByName.get(name);
+      const k = keysOf(r);
       if (!e.route.finished && same(e.route.units, k)) {
         const t = lastTic(r, k.length);
-        if (e.furthest === null || t < e.furthest) { e.furthest = t; e.furthestRun = r.name; }
+        if (e.furthest === null || t < e.furthest) { e.furthest = t; e.furthestRun = name; }
       }
     }
   }

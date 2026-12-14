@@ -103,7 +103,7 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
     const r = s.q('routes', 'list', '--cat', 'm');
     assert.equal(r.status, 0, r.stderr);
     const lines = r.stdout.split('\n');
-    const i = lines.indexOf('2 routes: 1 finished (1 finished run), 1 from attempts only; 1 attempt: 0 on a finished route, 0 on attempts-only routes, 1 early resets');
+    const i = lines.indexOf('2 routes: 1 finished (1 finished run), 1 from attempts only; 1 attempt: 0 on a route, 1 early resets');
     assert.ok(i >= 0, r.stdout);
     assert.equal(lines[i + 1], '(an attempt counts on every route its milestones so far match)');
     const rec = cells(r.stdout, 'record');
@@ -193,15 +193,15 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
     assert.deepEqual(d.routes.map(r => r.id), ['record', 'attempts-only']);
   });
 
-  test('an attempt counts on every finished route it matches, else on the unfinished ones', t => {
+  test('an attempt counts on every route it starts, finished or not', t => {
     const s = setup(t, { record2: true });
     addAttempt(s.sb, 'st04m606', { t3: 20, end: 200 });
     const d = json(s.q('routes', 'list', '--cat', 'm', '--json'));
     assert.deepEqual(byId(d, 'record').attempts, ['st04m606']);
     assert.deepEqual(byId(d, 'record2').attempts, ['st04m606']);
-    assert.deepEqual(byId(d, 'attempts-only').attempts, []);
+    assert.deepEqual(byId(d, 'attempts-only').attempts, ['st04m606']);
     const text = s.q('routes', 'list', '--cat', 'm').stdout;
-    assert.ok(text.split('\n').includes('3 routes: 2 finished (1 finished run), 1 from attempts only; 2 attempts: 1 on a finished route, 0 on attempts-only routes, 1 early resets'), text);
+    assert.ok(text.split('\n').includes('3 routes: 2 finished (1 finished run), 1 from attempts only; 2 attempts: 1 on a route, 1 early resets'), text);
   });
 
   test("an attempt with no finished match is on the unfinished routes it matches; furthest is the fastest tic to the route's last unit", t => {
@@ -252,7 +252,7 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
     assert.equal(only.furthestRun, 'someplayer/st04m604');
     assert.deepEqual(d.none, []);
     const text = s.q('routes', 'list', '--cat', 'm', '--owner', 'someplayer').stdout;
-    assert.ok(text.split('\n').includes('2 routes: 1 finished (2 finished runs), 1 from attempts only; 1 attempt: 0 on a finished route, 1 on attempts-only routes, 0 early resets'), text);
+    assert.ok(text.split('\n').includes('2 routes: 1 finished (2 finished runs), 1 from attempts only; 1 attempt: 1 on a route, 0 early resets'), text);
     assert.doesNotMatch(text, /st04m603/);
   });
 

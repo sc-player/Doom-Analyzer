@@ -156,3 +156,22 @@ export function followsRoute(units, routeUnits, { attempt = false } = {}) {
   const keys = splitUnits(mergeUnits(units, known), routeUnits).map(u => u.key);
   return matchRoutes([{ units: routeUnits }], keys, { prefix: attempt }).routes[0];
 }
+
+// BL24 AC4: the one attempt-counting rule. An attempt is on every route its completed units are a prefix of (or equal), by
+// followsRoute; on none when it has no units or matches no route. routes: [{ id, units: [key], noUnits? }]; attempts:
+// [{ name, units: [{ key }] }]. -> { byRoute: Map<id, [names]> (no entry for a noUnits route), none: [names] }, input order. Pure.
+export function attemptsByRoute(routes, attempts) {
+  const usable = routes.filter(r => !r.noUnits);
+  const byRoute = new Map(usable.map(r => [r.id, []]));
+  const none = [];
+  for (const a of attempts) {
+    let on = false;
+    if (a.units.length) {
+      for (const r of usable) {
+        if (followsRoute(a.units, r.units, { attempt: true }).match) { byRoute.get(r.id).push(a.name); on = true; }
+      }
+    }
+    if (!on) none.push(a.name);
+  }
+  return { byRoute, none };
+}

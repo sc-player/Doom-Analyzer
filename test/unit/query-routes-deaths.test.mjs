@@ -171,6 +171,78 @@ describe('routes deaths (BL25 AC8)', () => {
     assert.match(j.note, /routes build/);
   });
 
+  // BL24 AC4: one attempt-counting rule across routes list, routes deaths and stats attempts
+  test('routes list and routes deaths give the same attempts per route; stats attempts adds the early resets to the finished routes', (t) => {
+    const s = fixture(t);
+    const l = json(s.q('routes', 'list', '--cat', 'm', '--json'));
+    const rec = l.routes.find(r => r.id === 'record'), ao = l.routes.find(r => r.id === 'attempts-only');
+    assert.deepEqual([...rec.attempts].sort(), ['st04m611', 'st04m613']);
+    assert.deepEqual([...ao.attempts].sort(), ['st04m611', 'st04m612', 'st04m613']);
+    assert.ok(l.none.includes('st04m601'), JSON.stringify(l.none));
+    const [drec, dao] = rowsOf(s.q('routes', 'deaths', '--cat', 'm', '--json'));
+    assert.deepEqual([drec.attempts, dao.attempts], [2, 3]);
+    const a = json(s.q('stats', 'attempts', '--cat', 'm', '--json'));
+    // stats attempts counts fights too: an attempt that completed no unit (st04m601, an early reset) entered the first fight of every route,
+    // so it is on the finished routes there (the fight data's rule for an attempt with no unit); routes list and routes deaths leave it out of the routes (it is in none)
+    assert.equal(a.routes.find(r => r.id === 'record').attempts, 2 + 1);
+    assert.equal(a.routes.find(r => r.id === 'attempts-only').attempts, 3);
+  });
+
+  // BL24 AC5: the de-duplicated total
+  const TOTAL = { finished: 1, attempts: 3, deaths: 2, resets: 1 };
+
+  test('--json has a total counting each attempt once', (t) => {
+    const s = fixture(t);
+    const d = json(s.q('routes', 'deaths', '--cat', 'm', '--json'));
+    assert.ok(d.total && typeof d.total === 'object', 'expected a total object');
+    for (const k of Object.keys(TOTAL)) assert.equal(d.total[k], TOTAL[k], k);
+    assert.ok(near(d.total.finishRate, 0.25), String(d.total.finishRate));
+    assert.deepEqual(d.routes.map(r => r.attempts), [2, 3]);
+  });
+
+  test('text prints a total row and the not-additive note', (t) => {
+    const s = fixture(t);
+    const r = s.q('routes', 'deaths', '--cat', 'm');
+    assert.equal(r.status, 0, r.stderr);
+    const lines = r.stdout.split(/\r?\n/);
+    const i = lines.findIndex(l => /^total\s/.test(l));
+    assert.ok(i >= 0, r.stdout);
+    assert.deepEqual(lines[i].trim().split(/\s+/).slice(0, 6), ['total', '1', '3', '25%', '2', '1']);
+    assert.ok(lines.slice(i + 1).some(l => l.includes('not additive')), r.stdout);
+    assert.ok(r.stdout.includes('an attempt counts on every route its units so far match'), r.stdout);
+  });
+
+  test('--csv has no total row', (t) => {
+    const s = fixture(t);
+    const r = s.q('routes', 'deaths', '--cat', 'm', '--csv');
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /total/);
+    assert.equal(r.stdout.trim().split(/\r?\n/).length, 3);
+  });
+
+  test('--route limits the total to that route', (t) => {
+    const s = fixture(t);
+    const d = json(s.q('routes', 'deaths', '--cat', 'm', '--route', 'record', '--json'));
+    assert.ok(d.total, 'expected a total object');
+    assert.deepEqual([d.total.finished, d.total.attempts, d.total.deaths, d.total.resets], [1, 2, 1, 1]);
+    assert.ok(near(d.total.finishRate, 1 / 3), String(d.total.finishRate));
+  });
+
+  test('--owner total is the player\'s', (t) => {
+    const s = fixture(t);
+    const d = json(s.q('routes', 'deaths', '--owner', 'someplayer', '--cat', 'm', '--json'));
+    assert.ok(d.total, 'expected a total object');
+    assert.deepEqual([d.total.finished, d.total.attempts, d.total.deaths, d.total.resets], [1, 1, 1, 0]);
+    assert.ok(near(d.total.finishRate, 0.5), String(d.total.finishRate));
+  });
+
+  test('no catalogue keeps the note JSON without a total', (t) => {
+    const s = fixture(t);
+    const j = json(s.q('routes', 'deaths', '--json'));
+    assert.equal(j.total, undefined);
+    assert.deepEqual(j.routes, []);
+  });
+
   test('no regions fails with the usual message', (t) => {
     const s = fixture(t);
     rmSync(join(s.md, 'map', 'region-map.json'));
