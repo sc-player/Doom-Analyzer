@@ -10,6 +10,8 @@
 //   compare <a> [<b>=pb] [--by regions]  segments between shared milestones (or region-route steps with --by regions):
 //                                 same section or route difference, running gap; --by regions also kills,
 //                                 damage taken and ammo spent per stretch for both runs
+//   routes deaths [--route R] [--owner p]  per catalogue route: finished runs, attempts that match it (kept traces), finish rate,
+//                                 deaths, resets, the region with most deaths and the top killer; needs region-map.json (BL25)
 //   stats sections [--all]                    per-section PB / best / median over runs, sum of best (--all: off-PB-route sections too)
 //   routes                        route variants where runs differ, whole-run routes
 //   stats bursts [--n 5]          fastest n kills per section by a non-PB run vs the PB
@@ -86,6 +88,7 @@ import { buildCatalogue, catalogueRoutes, listRoutes, pickRoute, followedRoutes,
 import { routeSections } from './lib/routesections.mjs';
 import { placedPickups, pickupStats } from './lib/pickups.mjs';
 import { ammoStats } from './lib/ammostats.mjs';
+import { routeDeaths } from './lib/routedeaths.mjs';
 
 const USAGE = [
   'usage: node scripts/query.mjs <map path> <group> <command> [args] [--cat <code>] [--json | --csv]',
@@ -97,6 +100,7 @@ const USAGE = [
   '    | map pickups   (the items the map places per region and kind, secret ones counted; map-level: no --owner, needs no runs)',
   '  routes <command>: routes list [--match <run>] [--by regions] [--owner <player>]',
   '    | routes fights --propose [<run>] [--write] [--route R] [--min-kills N]',
+  '    | routes deaths [--route R] [--owner <player>]   (per catalogue route: finished, attempts, finish rate, deaths, top region and killer)',
   '    | routes build [--cat <code>]   (writes the catalogue routes into fights.json from the runs and attempts of every owner)',
   '  stats <command>: stats regions [--owner <player>]   (time per region, from the PB)',
   '    | stats sections [--all] [--owner <player>]   (per-section PB / best / median)',
@@ -124,7 +128,7 @@ const USAGE = [
 // the old flat command went.
 const GROUPS = {
   map: { runs: 'runs', deaths: 'deaths', attempts: 'map-attempts', regions: 'map-regions', brief: 'map-brief', weapons: 'map-weapons', pickups: 'map-pickups' },
-  routes: { list: 'routes', fights: 'fights', build: 'routes-build' },
+  routes: { list: 'routes', fights: 'fights', build: 'routes-build', deaths: 'routes-deaths' },
   stats: { regions: 'regions', brief: 'stats-brief', sections: 'sections', bursts: 'bursts', herding: 'herding', groups: 'groups', fights: 'fights', attempts: 'attempts', weapons: 'weapons', pickups: 'stats-pickups', ammo: 'stats-ammo' },
   run: Object.fromEntries(['milestones', 'compare', 'pickups', 'sectors', 'route', 'ammo', 'outline', 'herding', 'groups', 'weapons'].map(c => [c, c])),
 };
@@ -141,7 +145,7 @@ const MOVED = {
 // The one place that says where --owner (a player's aggregates) is accepted: these '<group> <command>' pairs. 'stats fights'
 // takes it only with --build, 'routes list' not with --match (checked in main()). Every other pair refuses it with the
 // reason in OWNER_REFUSED (the run commands: a run is named <player>/<run>).
-const OWNER_RULES = new Set(['map runs', 'map deaths', 'map attempts', 'map brief', 'routes list', 'stats regions', 'stats brief',
+const OWNER_RULES = new Set(['map runs', 'map deaths', 'map attempts', 'map brief', 'routes list', 'routes deaths', 'stats regions', 'stats brief',
   'stats sections', 'stats bursts', 'stats herding', 'stats groups', 'stats fights', 'stats attempts', 'stats weapons', 'stats pickups', 'stats ammo']);
 const OWNER_REFUSED = {
   'map regions': 'not for map regions, the listing is map-level',
@@ -827,7 +831,7 @@ function main() {
   };
   const rc = regions ? ['region'] : [];
   // any owner's finished run in the category (a zero-user map still answers; BL19 AC13)
-  if (command !== 'map-attempts' && command !== 'stats-pickups' && command !== 'stats-ammo' && !L.hasRuns()) fail(`no finished runs for category '${o.cat}' in ${mapPath}`);
+  if (command !== 'map-attempts' && command !== 'stats-pickups' && command !== 'stats-ammo' && command !== 'routes-deaths' && !L.hasRuns()) fail(`no finished runs for category '${o.cat}' in ${mapPath}`);
   // things by name (things.json, DEHACKED renames included; sprites paired with types by the runs' kill/pickup rows)
   let names = thingNamer({ things, events: runs.flatMap(r => r.events) });
 
@@ -855,6 +859,34 @@ function main() {
         break;
       }
       out({ attempts: data }, data.map(a => ({ ...a, killer: a.killer ?? '', trace: a.trace ? 'yes' : 'no' })), ['file', 'endTime', 'cause', 'killer', 'trace']);
+      break;
+    }
+    case 'routes-deaths': {
+      needRegions();
+      const doc = readFights(dir);
+      let cat;
+      if (o.route !== undefined) { try { cat = [pickRoute(catalogueRoutes(doc), o.route)]; } catch (e) { return fail(e.message); } }
+      else cat = catalogueRoutes(doc, o.cat);
+      if (!cat.length) {
+        const note = `no routes catalogue for ${CATEGORIES[o.cat]?.name ?? o.cat} [${o.cat}] in ${mapPath}: build it with node scripts/query.mjs ${mapPath} routes build (node scripts/category.mjs update ${mapPath} builds it too)`;
+        if (o.json) console.log(JSON.stringify({ note, routes: [] }, null, 2)); else console.log(note);
+        break;
+      }
+      const lower = new Map(loadAttempts().map(r => [stem(r.file).toLowerCase(), r]));
+      const att = (existsSync(join(dir, ...attemptsFile(o.owner).split('/'))) ? parseCsv(readFileSync(join(dir, ...attemptsFile(o.owner).split('/')), 'utf8')) : [])
+        .map(a => ({ a, r: lower.get(stem(a.file).toLowerCase()) })).filter(x => x.r)
+        .map(({ a, r }) => ({ ...a, name: r.name, units: unitsOf(r).map(u => u.key) }));
+      const fin = runs.map(r => ({ name: r.name, units: unitsOf(r).map(u => u.key) }));
+      const res = routeDeaths(cat, fin, att, (sector, x, y) => regions.at({ sector, x, y }));
+      const rows = res.map(x => ({ route: x.name, id: x.id, finished: x.finished, attempts: x.attempts, finishRate: x.finishRate,
+        deaths: x.deaths, resets: x.resets, topRegion: x.topRegion == null ? null : regions.name(x.topRegion), topKiller: x.topKiller == null ? null : names.sprite(x.topKiller),
+        _noRegion: x.topRegion == null && x.topRegionDeaths > 0 }));
+      const cols = ['route', 'id', 'finished', 'attempts', 'finishRate', 'deaths', 'resets', 'topRegion', 'topKiller'];
+      const data = rows.map(({ _noRegion, ...x }) => x);
+      const txt = rows.map(x => ({ ...x, finishRate: x.finishRate == null ? '-' : `${Math.round(100 * x.finishRate)}%`,
+        topRegion: x.topRegion ?? (x._noRegion ? '(no region)' : '-'), topKiller: x.topKiller ?? '-' }));
+      out({ routes: data }, data, cols, `${res.length} route${res.length === 1 ? '' : 's'} of ${o.owner || 'yours'}: finish rate = finished / (finished + attempts); ` +
+        'an attempt counts on every route its units so far match' + String.fromCharCode(10) + table(txt, cols));
       break;
     }
     case 'milestones': {
