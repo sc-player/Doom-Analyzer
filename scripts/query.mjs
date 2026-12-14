@@ -630,7 +630,7 @@ function mapWeapons(mapPath, o) {
       const m = bal.monsters[sprite] ?? {};
       return { sprite, name: m.name ?? c.name, count: c.n, health: g?.health[sprite] ?? m.health ?? null, ...monsterAdvice(bal, wadBal, wname, sprite) };
     });
-  const data = { gameData: g?.source ?? null, ammo: bal.ammo, weapons, monsters, notes: [...(bal.notes ?? []),
+  const data = { rows: weapons, gameData: g?.source ?? null, ammo: bal.ammo, monsters, notes: [...(bal.notes ?? []),
     ...(noSprite ? [`${noSprite} placed monster${noSprite === 1 ? ' has' : 's have'} no sprite in things.json: rerun prepare-map for this map`] : [])] };
   const dash = v => (v == null ? '-' : String(v));
   const wtxt = weapons.map(w => ({ weapon: w.name, ammo: w.ammoType ? bal.ammo[w.ammoType]?.name ?? w.ammoType : '-',
@@ -659,7 +659,7 @@ function mapRegions(mapPath, o) {
   const rows = rm.regions.map(r => ({ id: r.id, name: r.name,
     group: (rm.regionGroups ?? []).find(g => g.regions.includes(r.id))?.name ?? '',
     sectors: (r.sectors ?? []).length, monsters: r.monsters ?? 0 }));
-  if (o.json) console.log(JSON.stringify({ regions: rows, groups }, null, 2));
+  if (o.json) console.log(JSON.stringify({ rows, groups }, null, 2));
   else if (o.csv) process.stdout.write(toCsv(rows, ['name', 'group', 'sectors', 'monsters']));
   else console.log(table(rows.map(r => ({ region: r.name, group: r.group, sectors: r.sectors, monsters: r.monsters })), ['region', 'group', 'sectors', 'monsters']));
 }
@@ -686,7 +686,7 @@ function loadPlaced(mapPath) {
 function mapPickups(mapPath, o) {
   const { items, counts } = loadPlaced(mapPath);
   const rows = counts.map(c => ({ region: c.region ?? '-', kind: c.kind, count: c.count, secret: c.secret }));
-  if (o.json) console.log(JSON.stringify({ regions: counts, items }, null, 2));
+  if (o.json) console.log(JSON.stringify({ rows: counts, items }, null, 2));
   else if (o.csv) process.stdout.write(toCsv(rows, ['region', 'kind', 'count', 'secret']));
   else console.log(table(rows, ['region', 'kind', 'count', 'secret']));
 }
@@ -890,7 +890,7 @@ function main() {
   switch (command) {
     case 'runs': {
       const data = all().map(r => ({ name: r.name, time: r.time, timeTics: r.timeTics, end: r.end, milestones: r.count, pb: r.pb }));
-      out(data, data, ['name', 'time', 'timeTics', 'end', 'milestones', 'pb']);
+      out({ rows: data }, data, ['name', 'time', 'timeTics', 'end', 'milestones', 'pb']);
       break;
     }
     case 'map-attempts': {
@@ -902,10 +902,10 @@ function main() {
         trace: existsSync(join(attDir, `${stem(x.file).toLowerCase()}${o.detail ? '.detail' : ''}.csv.gz`)) }));
       if (!data.length) {
         const note = existsSync(af) ? `no attempts in category '${o.cat}'` : `no attempts file for ${o.owner || 'you'} on this map`;
-        if (o.json) console.log(JSON.stringify({ note, attempts: [] }, null, 2)); else console.log(note);
+        if (o.json) console.log(JSON.stringify({ note, rows: [] }, null, 2)); else console.log(note);
         break;
       }
-      out({ attempts: data }, data.map(a => ({ ...a, killer: a.killer ?? '', trace: a.trace ? 'yes' : 'no' })), ['file', 'endTime', 'cause', 'killer', 'trace']);
+      out({ rows: data }, data.map(a => ({ ...a, killer: a.killer ?? '', trace: a.trace ? 'yes' : 'no' })), ['file', 'endTime', 'cause', 'killer', 'trace']);
       break;
     }
     case 'routes-deaths': {
@@ -916,7 +916,7 @@ function main() {
       else cat = catalogueRoutes(doc, o.cat);
       if (!cat.length) {
         const note = `no routes catalogue for ${CATEGORIES[o.cat]?.name ?? o.cat} [${o.cat}] in ${mapPath}: build it with node scripts/query.mjs ${mapPath} routes build (node scripts/category.mjs update ${mapPath} builds it too)`;
-        if (o.json) console.log(JSON.stringify({ note, routes: [] }, null, 2)); else console.log(note);
+        if (o.json) console.log(JSON.stringify({ note, rows: [] }, null, 2)); else console.log(note);
         break;
       }
       const lower = new Map(loadAttempts().map(r => [stem(r.file).toLowerCase(), r]));
@@ -936,7 +936,7 @@ function main() {
         topRegion: x.topRegion ?? (x._noRegion ? '(no region)' : '-'), topKiller: x.topKiller ?? '-' }));
       const totalRow = { route: 'total', id: '', finished: total.finished, attempts: total.attempts,
         finishRate: total.finishRate == null ? '-' : `${Math.round(100 * total.finishRate)}%`, deaths: total.deaths, resets: total.resets, topRegion: '-', topKiller: '-' };
-      out({ routes: data, total }, data, cols, `${res.length} route${res.length === 1 ? '' : 's'} of ${o.owner || 'yours'}: finish rate = finished / (finished + attempts); ` +
+      out({ rows: data, total }, data, cols, `${res.length} route${res.length === 1 ? '' : 's'} of ${o.owner || 'yours'}: finish rate = finished / (finished + attempts); ` +
         'an attempt counts on every route its units so far match' + String.fromCharCode(10) + table([...txt, totalRow], cols) +
         String.fromCharCode(10) + 'note: route rows are not additive: an attempt on several routes is in each row and once in the total' +
         (attRows.length > att.length ? String.fromCharCode(10) + `note: ${attRows.length - att.length} of ${attRows.length} attempts have no kept trace and are not counted` : ''));
@@ -1030,7 +1030,7 @@ function main() {
       break;
     }
     case 'routes-regions': {
-      if (!pbRun) { noPb('routes regions', { routes: [], blocks: [] }); break; }
+      if (!pbRun) { noPb('routes regions', { rows: [], blocks: [] }); break; }
       needRegions();
       // named regions only (unnamed ones are section:N) unless --all: small unnamed sections would split every route
       const only = o.all ? null : new Set(regions.list.map(r => r.id).filter(id => !String(id).startsWith('section:')));
@@ -1045,7 +1045,7 @@ function main() {
       const brows = g.blocks.flatMap(b => b.variants.map(v => ({ block: `${nm(b.from) ?? b.from} -> ${nm(b.to) ?? b.to}`, pb: v.pb ? '*' : '',
         best: sec(v.best), median: sec(v.median), runs: v.runs.length, via: v.ids.map(nm).join(' > ') })));
       const NL = String.fromCharCode(10);
-      out(g, rows, ['route', 'runs', 'best', 'sumOfBest', 'fastest', 'members'],
+      out({ rows: g.routes, blocks: g.blocks }, rows, ['route', 'runs', 'best', 'sumOfBest', 'fastest', 'members'],
         `${g.routes.length} region routes over ${runs.length} runs (${o.all ? 'every region' : 'named regions only; --all for every region'}); full routes in --json` + NL +
         table(rows, ['route', 'runs', 'best', 'sumOfBest', 'fastest', 'members']) +
         (brows.length ? NL + NL + 'where routes differ (* = the PB)' + NL + table(brows, ['block', 'pb', 'best', 'median', 'runs', 'via']) : ''));
@@ -1076,18 +1076,18 @@ function main() {
           differs: e.differs ? `at ${e.differs.at}: ${e.differs.routeUnit ? lbl(e.differs.routeUnit) : '-'} vs ${e.differs.runUnit ? lbl(e.differs.runUnit) : '-'}` : '' }));
         const head = `${r.name}: ${keys.length} units` + (res.none ? NL + `no route matches ${r.name}` : '');
         const note = skipped ? NL + `${skipped} route${skipped === 1 ? '' : 's'} without units left out (re-propose them to keep their units)` : '';
-        out({ run: r.name, units: keys, routes: entries.map(({ id, name, units, finished, furthest, match, differs }) => ({ id, name, units, finished, furthest, match, differs })) },
+        out({ rows: entries.map(({ id, name, units, finished, furthest, match, differs }) => ({ id, name, units, finished, furthest, match, differs })), run: r.name, units: keys },
           rows, rcols, head + NL + table(rows, rcols) + note);
         break;
       }
       // the user has runs on the map, only none in this category (a cat-less route is UV Speed): the catalogue is still listed
       const userHasRuns = !o.owner && existsSync(join(dir, 'index.csv')) && parseCsv(readFileSync(join(dir, 'index.csv'), 'utf8')).some(r => !r.owner && !r.error);
-      if (!pbRun && !(userHasRuns && catalogueRoutes(readFights(dir), o.cat).length)) { noPb('routes', { routes: [], branches: [], none: [] }); break; }
+      if (!pbRun && !(userHasRuns && catalogueRoutes(readFights(dir), o.cat).length)) { noPb('routes', { rows: [], branches: [], none: [] }); break; }
       // BL23 AC8, AC9: one row per catalogue route of the category, counts live from this owner's rows; no catalogue: a hint
       const catRoutes = catalogueRoutes(readFights(dir), o.cat);
       if (!catRoutes.length) {
         const note = `no routes catalogue for ${CATEGORIES[o.cat]?.name ?? o.cat} [${o.cat}] in ${mapPath}: build it with node scripts/query.mjs ${mapPath} routes build (node scripts/category.mjs update ${mapPath} builds it too)`;
-        if (o.json) console.log(JSON.stringify({ note, routes: [], branches: [], none: [], noUnits: [] }, null, 2));
+        if (o.json) console.log(JSON.stringify({ note, rows: [], branches: [], none: [], noUnits: [] }, null, 2));
         else console.log(note);
         break;
       }
@@ -1109,7 +1109,7 @@ function main() {
       const onRoute = new Set(tree.routes.flatMap(x => x.attempts));
       const nDone = tree.routes.filter(x => x.finished).length;
       const nNo = tree.noUnits.length;
-      out(tree, rrows, rcols,
+      out({ rows: tree.routes, branches: tree.branches, none: tree.none, noUnits: tree.noUnits }, rrows, rcols,
         `${plural(tree.routes.length, 'route')}: ${nDone} finished (${plural(nFin, 'finished run')}), ${tree.routes.length - nDone} from attempts only; ` +
         `${plural(nAtt, 'attempt')}: ${onRoute.size} on a route, ${tree.none.length} early resets` +
         NL + '(an attempt counts on every route its milestones so far match)' + NL + table(rrows, rcols) +
@@ -1261,7 +1261,7 @@ function main() {
         .map(r => ({ region: r.region, name: regions.name(r.region), ...Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'region')) }));
       const txt = rows.map(r => ({ ...r, name: r.name ?? '(no region)', killers: r.killers.slice(0, 3).map(k => `${names.sprite(k.killer)} ${k.n}`).join(', '),
         medianEndT: formatTics(r.medianEnd) }));
-      out(rows, rows, ['region', 'name', 'attempts', 'deaths', 'resets', 'medianEnd'],
+      out({ rows }, rows, ['region', 'name', 'attempts', 'deaths', 'resets', 'medianEnd'],
         `${attempts.length} attempts, where they ended` + String.fromCharCode(10) +
         table(txt, ['name', 'attempts', 'deaths', 'resets', 'killers', 'medianEndT']));
       break;
@@ -1421,7 +1421,7 @@ function main() {
             break;
           }
           const prows = part.map(x => ({ id: x.id, name: x.name, from: x.from + (x.startAt ? ` > ${x.startAt}` : ''), to: (x.endAt ? `${x.endAt} < ` : '') + x.to }));
-          out({ map: mapPath, reference, fights: part }, prows, ['id', 'name', 'from', 'to']);
+          out({ rows: part, map: mapPath, reference }, prows, ['id', 'name', 'from', 'to']);
           break;
         }
         const doc = { map: mapPath, reference, fights };
@@ -1435,7 +1435,7 @@ function main() {
           break;
         }
         const rows = fights.map(f => ({ id: f.id, name: f.name, from: f.from + (f.startAt ? ` > ${f.startAt}` : ''), to: (f.endAt ? `${f.endAt} < ` : '') + f.to }));
-        out(doc, rows, ['id', 'name', 'from', 'to']);
+        out({ rows: fights, map: mapPath, reference }, rows, ['id', 'name', 'from', 'to']);
         break;
       }
       if (o.build || o.describe) {

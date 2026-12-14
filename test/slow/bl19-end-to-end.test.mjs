@@ -160,12 +160,12 @@ describe('slow: BL19 AC18, the owner split on STRG MAP04 with a real player demo
     assert.ok(copied.source.startsWith('strg/strg04/others/someplayer/'), `source: ${copied.source}`);
 
     assert.equal(runsUser.code, 0, show(runsUser));
-    const userNames = JSON.parse(runsUser.stdout).map((r) => r.name);
+    const userNames = JSON.parse(runsUser.stdout).rows.map((r) => r.name);
     assert.ok(userNames.includes('strg04m-00189'), `user run missing or qualified: ${userNames.join(', ')}`);
     assert.deepEqual(userNames.filter((n) => n.includes('/')), [], 'the user\'s runs carry an owner');
 
     assert.equal(runsPlayer.code, 0, show(runsPlayer));
-    const playerNames = JSON.parse(runsPlayer.stdout).map((r) => r.name);
+    const playerNames = JSON.parse(runsPlayer.stdout).rows.map((r) => r.name);
     assert.ok(playerNames.includes(`someplayer/${PLAYER_STEM}`), `player run missing: ${playerNames.join(', ')}`);
     assert.deepEqual(playerNames.filter((n) => !n.startsWith('someplayer/')), [], 'runs name an owner other than someplayer');
   });

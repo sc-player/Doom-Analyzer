@@ -31,8 +31,8 @@ describe('BL25: the cross commands on the real strg04 data', () => {
     const placed = JSON.parse(readFileSync(THINGS, 'utf8')).filter(x => KINDS.includes(x.category) && x.spawns !== false);
     const out = q(['map', 'pickups']);
     assert.equal(out.items.length, placed.length);
-    assert.equal(out.regions.reduce((n, r) => n + r.count, 0), placed.length);
-    assert.equal(out.regions.reduce((n, r) => n + r.secret, 0), out.items.filter(i => i.secret).length);
+    assert.equal(out.rows.reduce((n, r) => n + r.count, 0), placed.length);
+    assert.equal(out.rows.reduce((n, r) => n + r.secret, 0), out.items.filter(i => i.secret).length);
   });
 
   test('stats pickups: a row per placed pickup, none taken by more runs than there are', (t) => {
@@ -62,8 +62,8 @@ describe('BL25: the cross commands on the real strg04 data', () => {
 
   test('routes deaths: finished counts match routes list, and an attempt count never exceeds the attempts of the map', (t) => {
     if (!ready(t, join(MAP, 'map', 'region-map.json'), join(MAP, 'fights.json'))) return;
-    const deaths = q(['routes', 'deaths', '--cat', 'm']).routes;
-    const list = q(['routes', 'list', '--cat', 'm']).routes;
+    const deaths = q(['routes', 'deaths', '--cat', 'm']).rows;
+    const list = q(['routes', 'list', '--cat', 'm']).rows;
     assert.equal(deaths.length, list.length);
     for (const r of list) {
       const d = deaths.find(x => x.id === r.id);

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { setup, addAttempt, json } from '../helpers/route-sandbox.mjs';
+import { assertShape } from '../helpers/json-shape.mjs';
 
 const P = (s, run, route, ...more) => s.q('routes', 'fights', '--propose', run, '--route', route, '--write', '--cat', 'm', ...more);
 const fullState = s => s.edit(d => {
@@ -124,8 +125,9 @@ describe('routes fights --propose --route fills an existing catalogue route (BL2
     addAttempt(s.sb, 'st04m608', { t3: 20, t4: 95, end: 120 });
     const before = s.bytes();
     const d = json(s.q('routes', 'fights', '--propose', 'st04m608', '--route', 'short', '--cat', 'm', '--json'));
-    assert.equal(d.fights.length, 1);
-    assert.equal(d.fights[0].to, 'tag:3');
+    assertShape(d, { extras: ['map', 'reference'], gone: ['fights'] }, 'routes fights --propose --route');
+    assert.equal(d.rows.length, 1);
+    assert.equal(d.rows[0].to, 'tag:3');
     assert.deepEqual(s.bytes(), before);
   });
 

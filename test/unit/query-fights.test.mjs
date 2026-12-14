@@ -90,7 +90,7 @@ describe('query fights', () => {
     assert.equal(r.status, 0, r.stderr);
     const p = JSON.parse(r.stdout);
     assert.equal(p.reference, 't01m-00001');
-    assert.deepEqual(p.fights.map(f => [f.name, f.from, f.to]), [['fight 1', 'got:shotgun', 'got:chaingun'], ['fight 2', 'got:chaingun', 'tag:3']]);
+    assert.deepEqual(p.rows.map(f => [f.name, f.from, f.to]), [['fight 1', 'got:shotgun', 'got:chaingun'], ['fight 2', 'got:chaingun', 'tag:3']]);
   });
 
   test('--propose by default: every stretch between milestone units is a fight, kills or not', (t) => {
@@ -98,7 +98,7 @@ describe('query fights', () => {
     const r = q('routes', 'fights', '--propose', '--json');
     assert.equal(r.status, 0, r.stderr);
     const p = JSON.parse(r.stdout);
-    assert.deepEqual(p.fights.map(f => [f.from, f.to]).slice(0, 3), [['start', 'got:shotgun'], ['got:shotgun', 'got:chaingun'], ['got:chaingun', 'tag:3']]);
+    assert.deepEqual(p.rows.map(f => [f.from, f.to]).slice(0, 3), [['start', 'got:shotgun'], ['got:shotgun', 'got:chaingun'], ['got:chaingun', 'tag:3']]);
   });
 
   test('--write saves fights.json (never over an existing one); fights lists them with their PB spans', (t) => {
@@ -486,7 +486,7 @@ describe('routes fights (BL22 AC3)', () => {
     assert.equal(r.status, 0, r.stderr);
     const p = JSON.parse(r.stdout);
     assert.equal(p.reference, 't01m-00001');
-    assert.deepEqual(p.fights.map(f => [f.name, f.from, f.to]), [['fight 1', 'got:shotgun', 'got:chaingun'], ['fight 2', 'got:chaingun', 'tag:3']]);
+    assert.deepEqual(p.rows.map(f => [f.name, f.from, f.to]), [['fight 1', 'got:shotgun', 'got:chaingun'], ['fight 2', 'got:chaingun', 'tag:3']]);
   });
 
   test('routes fights --propose <run> --write saves fights.json with the proposed fights and refuses to replace it', (t) => {

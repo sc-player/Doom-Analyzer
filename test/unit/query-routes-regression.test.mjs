@@ -58,7 +58,7 @@ const NO_CAT = {
   fights: [{ id: 'fight-1', name: 'fight 1', from: 'start', to: 'tag:3' }],
   routes: [{ id: 'record', fights: ['fight-1'], units: ['tag:3', 'exit+line:12+tag:4'] }],
 };
-const listed = r => { const d = json(r); return Array.isArray(d) ? d : (d.routes ?? []); };
+const listed = r => { const d = json(r); assert.ok(Array.isArray(d.rows), `routes list --json has no rows array (keys: ${Object.keys(d)})`); return d.rows; };
 
 describe('a route with no cat is UV Speed (BL23 review, user 2026-12-13)', () => {
   test('regression: routes build then routes list --cat m does not show a cat-less route', t => {

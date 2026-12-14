@@ -40,7 +40,7 @@ function fixture(t, opts) {
   ]);
   return s;
 }
-const rowsOf = r => json(r).routes;
+const rowsOf = r => json(r).rows;
 const near = (x, y) => Math.abs(x - y) < 1e-9;
 
 function expectUser(rows) {
@@ -159,7 +159,7 @@ describe('routes deaths (BL25 AC8)', () => {
     assert.match(text.stdout, /no routes catalogue/);
     assert.match(text.stdout, /routes build/);
     const j = json(s.q('routes', 'deaths', '--json'));
-    assert.deepEqual(j.routes, []);
+    assert.deepEqual(j.rows, []);
     assert.match(j.note, /no routes catalogue/);
     assert.match(j.note, /routes build/);
   });
@@ -167,7 +167,7 @@ describe('routes deaths (BL25 AC8)', () => {
   test('no fights.json prints the same note', (t) => {
     const s = setup(t, { fights: null });
     const j = json(s.q('routes', 'deaths', '--cat', 'm', '--json'));
-    assert.deepEqual(j.routes, []);
+    assert.deepEqual(j.rows, []);
     assert.match(j.note, /routes build/);
   });
 
@@ -175,7 +175,7 @@ describe('routes deaths (BL25 AC8)', () => {
   test('routes list and routes deaths give the same attempts per route; stats attempts adds the early resets to the finished routes', (t) => {
     const s = fixture(t);
     const l = json(s.q('routes', 'list', '--cat', 'm', '--json'));
-    const rec = l.routes.find(r => r.id === 'record'), ao = l.routes.find(r => r.id === 'attempts-only');
+    const rec = l.rows.find(r => r.id === 'record'), ao = l.rows.find(r => r.id === 'attempts-only');
     assert.deepEqual([...rec.attempts].sort(), ['st04m611', 'st04m613']);
     assert.deepEqual([...ao.attempts].sort(), ['st04m611', 'st04m612', 'st04m613']);
     assert.ok(l.none.includes('st04m601'), JSON.stringify(l.none));
@@ -197,7 +197,7 @@ describe('routes deaths (BL25 AC8)', () => {
     assert.ok(d.total && typeof d.total === 'object', 'expected a total object');
     for (const k of Object.keys(TOTAL)) assert.equal(d.total[k], TOTAL[k], k);
     assert.ok(near(d.total.finishRate, 0.25), String(d.total.finishRate));
-    assert.deepEqual(d.routes.map(r => r.attempts), [2, 3]);
+    assert.deepEqual(d.rows.map(r => r.attempts), [2, 3]);
   });
 
   test('text prints a total row and the not-additive note', (t) => {
@@ -240,7 +240,7 @@ describe('routes deaths (BL25 AC8)', () => {
     const s = fixture(t);
     const j = json(s.q('routes', 'deaths', '--json'));
     assert.equal(j.total, undefined);
-    assert.deepEqual(j.routes, []);
+    assert.deepEqual(j.rows, []);
   });
 
   test('no regions fails with the usual message', (t) => {

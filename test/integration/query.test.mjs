@@ -39,7 +39,7 @@ describe('BL6: query CLI on the real strg04 runs', () => {
   test('01114 is the strg04m PB; 189 milestones end with the exit at tic 12,955', (t) => {
     if (!ready(t)) return;
     const runs = q(['map', 'runs', '--cat', 'm']);
-    assert.deepEqual(runs.filter(r => r.pb).map(r => r.name), ['strg04m-01114']);
+    assert.deepEqual(runs.rows.filter(r => r.pb).map(r => r.name), ['strg04m-01114']);
     const ms = q(['run', 'milestones', '189', '--cat', 'm']);
     // (with region-map.json present each milestone also names its region)
     const { id, tic, kind, label } = ms.at(-1);
@@ -66,7 +66,7 @@ describe('BL6: query CLI on the real strg04 runs', () => {
     assert.deepEqual([sec.pb, sec.onPbRoute], [3377, true]);     // no switch between them since repeatable lifts left the milestones
     assert.ok(sec.best <= 2905, `best ${sec.best}`);
     const r = q(['routes', 'list', '--cat', 'm']);
-    assert.ok(r.routes.some(x => x.runs.includes('strg04m-00189')));
+    assert.ok(r.rows.some(x => x.runs.includes('strg04m-00189')));
     assert.deepEqual(mtimes(MAP), before189);
   });
 });
@@ -96,7 +96,7 @@ describe('BL7+BL8: routes and deaths by region on the real strg04 data', () => {
     assert.equal(r[0].region, 'start');
     assert.equal(r.at(-1).region, 'exit:5874');
     const g = q(['routes', 'regions', '--cat', 'm']);
-    const mine = g.routes.find(x => x.runs.includes('strg04m-00189'));
+    const mine = g.rows.find(x => x.runs.includes('strg04m-00189'));
     assert.equal(mine.best, 12955);
     assert.ok(mine.sumOfBest <= mine.best);
   });
@@ -113,7 +113,7 @@ describe('BL7+BL8: routes and deaths by region on the real strg04 data', () => {
 
   test('deaths: every region row names its region and adds up', (t) => {
     if (!ready(t)) return;
-    const rows = q(['map', 'deaths', '--cat', 'm']);
+    const rows = q(['map', 'deaths', '--cat', 'm']).rows;
     assert.ok(rows.length > 5);
     for (const r of rows) {
       assert.equal(r.attempts, r.deaths + r.resets, JSON.stringify(r));

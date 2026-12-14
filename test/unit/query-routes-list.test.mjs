@@ -55,15 +55,15 @@ function cells(stdout, key) {
   assert.ok(row, `no row ${key} in:\n${stdout}`);
   return { header: splitCells(h), row: splitCells(row) };
 }
-const byId = (d, id) => d.routes.find(r => r.id === id);
+const byId = (d, id) => d.rows.find(r => r.id === id);
 const COLS = ['route', 'id', 'finished', 'attempts', 'best', 'furthest', 'fastest', 'owners', 'units'];
 
 describe('query routes list reads the catalogue (BL23 AC8)', () => {
   test('lists one row per catalogue route, finished route first', t => {
     const s = setup(t);
     const d = json(s.q('routes', 'list', '--cat', 'm', '--json'));
-    assert.deepEqual(d.routes.map(r => r.id), ['record', 'attempts-only']);
-    const rec = d.routes[0], only = d.routes[1];
+    assert.deepEqual(d.rows.map(r => r.id), ['record', 'attempts-only']);
+    const rec = d.rows[0], only = d.rows[1];
     assert.equal(rec.name, 'record');
     assert.equal(rec.finished, true);
     assert.equal(rec.furthestUnit, 'exit+line:12+tag:4');
@@ -86,7 +86,7 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
     const s = setup(t, { record2: true });
     s.edit(d => d.routes.push({ id: 'ghost', cat: 'm', units: ['tag:7', 'exit+line:12'], fights: [] }));
     const d = json(s.q('routes', 'list', '--cat', 'm', '--json'));
-    assert.deepEqual(d.routes.map(r => r.id), ['record', 'record2', 'ghost', 'attempts-only']);
+    assert.deepEqual(d.rows.map(r => r.id), ['record', 'record2', 'ghost', 'attempts-only']);
     for (const id of ['record2', 'ghost']) {
       const r = byId(d, id);
       assert.deepEqual(r.runs, []);
@@ -126,9 +126,9 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
     assert.equal(s.q('routes', 'build', '--cat', 'm').status, 0);
     const rec = routeId('m', REC), p603 = routeId('m', P603), only = routeId('m', ONLY);
     const d = json(s.q('routes', 'list', '--cat', 'm', '--json'));
-    assert.deepEqual(d.routes.map(r => r.id), [rec, p603, only]);
+    assert.deepEqual(d.rows.map(r => r.id), [rec, p603, only]);
     const stored = s.doc().routes;
-    for (const r of d.routes) {
+    for (const r of d.rows) {
       const c = stored.find(x => x.id === r.id);
       assert.equal(r.name, c.name);
       assert.ok(r.name.length > 0);
@@ -179,8 +179,8 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
   test('the list is the catalogue, not the runs', t => {
     const s = setup(t, { fights: { map: MAP, fights: [], routes: [{ id: 'x', cat: 'm', units: ['tag:3', 'tag:4'], fights: [] }] } });
     const d = json(s.q('routes', 'list', '--cat', 'm', '--json'));
-    assert.deepEqual(d.routes.map(r => r.id), ['x']);
-    assert.deepEqual(d.routes[0].attempts, []);
+    assert.deepEqual(d.rows.map(r => r.id), ['x']);
+    assert.deepEqual(d.rows[0].attempts, []);
     assert.deepEqual(d.none, ['st04m601']);
     const text = s.q('routes', 'list', '--cat', 'm').stdout;
     assert.ok(text.startsWith('1 route: 0 finished (1 finished run), 1 from attempts only;'), text);
@@ -190,7 +190,7 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
     const s = setup(t);
     s.edit(d => d.routes.push({ id: 'nomo', cat: 'o', units: ['tag:3'], fights: [] }));
     const d = json(s.q('routes', 'list', '--cat', 'm', '--json'));
-    assert.deepEqual(d.routes.map(r => r.id), ['record', 'attempts-only']);
+    assert.deepEqual(d.rows.map(r => r.id), ['record', 'attempts-only']);
   });
 
   test('an attempt counts on every route it starts, finished or not', t => {
@@ -233,7 +233,7 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
     const s = setup(t);
     s.edit(d => d.routes.push({ id: 'legacy', cat: 'm', name: 'old one', fights: [] }));
     const d = json(s.q('routes', 'list', '--cat', 'm', '--json'));
-    assert.deepEqual(d.routes.map(r => r.id), ['record', 'attempts-only']);
+    assert.deepEqual(d.rows.map(r => r.id), ['record', 'attempts-only']);
     assert.deepEqual(d.noUnits, ['legacy']);
     const text = s.q('routes', 'list', '--cat', 'm').stdout.trimEnd().split('\n');
     assert.equal(text.at(-1), '1 route without units left out (re-propose them to keep their units)');
@@ -243,7 +243,7 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
     const s = setup(t, { record2: true });
     s.edit(d => d.routes.push({ id: 'ghost', cat: 'm', units: ['tag:7', 'exit+line:12'], fights: [] }));
     const d = json(s.q('routes', 'list', '--cat', 'm', '--owner', 'someplayer', '--json'));
-    assert.deepEqual(d.routes.map(r => r.id), ['record', 'attempts-only']);
+    assert.deepEqual(d.rows.map(r => r.id), ['record', 'attempts-only']);
     assert.deepEqual(byId(d, 'record').runs, ['someplayer/st04m602']);
     assert.equal(byId(d, 'record').best, 95);
     const only = byId(d, 'attempts-only');
@@ -261,8 +261,8 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
     assert.equal(s.q('routes', 'build', '--cat', 'm').status, 0);
     const rec = routeId('m', REC), p603 = routeId('m', P603), only = routeId('m', ONLY);
     const d = json(s.q('routes', 'list', '--cat', 'm', '--owner', 'someplayer', '--json'));
-    assert.deepEqual(d.routes.map(r => r.id), [p603, rec, only]);
-    assert.deepEqual(d.routes.map(r => r.best), [40, 95, null]);
+    assert.deepEqual(d.rows.map(r => r.id), [p603, rec, only]);
+    assert.deepEqual(d.rows.map(r => r.best), [40, 95, null]);
     assert.deepEqual(byId(d, p603).runs, ['someplayer/st04m603']);
     assert.deepEqual(byId(d, only).attempts, ['someplayer/st04m604']);
     // AC9 O2: the owner's counts come from the owner's rows only, even for a route the user also follows
@@ -326,10 +326,10 @@ describe('query routes list with no catalogue (BL23 AC9)', () => {
     assert.ok(before.equals(s.bytes()));
   });
 
-  test('--json gives an empty routes list and the note', t => {
+  test('--json gives empty rows and the note', t => {
     const s = setup(t, { fights: null });
     const d = json(s.q('routes', 'list', '--cat', 'm', '--json'));
-    assert.deepEqual(d, { note: NOTE_M, routes: [], branches: [], none: [], noUnits: [] });
+    assert.deepEqual(d, { note: NOTE_M, rows: [], branches: [], none: [], noUnits: [] });
   });
 
   test('--csv prints the note as text', t => {
@@ -352,6 +352,8 @@ describe('query routes list with no catalogue (BL23 AC9)', () => {
     assert.match(d.note, /PB/);
     assert.match(d.note, /categor/);
     assert.doesNotMatch(d.note, /routes build/);
+    assert.deepEqual(Object.keys(d).sort(), ['branches', 'none', 'note', 'rows']);
+    assert.deepEqual(d.rows, []);
   });
 
   test('a catalogue that exists is not announced as missing', t => {

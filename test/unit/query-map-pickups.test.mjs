@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { withSandbox } from '../helpers/sandbox.mjs';
 import { mapWithOthers } from '../helpers/others-fixture.mjs';
+import { assertShape } from '../helpers/json-shape.mjs';
 
 const CLI = fileURLToPath(new URL('../../scripts/query.mjs', import.meta.url));
 const MAP = 'strg/strg04';
@@ -70,12 +71,12 @@ describe('map pickups (BL25 AC2)', () => {
     assert.match(lines[6], /^yard\s+ammo\s+2\s+0$/);
   });
 
-  test('--json carries regions and items', (t) => {
+  test('--json carries rows and items', (t) => {
     const sb = setup(t);
     const r = cli(sb, [MAP, 'map', 'pickups', '--json']);
     assert.equal(r.code, 0, r.stderr);
     const out = json(r);
-    assert.deepEqual(out.regions, COUNTS);
+    assert.deepEqual(out.rows, COUNTS);
     assert.equal(out.items.length, 7);
     const armor = out.items.find(i => i.id === 6);
     assert.equal(armor.secret, true);
@@ -93,13 +94,18 @@ describe('map pickups (BL25 AC2)', () => {
     assert.ok(lines.includes('exit room,ammo,1,1'));
   });
 
+  test('map pickups --json is { rows, items }', (t) => {
+    const sb = setup(t);
+    assertShape(json(cli(sb, [MAP, 'map', 'pickups', '--json'])), { extras: ['items'], gone: ['regions'] }, 'map pickups');
+  });
+
   test('an item in a sector with no region is listed with region null', (t) => {
     const sb = setup(t, {
       things: [...THINGS, thing(11, 'ammo', 4)],
     });
     const j = cli(sb, [MAP, 'map', 'pickups', '--json']);
     assert.equal(j.code, 0, j.stderr);
-    const regions = json(j).regions;
+    const regions = json(j).rows;
     const last = regions[regions.length - 1];
     assert.equal(last.region, null);
     assert.equal(last.kind, 'ammo');
@@ -119,7 +125,7 @@ describe('map pickups (BL25 AC2)', () => {
     const sb = setup(t, {}, { user: false });
     const r = cli(sb, [MAP, 'map', 'pickups', '--json']);
     assert.equal(r.code, 0, r.stderr);
-    assert.deepEqual(json(r).regions, COUNTS);
+    assert.deepEqual(json(r).rows, COUNTS);
   });
 
   test('works with only map files, no index or runs', (t) => {
@@ -153,8 +159,8 @@ describe('map pickups (BL25 AC2)', () => {
     const r = cli(sb, [MAP, 'map', 'pickups', '--json']);
     assert.equal(r.code, 0, r.stderr);
     const out = json(r);
-    assert.ok(out.regions.length > 0);
-    assert.ok(out.regions.every(c => c.secret === 0));
+    assert.ok(out.rows.length > 0);
+    assert.ok(out.rows.every(c => c.secret === 0));
     assert.ok(out.items.every(i => i.secret === false));
   });
 
@@ -162,7 +168,7 @@ describe('map pickups (BL25 AC2)', () => {
     const sb = setup(t);
     const r = cli(sb, [MAP, 'map', 'pickups', '--json']);
     assert.equal(r.code, 0, r.stderr);
-    assert.deepEqual(json(r).regions, COUNTS);
+    assert.deepEqual(json(r).rows, COUNTS);
   });
 
   test('--owner is refused with the map-level reason', (t) => {

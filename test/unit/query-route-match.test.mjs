@@ -15,7 +15,7 @@ function cells(stdout, key) {
   assert.ok(row, `no row ${key} in:\n${stdout}`);
   return { header: splitCells(h), row: splitCells(row) };
 }
-const byId = (d, id) => d.routes.find(r => r.id === id);
+const byId = (d, id) => d.rows.find(r => r.id === id);
 const NOMO = { id: 'nomo', cat: 'o', units: ['tag:3', 'tag:4'], fights: [] };
 
 describe('routes list --match on the catalogue (BL23 AC10)', () => {
@@ -108,7 +108,7 @@ describe('routes list --match on the catalogue (BL23 AC10)', () => {
     addAttempt(s.sb, 'st04m606', { t3: 20, end: 120 });
     s.edit(d => d.routes.push({ id: 'first-unit', cat: 'm', units: ['tag:3'], fights: [] }));
     const d = json(s.q('routes', 'list', '--cat', 'm', '--match', 'st04m606', '--json'));
-    assert.deepEqual(d.routes.map(r => r.id), ['record', 'attempts-only', 'first-unit']);
+    assert.deepEqual(d.rows.map(r => r.id), ['record', 'attempts-only', 'first-unit']);
     const e = byId(d, 'first-unit');
     assert.equal(e.match, true);
     assert.equal(e.finished, false);
@@ -123,7 +123,7 @@ describe('routes list --match on the catalogue (BL23 AC10)', () => {
     const d = json(s.q('routes', 'list', '--cat', 'm', '--match', 'someplayer/st04m604', '--json'));
     const idOnly = routeId('m', ['tag:3', 'tag:4']), idRec = routeId('m', ['tag:3', 'exit+line:12+tag:4']);
     const e = byId(d, idOnly);
-    assert.ok(e, JSON.stringify(d.routes.map(r => r.id)));
+    assert.ok(e, JSON.stringify(d.rows.map(r => r.id)));
     assert.equal(e.match, true);
     assert.equal(e.finished, false);
     assert.equal(e.furthest, 'tag:4');
@@ -137,7 +137,7 @@ describe('routes list --match on the catalogue (BL23 AC10)', () => {
     const s = setup(t);
     s.edit(d => d.routes.push({ id: 'old', cat: 'm', fights: ['fight-1'] }));
     const d = json(s.q('routes', 'list', '--cat', 'm', '--match', 'someplayer/st04m604', '--json'));
-    assert.ok(!d.routes.map(r => r.id).includes('old'));
+    assert.ok(!d.rows.map(r => r.id).includes('old'));
     assert.match(s.q('routes', 'list', '--cat', 'm', '--match', 'someplayer/st04m604').stdout,
       /1 route without units left out \(re-propose them to keep their units\)/);
   });
@@ -146,15 +146,15 @@ describe('routes list --match on the catalogue (BL23 AC10)', () => {
     const s = setup(t);
     s.edit(d => d.routes.push(NOMO));
     const d = json(s.q('routes', 'list', '--cat', 'm', '--match', 'someplayer/st04m604', '--json'));
-    assert.deepEqual(d.routes.map(r => r.id), ['record', 'attempts-only']);
+    assert.deepEqual(d.rows.map(r => r.id), ['record', 'attempts-only']);
   });
 
   test('--match --route limits the table to that route', t => {
     const s = setup(t);
     const d = json(s.q('routes', 'list', '--cat', 'm', '--match', 'someplayer/st04m604', '--route', 'attempts-only', '--json'));
-    assert.equal(d.routes.length, 1);
-    assert.equal(d.routes[0].id, 'attempts-only');
-    assert.equal(d.routes[0].match, true);
+    assert.equal(d.rows.length, 1);
+    assert.equal(d.rows[0].id, 'attempts-only');
+    assert.equal(d.rows[0].match, true);
     const r = s.q('routes', 'list', '--cat', 'm', '--match', 'someplayer/st04m604', '--route', 'attempts-only');
     assert.equal(r.status, 0, r.stderr);
     assert.doesNotMatch(r.stdout, /^record( |$)/m);
@@ -165,24 +165,24 @@ describe('routes list --match on the catalogue (BL23 AC10)', () => {
     const s = setup(t);
     s.edit(d => { d.routes.find(r => r.id === 'attempts-only').name = 'side branch'; });
     const d = json(s.q('routes', 'list', '--cat', 'm', '--match', 'someplayer/st04m604', '--route', 'side branch', '--json'));
-    assert.equal(d.routes.length, 1);
-    assert.equal(d.routes[0].id, 'attempts-only');
-    assert.equal(d.routes[0].name, 'side branch');
+    assert.equal(d.rows.length, 1);
+    assert.equal(d.rows[0].id, 'attempts-only');
+    assert.equal(d.rows[0].name, 'side branch');
   });
 
   test('--match --route takes a unique id prefix of 3+ characters', t => {
     const s = setup(t);
     const d = json(s.q('routes', 'list', '--cat', 'm', '--match', 'someplayer/st04m604', '--route', 'att', '--json'));
-    assert.deepEqual(d.routes.map(r => r.id), ['attempts-only']);
+    assert.deepEqual(d.rows.map(r => r.id), ['attempts-only']);
   });
 
   test('--match --route works on a route of another category', t => {
     const s = setup(t);
     s.edit(d => d.routes.push(NOMO));
     const d = json(s.q('routes', 'list', '--cat', 'm', '--match', 'someplayer/st04m604', '--route', 'nomo', '--json'));
-    assert.deepEqual(d.routes.map(r => r.id), ['nomo']);
-    assert.equal(d.routes[0].match, true);
-    assert.equal(d.routes[0].finished, false);
+    assert.deepEqual(d.rows.map(r => r.id), ['nomo']);
+    assert.equal(d.rows[0].match, true);
+    assert.equal(d.rows[0].finished, false);
   });
 
   test('--match --route says when the one route does not match', t => {

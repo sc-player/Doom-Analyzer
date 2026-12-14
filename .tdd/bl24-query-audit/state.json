@@ -15,7 +15,8 @@
   "backlogId": "BL24",
   "backlogFile": "docs/backlog.html",
   "followUps": [
-    "stats attempts route attempts still add attempts with no completed unit (early resets) to the finished routes (fight data rule); routes list/deaths leave them out of the routes: document in AC21"
+    "stats attempts route attempts still add attempts with no completed unit (early resets) to the finished routes (fight data rule); routes list/deaths leave them out of the routes: document in AC21",
+    "map runs no longer prints the outside-every-region note (it skips the region load); decide in AC21 whether to restore it from stored data"
   ],
   "acs": [
     {
@@ -56,15 +57,15 @@
     },
     {
       "id": "AC10",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC11",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC12",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC13",
@@ -105,6 +106,7 @@
   ],
   "log": [
     "interview from the audit page decisions 2026-12-14",
-    "feature plan: 21 ACs; open questions resolved by the orchestrator"
+    "feature plan: 21 ACs; open questions resolved by the orchestrator",
+    "AC10: user chose full category.mjs update --retrace instead of a --counts option"
   ]
 }
