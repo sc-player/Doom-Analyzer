@@ -50,8 +50,8 @@ describe('stats attempts and stats fights --build on the catalogue (BL23 AC11)',
 
   test('stats attempts --route lists only the fights that route uses', t => {
     const s = setup(t, { record2: true });
-    assert.deepEqual(json(S(s, '--route', 'record2', '--json')).fights, []);
-    assert.deepEqual(json(S(s, '--route', 'record', '--json')).fights.map(f => f.id), ['fight-1']);
+    assert.deepEqual(json(S(s, '--route', 'record2', '--json')).rows, []);
+    assert.deepEqual(json(S(s, '--route', 'record', '--json')).rows.map(f => f.id), ['fight-1']);
   });
 
   test('stats attempts --route takes a name and a unique id prefix', t => {
@@ -82,7 +82,7 @@ describe('stats attempts and stats fights --build on the catalogue (BL23 AC11)',
     const s = withAttempt(t);
     const d = json(S(s, '--json'));
     assert.deepEqual(ids(d), ['record', 'attempts-only', 'record2']);
-    assert.deepEqual(d.fights.map(f => f.id), ['fight-1']);
+    assert.deepEqual(d.rows.map(f => f.id), ['fight-1']);
   });
 
   test('stats fights --build lists an unfinished route the owner followed, finished false, milestones only', t => {

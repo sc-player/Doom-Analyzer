@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
+import { assertShape } from '../helpers/json-shape.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
 import { mapWithOthers, trace } from '../helpers/others-fixture.mjs';
 import { INDEX_COLUMNS, runFolderName } from '../../scripts/lib/category.mjs';
@@ -130,9 +131,10 @@ describe('stats pickups (BL25 AC4)', () => {
     const r = run(sb, '--json');
     assert.equal(r.code, 0, r.stderr);
     const out = json(r);
+    assertShape(out, { extras: ['runs'], gone: ['items'], min: 7 });
     assert.equal(out.runs, 3);
-    assert.equal(out.items.length, 7);
-    const by = id => out.items.find(i => i.id === id);
+    assert.equal(out.rows.length, 7);
+    const by = id => out.rows.find(i => i.id === id);
     assert.deepEqual(by(4), { id: 4, name: 'thing 4', kind: 'health', x: 40, y: 80, region: 'hall', secret: false, took: 2, runs: 3, medianTic: 45, firstTic: 40, lastTic: 50 });
     assert.equal(by(3).medianTic, null);
     assert.equal(by(6).secret, true);
@@ -152,20 +154,20 @@ describe('stats pickups (BL25 AC4)', () => {
   test('a drop at an unplaced position is not listed and does not change counts', (t) => {
     const sb = setup(t);
     const out = json(run(sb, '--json'));
-    assert.ok(!out.items.some(i => i.x === 999));
-    assert.equal(out.items.length, 7);
-    assert.equal(out.items.find(i => i.id === 2).took, 2);
+    assert.ok(!out.rows.some(i => i.x === 999));
+    assert.equal(out.rows.length, 7);
+    assert.equal(out.rows.find(i => i.id === 2).took, 2);
   });
 
   test('attempts do not count', (t) => {
     const sb = setup(t);
     const out = json(run(sb, '--json'));
-    assert.equal(out.items.find(i => i.id === 3).took, 0);
+    assert.equal(out.rows.find(i => i.id === 3).took, 0);
   });
 
   test('a player\'s runs never change the user\'s rows', (t) => {
-    const withPlayer = json(run(setup(t), '--json')).items;
-    const without = json(run(setup(t, {}, { others: false }), '--json')).items;
+    const withPlayer = json(run(setup(t), '--json')).rows;
+    const without = json(run(setup(t, {}, { others: false }), '--json')).rows;
     assert.deepEqual(withPlayer, without);
   });
 
@@ -175,7 +177,7 @@ describe('stats pickups (BL25 AC4)', () => {
     assert.equal(r.code, 0, r.stderr);
     const out = json(r);
     assert.equal(out.runs, 2);
-    const by = id => out.items.find(i => i.id === id);
+    const by = id => out.rows.find(i => i.id === id);
     assert.equal(by(3).took, 2);
     assert.equal(by(3).runs, 2);
     assert.equal(by(1).took, 1);
@@ -202,9 +204,10 @@ describe('stats pickups (BL25 AC4)', () => {
     const r = run(sb, '--json');
     assert.equal(r.code, 0, r.stderr);
     const out = json(r);
+    assertShape(out, { min: 0, extras: ['note', 'runs'] });
     assert.equal(typeof out.note, 'string');
     assert.equal(out.runs, 0);
-    assert.deepEqual(out.items, []);
+    assert.deepEqual(out.rows, []);
   });
 
   test('a player with no finished run: the owner note', (t) => {
@@ -234,7 +237,7 @@ describe('stats pickups (BL25 AC4)', () => {
     const sb = setup(t, { things: [...THINGS, thing(11, 'ammo', 4)] });
     const j = run(sb, '--json');
     assert.equal(j.code, 0, j.stderr);
-    const items = json(j).items;
+    const items = json(j).rows;
     assert.equal(items[items.length - 1].id, 11);
     assert.equal(items[items.length - 1].region, null);
     const text = run(sb);

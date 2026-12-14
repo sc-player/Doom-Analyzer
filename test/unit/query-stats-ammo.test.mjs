@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
+import { assertShape } from '../helpers/json-shape.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
 import { mapWithOthers, runTrace, simpleTrace } from '../helpers/others-fixture.mjs';
 import { INDEX_COLUMNS, runFolderName } from '../../scripts/lib/category.mjs';
@@ -119,6 +120,7 @@ describe('stats ammo (BL25 AC6)', () => {
     const r = run(sb, '--json');
     assert.equal(r.code, 0, r.stderr);
     const out = json(r);
+    assertShape(out, { extras: ['runs', 'skipped', 'labels'] });
     assert.equal(out.runs, 2);
     assert.equal(out.skipped, 1);
     assert.deepEqual(out.labels, { clip: 'bullets', shell: 'shells', misl: '40mm', cell: '.223' });

@@ -103,12 +103,12 @@ describe('attempts as runs: sections and regions', () => {
   test('sections count a stretch once an attempt completed it; the stretch it ended in counts its death or reset', (t) => {
     const sb = setup(t);
     const s = json(cli(sb, ['strg/strg04', 'stats', 'sections', '--cat', 'm', '--json']));
-    const at = (from, to) => s.sections.find(x => x.from === from && x.to === to);
+    const at = (from, to) => s.rows.find(x => x.from === from && x.to === to);
     // start -> tag 3: 189 (20), 239 (30) and attempt 00001 (25); 00002 reset before it
     assert.deepEqual([at('start', 'tag:3').runs, at('start', 'tag:3').best, at('start', 'tag:3').median], [3, 20, 25]);
     assert.deepEqual([at('start', 'tag:3').deaths, at('start', 'tag:3').resets], [0, 1]);
     assert.deepEqual([at('tag:3', 'tag:4').runs, at('tag:3', 'tag:4').deaths, at('tag:3', 'tag:4').resets], [2, 1, 0]);
-    assert.equal(json(cli(sb, ['strg/strg04', 'stats', 'sections', '--cat', 'm', '--finished', '--json'])).sections[0].runs, 2);
+    assert.equal(json(cli(sb, ['strg/strg04', 'stats', 'sections', '--cat', 'm', '--finished', '--json'])).rows[0].runs, 2);
   });
 
   test('a best comes with the kills behind it: the PB\'s and the best run\'s kills in that stretch (user: comparability is judged case by case)', (t) => {
@@ -122,15 +122,15 @@ describe('attempts as runs: sections and regions', () => {
     // an attempt that rushed tag 3 in 10 tics, killing nothing: the best, but with no kills against the PB's 2
     writeFileSync(join(md, 'attempts', 'strg04m-00001.csv.gz'), gzipSync(trace({ t3: 10, t4: 999, end: 45, finished: false })));
     const s = json(cli(sb, ['strg/strg04', 'stats', 'sections', '--cat', 'm', '--json']));
-    const first = s.sections.find(x => x.from === 'start' && x.to === 'tag:3');
+    const first = s.rows.find(x => x.from === 'start' && x.to === 'tag:3');
     assert.deepEqual([first.best, first.bestRun, first.bestKills, first.pbKills], [10, 'strg04m-00001', 0, 2]);
   });
 
   test('regions count an attempt once it was done with the region (it reached the PB\'s next milestone after the PB\'s last visit); deaths and resets per region', (t) => {
     const sb = setup(t);
     withRegions(sb);
-    const rows = json(cli(sb, ['strg/strg04', 'stats', 'regions', '--cat', 'm', '--json']));
-    const r = id => rows.find(x => x.region === id);
+    const out = json(cli(sb, ['strg/strg04', 'stats', 'regions', '--cat', 'm', '--json']));
+    const r = id => out.rows.find(x => x.region === id);
     // yard: 189 20, 239 30, attempt 00001 25 (it reached tag 3, the PB's milestone after the yard); 00002 did not
     assert.deepEqual([r('yard').runs, r('yard').best, r('yard').median, r('yard').deaths, r('yard').resets], [3, 20, 25, 0, 1]);
     // hall: 00001 died there before tag 4: no time, one death
@@ -176,7 +176,7 @@ describe('attempts as runs: commands over every run', () => {
   test('herding --all has a row per run, attempts included', (t) => {
     const sb = setup(t);
     withRegions(sb);
-    assert.deepEqual(json(cli(sb, ['strg/strg04', 'stats', 'herding', '--cat', 'm', '--json'])).runs.map(r => r.name),
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'stats', 'herding', '--cat', 'm', '--json'])).rows.map(r => r.name),
       ['strg04m-00189', 'strg04m-00239', 'strg04m-00001', 'strg04m-00002']);
   });
 });
@@ -252,7 +252,7 @@ describe('attempts as runs: loading and runs', () => {
     }
     writeFileSync(join(sb.paths.runs, 'strg', 'strg04', 'attempts', 'strg04m-00001.csv.gz'), gzipSync([head, ...rows].join('\n') + '\n'));
     const w = json(cli(sb, ['strg/strg04', 'run', 'weapons', '00001', '--cat', 'm', '--json']));
-    assert.deepEqual(w.weapons.map(x => [x.weapon, x.attacks]), [[1, 2]]);
+    assert.deepEqual(w.rows.map(x => [x.weapon, x.attacks]), [[1, 2]]);
   });
 
   test('routes: finished runs\' milestone-unit orders, with the attempts on each; branch points include attempts', (t) => {
@@ -334,7 +334,7 @@ describe('query attempts: other players\' runs (BL19 AC13)', () => {
     const withSb = withSandbox(t, {}); mapWithOthers(withSb);
     const withoutSb = withSandbox(t, {}); mapWithOthers(withoutSb, { others: false });
     for (const sb of [withSb, withoutSb]) {
-      const m = json(cli(sb, ['strg/strg04', 'stats', 'brief', '--cat', 'm', '--json'])).categories.find(c => c.code === 'm');
+      const m = json(cli(sb, ['strg/strg04', 'stats', 'brief', '--cat', 'm', '--json'])).rows.find(c => c.code === 'm');
       assert.equal(m.attempts, 1);
     }
   });

@@ -62,7 +62,7 @@ describe('BL6: query CLI on the real strg04 runs', () => {
     if (!ready(t)) return;
     const s = q(['stats', 'sections', '--cat', 'm']);
     assert.equal(s.pbRoute.pb, 12702);
-    const sec = s.sections.find(x => x.from === 'secret:103' && x.to === 'key:blue-card');
+    const sec = s.rows.find(x => x.from === 'secret:103' && x.to === 'key:blue-card');
     assert.deepEqual([sec.pb, sec.onPbRoute], [3377, true]);     // no switch between them since repeatable lifts left the milestones
     assert.ok(sec.best <= 2905, `best ${sec.best}`);
     const r = q(['routes', 'list', '--cat', 'm']);
@@ -184,7 +184,7 @@ describe('BL14: herding on the real strg04 runs', () => {
     const r239 = x.things.filter(k => k.run === 'strg04m-00239');
     assert.deepEqual(r239.map(k => [k.id, k.to, k.stray]), [[710, 'north-east water trench', false], [711, 'north-east water trench', false]]);
     assert.ok(Math.abs(r239[0].tic - r239[1].tic) <= 70);
-    assert.equal(x.runs[0].name, 'strg04m-01114');   // fastest first: the record since 2026-12-01
+    assert.equal(x.rows[0].name, 'strg04m-01114');   // fastest first: the record since 2026-12-01
     const r = spawnSync(process.execPath, [CLI, 'strg/strg04', 'stats', 'herding', '--cat', 'm', '--finished'], { env, encoding: 'utf8', timeout: 60000 });
     assert.equal(r.status, 0, r.stderr);
     const header = r.stdout.split(/\r?\n/).find(l => l.startsWith('run '));

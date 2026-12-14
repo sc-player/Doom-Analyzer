@@ -39,9 +39,9 @@ describe('BL25: the cross commands on the real strg04 data', () => {
     if (!ready(t, THINGS, join(MAP, 'map', 'region-map.json'))) return;
     const out = q(['stats', 'pickups', '--cat', 'm']);
     const placed = q(['map', 'pickups']).items;
-    assert.equal(out.items.length, placed.length);
+    assert.equal(out.rows.length, placed.length);
     assert.ok(out.runs > 0, 'no finished runs');
-    for (const i of out.items) {
+    for (const i of out.rows) {
       assert.ok(i.took >= 0 && i.took <= out.runs, `${i.name} ${i.id}: took ${i.took} of ${out.runs}`);
       assert.equal(i.medianTic === null, i.took === 0);
     }

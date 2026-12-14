@@ -16,7 +16,7 @@ const fixture = t => {
   return s;
 };
 const pair = x => `${x.from}>${x.to}`;
-const sec = (d, p) => d.sections.find(x => pair(x) === p);
+const sec = (d, p) => d.rows.find(x => pair(x) === p);
 
 describe('stats sections --route (BL23 AC14)', () => {
   test('without --route the PB route output is unchanged', t => {
@@ -34,11 +34,11 @@ describe('stats sections --route (BL23 AC14)', () => {
     ]);
   });
 
-  test('without --route the JSON keeps sections and pbRoute and has no route keys', t => {
+  test('without --route the JSON keeps rows and pbRoute and has no route keys', t => {
     const s = fixture(t);
     const d = json(SEC(s, '--json'));
     assert.deepEqual(d.pbRoute, { pb: 100, sumOfBest: 100, loss: 0 });
-    assert.deepEqual(d.sections.map(pair), ['start>tag:3', 'tag:3>tag:4', 'tag:4>line:12', 'line:12>exit']);
+    assert.deepEqual(d.rows.map(pair), ['start>tag:3', 'tag:3>tag:4', 'tag:4>line:12', 'line:12>exit']);
     for (const k of ['route', 'reference', 'total']) assert.ok(!(k in d), k);
   });
 
@@ -60,8 +60,8 @@ describe('stats sections --route (BL23 AC14)', () => {
   test('an unfinished route has the stretches between its units and no exit stretch', t => {
     const s = fixture(t);
     const d = json(SEC(s, '--route', 'attempts-only', '--json'));
-    assert.deepEqual(d.sections.map(pair), ['start>tag:3', 'tag:3>tag:4']);
-    for (const x of d.sections) assert.ok(!x.from.includes('exit') && !x.to.includes('exit'));
+    assert.deepEqual(d.rows.map(pair), ['start>tag:3', 'tag:3>tag:4']);
+    for (const x of d.rows) assert.ok(!x.from.includes('exit') && !x.to.includes('exit'));
   });
 
   test('the unfinished route\'s section numbers come from every run that hit the two units in a row', t => {
@@ -116,7 +116,7 @@ describe('stats sections --route (BL23 AC14)', () => {
     assert.equal(b.pbLoss, 0);
     assert.deepEqual(d.reference, { name: 'st04m602', kind: 'run', pb: true, tics: 100 });
     assert.deepEqual(d.total, { reference: 100, sumOfBest: 100, loss: 0 });
-    assert.equal(d.sections[d.sections.length - 1].to, 'exit+line:12+tag:4');
+    assert.equal(d.rows[d.rows.length - 1].to, 'exit+line:12+tag:4');
   });
 
   test('with no PB of the user\'s --route still works and says the reference is not a PB', t => {
@@ -130,7 +130,7 @@ describe('stats sections --route (BL23 AC14)', () => {
     const d = json(SEC(s, '--route', 'record', '--json'));
     assert.equal(d.reference.pb, false);
     assert.equal(d.total.loss, null);
-    for (const x of d.sections) assert.equal(x.pbLoss, null, pair(x));
+    for (const x of d.rows) assert.equal(x.pbLoss, null, pair(x));
     // guard: without --route the PB note stays
     const n = SEC(s);
     assert.equal(n.status, 0, n.stderr);
@@ -161,7 +161,7 @@ describe('stats sections --route (BL23 AC14)', () => {
     const r = SEC(s, '--route', 'record2');
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stdout.trimEnd(), note);
-    assert.deepEqual(json(SEC(s, '--route', 'record2', '--json')), { note, sections: [] });
+    assert.deepEqual(json(SEC(s, '--route', 'record2', '--json')), { note, rows: [] });
   });
 
   test('--finished leaves an unfinished route without a reference', t => {
@@ -221,10 +221,10 @@ describe('stats sections --route (BL23 AC14)', () => {
   test('--all adds the sections off the route after the route\'s', t => {
     const s = fixture(t);
     const all = json(SEC(s, '--route', 'attempts-only', '--all', '--json'));
-    assert.deepEqual(all.sections.slice(0, 2).map(pair), ['start>tag:3', 'tag:3>tag:4']);
-    assert.ok(all.sections.slice(2).some(x => pair(x) === 'tag:3>exit+line:12+tag:4'), all.sections.map(pair).join(' '));
+    assert.deepEqual(all.rows.slice(0, 2).map(pair), ['start>tag:3', 'tag:3>tag:4']);
+    assert.ok(all.rows.slice(2).some(x => pair(x) === 'tag:3>exit+line:12+tag:4'), all.rows.map(pair).join(' '));
     const plain = json(SEC(s, '--route', 'attempts-only', '--json'));
-    assert.ok(!plain.sections.some(x => pair(x) === 'tag:3>exit+line:12+tag:4'));
+    assert.ok(!plain.rows.some(x => pair(x) === 'tag:3>exit+line:12+tag:4'));
   });
 
   test('sectionTable accepts an attempt as the reference', () => {

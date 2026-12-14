@@ -109,7 +109,7 @@ describe('query fights', () => {
     assert.notEqual(again.status, 0);
     assert.match(again.stderr, /fights\.json already exists/);
     const list = JSON.parse(q('stats', 'fights', '--json').stdout);
-    assert.deepEqual(list.map(f => [f.id, f.start, f.end]), [['fight-1', 100, 900], ['fight-2', 900, 1500]]);
+    assert.deepEqual(list.rows.map(f => [f.id, f.start, f.end]), [['fight-1', 100, 900], ['fight-2', 900, 1500]]);
   });
 });
 
@@ -223,7 +223,7 @@ describe('query weapons on the game data (BL16)', () => {
     const w = JSON.parse(r.stdout);
     assert.equal(w.gameData, 'test');
     assert.deepEqual([w.ammo.clip.max, w.ammo.misl.max], [180, 18]);
-    const cg = w.weapons.find(x => x.weapon === 3), pistol = w.weapons.find(x => x.weapon === 1);
+    const cg = w.rows.find(x => x.weapon === 3), pistol = w.rows.find(x => x.weapon === 1);
     assert.deepEqual(cg.engine, { ammo: 'clip', shots: 2, ammoPerAttack: 2, pellets: 1, ticsPerAttack: 5 });
     assert.deepEqual(pistol.engine, { ammo: 'clip', shots: 2, ammoPerAttack: 2, pellets: 1, ticsPerAttack: 13 });
     const txt = q('run', 'weapons', 'pb');
@@ -240,13 +240,13 @@ describe('query weapons on the game data (BL16)', () => {
     const w = JSON.parse(r.stdout);
     assert.equal(w.gameData, 'doom2');
     assert.equal(w.ammo.clip.max, 200);
-    assert.deepEqual(w.weapons.find(x => x.weapon === 3).engine, { ammo: 'clip', shots: 2, ammoPerAttack: 2, pellets: 1, ticsPerAttack: 8 });
+    assert.deepEqual(w.rows.find(x => x.weapon === 3).engine, { ammo: 'clip', shots: 2, ammoPerAttack: 2, pellets: 1, ticsPerAttack: 8 });
     rmSync(join(sb.paths.data, 'game'), { recursive: true, force: true });
     const bare = q('run', 'weapons', 'pb', '--json');
     assert.equal(bare.status, 0, bare.stderr);
     const b = JSON.parse(bare.stdout);
     assert.equal(b.gameData, null);
-    assert.equal(b.weapons.find(x => x.weapon === 3).engine, null);
+    assert.equal(b.rows.find(x => x.weapon === 3).engine, null);
   });
 
   test('names from the WAD\'s balance; each monster\'s advice says whether it is the WAD\'s own or the Doom II defaults', (t) => {
@@ -255,7 +255,7 @@ describe('query weapons on the game data (BL16)', () => {
     balance(sb, { weapons: { 3: { name: 'dual-wield' } },
       monsters: { TROO: { use: [{ weapon: 3, why: 'two 9mm guns drop an imp in a few cycles' }] } } });
     const w = JSON.parse(q('run', 'weapons', 'pb', '--json').stdout);
-    assert.equal(w.weapons.find(x => x.weapon === 3).name, 'dual-wield');
+    assert.equal(w.rows.find(x => x.weapon === 3).name, 'dual-wield');
     const imp = w.monsters.find(m => m.sprite === 'TROO'), demon = w.monsters.find(m => m.sprite === 'SARG');
     assert.equal(imp.advice, 'wad');
     assert.equal(demon.advice, 'doom2');
@@ -308,7 +308,7 @@ describe('query attempts', () => {
     const a2 = d.attempts.find(a => a.name === 't01m-00002');
     assert.deepEqual([a2.routes, a2.through.map(c => c.fight), a2.endedIn.fight, a2.endedIn.tics, a2.endedIn.kills], [['route'], ['fight-1'], 'fight-2', 350, 3]);
     // the catalogue: every fight once over every run and attempt (the same as the one route here)
-    assert.deepEqual(d.fights.map(f => [f.id, f.entered, f.through, f.died, f.reset]), [['fight-1', 3, 2, 0, 1], ['fight-2', 2, 1, 1, 0]]);
+    assert.deepEqual(d.rows.map(f => [f.id, f.entered, f.through, f.died, f.reset]), [['fight-1', 3, 2, 0, 1], ['fight-2', 2, 1, 1, 0]]);
     assert.deepEqual(d.noTrace, ['t01m-00004.lmp']);     // t01m-00005 is another category
     const text = q('stats', 'attempts');
     assert.match(text.stdout, /route route \(t01m-00001\): 2 attempts, 1 finished runs/);
@@ -330,11 +330,11 @@ describe('query fights: routes', () => {
       [['route', 't01m-00001', ['fight-1', 'fight-2']], ['again', 't01m-00001', ['fight-1', 'fight-2']]]);
     assert.match(q('routes', 'fights', '--propose', '--write', '--route', 'again').stderr, /route again already exists/);
     const list = JSON.parse(q('stats', 'fights', '--json').stdout);
-    assert.deepEqual(list.map(f => [f.route, f.id]), [['route', 'fight-1'], ['route', 'fight-2'], ['again', 'fight-1'], ['again', 'fight-2']]);
+    assert.deepEqual(list.rows.map(f => [f.route, f.id]), [['route', 'fight-1'], ['route', 'fight-2'], ['again', 'fight-1'], ['again', 'fight-2']]);
     // user, 2026-12-06: a run counts on every route it matches; the catalogue counts it once per fight
     const d = JSON.parse(q('stats', 'attempts', '--json').stdout);
     assert.deepEqual(d.routes.map(x => [x.id, x.runs]), [['route', 1], ['again', 1]]);
-    assert.deepEqual(d.fights.map(f => [f.id, f.through]), [['fight-1', 1], ['fight-2', 1]]);
+    assert.deepEqual(d.rows.map(f => [f.id, f.through]), [['fight-1', 1], ['fight-2', 1]]);
   });
 });
 
@@ -543,7 +543,7 @@ describe('routes fights (BL22 AC3)', () => {
     const { q } = setup(t);
     q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
     const list = JSON.parse(q('stats', 'fights', '--json').stdout);
-    assert.deepEqual(list.map(f => [f.id, f.start, f.end]), [['fight-1', 100, 900], ['fight-2', 900, 1500]]);
+    assert.deepEqual(list.rows.map(f => [f.id, f.start, f.end]), [['fight-1', 100, 900], ['fight-2', 900, 1500]]);
   });
 });
 

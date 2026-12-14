@@ -575,7 +575,7 @@ function brief(mapPath, o, part) {
     cat = { ...c, routes, pbGroups, fights: fightRows, funnel,
       notes: { path: shown(join(view, 'notes.md')), exists: existsSync(join(view, 'notes.md')) } };
   }
-  if (o.json) { console.log(JSON.stringify({ categories, cat }, null, 2)); return; }
+  if (o.json) { console.log(JSON.stringify({ rows: categories, cat }, null, 2)); return; }
   console.log(briefStatsText(categories, cat));
 }
 
@@ -857,7 +857,7 @@ function main() {
     const res = route.noUnits ? null : routeSections(route, runsIn, { all: o.all });
     if (!res) {
       const note = `no run of ${o.owner || 'yours'} on route ${route.id}: sections has nothing to show`;
-      if (o.json) console.log(JSON.stringify({ note, sections: [] }, null, 2)); else console.log(note);
+      if (o.json) console.log(JSON.stringify({ note, rows: [] }, null, 2)); else console.log(note);
       return;
     }
     const { reference, sections, total } = res;
@@ -872,7 +872,7 @@ function main() {
     const totalLine = reference.pb ? `PB ${sec(total.reference)}  sum of best ${sec(total.sumOfBest)}  loss ${sec(total.loss)}`
       : `reference ${sec(total.reference)}  sum of best ${sec(total.sumOfBest)}  (no loss: the reference is not a PB)`;
     const NL = String.fromCharCode(10);
-    out({ route: { id: route.id, name: route.name, finished: route.finished, furthest: route.furthest }, reference, sections, total }, rows, cols,
+    out({ rows: sections, route: { id: route.id, name: route.name, finished: route.finished, furthest: route.furthest }, reference, total }, rows, cols,
       head + NL + table(rows, cols) + NL + totalLine + NL + 'runs include attempts (--finished: finished runs only); a best may do less ' +
       'work than the PB (see the kills): judge comparability case by case');
   };
@@ -992,7 +992,7 @@ function main() {
     }
     case 'sections': {
       if (o.route !== undefined) { sectionsOnRoute(); break; }
-      if (!pbRun) { noPb('sections', { sections: [] }); break; }
+      if (!pbRun) { noPb('sections', { rows: [] }); break; }
       // every run, attempts included: an attempt has a time for each stretch it completed; the stretch it ended in (from its
       // last milestone, on the PB's route when one is) counts its death or reset
       const everyRun = all();
@@ -1024,7 +1024,7 @@ function main() {
       const rows = list.map(s => ({ ...s, pbS: sec(s.pb), bestS: sec(s.best), medianS: sec(s.median), lossS: sec(s.pbLoss),
         'kills pb/best': `${s.pbKills ?? '-'}/${s.bestKills ?? '-'}` }));
       const cols = ['from', 'to', 'runs', 'pbS', 'bestS', 'bestRun', 'kills pb/best', 'medianS', 'lossS', 'deaths', 'resets'];
-      out(t, rows, cols, `${table(rows, cols)}\nPB ${sec(t.pbRoute.pb)}  sum of best ${sec(t.pbRoute.sumOfBest)}  ` +
+      out({ rows: t.sections, pbRoute: t.pbRoute }, rows, cols, `${table(rows, cols)}\nPB ${sec(t.pbRoute.pb)}  sum of best ${sec(t.pbRoute.sumOfBest)}  ` +
         `loss ${sec(t.pbRoute.loss)}` + String.fromCharCode(10) + 'runs include attempts (--finished: finished runs only); a best may do less ' +
         'work than the PB (see the kills): judge comparability case by case');
       break;
@@ -1119,14 +1119,14 @@ function main() {
       break;
     }
     case 'stats-pickups': {
-      if (!runs.length) { noPb('pickups', { runs: 0, items: [] }); break; }
+      if (!runs.length) { noPb('pickups', { runs: 0, rows: [] }); break; }
       const items = pickupStats(placedForStats.items, runs.map(r => ({ name: r.name, events: r.events })));
       const rows = items.map(i => ({ id: i.id, name: i.name, kind: i.kind, region: i.region, secret: i.secret,
         took: i.took, runs: i.runs, medianTic: i.medianTic, firstTic: i.firstTic, lastTic: i.lastTic }));
       const text = table(items.map(i => ({ id: i.id, name: i.name, kind: i.kind, region: i.region ?? '-', secret: i.secret ? 'yes' : '',
         took: `${i.took}/${i.runs}`, median: i.medianTic == null ? '-' : formatTics(i.medianTic) })),
       ['id', 'name', 'kind', 'region', 'secret', 'took', 'median']);
-      out({ runs: runs.length, items }, rows, ['id', 'name', 'kind', 'region', 'secret', 'took', 'runs', 'medianTic', 'firstTic', 'lastTic'], text);
+      out({ runs: runs.length, rows: items }, rows, ['id', 'name', 'kind', 'region', 'secret', 'took', 'runs', 'medianTic', 'firstTic', 'lastTic'], text);
       break;
     }
     case 'stats-ammo': {
@@ -1160,7 +1160,7 @@ function main() {
       break;
     }
     case 'bursts': {
-      if (!pbRun) { noPb('bursts', { bursts: [] }); break; }
+      if (!pbRun) { noPb('bursts', { rows: [] }); break; }
       const n = Number(o.n);
       if (!Number.isInteger(n) || n < 2) usage(`--n must be a whole number >= 2 (got ${o.n})`);
       const byName = new Map(runs.map(r => [r.name, r]));
@@ -1169,7 +1169,7 @@ function main() {
       const rows = b.map(x => ({ section: `${x.from} -> ${x.to}`, run: x.best.run, start: formatTics(x.best.start),
         best: sec(x.best.tics), pb: sec(x.pb?.tics), gain: sec(x.gain), things: [...new Set(x.best.names)].join(', '),
         region: x.region }));
-      out(b, rows, ['section', ...rc, 'run', 'start', 'best', 'pb', 'gain', 'things']);
+      out({ rows: b }, rows, ['section', ...rc, 'run', 'start', 'best', 'pb', 'gain', 'things']);
       break;
     }
     case 'pickups': {
@@ -1231,7 +1231,7 @@ function main() {
       const txt = data.map(d => ({ run: d.run, time: d.time, ...Object.fromEntries(regions.groups.flatMap(g => {
         const x = d.groups[g.name]; return [[`${g.name} in`, x ? formatTics(x.first) : '-'], [`${g.name} time`, x ? sec(x.tics) : '-']];
       })) }));
-      out(data, txt, cols, table(txt, cols));
+      out({ rows: data }, txt, cols, table(txt, cols));
       break;
     }
     case 'ammo': {
@@ -1268,7 +1268,7 @@ function main() {
     }
     case 'weapons': {
       const chosen = args[0] === undefined ? all() : [pickAny(args[0])];   // every run, attempts included
-      if (!chosen.length) { out({ runs: [], gameData: null, ammo: {}, weapons: [], monsters: [], notes: [] }, [], [], 'no runs in this category'); break; }
+      if (!chosen.length) { out({ rows: [], runs: [], gameData: null, ammo: {}, monsters: [], notes: [] }, [], [], 'no runs in this category'); break; }
       // names, ammo worth and advice from the balance (the WAD's over Doom II's); ammo caps, spawn health and each weapon's
       // engine numbers from the game data (the WAD's own from its DEHACKED, else Doom II's; none: measured numbers alone)
       const { runsDir } = getConfig();
@@ -1296,7 +1296,7 @@ function main() {
             measuredHealth: health[sprite] ?? null, ...monsterAdvice(bal, wadBal, wname, sprite),
           };
         });
-      const data = { runs: chosen.map(r => r.name), gameData: g?.source ?? null, ammo: bal.ammo, weapons, monsters, notes: bal.notes ?? [] };
+      const data = { rows: weapons, runs: chosen.map(r => r.name), gameData: g?.source ?? null, ammo: bal.ammo, monsters, notes: bal.notes ?? [] };
       const dash = v => (v == null ? '-' : String(v));
       const wtxt = weapons.map(w => ({
         weapon: w.name, ammo: w.ammoType ? bal.ammo[w.ammoType]?.name ?? w.ammoType : '-', attacks: w.attacks,
@@ -1361,7 +1361,7 @@ function main() {
       }
       const results = all().map(r => ({ name: r.name, time: r.time, timeTics: r.timeTics, end: r.end, herding: herding(r.events, ctx) }));
       const x = herdingAcross(results);
-      const data = { regions: x.regions.map(id => ({ region: id, name: regions.name(id) })), runs: x.runs };
+      const data = { rows: x.runs, regions: x.regions.map(id => ({ region: id, name: regions.name(id) })) };
       // text: the 6 regions with the most strays, the rest summed as 'other' (--json has every region)
       const shown = x.regions.slice(0, 6), rest = x.regions.slice(6);
       const rows = x.runs.map(r => ({ run: r.name, time: r.time, strays: r.strays,
@@ -1531,18 +1531,18 @@ function main() {
         break;
       }
       const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} routes fights --propose --write`);
-      if (args[0] === undefined && !pbRun) { noPb('fights', { spans: [] }); break; }
+      if (args[0] === undefined && !pbRun) { noPb('fights', { rows: [] }); break; }
       // the category's routes (BL23 AC16); --route limits it to one route of any category; a file without routes is one implicit route
       const scoped = doc.routes?.length || o.route !== undefined ? routeScope(doc) : doc;
       const r = pickAny(args[0]);
       const ms = routeMilestones(r.tl, lines);
       if (o.route !== undefined && !routesOf(scoped).some(x => x.fights.length)) {
         const note = `no fights on ${scoped.routes[0].id}: routes fights --propose ${r.name} --route ${scoped.routes[0].id} --write`;
-        if (o.json) { console.error(note); console.log('[]'); } else console.log(note);
+        if (o.json) console.log(JSON.stringify({ note, rows: [] }, null, 2)); else console.log(note);
         break;
       }
       const spans = routesOf(scoped).flatMap(route => fightSpans(ms, route.fights, visitsOf(r)).map(f => ({ route: route.id, ...f })));
-      out(spans, spans.map(s => ({ route: s.route, id: s.id, name: s.name, from: s.from, to: s.to, start: s.start == null ? '-' : formatTics(s.start),
+      out({ rows: spans }, spans.map(s => ({ route: s.route, id: s.id, name: s.name, from: s.from, to: s.to, start: s.start == null ? '-' : formatTics(s.start),
         time: s.start == null ? '-' : sec(s.end - s.start) })), ['route', 'id', 'name', 'from', 'to', 'start', 'time']);
       break;
     }
@@ -1562,7 +1562,7 @@ function main() {
       const missing = o.finished ? [] : rows.filter(x => x.intended === o.cat && !have.has(x.file.toLowerCase())).map(x => qualify(o.owner, x.file));
       const perRoute = fd.routes.map(r => ({ id: r.id, reference: r.reference, finished: r.finished, attempts: r.attempts.length, runs: r.runs.length,
         fights: r.items.filter(i => i.kind === 'fight').map(({ kind, kills, stateIn, ...f }) => f) }));
-      const data = { routes: perRoute, fights: fd.fights.map(({ cast, kills, ...f }) => f), attempts: fd.attempts, summary: fd.summary, noTrace: missing };
+      const data = { rows: fd.fights.map(({ cast, kills, ...f }) => f), routes: perRoute, attempts: fd.attempts, summary: fd.summary, noTrace: missing };
       const cols = ['fight', 'entered', 'through', 'died', 'reset', 'best', 'median'];
       const tableOf = fs => fs.map(f => ({ fight: f.name ?? f.id, entered: f.entered, through: f.through, died: f.died,
         reset: f.reset, best: sec(f.best), median: sec(f.median) }));
@@ -1652,7 +1652,7 @@ function main() {
     }
     case 'regions': {
       if (!regions) fail('no regions for this map: run node scripts/regions.mjs <map path> first');
-      if (!pbRun) { noPb('regions', { regions: [] }); break; }
+      if (!pbRun) { noPb('regions', { rows: [] }); break; }
       // every run, attempts included. A region's time is all the run's time there, revisits too, so an attempt counts for
       // a region only once it was done with it: it reached the PB's next milestone after the PB's last tic there.
       // Where each attempt ended counts as a death or reset in that region
@@ -1678,7 +1678,7 @@ function main() {
           ...(ended.get(r.region) ?? { deaths: 0, resets: 0 }), context: regions.context(r.region) }));
       const txt = rows.map(r => ({ ...r, pbFirstT: r.pbFirst == null ? '-' : formatTics(r.pbFirst), pbS: sec(r.pb), bestS: sec(r.best),
         medianS: sec(r.median), lossS: sec(r.loss), 'kills pb/best': `${r.pbKills ?? '-'}/${r.bestKills ?? '-'}` }));
-      out(rows, rows, ['region', 'name', 'pbFirst', 'pb', 'best', 'bestRun', 'pbKills', 'bestKills', 'median', 'runs', 'loss', 'deaths', 'resets', 'context'],
+      out({ rows }, rows, ['region', 'name', 'pbFirst', 'pb', 'best', 'bestRun', 'pbKills', 'bestKills', 'median', 'runs', 'loss', 'deaths', 'resets', 'context'],
         'time spent in each region (seconds), in the order the PB enters them; runs: finished runs and attempts that were done with the region; ' +
         'kills pb/best: kills made there (a best may do less work: judge case by case); deaths, resets: attempts that ended there; ' +
         'context: from its textures' + String.fromCharCode(10) +
