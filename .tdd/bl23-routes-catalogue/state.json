@@ -3,7 +3,7 @@
   "slug": "bl23-routes-catalogue",
   "status": "building",
   "created": "2026-12-13T20:28:59.206Z",
-  "updated": "2026-12-14T00:35:59.575Z",
+  "updated": "2026-12-14T00:44:04.350Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -15,7 +15,13 @@
   },
   "backlogId": "BL23",
   "backlogFile": "docs/backlog.html",
-  "followUps": [],
+  "followUps": [
+    "Run routes build on the real STRG map (writes data/runs/strg/strg04/fights.json: auto routes and names) once the user agrees",
+    "Auto names: milestone names for merged unit keys (the raw key shows in names such as skips got:rocket launcher+got:shotgun+secret:73)",
+    "Fight data shows the id for auto-named routes: resolve the name from the catalogue at display time",
+    "catalogueRoutes defaults a route with no cat to the empty category, other code to m: unify (real routes all carry a cat)",
+    "sectionTable: run units under 2 s apart join; a player run that joins a boundary gives no section boundary on a route that keeps it apart"
+  ],
   "openQuestions": [],
   "acceptanceCriteria": [
     {
@@ -344,7 +350,8 @@
         "docs/backlog.html",
         "test/slow/"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "docs, changelog, backlog, doc test; real-map comparison: 26 of 30 outputs identical; the 4 differences are the expected ones (routes list, routes list --match, stats fights PB view limited to the category, brief hint)"
     }
   ],
   "log": [
@@ -503,6 +510,10 @@
     {
       "at": "2026-12-14T00:35:59.575Z",
       "note": "AC16 done: GREEN 1819 unit, 66 integration, 3 slow (one AC14 expectation corrected: a run that joins tag:3 into a unit has no boundary there)"
+    },
+    {
+      "at": "2026-12-14T00:44:04.350Z",
+      "note": "AC17 done: docs, changelog, backlog, doc test; real-map comparison: 26 of 30 outputs identical; the 4 differences are the expected ones (routes list, routes list --match, stats fights PB view limited to the category, brief hint)"
     }
   ]
 }

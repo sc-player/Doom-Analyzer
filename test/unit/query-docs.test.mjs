@@ -38,7 +38,7 @@ describe('docs name the grouped query commands (BL22 AC16)', () => {
     const doc = readFileSync(join(ROOT, 'scripts', 'CLAUDE.md'), 'utf8');
     for (const g of ['map', 'routes', 'stats', 'run']) assert.match(doc, new RegExp('\\| `' + g + '` \\|'), g);
     const wf = readFileSync(join(ROOT, 'workflow.md'), 'utf8');
-    assert.match(wf, /query\.mjs <map> routes list/);
+    assert.match(wf, /query\.mjs <map> routes build/);
     assert.match(wf, /stats fights --build/);
   });
 });

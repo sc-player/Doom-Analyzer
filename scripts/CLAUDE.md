@@ -164,7 +164,7 @@ error that says where it went (the old flat names are gone). `--owner <player>` 
 | group | reads | commands |
 |-------|-------|----------|
 | `map` | the map's own data: runs, attempts, regions, game data | `runs`, `deaths`, `attempts` (the attempts.csv rows), `regions` (the listing, no PB needed), `brief` (the map part), `weapons` (game data and balance only, reads no runs) |
-| `routes` | the shared catalogue (`fights.json`) | `list [--match <run>] [--by regions]`, `fights --propose [<run>] [--write] [--route R]` |
+| `routes` | the shared catalogue (`fights.json`) | `build [--cat c]` (writes the routes into the catalogue), `list [--match <run>] [--route R] [--by regions]`, `fights --propose [<run>] [--write] [--route R]` |
 | `stats` | one owner's statistics (the user's unless `--owner`) | `regions` (time per region), `brief` (categories; `--cat`: that category), `sections`, `bursts`, `herding`, `groups`, `fights` (PB view, `--describe`, `--build`), `attempts` (per-fight counts), `weapons` |
 | `run` | one run (a player's is `<player>/<run>`, so no `--owner`) | `milestones`, `compare`, `pickups`, `sectors`, `route`, `ammo`, `outline`, `herding`, `groups`, `weapons` |
 
@@ -207,18 +207,38 @@ Commands:
   upper base, a drop-off into the lower canyon that the canyon can't reach).
 - `stats sections`, `stats regions`: attempts count for what they completed; deaths and resets per section and region; bests show
   the PB's and the best run's kills.
-- `routes list`: the route tree over every run (`scripts/lib/routetree.mjs`): routes = every finished milestone-unit order plus
+- `routes build [--cat c]` (BL23; user, 2026-12-13): builds the routes of every category from every owner's runs and attempts
+  (`scripts/lib/routetree.mjs` through `buildRoutes`) and merges them into `fights.json` (the catalogue), `scripts/lib/routecatalogue.mjs`.
+  A route stores `{ id, name?, autoName?, cat, units, finished, furthest, owners, reference?, fights }`: no counts or times
+  (those are computed live per owner). `id` = 8 hex of the category and the ordered unit keys, so a route keeps its id as runs
+  come and go. A route no finished run follows (attempts only) is in the same list, `finished: false`, `furthest` its last
+  unit. The merge adds new routes, keeps every route with a name you typed or with fights (clearing `owners` when no run
+  follows it any more), removes unnamed routes no run supports, and reports added/removed/kept/changed per category;
+  a second run changes nothing. `category.mjs add` / `update` run it before the fight data. Auto names (`autoNames`): a route
+  with no typed name is named from what sets it apart from its closest relative in the catalogue ("chaingun first", "skips
+  <x>", "adds <x>", "<x> before <y>"), a map's only route "to exit" / "to <last>"; the names move when the catalogue changes
+  and the user renames as they come (a typed name has no `autoName` flag and is never overwritten). `--route <id|name|prefix>`
+  (`pickRoute`) selects any route, finished or not, on `stats attempts`, `stats fights`, `stats sections`, `run outline` and
+  `routes list --match`. Route, fight and derived data work the same on an unfinished route as on a finished one (user,
+  2026-12-13). Fight data (`stats fights --build`) is the intersection of the catalogue's routes and the owner's runs: only the
+  routes that owner's own rows follow, each with the catalogue's fights; an auto route with no fights has milestone-level
+  data only until `routes fights --propose <run> --route <id> --write` fills it. A rebuild with identical bytes is not rewritten.
+- `routes list` (BL23): one row per catalogue route of the category: `route` (name), `id`, `finished` (count of finished runs),
+  attempts, best, furthest, fastest, owners, units; counts and times computed live from the runs (the user's, or the
+  `--owner` player's, who then sees only the routes their rows follow). With no catalogue it says so and names `routes build`.
+  The branch table (where runs split) stays live from the runs. Before BL23 this was the route tree over every run
+  (`scripts/lib/routetree.mjs`):
+  routes = every finished milestone-unit order plus
   every place attempts went that no other run continued past (attempts-only routes, with how far and how fast they got;
   user, 2026-12-06); a route that only splits another's unit is the same route. Attempts on each, and every branch point.
   An attempt is on a route when every milestone unit it completed matches it in order (the stretch it died in does not
   count against it): on every finished route it matches (before routes part, several), else on the attempts-only routes
   it matches. Early resets: attempts that completed no unit, or only a first unit no route has (an attempts-only branch
   of one milestone is no route).
-- `routes list --match <run>` (BL19 AC16; the run may be `<player>/<run>`): which routes in `fights.json` (the catalogue, not the
-  routes built from the runs) the run's milestone units follow, in order: a `match` column (yes / -) and, for a route it
-  doesn't follow, where it first differs (`differs`: index, the route's unit and the run's unit). Needs no PB of the user's.
-  `--by regions` and `--owner` are usage errors with it. The `routes list` without `--match` is built from the runs, the
-  catalogue only from `routes fights --propose --write`; moving the listing onto the catalogue is a follow-up.
+- `routes list --match <run> [--route R]` (BL19 AC16, BL23; the run may be `<player>/<run>`): which routes in `fights.json` (the catalogue, not the
+  routes built from the runs) the run's milestone units follow, in order: `finished`, `furthest` and `match` columns (yes / -) and, for a route it
+  doesn't follow, where it first differs (an attempt follows a route when its completed units are a prefix of it) (`differs`: index, the route's unit and the run's unit). Needs no PB of the user's.
+  `--by regions` and `--owner` are usage errors with it. The `routes list` without `--match` reads the catalogue too (BL23).
 - `run outline <run> [--weapons]`: per fight time, kills, damage, attacks, on the route the run fits among its category's
   routes (`--route <id>` picks any); `--weapons` compares, in trigger time (attack
   cycles x held cycle; the chaingun fires 2 bullets a cycle), what you did, the same kills with every attack hitting
