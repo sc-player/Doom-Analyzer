@@ -67,8 +67,8 @@ import { thingNamer } from './lib/names.mjs';
 import { parseTrace } from './lib/trace.mjs';
 import { AMMO_TYPES, WEAPON_NAMES, ammoByVisit, ammoLabels, ammoStretch } from './lib/ammo.mjs';
 import { weaponStats, monsterHealth, readBalance, readWadBalance } from './lib/balance.mjs';
-import { routeMilestones, milestoneUnits, proposeFights, fightSpans, fightStats, outline, routesOf, addRoute, referenceOf } from './lib/fights.mjs';
-import { routeTree, matchRoutes, mergeUnits } from './lib/routetree.mjs';
+import { routeMilestones, milestoneUnits, proposeFights, fightSpans, fightStats, outline, routesOf, addRoute, referenceOf, setRouteFights, limitToRoute } from './lib/fights.mjs';
+import { routeTree, matchRoutes, mergeUnits, followsRoute } from './lib/routetree.mjs';
 import { fightData, stateFromTrace } from './lib/fightdata.mjs';
 import { describeMilestone, fightProfile } from './lib/fightdescribe.mjs';
 import { ownedWeapons, compareFightWeapons, SLOT_TO_ID } from './lib/fightweapons.mjs';
@@ -76,7 +76,7 @@ import { attemptProgress, bestRoute } from './lib/attempts.mjs';
 import { groupSpans } from './lib/groups.mjs';
 import { accessGraph, reachableWith } from './lib/access.mjs';
 import { briefMapText, briefStatsText } from './lib/brief.mjs';
-import { buildCatalogue, catalogueRoutes, listRoutes } from './lib/routecatalogue.mjs';
+import { buildCatalogue, catalogueRoutes, listRoutes, pickRoute } from './lib/routecatalogue.mjs';
 
 const USAGE = [
   'usage: node scripts/query.mjs <map path> <group> <command> [args] [--cat <code>] [--json | --csv]',
@@ -680,7 +680,7 @@ function main() {
     if (group === 'run' && !args.length) usage(`run ${name} needs a run: for every run use stats ${name}`);
   }
   if (group === 'routes' && command === 'fights' && !o.propose) usage(`routes fights drafts the catalogue: add --propose [<run>] [--write] [--route R]; the fights with their PB spans are query.mjs ${mapPath} stats fights`);
-  if (group === 'stats' && command === 'fights' && (o.propose || o.write || o.route !== undefined)) usage(`stats fights shows the PB view; drafting is query.mjs ${mapPath} routes fights --propose [<run>] [--write] [--route R]`);
+  if (group === 'stats' && command === 'fights' && (o.propose || o.write || (o.route !== undefined && !o.build))) usage(`stats fights shows the PB view; drafting is query.mjs ${mapPath} routes fights --propose [<run>] [--write] [--route R]`);
   // --owner (BL19 AC10, AC13): a player's aggregates; per-run commands take <player>/<run> instead (OWNER_RULES)
   if (o.owner) {
     const key = `${group} ${name}`;
@@ -744,6 +744,16 @@ function main() {
       .map(u => ({ key: [...u.ids].sort().join('+'), tic: u.start, end: u.end }));
     if (!keepLast && r.kind === 'attempt' && us.length && r.endTic - us.at(-1).end < WITHIN) us.pop();
     return us;
+  };
+  // the routes fights.json declares for this category (a route's cat, default m), or with --route the one route (any category)
+  // and the fights it uses (BL23 AC11)
+  const routeScope = all_ => {
+    if (o.route === undefined) {
+      const d = { ...all_, routes: (all_.routes ?? []).filter(r => (r.cat ?? 'm') === o.cat) };
+      if (!d.routes.length) fail(`fights.json has no routes for category ${o.cat}`);
+      return d;
+    }
+    try { return limitToRoute(all_, pickRoute(catalogueRoutes(all_), o.route).id); } catch (e) { return fail(e.message); }
   };
   const rc = regions ? ['region'] : [];
   // any owner's finished run in the category (a zero-user map still answers; BL19 AC13)
@@ -873,18 +883,23 @@ function main() {
         const r = pickAny(o.match);
         const keys = unitsOf(r).map(u => u.key);
         const doc = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} routes fights --propose --write`);
-        const inCat = (doc.routes ?? []).filter(x => (x.cat ?? 'm') === o.cat);
-        const cands = inCat.filter(x => Array.isArray(x.units));
+        const all_ = catalogueRoutes(doc);
+        let inCat;
+        try { inCat = o.route !== undefined ? [pickRoute(all_, o.route)] : all_.filter(x => x.cat === o.cat); } catch (e) { fail(e.message); }
+        const cands = inCat.filter(x => !x.noUnits);
         const skipped = inCat.length - cands.length;
-        const res = matchRoutes(cands.map(x => ({ id: x.id, name: x.name ?? x.id, units: x.units })), keys);
-        const entries = res.routes.map(e => ({ id: e.route.id, name: e.route.name, units: e.route.units, match: e.match,
+        // an attempt matches a route its completed units are a prefix of; a finished run needs the same units
+        const res = matchRoutes(cands, keys, { prefix: r.kind === 'attempt' });
+        const entries = res.routes.map(e => ({ id: e.route.id, name: e.route.name, units: e.route.units, finished: e.route.finished,
+          furthest: e.route.furthest, match: e.match,
           differs: e.match ? null : { at: e.at, routeUnit: e.routeUnit, runUnit: e.runUnit } }));
-        const rcols = ['route', 'units', 'match', 'differs'];
-        const rows = entries.map(e => ({ route: e.name, units: e.units.map(lbl).join(' > '), match: e.match ? 'yes' : '-',
+        const rcols = ['route', 'units', 'finished', 'furthest', 'match', 'differs'];
+        const rows = entries.map(e => ({ route: e.name, units: e.units.map(lbl).join(' > '), finished: e.finished ? 'yes' : 'no',
+          furthest: e.finished ? 'exit' : lbl(e.furthest ?? '-'), match: e.match ? 'yes' : '-',
           differs: e.differs ? `at ${e.differs.at}: ${e.differs.routeUnit ? lbl(e.differs.routeUnit) : '-'} vs ${e.differs.runUnit ? lbl(e.differs.runUnit) : '-'}` : '' }));
         const head = `${r.name}: ${keys.length} units` + (res.none ? NL + `no route matches ${r.name}` : '');
         const note = skipped ? NL + `${skipped} route${skipped === 1 ? '' : 's'} without units left out (re-propose them to keep their units)` : '';
-        out({ run: r.name, units: keys, routes: entries.map(({ id, name, units, match, differs }) => ({ id, name, units, match, differs })) },
+        out({ run: r.name, units: keys, routes: entries.map(({ id, name, units, finished, furthest, match, differs }) => ({ id, name, units, finished, furthest, match, differs })) },
           rows, rcols, head + NL + table(rows, rcols) + note);
         break;
       }
@@ -1189,9 +1204,31 @@ function main() {
         const ms = routeMilestones(r.tl, lines);
         const fights = proposeFights(ms, r.events, { minKills: Number(o['min-kills']) || 0,
           regionAt: regions ? tic => regionOf(r, tic) : null, visits: regions ? visitsOf(r) : null });
+        // BL23 AC12: --route naming a catalogue route (id, else exact name) that has units and no fights fills that route
+        const old = readFights(dir);
+        const existing = o.route ? catalogueRoutes(old).find(x => x.id === o.route) ?? (() => { const n = catalogueRoutes(old).filter(x => x.name === o.route); return n.length === 1 ? n[0] : null; })() : null;
+        const fill = existing && !existing.noUnits && !existing.fights.length ? existing : null;
+        if (fill) {
+          const mine = unitsOf(r);
+          if (!mine.length) fail(`${r.name} has no complete milestone unit`);
+          const f = followsRoute(mine, fill.units, { attempt: r.kind === 'attempt' });
+          if (!f.match) fail(`${r.name} does not follow route ${fill.id} (first differs at unit ${f.at}: route ${f.routeUnit ?? '-'}, run ${f.runUnit ?? '-'})`);
+          const ids = new Set(mine.flatMap(u => u.key.split('+')));
+          const part = proposeFights(ms.filter(m => ids.has(m.id)), r.events, { minKills: Number(o['min-kills']) || 0,
+            regionAt: regions ? tic => regionOf(r, tic) : null, visits: regions ? visitsOf(r) : null });
+          if (o.write) {
+            let next;
+            try { next = setRouteFights(old, fill.id, { reference, fights: part }); } catch (e) { fail(e.message); }
+            writeFileSync(fightsPath, JSON.stringify(next, null, 2) + '\n');
+            console.log(`wrote ${fightsPath}: route ${fill.id} (${part.length} fights from ${r.name}, ${next.fights.length - (old.fights?.length ?? 0)} new in the catalogue; rename, merge or drop them by hand)`);
+            break;
+          }
+          const prows = part.map(x => ({ id: x.id, name: x.name, from: x.from + (x.startAt ? ` > ${x.startAt}` : ''), to: (x.endAt ? `${x.endAt} < ` : '') + x.to }));
+          out({ map: mapPath, reference, fights: part }, prows, ['id', 'name', 'from', 'to']);
+          break;
+        }
         const doc = { map: mapPath, reference, fights };
         if (o.write) {
-          const old = readFights(dir);
           if (old && !o.route) fail(`${fightsPath}: fights.json already exists (add this run's route with --route <name>, or edit it)`);
           let next;
           try { next = addRoute(old ?? { map: mapPath }, { id: o.route || 'route', reference, category: o.cat, units: unitsOf(r).map(u => u.key), fights }); } catch (e) { fail(e.message); }
@@ -1208,8 +1245,7 @@ function main() {
         // the view's fight data (user, 2026-12-06): generated for analysis from every run and attempt of the category
         const all_ = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} routes fights --propose --write`);
         // the routes declared for this category (a route's cat, default m)
-        const doc = { ...all_, routes: (all_.routes ?? []).filter(r => (r.cat ?? 'm') === o.cat) };
-        if (!doc.routes.length) fail(`fights.json has no routes for category ${o.cat}`);
+        const doc = routeScope(all_);
         const input = all().map(r => {
           const ms = routeMilestones(r.tl, lines);
           // bare stems: fight-data.json lives in the owner's folder, so its run names stay bare (BL19 AC19)
@@ -1279,7 +1315,7 @@ function main() {
           const fin = doc.routes.filter(g => finished(g) && fits(g));
           for (const g of fin.length ? fin : doc.routes.filter(g => !finished(g) && fits(g))) followed.add(g.id);
         }
-        const owns = doc.routes.filter(r => followed.has(r.id));
+        const owns = o.route !== undefined ? doc.routes : doc.routes.filter(r => followed.has(r.id));
         const usedFights = new Set(routesOf({ ...doc, routes: owns }).flatMap(r => r.fights.map(f => f.id)));
         // an auto name says what sets the route apart from the catalogue's others, so it moves when another owner adds a route: the
         // owner's file keeps the id for those, and stays byte-identical when only another owner's data changes
@@ -1308,8 +1344,7 @@ function main() {
       // the fight data's view of attempts (user, 2026-12-06): per route, its fights' instances (an attempt counts on every
       // route its completed milestones match), then the catalogue (each attempt once per fight)
       const all_ = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} routes fights --propose --write`);
-      const doc = { ...all_, routes: (all_.routes ?? []).filter(r => (r.cat ?? 'm') === o.cat) };
-      if (!doc.routes.length) fail(`fights.json has no routes for category ${o.cat}`);
+      const doc = routeScope(all_);
       const input = all().map(r => ({ name: r.name, kind: r.kind, end: r.end, endTic: r.endTic, ms: routeMilestones(r.tl, lines), units: unitsOf(r),
         visits: visitsOf(r), kills: r.events.filter(e => e.type === 'kill').map(e => ({ tic: e.tic, id: e.detail?.id === '-' ? null : Number(e.detail?.id), thing: e.detail?.thing ?? null })),
         stateAt: () => null }));

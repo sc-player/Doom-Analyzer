@@ -205,6 +205,14 @@ export function addRoute(doc, { id, name, reference, category, units, fights }) 
   const routes = doc?.routes?.length ? [...doc.routes]
     : cat.length ? [{ id: 'route', reference: doc?.reference ?? null, fights: cat.map(f => f.id) }] : [];
   if (routes.some(r => r.id === id)) throw new Error(`fights.json: route ${id} already exists`);
+  const ids = resolveFights(cat, routes, units, fights);
+  const route = { id, ...(name && name !== id ? { name } : {}), reference: reference ?? null, ...(category != null ? { cat: category } : {}), ...(units ? { units } : {}), fights: ids };
+  const { reference: _r, ...rest } = doc ?? {};
+  return { ...rest, fights: cat, routes: [...routes, route] };
+}
+
+// The catalogue fight ids for proposed fights on a route with these units (cat, the catalogue array, gets the new fights).
+function resolveFights(cat, routes, units, fights) {
   const ids = [];
   // the same start and end milestone is the same fight (user, 2026-12-06): a stretch the catalogue already has keeps
   // its fights, however this run split it
@@ -233,9 +241,31 @@ export function addRoute(doc, { id, name, reference, category, units, fights }) 
     cat.push(add);
     ids.push(add.id);
   }
-  const route = { id, ...(name && name !== id ? { name } : {}), reference: reference ?? null, ...(category != null ? { cat: category } : {}), ...(units ? { units } : {}), fights: ids };
-  const { reference: _r, ...rest } = doc ?? {};
-  return { ...rest, fights: cat, routes: [...routes, route] };
+  return ids;
+}
+
+// BL23 AC12: fill the fights of an existing catalogue route that has none (pure; the input is not changed). Same reuse rules
+// as addRoute. Keeps every other key of the route, the other routes and the top-level keys. Throws when the route is
+// unknown, already has fights, or has no units.
+export function setRouteFights(doc, routeId, { reference, fights }) {
+  const routes = [...(doc?.routes ?? [])];
+  const at = routes.findIndex(r => r.id === routeId);
+  if (at < 0) throw new Error(`fights.json: no route ${routeId}`);
+  const old = routes[at];
+  if ((old.fights ?? []).length) throw new Error(`fights.json: route ${routeId} already exists (it has fights)`);
+  if (!Array.isArray(old.units)) throw new Error(`fights.json: route ${routeId} has no units`);
+  const cat = structuredClone(doc.fights ?? []);
+  const ids = resolveFights(cat, routes, old.units, fights);
+  routes[at] = { ...structuredClone(old), reference: reference ?? null, fights: ids };
+  return { ...structuredClone({ ...doc, routes: undefined, fights: undefined }), fights: cat, routes: routes.map((r, i) => (i === at ? r : structuredClone(r))) };
+}
+
+// BL23 AC11: the doc limited to one route and the catalogue fights it uses (pure). Throws on an unknown id.
+export function limitToRoute(doc, routeId) {
+  const route = (doc?.routes ?? []).find(r => r.id === routeId);
+  if (!route) throw new Error(`fights.json: no route ${routeId}`);
+  const used = new Set((route.fights ?? []).map(s => (typeof s === 'string' ? s : s.fight)));
+  return { ...doc, routes: [route], fights: (doc.fights ?? []).filter(f => used.has(f.id)) };
 }
 
 // BL19 AC15 (user, 2026-12-08): a route's reference run. The user's run when the user ran that route (equal milestone-unit

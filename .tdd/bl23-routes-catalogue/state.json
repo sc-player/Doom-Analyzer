@@ -3,7 +3,7 @@
   "slug": "bl23-routes-catalogue",
   "status": "building",
   "created": "2026-12-13T20:28:59.206Z",
-  "updated": "2026-12-13T23:51:38.529Z",
+  "updated": "2026-12-14T00:12:34.341Z",
   "repo": "C:\\Users\\phili\\source\\repos\\doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -206,7 +206,8 @@
         "scripts/query.mjs",
         "scripts/lib/routetree.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "GREEN 1741 unit, 66 integration, 3 slow (AC11 test for --owner --route corrected to bare names per BL19 AC19)"
     },
     {
       "id": "AC11",
@@ -223,7 +224,8 @@
         "scripts/query.mjs",
         "scripts/lib/fightdata.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "GREEN 1741 unit, 66 integration, 3 slow (AC11 test for --owner --route corrected to bare names per BL19 AC19)"
     },
     {
       "id": "AC12",
@@ -239,7 +241,8 @@
         "scripts/query.mjs",
         "scripts/lib/fights.mjs"
       ],
-      "status": "pending"
+      "status": "done",
+      "evidence": "GREEN 1741 unit, 66 integration, 3 slow (AC11 test for --owner --route corrected to bare names per BL19 AC19)"
     },
     {
       "id": "AC13",
@@ -440,6 +443,30 @@
     {
       "at": "2026-12-13T23:51:38.529Z",
       "note": "AC9 done: GREEN 1677 unit, 66 integration, 3 slow; tests unchanged"
+    },
+    {
+      "at": "2026-12-14T00:02:29.536Z",
+      "note": "AC10 red: failing as planned"
+    },
+    {
+      "at": "2026-12-14T00:02:29.602Z",
+      "note": "AC11 red: failing as planned"
+    },
+    {
+      "at": "2026-12-14T00:02:29.667Z",
+      "note": "AC12 red: failing as planned"
+    },
+    {
+      "at": "2026-12-14T00:12:34.197Z",
+      "note": "AC10 done: GREEN 1741 unit, 66 integration, 3 slow (AC11 test for --owner --route corrected to bare names per BL19 AC19)"
+    },
+    {
+      "at": "2026-12-14T00:12:34.268Z",
+      "note": "AC11 done: GREEN 1741 unit, 66 integration, 3 slow (AC11 test for --owner --route corrected to bare names per BL19 AC19)"
+    },
+    {
+      "at": "2026-12-14T00:12:34.341Z",
+      "note": "AC12 done: GREEN 1741 unit, 66 integration, 3 slow (AC11 test for --owner --route corrected to bare names per BL19 AC19)"
     }
   ]
 }

@@ -1,0 +1,4 @@
+# AC12 code plan
+- `scripts/lib/fights.mjs`: the fight-reuse loop of `addRoute` moves to a private `resolveFights(cat, routes, units, fights)`; new pure `setRouteFights(doc, routeId, { reference, fights })` fills one route in place (refuses unknown id, a route with fights, a route without units), keeping every other key.
+- `scripts/lib/routetree.mjs`: `followsRoute(units, routeUnits, { attempt })` (merge at the route's joined units, equality for a finished run, prefix for an attempt).
+- `scripts/query.mjs` `routes fights --propose --route R`: R an exact id or name of a catalogue route with units and no fights: fill mode. Errors for no complete unit and not following; milestones limited to the run's complete units before `proposeFights`; `--write` uses `setRouteFights`; else a draft. Any other R keeps the `addRoute` path.

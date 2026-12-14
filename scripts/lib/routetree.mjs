@@ -113,15 +113,26 @@ export function routeTree(input) {
 // BL19 AC12: each route against one run's unit keys. A route matches when its keys are the run's, in the same order and
 // count, compared as whole strings. A route that does not match reports its first differing index, the route's unit
 // there and the run's (null past that list's end). Returns { routes (input order), none (no route matches) }; pure.
-export function matchRoutes(routes, units) {
+// BL23 AC10: with { prefix: true } (an attempt) a run whose units are a prefix of the route's (or equal) matches too.
+export function matchRoutes(routes, units, { prefix = false } = {}) {
   const entries = routes.map(route => {
     const want = route.units;
     let at = null;
-    for (let i = 0; i < Math.max(want.length, units.length); i++) {
+    const upTo = prefix && units.length > 0 && units.length <= want.length ? units.length : Math.max(want.length, units.length);
+    for (let i = 0; i < upTo; i++) {
       if (want[i] !== units[i]) { at = i; break; }
     }
     if (at === null) return { route, match: true, at: null, routeUnit: null, runUnit: null };
     return { route, match: false, at, routeUnit: want[at] ?? null, runUnit: units[at] ?? null };
   });
   return { routes: entries, none: !entries.some(e => e.match) };
+}
+
+// BL23 AC12: does a run follow one route? units: [{ key }] (the run's complete units); the run's units are merged where the
+// route joins them (as fightData does). A finished run needs the route's units exactly, an attempt a prefix of them.
+// -> a matchRoutes entry { route, match, at, routeUnit, runUnit }
+export function followsRoute(units, routeUnits, { attempt = false } = {}) {
+  const known = new Set(routeUnits.filter(k => k.includes('+')));
+  const keys = mergeUnits(units, known).map(u => u.key);
+  return matchRoutes([{ units: routeUnits }], keys, { prefix: attempt }).routes[0];
 }
