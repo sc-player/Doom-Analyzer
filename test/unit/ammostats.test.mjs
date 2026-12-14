@@ -38,54 +38,54 @@ describe('ammoStats (BL25 AC5)', () => {
     const { ammoStats } = await load();
     const r = row(ammoStats(fixture(), 'a'), 'yard', 'clip');
     assert.equal(r.runs, 3);
-    assert.equal(r.best, 10);
-    assert.equal(r.pickedUp, 0);
+    assert.equal(r.bestSpent, 10);
+    assert.equal(r.medianPickedUp, 0);
   });
 
-  test('ammoStats takes best as lowest spent and median as the median of spent', async () => {
+  test('ammoStats takes bestSpent as lowest spent and medianSpent as the median of spent', async () => {
     const { ammoStats } = await load();
     const rows = ammoStats(fixture(), 'a');
     const yard = row(rows, 'yard', 'clip'), hall = row(rows, 'hall', 'clip');
-    assert.equal(yard.best, 10);
-    assert.equal(yard.median, 12);
-    assert.equal(hall.best, 5);
-    assert.equal(hall.median, 6);
+    assert.equal(yard.bestSpent, 10);
+    assert.equal(yard.medianSpent, 12);
+    assert.equal(hall.bestSpent, 5);
+    assert.equal(hall.medianSpent, 6);
   });
 
-  test('ammoStats takes median picked up as the median of per-run picked up, mean of two in an even count', async () => {
+  test('ammoStats takes medianPickedUp as the median of per-run picked up, mean of two in an even count', async () => {
     const { ammoStats } = await load();
     const hall = row(ammoStats(fixture(), 'a'), 'hall', 'clip');
-    assert.equal(hall.pickedUp, 1.5);
+    assert.equal(hall.medianPickedUp, 1.5);
     assert.equal(hall.runs, 2);
   });
 
   test('ammoStats gives the PB run\'s spent, picked up and held at entry', async () => {
     const { ammoStats } = await load();
     const rows = ammoStats(fixture(), 'a');
-    assert.deepEqual(row(rows, 'yard', 'clip').pb, { spent: 12, pickedUp: 0, held: 50 });
-    assert.deepEqual(row(rows, 'attic', 'shell').pb, { spent: 6, pickedUp: 0, held: 10 });
+    const pbOf = r => ({ spent: r.pbSpent, pickedUp: r.pbPickedUp, held: r.pbHeld });
+    assert.deepEqual(pbOf(row(rows, 'yard', 'clip')), { spent: 12, pickedUp: 0, held: 50 });
+    assert.deepEqual(pbOf(row(rows, 'attic', 'shell')), { spent: 6, pickedUp: 0, held: 10 });
     const b = ammoStats(fixture(), 'b');
-    assert.deepEqual(row(b, 'yard', 'clip').pb, { spent: 10, pickedUp: 10, held: 40 });
+    assert.deepEqual(pbOf(row(b, 'yard', 'clip')), { spent: 10, pickedUp: 10, held: 40 });
   });
 
-  test('ammoStats gives pb null where the PB run did not visit the region', async () => {
+  test('ammoStats gives null pb fields where the PB run did not visit the region', async () => {
     const { ammoStats } = await load();
     const rows = ammoStats(fixture(), 'b');
     const hall = row(rows, 'hall', 'clip'), attic = row(rows, 'attic', 'shell');
-    assert.equal(hall.pb, null);
-    assert.equal(attic.pb, null);
-    assert.equal(hall.best, 5);
-    assert.equal(hall.median, 6);
+    for (const r of [hall, attic]) assert.deepEqual([r.pbSpent, r.pbPickedUp, r.pbHeld], [null, null, null]);
+    assert.equal(hall.bestSpent, 5);
+    assert.equal(hall.medianSpent, 6);
     assert.equal(hall.runs, 2);
-    assert.equal(attic.best, 6);
+    assert.equal(attic.bestSpent, 6);
   });
 
-  test('ammoStats gives pb null for every row when the PB name is unknown or missing', async () => {
+  test('ammoStats gives null pb fields for every row when the PB name is unknown or missing', async () => {
     const { ammoStats } = await load();
     for (const name of ['zzz', undefined]) {
       const rows = ammoStats(fixture(), name);
       assert.equal(rows.length, 4);
-      assert.ok(rows.every(r => r.pb === null), String(name));
+      assert.ok(rows.every(r => r.pbSpent === null && r.pbPickedUp === null && r.pbHeld === null), String(name));
     }
   });
 
@@ -111,11 +111,18 @@ describe('ammoStats (BL25 AC5)', () => {
     assert.deepEqual(input, before);
   });
 
-  test('ammoStats with one run gives best, median and spent equal', async () => {
+  test('ammoStats with one run gives bestSpent and medianSpent equal', async () => {
     const { ammoStats } = await load();
     const r = row(ammoStats([fixture()[0]], 'a'), 'yard', 'clip');
-    assert.equal(r.best, 12);
-    assert.equal(r.median, 12);
+    assert.equal(r.bestSpent, 12);
+    assert.equal(r.medianSpent, 12);
     assert.equal(r.runs, 1);
+  });
+
+  test('ammoStats rows have exactly the keys region, key, pbSpent, pbPickedUp, pbHeld, bestSpent, medianSpent, medianPickedUp, runs', async () => {
+    const { ammoStats } = await load();
+    const r = ammoStats(fixture(), 'a')[0];
+    assert.deepEqual(Object.keys(r).sort(), ['bestSpent', 'key', 'medianPickedUp', 'medianSpent', 'pbHeld', 'pbPickedUp', 'pbSpent', 'region', 'runs']);
+    for (const old of ['pb', 'best', 'median', 'pickedUp']) assert.ok(!(old in r), old);
   });
 });

@@ -110,7 +110,7 @@ describe('query fights', () => {
     assert.notEqual(again.status, 0);
     assert.match(again.stderr, /fights\.json already exists/);
     const list = JSON.parse(q('stats', 'fights', '--json').stdout);
-    assert.deepEqual(list.rows.map(f => [f.id, f.start, f.end]), [['fight-1', 100, 900], ['fight-2', 900, 1500]]);
+    assert.deepEqual(list.rows.map(f => [f.id, f.startTic, f.endTic]), [['fight-1', 100, 900], ['fight-2', 900, 1500]]);
   });
 });
 
@@ -305,7 +305,7 @@ describe('query attempts', () => {
     assert.equal(r.status, 0, r.stderr);
     const d = JSON.parse(r.stdout);
     assert.deepEqual(d.routes.map(x => [x.id, x.attempts, x.runs]), [['route', 2, 1]]);
-    assert.deepEqual(d.routes[0].fights.map(f => [f.id, f.entered, f.through, f.died, f.reset, f.best]),
+    assert.deepEqual(d.routes[0].fights.map(f => [f.id, f.entered, f.through, f.died, f.reset, f.bestTics]),
       [['fight-1', 3, 2, 0, 1, 800], ['fight-2', 2, 1, 1, 0, 600]]);
     const a2 = d.attempts.find(a => a.name === 't01m-00002');
     assert.deepEqual([a2.routes, a2.through.map(c => c.fight), a2.endedIn.fight, a2.endedIn.tics, a2.endedIn.kills], [['route'], ['fight-1'], 'fight-2', 350, 3]);
@@ -545,7 +545,7 @@ describe('routes fights (BL22 AC3)', () => {
     const { q } = setup(t);
     q('routes', 'fights', '--propose', '--write', '--min-kills', '3');
     const list = JSON.parse(q('stats', 'fights', '--json').stdout);
-    assert.deepEqual(list.rows.map(f => [f.id, f.start, f.end]), [['fight-1', 100, 900], ['fight-2', 900, 1500]]);
+    assert.deepEqual(list.rows.map(f => [f.id, f.startTic, f.endTic]), [['fight-1', 100, 900], ['fight-2', 900, 1500]]);
   });
 });
 

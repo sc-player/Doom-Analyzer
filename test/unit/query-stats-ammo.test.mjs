@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 import { assertShape } from '../helpers/json-shape.mjs';
+import { AMMO_RENAMES, assertRenamed, assertNoBareAmmoNames } from '../helpers/field-names.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
 import { mapWithOthers, runTrace, simpleTrace } from '../helpers/others-fixture.mjs';
 import { INDEX_COLUMNS, runFolderName } from '../../scripts/lib/category.mjs';
@@ -111,8 +112,8 @@ describe('stats ammo (BL25 AC6)', () => {
     const sb = setup(t);
     const out = json(run(sb, '--json'));
     const exit = rowOf(out, 'exit', 'clip');
-    assert.deepEqual(exit.pb, { spent: 8, pickedUp: 0, held: 48 });
-    assert.equal(exit.best, 3);
+    assert.deepEqual([exit.pbSpent, exit.pbPickedUp, exit.pbHeld], [8, 0, 48]);
+    assert.equal(exit.bestSpent, 3);
   });
 
   test('--json carries runs, skipped, labels and the rows', (t) => {
@@ -125,10 +126,10 @@ describe('stats ammo (BL25 AC6)', () => {
     assert.equal(out.skipped, 1);
     assert.deepEqual(out.labels, { clip: 'bullets', shell: 'shells', misl: '40mm', cell: '.223' });
     assert.equal(out.rows.length, 5);
-    assert.deepEqual(out.rows[0], { region: 'hall', regionName: 'hall', key: 'clip', ammo: 'bullets', pb: { spent: 6, pickedUp: 10, held: 44 }, best: 6, median: 8, pickedUp: 6.5, runs: 2 });
+    assert.deepEqual(out.rows[0], { region: 'hall', regionName: 'hall', key: 'clip', ammo: 'bullets', pbSpent: 6, pbPickedUp: 10, pbHeld: 44, bestSpent: 6, medianSpent: 8, medianPickedUp: 6.5, runs: 2 });
     const shell = rowOf(out, 'exit', 'shell');
     assert.equal(shell.regionName, 'exit room');
-    assert.equal(shell.median, 1);
+    assert.equal(shell.medianSpent, 1);
   });
 
   test('--csv has the header and one row per line', (t) => {
@@ -136,7 +137,7 @@ describe('stats ammo (BL25 AC6)', () => {
     const r = run(sb, '--csv');
     assert.equal(r.code, 0, r.stderr);
     const ls = r.stdout.split(/\r?\n/).filter(l => l.trim());
-    assert.equal(ls[0], 'region,regionName,key,ammo,pb,pbPickedUp,pbHeld,best,median,pickedUp,runs');
+    assert.equal(ls[0], 'region,regionName,key,ammo,pbSpent,pbPickedUp,pbHeld,bestSpent,medianSpent,medianPickedUp,runs');
     assert.equal(ls.length, 6);
     assert.ok(ls.includes('hall,hall,clip,bullets,6,10,44,6,8,6.5,2'), r.stdout);
     assert.ok(ls.includes('exit,exit room,clip,bullets,8,0,48,3,5.5,0,2'), r.stdout);
@@ -150,8 +151,8 @@ describe('stats ammo (BL25 AC6)', () => {
     const out = json(run(sb, '--json'));
     assert.equal(out.skipped, 1);
     assert.equal(out.runs, 2);
-    assert.equal(rowOf(out, 'yard', 'clip').median, 8);
-    assert.equal(rowOf(out, 'hall', 'clip').median, 8);
+    assert.equal(rowOf(out, 'yard', 'clip').medianSpent, 8);
+    assert.equal(rowOf(out, 'hall', 'clip').medianSpent, 8);
   });
 
   test('every finished run without ammo columns prints a note and exits 0', (t) => {
@@ -174,7 +175,7 @@ describe('stats ammo (BL25 AC6)', () => {
     const sb = setup(t);
     const yard = rowOf(json(run(sb, '--json')), 'yard', 'clip');
     assert.equal(yard.runs, 2);
-    assert.equal(yard.median, 8);
+    assert.equal(yard.medianSpent, 8);
   });
 
   test('a player\'s runs never change the user\'s rows', (t) => {
@@ -198,7 +199,8 @@ describe('stats ammo (BL25 AC6)', () => {
     const out = json(run(sb, '--owner', 'someplayer', '--json'));
     assert.equal(out.runs, 1);
     assert.equal(out.skipped, 1);
-    assert.deepEqual(rowOf(out, 'yard', 'clip').pb, { spent: 10, pickedUp: 0, held: 50 });
+    const y = rowOf(out, 'yard', 'clip');
+    assert.deepEqual([y.pbSpent, y.pbPickedUp, y.pbHeld], [10, 0, 50]);
   });
 
   test('no finished run of the user prints the note and exits 0', (t) => {
@@ -240,6 +242,18 @@ describe('stats ammo (BL25 AC6)', () => {
     assert.equal(r.code, 1);
     assert.match(r.stderr, /no regions for this map.*scripts\/regions\.mjs/);
     assert.equal(r.stdout, '');
+  });
+
+  test('stats ammo --json uses Spent/PickedUp names and no bare ammo count', (t) => {
+    const sb = setup(t);
+    const out = json(run(sb, '--json'));
+    assertNoBareAmmoNames(out, 'stats ammo');
+    assertRenamed(out, 'stats ammo', AMMO_RENAMES['stats ammo']);
+  });
+
+  test('stats ammo text is unchanged: region ammo pb best median picked runs', (t) => {
+    const sb = setup(t);
+    assert.match(lines(run(sb))[0], /^region\s+ammo\s+pb\s+best\s+median\s+picked\s+runs$/);
   });
 
   test('usage text lists stats ammo', (t) => {

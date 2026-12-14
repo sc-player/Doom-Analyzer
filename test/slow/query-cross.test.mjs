@@ -53,10 +53,10 @@ describe('BL25: the cross commands on the real strg04 data', () => {
     assert.ok(out.rows.length > 0);
     let last = Infinity;
     for (const r of out.rows) {
-      assert.ok(r.best <= r.median, `${r.name} ${r.ammo}: best ${r.best} > median ${r.median}`);
+      assert.ok(r.bestSpent <= r.medianSpent, `${r.name} ${r.ammo}: best ${r.bestSpent} > median ${r.medianSpent}`);
       assert.ok(r.runs <= out.runs);
-      assert.ok(r.median <= last, 'rows run from the most spent down');
-      last = r.median;
+      assert.ok(r.medianSpent <= last, 'rows run from the most spent down');
+      last = r.medianSpent;
     }
   });
 

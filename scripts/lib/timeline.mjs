@@ -147,9 +147,9 @@ function mergeRoutes(segments) {
   for (const s of segments) {
     const p = out.at(-1);
     if (p && p.kind === 'route' && s.kind === 'route' && s.to !== 'end') {
-      const join = (x, y) => ({ start: x.start, end: y.end, tics: y.end - x.start, ids: [...x.ids, s.from, ...y.ids] });
+      const join = (x, y) => ({ startTic: x.startTic, endTic: y.endTic, tics: y.endTic - x.startTic, ids: [...x.ids, s.from, ...y.ids] });
       const a = join(p.a, s.a), b = join(p.b, s.b);
-      out[out.length - 1] = { ...p, to: s.to, a, b, delta: b.tics - a.tics, cumulative: s.cumulative };
+      out[out.length - 1] = { ...p, to: s.to, a, b, deltaTics: b.tics - a.tics, cumulativeTics: s.cumulativeTics };
     } else out.push(s);
   }
   return out;
@@ -158,8 +158,8 @@ function mergeRoutes(segments) {
 // Two runs ({ name, milestones }) aligned on their milestone ids (LCS; a virtual 'start' anchor at tic 0).
 // Between consecutive shared anchors a segment is 'same' (no other milestone in between in either run) or 'route'
 // (ids: the milestones each run hits in between); adjacent route segments are merged into one. delta = b.tics - a.tics (positive: b is slower there); cumulative =
-// b.end - a.end. -> { segments: [{ from, to, kind, a: { start, end, tics, ids }, b: {...}, delta, cumulative }],
-//    total: { a, b, delta } } (total: the last milestone's tic of each run)
+// b.endTic - a.endTic. -> { segments: [{ from, to, kind, a: { startTic, endTic, tics, ids }, b: {...}, deltaTics, cumulativeTics }],
+//    total: { aTics, bTics, deltaTics } } (total: the last milestone's tic of each run)
 export function compareRuns(a, b) {
   const ma = [{ id: 'start', tic: 0 }, ...a.milestones];
   const mb = [{ id: 'start', tic: 0 }, ...b.milestones];
@@ -168,24 +168,24 @@ export function compareRuns(a, b) {
   for (let k = 1; k < pairs.length; k++) {
     const [i0, j0] = pairs[k - 1], [i1, j1] = pairs[k];
     const side = (list, s, e) => ({
-      start: list[s].tic, end: list[e].tic, tics: list[e].tic - list[s].tic, ids: list.slice(s + 1, e).map(m => m.id),
+      startTic: list[s].tic, endTic: list[e].tic, tics: list[e].tic - list[s].tic, ids: list.slice(s + 1, e).map(m => m.id),
     });
     const sa = side(ma, i0, i1), sb = side(mb, j0, j1);
     segments.push({
       from: ma[i0].id, to: ma[i1].id, kind: sa.ids.length || sb.ids.length ? 'route' : 'same',
-      a: sa, b: sb, delta: sb.tics - sa.tics, cumulative: sb.end - sa.end,
+      a: sa, b: sb, deltaTics: sb.tics - sa.tics, cumulativeTics: sb.endTic - sa.endTic,
     });
   }
   // milestones after the last shared anchor (normally none: both end at the exit)
   const [il, jl] = pairs.at(-1);
   if (il < ma.length - 1 || jl < mb.length - 1) {
-    const sa = { start: ma[il].tic, end: ma.at(-1).tic, tics: ma.at(-1).tic - ma[il].tic, ids: ma.slice(il + 1).map(m => m.id) };
-    const sb = { start: mb[jl].tic, end: mb.at(-1).tic, tics: mb.at(-1).tic - mb[jl].tic, ids: mb.slice(jl + 1).map(m => m.id) };
-    segments.push({ from: ma[il].id, to: 'end', kind: 'route', a: sa, b: sb, delta: sb.tics - sa.tics,
-      cumulative: sb.end - sa.end });
+    const sa = { startTic: ma[il].tic, endTic: ma.at(-1).tic, tics: ma.at(-1).tic - ma[il].tic, ids: ma.slice(il + 1).map(m => m.id) };
+    const sb = { startTic: mb[jl].tic, endTic: mb.at(-1).tic, tics: mb.at(-1).tic - mb[jl].tic, ids: mb.slice(jl + 1).map(m => m.id) };
+    segments.push({ from: ma[il].id, to: 'end', kind: 'route', a: sa, b: sb, deltaTics: sb.tics - sa.tics,
+      cumulativeTics: sb.endTic - sa.endTic });
   }
   const ta = ma.at(-1).tic, tb = mb.at(-1).tic;
-  return { segments: mergeRoutes(segments), total: { a: ta, b: tb, delta: tb - ta } };
+  return { segments: mergeRoutes(segments), total: { aTics: ta, bTics: tb, deltaTics: tb - ta } };
 }
 
 const median = xs => {
@@ -196,8 +196,8 @@ const median = xs => {
 // Section times across runs ({ name, milestones }). A section is a pair of consecutive milestones (from a virtual
 // 'start' at tic 0); a run has a time for it only when it hits the two in a row. Sections of the PB's route come first
 // in its order, then the others in order of first appearance (runs in input order).
-// -> { sections: [{ from, to, runs, pb, best, bestRun, median, pbLoss, onPbRoute }],
-//      pbRoute: { pb, sumOfBest, loss } }   (pb / pbLoss null off the PB route; ties: the first run listed is best)
+// -> { sections: [{ from, to, runs, pbTics, bestTics, bestRun, medianTics, pbLossTics, onPbRoute }],
+//      pbRoute: { pbTics, sumOfBestTics, lossTics } }   (pbTics / pbLossTics null off the PB route; ties: the first run listed is best)
 export function sectionTable(runs, pbName) {
   const pbRun = runs.find(r => r.name === pbName);
   if (!pbRun) throw new Error(`no run named ${pbName}`);
@@ -219,21 +219,21 @@ export function sectionTable(runs, pbName) {
   const rows = [...sections.entries()].map(([key, s]) => {
     const best = s.times.reduce((b, t) => (t.tics < b.tics || (t.tics === b.tics && order.get(t.run) < order.get(b.run)) ? t : b));
     const pb = s.times.find(t => t.run === pbName)?.tics ?? null;
-    return { from: s.from, to: s.to, runs: s.times.length, pb, best: best.tics, bestRun: best.run,
-      median: median(s.times.map(t => t.tics)), pbLoss: pb === null ? null : pb - best.tics, onPbRoute: pbKeys.has(key) };
+    return { from: s.from, to: s.to, runs: s.times.length, pbTics: pb, bestTics: best.tics, bestRun: best.run,
+      medianTics: median(s.times.map(t => t.tics)), pbLossTics: pb === null ? null : pb - best.tics, onPbRoute: pbKeys.has(key) };
   });
   const onRoute = rows.filter(r => r.onPbRoute);
   const pbTotal = pbRun.milestones.at(-1)?.tic ?? 0;
-  const sumOfBest = onRoute.reduce((s, r) => s + r.best, 0);
-  return { sections: [...onRoute, ...rows.filter(r => !r.onPbRoute)], pbRoute: { pb: pbTotal, sumOfBest, loss: pbTotal - sumOfBest } };
+  const sumOfBest = onRoute.reduce((s, r) => s + r.bestTics, 0);
+  return { sections: [...onRoute, ...rows.filter(r => !r.onPbRoute)], pbRoute: { pbTics: pbTotal, sumOfBestTics: sumOfBest, lossTics: pbTotal - sumOfBest } };
 }
 
 // Route variants (runs: { name, milestones }). blocks: the route segments of every run compared with the PB
 // (compareRuns(pb, run)), unique by from/to, in the PB's order of 'from'. For each block, every run that hits both
 // anchors (from before to) has a variant = the milestone ids it hits in between; variants group runs with the same ids,
 // fastest best first. routes: runs grouped by their whole milestone order, fastest first.
-// -> { blocks: [{ from, to, variants: [{ ids, runs: [{ name, tics }], best, median, pb }] }],
-//      routes: [{ ids, runs: [names], best }] }
+// -> { blocks: [{ from, to, variants: [{ ids, runs: [{ name, tics }], bestTics, medianTics, pb }] }],
+//      routes: [{ ids, runs: [names], bestTics }] }
 export function routeGroups(runs, pbName) {
   const pbRun = runs.find(r => r.name === pbName);
   if (!pbRun) throw new Error(`no run named ${pbName}`);
@@ -260,19 +260,19 @@ export function routeGroups(runs, pbName) {
       }
       const vs = [...variants.values()].map(v => {
         const t = v.runs.map(x => x.tics);
-        return { ids: v.ids, runs: v.runs, best: Math.min(...t), median: median(t), pb: v.runs.some(x => x.name === pbName) };
-      }).sort((a, b) => a.best - b.best);
+        return { ids: v.ids, runs: v.runs, bestTics: Math.min(...t), medianTics: median(t), pb: v.runs.some(x => x.name === pbName) };
+      }).sort((a, b) => a.bestTics - b.bestTics);
       return { from, to, variants: vs };
     });
   const routes = new Map();
   for (const r of runs) {
     const ids = r.milestones.map(m => m.id), key = ids.join(' ');
-    if (!routes.has(key)) routes.set(key, { ids, runs: [], best: Infinity });
+    if (!routes.has(key)) routes.set(key, { ids, runs: [], bestTics: Infinity });
     const g = routes.get(key);
     g.runs.push(r.name);
-    g.best = Math.min(g.best, r.milestones.at(-1)?.tic ?? 0);
+    g.bestTics = Math.min(g.bestTics, r.milestones.at(-1)?.tic ?? 0);
   }
-  return { blocks, routes: [...routes.values()].sort((a, b) => a.best - b.best) };
+  return { blocks, routes: [...routes.values()].sort((a, b) => a.bestTics - b.bestTics) };
 }
 
 // The section (consecutive milestone pair, from a virtual 'start' at tic 0) a tic falls in: from.tic <= tic < to.tic.
@@ -292,7 +292,7 @@ function sectionTics(run, from, to) {
 // PB's own fastest n there (runs: { name, milestones, events }). gain = pb.tics - best.tics (null when the PB has fewer
 // than n kills there). Sections no other run has n kills in are left out. Biggest gain first (null last).
 // opts.nameOf(kill event) -> name: when given, best.names lists the kills by name (things are the trace's sprites).
-// -> [{ from, to, n, best: { run, start, tics, things, names? }, pb: { start, tics } | null, gain }]
+// -> [{ from, to, n, best: { run, startTic, tics, things, names? }, pb: { startTic, tics } | null, gainTics }]
 export function killBursts(runs, pbName, n = 5, opts = {}) {
   const fastest = run => {
     const out = new Map();
@@ -304,7 +304,7 @@ export function killBursts(runs, pbName, n = 5, opts = {}) {
       const key = `${s.from}>${s.to}`, tics = b.tic - a.tic;
       if (!out.has(key) || tics < out.get(key).tics) {
         const ks = kills.slice(i, i + n);
-        out.set(key, { from: s.from, to: s.to, start: a.tic, tics, things: ks.map(k => k.detail.thing),
+        out.set(key, { from: s.from, to: s.to, startTic: a.tic, tics, things: ks.map(k => k.detail.thing),
           ...(opts.nameOf ? { names: ks.map(opts.nameOf) } : {}) });
       }
     }
@@ -320,10 +320,10 @@ export function killBursts(runs, pbName, n = 5, opts = {}) {
   }
   return [...best.entries()].map(([key, w]) => {
     const p = pbBest.get(key);
-    return { from: w.from, to: w.to, n, best: { run: w.run, start: w.start, tics: w.tics, things: w.things,
+    return { from: w.from, to: w.to, n, best: { run: w.run, startTic: w.startTic, tics: w.tics, things: w.things,
       ...(w.names ? { names: w.names } : {}) },
-      pb: p ? { start: p.start, tics: p.tics } : null, gain: p ? p.tics - w.tics : null };
-  }).sort((a, b) => (b.gain ?? -Infinity) - (a.gain ?? -Infinity));
+      pb: p ? { startTic: p.startTic, tics: p.tics } : null, gainTics: p ? p.tics - w.tics : null };
+  }).sort((a, b) => (b.gainTics ?? -Infinity) - (a.gainTics ?? -Infinity));
 }
 
 // Pickups one run makes and the other does not (runs: { name, milestones, events }), keyed by thing and position
@@ -348,7 +348,7 @@ export function pickupDiff(run, pb) {
 // First sector entries of two runs ({ name, milestones, tl }) between milestones from and to (default: start and the
 // run's last tic), relative to each run's from tic: sectors both runs first enter inside their window (from <= tic <= to),
 // in a's order. delta = b - a. A missing milestone is an error.
-// -> [{ sector, a, b, delta }]
+// -> [{ sector, aTic, bTic, deltaTics }]
 export function sectorDeltas(a, b, from = 'start', to) {
   const window = r => {
     const at = id => {
@@ -364,9 +364,9 @@ export function sectorDeltas(a, b, from = 'start', to) {
   for (const [s, ta] of Object.entries(a.tl.firstEntry)) {
     const tb = b.tl.firstEntry[s];
     if (ta < a0 || ta > a1 || tb === undefined || tb < b0 || tb > b1) continue;
-    rows.push({ sector: Number(s), a: ta - a0, b: tb - b0, delta: (tb - b0) - (ta - a0) });
+    rows.push({ sector: Number(s), aTic: ta - a0, bTic: tb - b0, deltaTics: (tb - b0) - (ta - a0) });
   }
-  return rows.sort((x, y) => x.a - y.a || x.sector - y.sector);
+  return rows.sort((x, y) => x.aTic - y.aTic || x.sector - y.sector);
 }
 
 // The player's position on every tic: [{ tic, sector, x, y }] (columns by header name). A detail trace has a 'tic' row
@@ -402,7 +402,7 @@ export function ticPositions(traceText) {
 // tics in the region and its first tic there, the best and median over runs that enter it, loss = pb - best. Regions in
 // the order the PB first enters them; regions the PB never enters follow (pb, pbFirst, loss null).
 // opts.include(run, regionId): false leaves that run out of the region (an attempt that was not done with it yet).
-// -> [{ region, name, pbFirst, pb, best, bestRun, median, runs, loss }]
+// -> [{ region, name, pbFirstTic, pbTics, bestTics, bestRun, medianTics, runs, lossTics }]
 export function regionTimes(runs, pbName, regions, opts = {}) {
   const { include = () => true } = opts;
   const pbRun = runs.find(r => r.name === pbName);
@@ -420,10 +420,10 @@ export function regionTimes(runs, pbName, regions, opts = {}) {
     if (!times.length) return null;
     const best = times.reduce((b, x) => (x.tics < b.tics || (x.tics === b.tics && order.get(x.run) < order.get(b.run)) ? x : b));
     const pb = counts.get(pbName).get(g.id) ?? null;
-    return { region: g.id, name: g.name, pbFirst: pb == null ? null : first(g.id), pb, best: best.tics, bestRun: best.run,
-      median: median(times.map(x => x.tics)), runs: times.length, loss: pb == null ? null : pb - best.tics };
+    return { region: g.id, name: g.name, pbFirstTic: pb == null ? null : first(g.id), pbTics: pb, bestTics: best.tics, bestRun: best.run,
+      medianTics: median(times.map(x => x.tics)), runs: times.length, lossTics: pb == null ? null : pb - best.tics };
   }).filter(Boolean);
-  return rows.sort((a, b) => (a.pbFirst ?? Infinity) - (b.pbFirst ?? Infinity));
+  return rows.sort((a, b) => (a.pbFirstTic ?? Infinity) - (b.pbFirstTic ?? Infinity));
 }
 
 // ---- routes by region, deaths per region (BL7 + BL8) ----
@@ -510,7 +510,7 @@ export function stretchTotals(events = [], start, end) {
 // (fastest first), best time (last milestone tic) and sum of best over the group's milestone sections. blocks: where
 // region routes differ (routeGroups over region entries), each variant with its time. opts.only (a Set): routes count
 // only these regions (e.g. the named ones), so small unnamed sections entered in a different order do not split routes.
-// -> { routes: [{ regions, runs, best, sumOfBest }], blocks }
+// -> { routes: [{ regions, runs, bestTics, sumOfBestTics }], blocks }
 export function regionRouteGroups(runs, pbName, opts = {}) {
   const only = opts.only ?? null;
   const keep = x => (only && !only.has(x) ? null : x);
@@ -526,9 +526,9 @@ export function regionRouteGroups(runs, pbName, opts = {}) {
   const end = r => r.milestones.at(-1)?.tic ?? Infinity;
   const routes = [...groups.values()].map(list => {
     const sorted = [...list].sort((a, b) => end(a) - end(b));
-    return { regions: sorted[0].route.map(e => e.region), runs: sorted.map(r => r.name), best: end(sorted[0]),
-      sumOfBest: sectionTable(sorted, sorted[0].name).pbRoute.sumOfBest };
-  }).sort((a, b) => a.best - b.best);
+    return { regions: sorted[0].route.map(e => e.region), runs: sorted.map(r => r.name), bestTics: end(sorted[0]),
+      sumOfBestTics: sectionTable(sorted, sorted[0].name).pbRoute.sumOfBestTics };
+  }).sort((a, b) => a.bestTics - b.bestTics);
   // repeat visits get their own ids (region#2, region#3) so the alignment can tell them apart
   const asMilestones = withRoute.map(r => {
     const seen = new Map();
@@ -545,7 +545,7 @@ export function regionRouteGroups(runs, pbName, opts = {}) {
 // Where attempts end, per region (attempts: attempts.csv rows; regionAt(sector, x, y) -> region id or null). A death is
 // placed by its death position (deathX/deathY), else by the end position. Per region: attempts ended there, deaths,
 // resets, killers (most first, ties by name) and the median end tic; most attempts first (ties: region id).
-// -> [{ region, attempts, deaths, resets, killers: [{ killer, n }], medianEnd }]
+// -> [{ region, attempts, deaths, resets, killers: [{ killer, n }], medianEndTic }]
 export function deathsByRegion(attempts, regionAt) {
   const by = new Map();
   for (const a of attempts) {
@@ -565,6 +565,6 @@ export function deathsByRegion(attempts, regionAt) {
   return [...by.values()].map(r => ({
     region: r.region, attempts: r.attempts, deaths: r.deaths, resets: r.resets,
     killers: [...r.k].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([killer, n]) => ({ killer, n })),
-    medianEnd: median(r.ends),
+    medianEndTic: median(r.ends),
   })).sort((a, b) => b.attempts - a.attempts || String(a.region).localeCompare(String(b.region)));
 }

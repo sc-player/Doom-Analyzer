@@ -54,17 +54,17 @@ describe('BL6: query CLI on the real strg04 runs', () => {
     const c = q(['run', 'compare', '189', '239', '--cat', 'm']);
     const s = c.rows.find(x => x.from === 'secret:103' && x.to === 'key:blue-card');
     assert.ok(s, 'no secret:103 -> key:blue-card segment');
-    assert.deepEqual([s.kind, s.a.tics, s.b.tics, s.delta], ['same', 3376, 2905, -471]);
-    assert.deepEqual(c.total, { a: 12955, b: 13023, delta: 68 });
+    assert.deepEqual([s.kind, s.a.tics, s.b.tics, s.deltaTics], ['same', 3376, 2905, -471]);
+    assert.deepEqual(c.total, { aTics: 12955, bTics: 13023, deltaTics: 68 });
   });
 
   test('sections and routes include the PB route; data/ is unchanged', (t) => {
     if (!ready(t)) return;
     const s = q(['stats', 'sections', '--cat', 'm']);
-    assert.equal(s.pbRoute.pb, 12702);
+    assert.equal(s.pbRoute.pbTics, 12702);
     const sec = s.rows.find(x => x.from === 'secret:103' && x.to === 'key:blue-card');
-    assert.deepEqual([sec.pb, sec.onPbRoute], [3377, true]);     // no switch between them since repeatable lifts left the milestones
-    assert.ok(sec.best <= 2905, `best ${sec.best}`);
+    assert.deepEqual([sec.pbTics, sec.onPbRoute], [3377, true]);     // no switch between them since repeatable lifts left the milestones
+    assert.ok(sec.bestTics <= 2905, `best ${sec.bestTics}`);
     const r = q(['routes', 'list', '--cat', 'm']);
     assert.ok(r.rows.some(x => x.runs.includes('strg04m-00189')));
     assert.deepEqual(mtimes(MAP), before189);
@@ -97,8 +97,8 @@ describe('BL7+BL8: routes and deaths by region on the real strg04 data', () => {
     assert.equal(r.rows.at(-1).region, 'exit:5874');
     const g = q(['routes', 'regions', '--cat', 'm']);
     const mine = g.rows.find(x => x.runs.includes('strg04m-00189'));
-    assert.equal(mine.best, 12955);
-    assert.ok(mine.sumOfBest <= mine.best);
+    assert.equal(mine.bestTics, 12955);
+    assert.ok(mine.sumOfBestTics <= mine.bestTics);
   });
 
   // user, 2026-12-06: regions come from the map alone; time outside them points at the side check
@@ -133,16 +133,16 @@ describe('BL16: ammo on the real strg04 runs', () => {
   test('ammo 189: visits chain, ammo balances per type, every fire and tic row counted once', (t) => {
     if (!ready(t)) return;
     const a = q(['run', 'ammo', '189', '--cat', 'm']);
-    assert.equal(a.rows[0].enter, 0);
+    assert.equal(a.rows[0].enterTic, 0);
     for (let i = 1; i < a.rows.length; i++) {
-      assert.deepEqual(a.rows[i - 1].exit, a.rows[i].entry, `visit ${i}`);
-      assert.equal(a.rows[i - 1].end, a.rows[i].enter);
+      assert.deepEqual(a.rows[i - 1].heldExit, a.rows[i].heldEntry, `visit ${i}`);
+      assert.equal(a.rows[i - 1].endTic, a.rows[i].enterTic);
     }
     for (const k of ['clip', 'shell', 'misl', 'cell']) {
-      assert.equal(a.total.entry[k] + a.total.pickedUp[k] - a.total.spent[k], a.total.exit[k], k);
+      assert.equal(a.total.heldEntry[k] + a.total.pickedUp[k] - a.total.spent[k], a.total.heldExit[k], k);
       assert.equal(a.rows.reduce((s, v) => s + v.spent[k], 0), a.total.spent[k], `${k} spent per visit adds up`);
     }
-    assert.equal(a.total.entry.clip, 42);
+    assert.equal(a.total.heldEntry.clip, 42);
     assert.equal(sum(a.total.fires), 737);
     assert.equal(sum(a.total.weaponTics), 12956);
     assert.equal(a.rows.reduce((s, v) => s + sum(v.fires), 0), 737);
@@ -151,8 +151,8 @@ describe('BL16: ammo on the real strg04 runs', () => {
   test('compare 189 239 --by regions: ammo spent on both sides of every stretch', (t) => {
     if (!ready(t)) return;
     const c = q(['run', 'compare', '189', '239', '--by', 'regions', '--cat', 'm']);
-    for (const s of c.rows) for (const side of [s.a, s.b]) assert.deepEqual(Object.keys(side.ammo), ['clip', 'shell', 'misl', 'cell']);
-    assert.ok(c.rows.some(s => s.a.ammo.clip > 100), 'no stretch where 189 spends 100+ bullets');
+    for (const s of c.rows) for (const side of [s.a, s.b]) assert.deepEqual(Object.keys(side.ammoSpent), ['clip', 'shell', 'misl', 'cell']);
+    assert.ok(c.rows.some(s => s.a.ammoSpent.clip > 100), 'no stretch where 189 spends 100+ bullets');
   });
 });
 

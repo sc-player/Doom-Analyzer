@@ -70,14 +70,14 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
     assert.deepEqual(rec.owners, []);
     assert.deepEqual(rec.runs, ['st04m602']);
     assert.deepEqual(rec.attempts, []);
-    assert.equal(rec.best, 95);
-    assert.equal(rec.furthest, 95);
+    assert.equal(rec.bestTics, 95);
+    assert.equal(rec.furthestTics, 95);
     assert.equal(only.finished, false);
     assert.equal(only.furthestUnit, 'tag:4');
     assert.deepEqual(only.runs, []);
     assert.deepEqual(only.attempts, []);
-    assert.equal(only.best, null);
-    assert.equal(only.furthest, null);
+    assert.equal(only.bestTics, null);
+    assert.equal(only.furthestTics, null);
     assert.deepEqual(d.none, ['st04m601']);
     assert.deepEqual(d.noUnits, []);
   });
@@ -91,8 +91,8 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
       const r = byId(d, id);
       assert.deepEqual(r.runs, []);
       assert.deepEqual(r.attempts, []);
-      assert.equal(r.best, null);
-      assert.equal(r.furthest, null);
+      assert.equal(r.bestTics, null);
+      assert.equal(r.furthestTics, null);
       assert.equal(r.furthestRun, null);
       assert.equal(r.finished, true);
     }
@@ -139,7 +139,7 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
     assert.deepEqual(byId(d, p603).owners, ['someplayer']);
     assert.deepEqual(byId(d, only).owners, ['someplayer']);
     assert.deepEqual(byId(d, rec).runs, ['st04m602']);
-    assert.equal(byId(d, rec).best, 95);
+    assert.equal(byId(d, rec).bestTics, 95);
     for (const id of [p603, only]) { assert.deepEqual(byId(d, id).runs, []); assert.deepEqual(byId(d, id).attempts, []); }
     assert.equal(byId(d, only).furthestUnit, 'tag:4');
   });
@@ -211,9 +211,9 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
     const d = json(s.q('routes', 'list', '--cat', 'm', '--json'));
     const only = byId(d, 'attempts-only');
     assert.deepEqual([...only.attempts].sort(), ['st04m607', 'st04m608']);
-    assert.equal(only.furthest, 95);
+    assert.equal(only.furthestTics, 95);
     assert.equal(only.furthestRun, 'st04m607');
-    assert.equal(only.best, null);
+    assert.equal(only.bestTics, null);
     assert.deepEqual(byId(d, 'record').attempts, []);
     assert.equal(cells(s.q('routes', 'list', '--cat', 'm').stdout, 'attempts-only').row[5], '2.71 (2 units)');
   });
@@ -226,6 +226,7 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
     assert.equal(d.branches.length, 1);
     assert.deepEqual(d.branches[0].after, ['tag:3']);
     assert.deepEqual(d.branches[0].sides.map(x => x.key).sort(), ['exit+line:12+tag:4', 'tag:4']);
+    assert.ok(d.branches[0].sides.every(x => 'bestTics' in x && !('best' in x)), 'sides carry bestTics');
     assert.match(s.q('routes', 'list', '--cat', 'm').stdout, /where runs split/);
   });
 
@@ -245,10 +246,10 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
     const d = json(s.q('routes', 'list', '--cat', 'm', '--owner', 'someplayer', '--json'));
     assert.deepEqual(d.rows.map(r => r.id), ['record', 'attempts-only']);
     assert.deepEqual(byId(d, 'record').runs, ['someplayer/st04m602']);
-    assert.equal(byId(d, 'record').best, 95);
+    assert.equal(byId(d, 'record').bestTics, 95);
     const only = byId(d, 'attempts-only');
     assert.deepEqual(only.attempts, ['someplayer/st04m604']);
-    assert.equal(only.furthest, 95);
+    assert.equal(only.furthestTics, 95);
     assert.equal(only.furthestRun, 'someplayer/st04m604');
     assert.deepEqual(d.none, []);
     const text = s.q('routes', 'list', '--cat', 'm', '--owner', 'someplayer').stdout;
@@ -262,7 +263,7 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
     const rec = routeId('m', REC), p603 = routeId('m', P603), only = routeId('m', ONLY);
     const d = json(s.q('routes', 'list', '--cat', 'm', '--owner', 'someplayer', '--json'));
     assert.deepEqual(d.rows.map(r => r.id), [p603, rec, only]);
-    assert.deepEqual(d.rows.map(r => r.best), [40, 95, null]);
+    assert.deepEqual(d.rows.map(r => r.bestTics), [40, 95, null]);
     assert.deepEqual(byId(d, p603).runs, ['someplayer/st04m603']);
     assert.deepEqual(byId(d, only).attempts, ['someplayer/st04m604']);
     // AC9 O2: the owner's counts come from the owner's rows only, even for a route the user also follows

@@ -22,7 +22,7 @@ describe('stats group --json: { rows, ...extras } (BL24 AC13)', () => {
       const out = json(s.q('stats', 'fights', '--cat', 'm', '--json'));
       assertShape(out, { gone: [] }, 'stats fights');
       assert.equal(Array.isArray(out), false);
-      assert.deepEqual(Object.keys(out.rows[0]).sort(), ['end', 'from', 'id', 'name', 'route', 'start', 'to']);
+      assert.deepEqual(Object.keys(out.rows[0]).sort(), ['endTic', 'from', 'id', 'name', 'route', 'startTic', 'to']);
     });
 
     await t.test('stats fights --route', () => {

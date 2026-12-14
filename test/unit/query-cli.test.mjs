@@ -11,6 +11,7 @@ import { INDEX_COLUMNS } from '../../scripts/lib/category.mjs';
 import { parseCsv, toCsv } from '../../scripts/lib/demo.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
 import { assertShape } from '../helpers/json-shape.mjs';
+import { RENAMES, assertRenamed, assertNoBareTicNames } from '../helpers/field-names.mjs';
 import { mapWithOthers, simpleTrace } from '../helpers/others-fixture.mjs';
 
 const CLI = fileURLToPath(new URL('../../scripts/query.mjs', import.meta.url));
@@ -113,8 +114,8 @@ describe('scripts/query.mjs (BL6 AC7)', () => {
   test('compare <a> [b] defaults b to the PB; text output shows segments and the running total', (t) => {
     const sb = setup(t);
     const c = json(cli(sb, ['strg/strg04', 'run', 'compare', '239', '--cat', 'm', '--json']));
-    assert.deepEqual(c.total, { a: 120, b: 100, delta: -20 });
-    assert.deepEqual(c.rows.map(s => [s.from, s.to, s.kind, s.delta]),
+    assert.deepEqual(c.total, { aTics: 120, bTics: 100, deltaTics: -20 });
+    assert.deepEqual(c.rows.map(s => [s.from, s.to, s.kind, s.deltaTics]),
       [['start', 'tag:3', 'same', -10], ['tag:3', 'tag:4', 'same', 0], ['tag:4', 'line:12', 'same', -10], ['line:12', 'exit', 'same', 0]]);
     const txt = cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--cat', 'm']);
     assert.equal(txt.code, 0, txt.stderr);
@@ -125,14 +126,15 @@ describe('scripts/query.mjs (BL6 AC7)', () => {
   test('sections, routes, bursts give the library results as --json', (t) => {
     const sb = setup(t);
     const s = json(cli(sb, ['strg/strg04', 'stats', 'sections', '--cat', 'm', '--json']));
-    assert.deepEqual(s.pbRoute, { pb: 100, sumOfBest: 100, loss: 0 });
+    assert.deepEqual(s.pbRoute, { pbTics: 100, sumOfBestTics: 100, lossTics: 0 });
     // routes by milestone units: the two switches are under 2 s apart in every run, so the swapped order is the same route
     assert.equal(cli(sb, ['strg/strg04', 'routes', 'build', '--cat', 'm']).code, 0);
     const r = json(cli(sb, ['strg/strg04', 'routes', 'list', '--cat', 'm', '--json']));
     assert.deepEqual(r.rows.map(x => x.runs), [['strg04m-00189', 'strg04m-00300', 'strg04m-00239']]);
     assert.deepEqual(r.branches, []);
     const b = json(cli(sb, ['strg/strg04', 'stats', 'bursts', '--cat', 'm', '--n', '3', '--json']));
-    assert.deepEqual(b.rows.map(x => [x.best.run, x.best.tics, x.pb.tics, x.gain]), [['strg04m-00239', 2, 4, 2]]);
+    assert.deepEqual(b.rows.map(x => [x.best.run, x.best.tics, x.pb.tics, x.gainTics]), [['strg04m-00239', 2, 4, 2]]);
+    assertRenamed(b, 'stats bursts', RENAMES['stats bursts']);
   });
 
   test('pickups <run> shows placed items only unless --all; placed items are matched with things.json', (t) => {
@@ -145,7 +147,7 @@ describe('scripts/query.mjs (BL6 AC7)', () => {
   test('sectors <a> <b> lists first entries relative to --from, with the delta', (t) => {
     const sb = setup(t);
     const rows = json(cli(sb, ['strg/strg04', 'run', 'sectors', '239', 'pb', '--cat', 'm', '--from', 'tag:3', '--to', 'exit', '--json'])).rows;
-    assert.deepEqual(rows.map(r => [r.sector, r.a, r.b, r.delta]), [[2, 0, 0, 0], [3, 40, 40, 0]]);
+    assert.deepEqual(rows.map(r => [r.sector, r.aTic, r.bTic, r.deltaTics]), [[2, 0, 0, 0], [3, 40, 40, 0]]);
   });
 
   test('usage errors: missing args, unknown command, a map without data', (t) => {
@@ -190,9 +192,9 @@ describe('scripts/query.mjs with regions (BL5 AC7)', () => {
     withRegions(sb);
     const rows = json(cli(sb, ['strg/strg04', 'stats', 'regions', '--cat', 'm', '--json'])).rows;
     assert.deepEqual(rows, [
-      { region: 'yard', regionName: 'yard', pbFirst: 0, pb: 20, best: 20, bestRun: 'strg04m-00189', pbKills: 3, bestKills: 3, median: 25, runs: 3, loss: 0, deaths: 0, resets: 0, context: null },
-      { region: 'hall', regionName: 'hall', pbFirst: 20, pb: 40, best: 25, bestRun: 'strg04m-00300', pbKills: 0, bestKills: 0, median: 40, runs: 3, loss: 15, deaths: 0, resets: 0, context: null },
-      { region: 'exit', regionName: 'exit room', pbFirst: 60, pb: 41, best: 41, bestRun: 'strg04m-00189', pbKills: 0, bestKills: 0, median: 51, runs: 3, loss: 0, deaths: 0, resets: 0, context: null },
+      { region: 'yard', regionName: 'yard', pbFirstTic: 0, pbTics: 20, bestTics: 20, bestRun: 'strg04m-00189', pbKills: 3, bestKills: 3, medianTics: 25, runs: 3, lossTics: 0, deaths: 0, resets: 0, context: null },
+      { region: 'hall', regionName: 'hall', pbFirstTic: 20, pbTics: 40, bestTics: 25, bestRun: 'strg04m-00300', pbKills: 0, bestKills: 0, medianTics: 40, runs: 3, lossTics: 15, deaths: 0, resets: 0, context: null },
+      { region: 'exit', regionName: 'exit room', pbFirstTic: 60, pbTics: 41, bestTics: 41, bestRun: 'strg04m-00189', pbKills: 0, bestKills: 0, medianTics: 51, runs: 3, lossTics: 0, deaths: 0, resets: 0, context: null },
     ]);
   });
 
@@ -231,8 +233,8 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
     const sb = setup(t);
     withRegions(sb);
     assert.deepEqual(json(cli(sb, ['strg/strg04', 'run', 'route', '239', '--cat', 'm', '--json'])).rows, [
-      { region: 'yard', regionName: 'yard', enter: 0, tics: 30 }, { region: 'hall', regionName: 'hall', enter: 30, tics: 40 },
-      { region: 'exit', regionName: 'exit room', enter: 70, tics: 51 },
+      { region: 'yard', regionName: 'yard', enterTic: 0, tics: 30 }, { region: 'hall', regionName: 'hall', enterTic: 30, tics: 40 },
+      { region: 'exit', regionName: 'exit room', enterTic: 70, tics: 51 },
     ]);
   });
 
@@ -435,7 +437,7 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
     const sb = setup(t);
     withRegions(sb);
     const g = json(cli(sb, ['strg/strg04', 'routes', 'regions', '--cat', 'm', '--json']));
-    assert.deepEqual(g.rows.map(x => [x.regions, x.runs, x.best, x.sumOfBest]),
+    assert.deepEqual(g.rows.map(x => [x.regions, x.runs, x.bestTics, x.sumOfBestTics]),
       [[['yard', 'hall', 'exit'], ['strg04m-00189', 'strg04m-00300', 'strg04m-00239'], 100, 100]]);
     assert.deepEqual(g.blocks, []);
   });
@@ -451,8 +453,8 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
     withRegions(sb);
     withAttempts(sb);
     assert.deepEqual(json(cli(sb, ['strg/strg04', 'map', 'deaths', '--cat', 'm', '--json'])).rows, [
-      { region: 'hall', regionName: 'hall', attempts: 2, deaths: 2, resets: 0, killers: [{ killer: 'SKEL', n: 2 }], medianEnd: 600 },
-      { region: 'yard', regionName: 'yard', attempts: 1, deaths: 0, resets: 1, killers: [], medianEnd: 100 },
+      { region: 'hall', regionName: 'hall', attempts: 2, deaths: 2, resets: 0, killers: [{ killer: 'SKEL', n: 2 }], medianEndTic: 600 },
+      { region: 'yard', regionName: 'yard', attempts: 1, deaths: 0, resets: 1, killers: [], medianEndTic: 100 },
     ]);
   });
 
@@ -512,7 +514,7 @@ describe('scripts/query.mjs compare --by regions and route end time', () => {
     const sb = setup(t);
     withRegions(sb);
     const c = json(cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm', '--json']));
-    assert.deepEqual(c.rows.map(s => [s.from, s.to, s.delta]), [['start', 'yard', 0], ['yard', 'hall', -10], ['hall', 'exit', 0]]);
+    assert.deepEqual(c.rows.map(s => [s.from, s.to, s.deltaTics]), [['start', 'yard', 0], ['yard', 'hall', -10], ['hall', 'exit', 0]]);
     const txt = cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm']);
     assert.equal(txt.code, 0, txt.stderr);
     assert.match(txt.stdout, /yard -> hall/);
@@ -584,15 +586,15 @@ describe('scripts/query.mjs ammo (BL16 step 2)', () => {
     const a = json(cli(sb, ['strg/strg04', 'run', 'ammo', '239', '--cat', 'm', '--json']));
     assert.equal(a.run, 'strg04m-00239');
     assert.deepEqual(a.labels, { clip: 'bullets', shell: 'shells', misl: '40mm', cell: '.223' });
-    assert.deepEqual(a.rows.map(v => [v.region, v.regionName, v.enter, v.tics, v.end]),
+    assert.deepEqual(a.rows.map(v => [v.region, v.regionName, v.enterTic, v.tics, v.endTic]),
       [['yard', 'yard', 0, 30, 30], ['hall', 'hall', 30, 40, 70], ['exit', 'exit room', 70, 51, null]]);
     const [yard, hall, exit] = a.rows;
-    assert.deepEqual([yard.entry, yard.exit, yard.spent, yard.pickedUp, yard.fires, yard.weaponTics],
+    assert.deepEqual([yard.heldEntry, yard.heldExit, yard.spent, yard.pickedUp, yard.fires, yard.weaponTics],
       [A(50), A(49), A(1), A(0), { 1: 1 }, { 1: 30 }]);
-    assert.deepEqual([hall.entry, hall.exit, hall.spent, hall.pickedUp, hall.fires, hall.weaponTics],
+    assert.deepEqual([hall.heldEntry, hall.heldExit, hall.spent, hall.pickedUp, hall.fires, hall.weaponTics],
       [A(49), A(49, 6), A(0, 2), A(0, 8), { 2: 2 }, { 1: 10, 2: 30 }]);
-    assert.deepEqual([exit.entry, exit.exit, exit.pickedUp], [A(49, 6), A(59, 6), A(10)]);
-    assert.deepEqual([a.total.entry, a.total.exit, a.total.spent, a.total.pickedUp, a.total.fires, a.total.weaponTics],
+    assert.deepEqual([exit.heldEntry, exit.heldExit, exit.pickedUp], [A(49, 6), A(59, 6), A(10)]);
+    assert.deepEqual([a.total.heldEntry, a.total.heldExit, a.total.spent, a.total.pickedUp, a.total.fires, a.total.weaponTics],
       [A(50), A(59, 6), A(1, 2), A(10, 8), { 1: 1, 2: 2 }, { 1: 40, 2: 81 }]);
   });
 
@@ -628,7 +630,7 @@ describe('scripts/query.mjs compare --by regions with ammo (BL16 step 2)', () =>
     withRegions(sb);
     put239(sb, ammoTrace());
     const c = json(cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm', '--json']));
-    assert.deepEqual(c.rows.map(s => [s.from, s.to, s.a.ammo, s.b.ammo]), [
+    assert.deepEqual(c.rows.map(s => [s.from, s.to, s.a.ammoSpent, s.b.ammoSpent]), [
       ['start', 'yard', A(0), null], ['yard', 'hall', A(1), null], ['hall', 'exit', A(0, 2), null],
     ]);
     const txt = cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--by', 'regions', '--cat', 'm']);
@@ -1365,7 +1367,7 @@ describe('query CLI: per-run commands give the player\'s own values (BL19 AC15 g
   test('route someplayer/st04m603 gives the player\'s region visits, not the user\'s', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     const visits = json(cli(sb, ['strg/strg04', 'run', 'route', 'someplayer/st04m603', '--cat', 'm', '--json'])).rows
-      .filter(s => 'region' in s).map(s => [s.region, s.enter]);
+      .filter(s => 'region' in s).map(s => [s.region, s.enterTic]);
     // the user's st04m602 enters hall at 20; the player's enters it at 40
     assert.deepEqual(visits, [['yard', 0], ['hall', 40]]);
   });
@@ -1375,8 +1377,8 @@ describe('query CLI: per-run commands give the player\'s own values (BL19 AC15 g
     const rows = json(cli(sb, ['strg/strg04', 'run', 'sectors', 'someplayer/st04m603', 'st04m602', '--cat', 'm', '--json'])).rows;
     const s2 = rows.find(r => r.sector === 2);
     assert.ok(s2, 'sector 2 is in both runs');
-    assert.equal(s2.a, 40);
-    assert.equal(s2.b, 20);
+    assert.equal(s2.aTic, 40);
+    assert.equal(s2.bTic, 20);
   });
 
   test('pickups someplayer/st04m603 st04m602 lists the medikit the player picked up', (t) => {
@@ -1403,8 +1405,8 @@ describe('query CLI: per-run commands give the player\'s own values (BL19 AC15 g
   test('stats fights someplayer/st04m603 (no --propose) gives the player\'s span of fight-1 on route record', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     const spans = json(cli(sb, ['strg/strg04', 'stats', 'fights', 'someplayer/st04m603', '--cat', 'm', '--json']))
-      .rows.map(({ route, id, from, to, start, end }) => ({ route, id, from, to, start, end }));
-    assert.deepEqual(spans, [{ route: 'record', id: 'fight-1', from: 'start', to: 'tag:3', start: 0, end: 40 }]);
+      .rows.map(({ route, id, from, to, startTic, endTic }) => ({ route, id, from, to, startTic, endTic }));
+    assert.deepEqual(spans, [{ route: 'record', id: 'fight-1', from: 'start', to: 'tag:3', startTic: 0, endTic: 40 }]);
   });
 });
 
@@ -1478,7 +1480,7 @@ describe('scripts/query.mjs groups: the run group (BL22 AC1)', () => {
     assert.equal(txt.code, 0, txt.stderr);
     assert.match(txt.stdout, /strg04m-00239 vs strg04m-00189/);
     const c = json(cli(sb, ['strg/strg04', 'run', 'compare', '239', '--cat', 'm', '--json']));
-    assert.deepEqual(c.total, { a: 120, b: 100, delta: -20 });
+    assert.deepEqual(c.total, { aTics: 120, bTics: 100, deltaTics: -20 });
   });
 
   for (const command of Object.keys(SAME)) {
@@ -1576,7 +1578,7 @@ describe('scripts/query.mjs groups: the routes group, list (BL22 AC2)', () => {
     const text = cli(sb, ['strg/strg04', 'routes', 'regions', '--cat', 'm']);
     assert.equal(text.code, 0, text.stderr);
     const g = json(cli(sb, ['strg/strg04', 'routes', 'regions', '--cat', 'm', '--json']));
-    assert.deepEqual(g.rows.map(x => [x.regions, x.runs, x.best, x.sumOfBest]),
+    assert.deepEqual(g.rows.map(x => [x.regions, x.runs, x.bestTics, x.sumOfBestTics]),
       [[['yard', 'hall', 'exit'], ['strg04m-00189', 'strg04m-00300', 'strg04m-00239'], 100, 100]]);
     assert.deepEqual(g.blocks, []);
   });
@@ -2242,6 +2244,15 @@ describe('query CLI: stats and run herding and groups (BL22 AC9)', () => {
   };
   const READY = { herding: withHerding, groups: withGroups };
 
+  test('BL24 AC18: herding and groups carry no number under a bare tic name (start, end, enter, leave)', (t) => {
+    const sb = setup(t); withHerding(sb); withGroups(sb);
+    for (const args of [['run', 'herding', '189'], ['stats', 'herding', '--things', '1'], ['stats', 'groups'], ['run', 'groups', '189']]) {
+      const r = cli(sb, ['strg/strg04', ...args, '--cat', 'm', '--json']);
+      assert.equal(r.code, 0, r.stderr);
+      assertNoBareTicNames(JSON.parse(r.stdout), args.join(' '));
+    }
+  });
+
   for (const command of ['herding', 'groups']) {
     const stats = `stats ${command}`, run = `run ${command} <run>`;
 
@@ -2684,14 +2695,14 @@ describe('run group --json shape (BL24 AC14)', () => {
       assertShape(out, { extras: ['a', 'b', 'total'], gone: ['segments'], min: 4 }, 'run compare');
       assert.deepEqual(out.a, { name: 'strg04m-00239' });
       assert.deepEqual(out.b, { name: 'strg04m-00189' });
-      assert.deepEqual(out.total, { a: 120, b: 100, delta: -20 });
+      assert.deepEqual(out.total, { aTics: 120, bTics: 100, deltaTics: -20 });
     });
 
     await t.test('run compare --by regions', (t) => {
       const out = run(regionsSb(t), 'compare', '239', 'pb', '--by', 'regions');
       assertShape(out, { extras: ['total'], gone: ['segments', 'a', 'b'], min: 3 }, 'run compare --by regions');
       assert.deepEqual(out.rows.map(s => [s.from, s.to]), [['start', 'yard'], ['yard', 'hall'], ['hall', 'exit']]);
-      assert.ok('ammo' in out.rows[0].a, 'rows[0].a has ammo');
+      assert.ok('ammoSpent' in out.rows[0].a, 'rows[0].a has ammoSpent');
     });
 
     await t.test('run pickups', (t) => {
@@ -2914,9 +2925,9 @@ describe('region and regionName on every command (BL24 AC15)', () => {
     assert.equal(exit.regionName, 'exit room');
     assert.ok(!('name' in exit));
     assert.deepEqual(json(q(sb, ['run', 'route', '239'], '--json')).rows.find(r => r.region === 'exit'),
-      { region: 'exit', regionName: 'exit room', enter: 70, tics: 51 });
+      { region: 'exit', regionName: 'exit room', enterTic: 70, tics: 51 });
     assert.deepEqual(json(q(sb, ['map', 'deaths'], '--json')).rows[0],
-      { region: 'hall', regionName: 'main hall', attempts: 2, deaths: 2, resets: 0, killers: [{ killer: 'SKEL', n: 2 }], medianEnd: 600 });
+      { region: 'hall', regionName: 'main hall', attempts: 2, deaths: 2, resets: 0, killers: [{ killer: 'SKEL', n: 2 }], medianEndTic: 600 });
   });
 
   test('without regions the commands carry neither region nor regionName (pin)', (t) => {

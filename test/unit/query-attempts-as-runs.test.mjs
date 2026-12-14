@@ -13,6 +13,7 @@ import { INDEX_COLUMNS, ATTEMPT_COLUMNS } from '../../scripts/lib/category.mjs';
 import { parseCsv, toCsv } from '../../scripts/lib/demo.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
 import { mapWithOthers } from '../helpers/others-fixture.mjs';
+import { RENAMES, AMMO_RENAMES, assertRenamed } from '../helpers/field-names.mjs';
 
 const CLI = fileURLToPath(new URL('../../scripts/query.mjs', import.meta.url));
 const HEADER = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,detail';
@@ -105,7 +106,7 @@ describe('attempts as runs: sections and regions', () => {
     const s = json(cli(sb, ['strg/strg04', 'stats', 'sections', '--cat', 'm', '--json']));
     const at = (from, to) => s.rows.find(x => x.from === from && x.to === to);
     // start -> tag 3: 189 (20), 239 (30) and attempt 00001 (25); 00002 reset before it
-    assert.deepEqual([at('start', 'tag:3').runs, at('start', 'tag:3').best, at('start', 'tag:3').median], [3, 20, 25]);
+    assert.deepEqual([at('start', 'tag:3').runs, at('start', 'tag:3').bestTics, at('start', 'tag:3').medianTics], [3, 20, 25]);
     assert.deepEqual([at('start', 'tag:3').deaths, at('start', 'tag:3').resets], [0, 1]);
     assert.deepEqual([at('tag:3', 'tag:4').runs, at('tag:3', 'tag:4').deaths, at('tag:3', 'tag:4').resets], [2, 1, 0]);
     assert.equal(json(cli(sb, ['strg/strg04', 'stats', 'sections', '--cat', 'm', '--finished', '--json'])).rows[0].runs, 2);
@@ -123,7 +124,7 @@ describe('attempts as runs: sections and regions', () => {
     writeFileSync(join(md, 'attempts', 'strg04m-00001.csv.gz'), gzipSync(trace({ t3: 10, t4: 999, end: 45, finished: false })));
     const s = json(cli(sb, ['strg/strg04', 'stats', 'sections', '--cat', 'm', '--json']));
     const first = s.rows.find(x => x.from === 'start' && x.to === 'tag:3');
-    assert.deepEqual([first.best, first.bestRun, first.bestKills, first.pbKills], [10, 'strg04m-00001', 0, 2]);
+    assert.deepEqual([first.bestTics, first.bestRun, first.bestKills, first.pbKills], [10, 'strg04m-00001', 0, 2]);
   });
 
   test('regions count an attempt once it was done with the region (it reached the PB\'s next milestone after the PB\'s last visit); deaths and resets per region', (t) => {
@@ -132,7 +133,7 @@ describe('attempts as runs: sections and regions', () => {
     const out = json(cli(sb, ['strg/strg04', 'stats', 'regions', '--cat', 'm', '--json']));
     const r = id => out.rows.find(x => x.region === id);
     // yard: 189 20, 239 30, attempt 00001 25 (it reached tag 3, the PB's milestone after the yard); 00002 did not
-    assert.deepEqual([r('yard').runs, r('yard').best, r('yard').median, r('yard').deaths, r('yard').resets], [3, 20, 25, 0, 1]);
+    assert.deepEqual([r('yard').runs, r('yard').bestTics, r('yard').medianTics, r('yard').deaths, r('yard').resets], [3, 20, 25, 0, 1]);
     // hall: 00001 died there before tag 4: no time, one death
     assert.deepEqual([r('hall').runs, r('hall').deaths, r('hall').resets], [2, 1, 0]);
     // the kills behind the times: none in these traces
@@ -158,9 +159,18 @@ describe('attempts as runs: outline', () => {
       rows.push(`${t},tic,0,0,0,90,0,${t < 25 ? 1 : 2},100,0,1,${t < 30 ? 0 : 1},0,0,0,0,0,0,50,0,0,0,`);
     }
     writeFileSync(join(md, 'attempts', 'strg04m-00001.csv.gz'), gzipSync([head, ...rows].join('\n') + '\n'));
-    const steps = json(cli(sb, ['strg/strg04', 'run', 'outline', '00001', '--cat', 'm', '--json'])).rows;
+    const outline = json(cli(sb, ['strg/strg04', 'run', 'outline', '00001', '--cat', 'm', '--json']));
+    const steps = outline.rows;
     const last = steps.at(-1);
-    assert.deepEqual([last.kind, last.id, last.start, last.end, last.ended, last.stats.kills.length], ['fight', 'f2', 25, 45, 'death', 1]);
+    assert.deepEqual([last.kind, last.id, last.startTic, last.endTic, last.ended, last.stats.kills.length], ['fight', 'f2', 25, 45, 'death', 1]);
+    assertRenamed(outline, 'run outline', RENAMES['run outline']);
+    assertRenamed(outline, 'run outline', AMMO_RENAMES['run outline']);
+    // BL24 AC18: stats attempts names the position startTic (and through[] startTic/endTic)
+    const sa = json(cli(sb, ['strg/strg04', 'stats', 'attempts', '--cat', 'm', '--json']));
+    const ended = sa.attempts.find(a => a.endedIn);
+    assert.ok(ended, 'an attempt that ended in a fight');
+    assert.equal(ended.endedIn.startTic, 25);
+    assertRenamed(sa, 'stats attempts', RENAMES['stats attempts endedIn']);
     assert.match(cli(sb, ['strg/strg04', 'run', 'outline', '00001', '--cat', 'm']).stdout, /\[hall fight\]\s+died after 0\.57 s, 1 kills/);
   });
 });
@@ -230,7 +240,7 @@ describe('attempts as runs: loading and runs', () => {
     const sb = setup(t);
     const c = json(cli(sb, ['strg/strg04', 'run', 'compare', '00001', 'pb', '--cat', 'm', '--json']));
     assert.deepEqual(c.rows.map(x => [x.from, x.to, x.a.tics, x.b.tics]), [['start', 'tag:3', 25, 20]]);
-    assert.deepEqual(c.total, { a: 25, b: 20, delta: -5 });
+    assert.deepEqual(c.total, { aTics: 25, bTics: 20, deltaTics: -5 });
   });
 
   test('every command that takes a run takes an attempt: fights --propose <attempt> drafts its fights', (t) => {

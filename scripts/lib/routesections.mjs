@@ -7,8 +7,8 @@ import { sectionTable } from './timeline.mjs';
 // route: a catalogue route. runs: [{ name, kind: 'run' | 'attempt', end, endTic, timeTics, pb, events, units: [{ key, tic, end? }] }]
 // in the order the command holds them (finished runs fastest first, then attempts); pb = the owner's PB (a player's fastest run
 // stands in). all: also list the stretches off the route, after the route's. Returns null when no run is a reference, else
-// { reference: { name, kind, pb, tics }, sections, total: { reference, sumOfBest, loss } } (section keys as sectionTable's plus
-// deaths, resets, pbKills, bestKills; pbLoss and total.loss are null when the reference is not a PB).
+// { reference: { name, kind, pb, tics }, sections, total: { referenceTics, sumOfBestTics, lossTics } } (section keys as sectionTable's plus
+// deaths, resets, pbKills, bestKills; pbLossTics and total.lossTics are null when the reference is not a PB).
 export function routeSections(route, runs, { all = false } = {}) {
   const known = new Set(route.units.filter((k) => k.includes('+')));
   const ref = referenceFor(route, runs.map((r) => ({ name: r.name, owner: '', end: r.end, pb: !!r.pb, tics: r.timeTics, units: r.units, run: r })));
@@ -40,13 +40,13 @@ export function routeSections(route, runs, { all = false } = {}) {
   };
   const refStand = byName.get(ref.name);
   const refPb = !!ref.pb;
-  const decorate = (s) => ({ ...s, pbLoss: refPb ? s.pbLoss : null, ...(ended.get(keyOf(s)) ?? { deaths: 0, resets: 0 }),
+  const decorate = (s) => ({ ...s, pbLossTics: refPb ? s.pbLossTics : null, ...(ended.get(keyOf(s)) ?? { deaths: 0, resets: 0 }),
     pbKills: kills(refStand, s.from, s.to), bestKills: kills(byName.get(s.bestRun), s.from, s.to) });
   const listed = [...pairs.filter((p) => byKey.has(p)).map((p) => byKey.get(p)),
     ...(all ? table.sections.filter((s) => !inRoute.has(keyOf(s))) : [])];
   return {
-    reference: { name: ref.name, kind: ref.run.kind === 'run' ? 'run' : 'attempt', pb: refPb, tics: table.pbRoute.pb },
+    reference: { name: ref.name, kind: ref.run.kind === 'run' ? 'run' : 'attempt', pb: refPb, tics: table.pbRoute.pbTics },
     sections: listed.map(decorate),
-    total: { reference: table.pbRoute.pb, sumOfBest: table.pbRoute.sumOfBest, loss: refPb ? table.pbRoute.loss : null },
+    total: { referenceTics: table.pbRoute.pbTics, sumOfBestTics: table.pbRoute.sumOfBestTics, lossTics: refPb ? table.pbRoute.lossTics : null },
   };
 }

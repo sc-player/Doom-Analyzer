@@ -188,14 +188,14 @@ describe('compareRuns (BL6 AC3)', () => {
     const b = R('b', ['k', 120], ['s', 260], ['exit', 450]);
     const c = compareRuns(a, b);
     assert.deepEqual(c.segments, [
-      { from: 'start', to: 'k', kind: 'same', a: { start: 0, end: 100, tics: 100, ids: [] },
-        b: { start: 0, end: 120, tics: 120, ids: [] }, delta: 20, cumulative: 20 },
-      { from: 'k', to: 's', kind: 'same', a: { start: 100, end: 250, tics: 150, ids: [] },
-        b: { start: 120, end: 260, tics: 140, ids: [] }, delta: -10, cumulative: 10 },
-      { from: 's', to: 'exit', kind: 'same', a: { start: 250, end: 400, tics: 150, ids: [] },
-        b: { start: 260, end: 450, tics: 190, ids: [] }, delta: 40, cumulative: 50 },
+      { from: 'start', to: 'k', kind: 'same', a: { startTic: 0, endTic: 100, tics: 100, ids: [] },
+        b: { startTic: 0, endTic: 120, tics: 120, ids: [] }, deltaTics: 20, cumulativeTics: 20 },
+      { from: 'k', to: 's', kind: 'same', a: { startTic: 100, endTic: 250, tics: 150, ids: [] },
+        b: { startTic: 120, endTic: 260, tics: 140, ids: [] }, deltaTics: -10, cumulativeTics: 10 },
+      { from: 's', to: 'exit', kind: 'same', a: { startTic: 250, endTic: 400, tics: 150, ids: [] },
+        b: { startTic: 260, endTic: 450, tics: 190, ids: [] }, deltaTics: 40, cumulativeTics: 50 },
     ]);
-    assert.deepEqual(c.total, { a: 400, b: 450, delta: 50 });
+    assert.deepEqual(c.total, { aTics: 400, bTics: 450, deltaTics: 50 });
   });
 
   test('a swapped pair becomes one route segment listing each run\'s milestones in between', async () => {
@@ -210,7 +210,7 @@ describe('compareRuns (BL6 AC3)', () => {
     assert.equal(r.to, 's');
     assert.equal(r.a.tics, 200);
     assert.equal(r.b.tics, 180);
-    assert.equal(r.delta, -20);
+    assert.equal(r.deltaTics, -20);
     // adjacent route segments merge: the anchor LCS kept (x or y) is listed in between too
     assert.deepEqual([r.a.ids, r.b.ids], [['x', 'y'], ['y', 'x']]);
     assert.deepEqual(c.segments.map(s => s.to).at(-1), 'exit');
@@ -221,7 +221,7 @@ describe('compareRuns (BL6 AC3)', () => {
     const a = R('a', ['k', 100], ['exit', 300]);
     const b = R('b', ['k', 90], ['sec', 150], ['exit', 320]);
     const c = compareRuns(a, b);
-    assert.deepEqual(c.segments.map(s => [s.from, s.to, s.kind, s.a.ids, s.b.ids, s.delta, s.cumulative]), [
+    assert.deepEqual(c.segments.map(s => [s.from, s.to, s.kind, s.a.ids, s.b.ids, s.deltaTics, s.cumulativeTics]), [
       ['start', 'k', 'same', [], [], -10, -10],
       ['k', 'exit', 'route', [], ['sec'], 30, 20],
     ]);
@@ -232,9 +232,9 @@ describe('compareRuns (BL6 AC3)', () => {
     const a = R('a', ['p', 10], ['q', 20], ['r', 30], ['exit', 40]);
     const b = R('b', ['r', 15], ['q', 25], ['p', 35], ['exit', 55]);
     const c = compareRuns(a, b);
-    assert.equal(c.segments.at(-1).cumulative, 15);
-    assert.equal(c.segments.reduce((s, x) => s + x.delta, 0), 15);
-    assert.deepEqual(c.total, { a: 40, b: 55, delta: 15 });
+    assert.equal(c.segments.at(-1).cumulativeTics, 15);
+    assert.equal(c.segments.reduce((s, x) => s + x.deltaTics, 0), 15);
+    assert.deepEqual(c.total, { aTics: 40, bTics: 55, deltaTics: 15 });
   });
 });
 
@@ -251,22 +251,22 @@ describe('sectionTable (BL6 AC4)', () => {
     const { sectionTable } = await load();
     const t = sectionTable(runs(), 'pb');
     assert.deepEqual(t.sections, [
-      { from: 'start', to: 'k', runs: 3, pb: 100, best: 90, bestRun: 'r2', median: 100, pbLoss: 10, onPbRoute: true },
-      { from: 'k', to: 's', runs: 3, pb: 200, best: 170, bestRun: 'r3', median: 200, pbLoss: 30, onPbRoute: true },
-      { from: 's', to: 'exit', runs: 3, pb: 200, best: 190, bestRun: 'r3', median: 200, pbLoss: 10, onPbRoute: true },
+      { from: 'start', to: 'k', runs: 3, pbTics: 100, bestTics: 90, bestRun: 'r2', medianTics: 100, pbLossTics: 10, onPbRoute: true },
+      { from: 'k', to: 's', runs: 3, pbTics: 200, bestTics: 170, bestRun: 'r3', medianTics: 200, pbLossTics: 30, onPbRoute: true },
+      { from: 's', to: 'exit', runs: 3, pbTics: 200, bestTics: 190, bestRun: 'r3', medianTics: 200, pbLossTics: 10, onPbRoute: true },
     ]);
-    assert.deepEqual(t.pbRoute, { pb: 500, sumOfBest: 450, loss: 50 });
+    assert.deepEqual(t.pbRoute, { pbTics: 500, sumOfBestTics: 450, lossTics: 50 });
   });
 
   test('sections off the PB route follow, in order of first appearance, with pb null', async () => {
     const { sectionTable } = await load();
     const rs = [...runs(), R('alt', ['k', 95], ['x', 150], ['s', 290], ['exit', 480])];
     const t = sectionTable(rs, 'pb');
-    assert.deepEqual(t.sections.map(s => [s.from, s.to, s.runs, s.pb, s.onPbRoute]), [
+    assert.deepEqual(t.sections.map(s => [s.from, s.to, s.runs, s.pbTics, s.onPbRoute]), [
       ['start', 'k', 4, 100, true], ['k', 's', 3, 200, true], ['s', 'exit', 4, 200, true],
       ['k', 'x', 1, null, false], ['x', 's', 1, null, false],
     ]);
-    assert.equal(t.sections[3].pbLoss, null);
+    assert.equal(t.sections[3].pbLossTics, null);
     assert.equal(t.sections[3].bestRun, 'alt');
   });
 
@@ -274,7 +274,7 @@ describe('sectionTable (BL6 AC4)', () => {
     const { sectionTable } = await load();
     const rs = [R('pb', ['exit', 100]), R('b', ['exit', 80]), R('c', ['exit', 80]), R('d', ['exit', 130])];
     const s = sectionTable(rs, 'pb').sections[0];
-    assert.equal(s.median, 90);
+    assert.equal(s.medianTics, 90);
     assert.equal(s.bestRun, 'b');
   });
 
@@ -299,8 +299,8 @@ describe('routeGroups (BL6 AC5)', () => {
     assert.deepEqual(g.blocks, [{
       from: 'k', to: 's',
       variants: [
-        { ids: ['y', 'x'], runs: [{ name: 'r2', tics: 170 }, { name: 'r4', tics: 160 }], best: 160, median: 165, pb: false },
-        { ids: ['x', 'y'], runs: [{ name: 'pb', tics: 200 }, { name: 'r3', tics: 190 }], best: 190, median: 195, pb: true },
+        { ids: ['y', 'x'], runs: [{ name: 'r2', tics: 170 }, { name: 'r4', tics: 160 }], bestTics: 160, medianTics: 165, pb: false },
+        { ids: ['x', 'y'], runs: [{ name: 'pb', tics: 200 }, { name: 'r3', tics: 190 }], bestTics: 190, medianTics: 195, pb: true },
       ],
     }]);
   });
@@ -311,8 +311,8 @@ describe('routeGroups (BL6 AC5)', () => {
       R('pb', ['a', 1], ['b', 2], ['exit', 3]), R('r2', ['b', 1], ['a', 2], ['exit', 4]), R('r3', ['a', 1], ['b', 3], ['exit', 5]),
     ];
     assert.deepEqual(routeGroups(rs, 'pb').routes, [
-      { ids: ['a', 'b', 'exit'], runs: ['pb', 'r3'], best: 3 },
-      { ids: ['b', 'a', 'exit'], runs: ['r2'], best: 4 },
+      { ids: ['a', 'b', 'exit'], runs: ['pb', 'r3'], bestTics: 3 },
+      { ids: ['b', 'a', 'exit'], runs: ['r2'], bestTics: 4 },
     ]);
   });
 
@@ -351,11 +351,11 @@ describe('killBursts (BL6 AC6)', () => {
     ];
     const b = killBursts(rs, 'pb', 3);
     assert.deepEqual(b, [
-      { from: 'k', to: 'exit', n: 3, best: { run: 'r2', start: 120, tics: 80, things: ['TROO', 'TROO', 'TROO'] },
-        pb: { start: 110, tics: 80 }, gain: 0 },
-      { from: 'start', to: 'k', n: 3, best: { run: 'r2', start: 10, tics: 8, things: ['TROO', 'TROO', 'TROO'] },
-        pb: { start: 10, tics: 30 }, gain: 22 },
-    ].sort((x, y) => y.gain - x.gain));
+      { from: 'k', to: 'exit', n: 3, best: { run: 'r2', startTic: 120, tics: 80, things: ['TROO', 'TROO', 'TROO'] },
+        pb: { startTic: 110, tics: 80 }, gainTics: 0 },
+      { from: 'start', to: 'k', n: 3, best: { run: 'r2', startTic: 10, tics: 8, things: ['TROO', 'TROO', 'TROO'] },
+        pb: { startTic: 10, tics: 30 }, gainTics: 22 },
+    ].sort((x, y) => y.gainTics - x.gainTics));
   });
 
   test('a section where the PB kills fewer than n has pb null and no gain', async () => {
@@ -365,7 +365,7 @@ describe('killBursts (BL6 AC6)', () => {
       RE('r2', [kill(10, 'SKEL'), kill(12, 'SKEL')], ['exit', 100]),
     ];
     assert.deepEqual(killBursts(rs, 'pb', 2), [
-      { from: 'start', to: 'exit', n: 2, best: { run: 'r2', start: 10, tics: 2, things: ['SKEL', 'SKEL'] }, pb: null, gain: null },
+      { from: 'start', to: 'exit', n: 2, best: { run: 'r2', startTic: 10, tics: 2, things: ['SKEL', 'SKEL'] }, pb: null, gainTics: null },
     ]);
   });
 
@@ -377,7 +377,7 @@ describe('killBursts (BL6 AC6)', () => {
     ];
     const nameOf = e => ({ SKEL: 'revenant', SARG: 'demon' })[e.detail.thing];
     assert.deepEqual(killBursts(rs, 'pb', 2, { nameOf })[0].best,
-      { run: 'r2', start: 10, tics: 2, things: ['SKEL', 'SARG'], names: ['revenant', 'demon'] });
+      { run: 'r2', startTic: 10, tics: 2, things: ['SKEL', 'SARG'], names: ['revenant', 'demon'] });
   });
 });
 
@@ -452,7 +452,7 @@ describe('regionRouteGroups (BL7+BL8 AC3)', () => {
       run('r3', [['a', 25], ['b', 45], ['c', 32]], [['k', 25], ['exit', 102]]),
     ];
     const g = regionRouteGroups(runs, 'pb');
-    assert.deepEqual(g.routes.map(x => [x.regions, x.runs, x.best, x.sumOfBest]), [
+    assert.deepEqual(g.routes.map(x => [x.regions, x.runs, x.bestTics, x.sumOfBestTics]), [
       [['a', 'b', 'c'], ['pb', 'r3'], 100, 95], [['a', 'c', 'b'], ['r2'], 105, 105],
     ]);
     // the routes differ after region a: one block from a, with both variants
@@ -475,8 +475,8 @@ describe('deathsByRegion (BL7+BL8 AC4)', () => {
       att({ deathX: '20', killer: 'player', endTic: '70' }),
     ];
     assert.deepEqual(deathsByRegion(rows, at), [
-      { region: 'hall', attempts: 3, deaths: 3, resets: 0, killers: [{ killer: 'SKEL', n: 2 }, { killer: 'TROO', n: 1 }], medianEnd: 400 },
-      { region: 'yard', attempts: 2, deaths: 1, resets: 1, killers: [{ killer: 'player', n: 1 }], medianEnd: 60 },
+      { region: 'hall', attempts: 3, deaths: 3, resets: 0, killers: [{ killer: 'SKEL', n: 2 }, { killer: 'TROO', n: 1 }], medianEndTic: 400 },
+      { region: 'yard', attempts: 2, deaths: 1, resets: 1, killers: [{ killer: 'player', n: 1 }], medianEndTic: 60 },
     ]);
   });
 

@@ -32,18 +32,18 @@ describe('stats fights on the catalogue routes (BL23 AC16)', () => {
     const s = setup(t);
     const d = json(PB(s, '--json'));
     assert.equal(d.rows.length, 1);
-    assert.deepEqual(Object.keys(d.rows[0]).sort(), ['end', 'from', 'id', 'name', 'route', 'start', 'to']);
+    assert.deepEqual(Object.keys(d.rows[0]).sort(), ['endTic', 'from', 'id', 'name', 'route', 'startTic', 'to']);
     assert.equal(d.rows[0].route, 'record');
     assert.equal(d.rows[0].id, 'fight-1');
-    assert.equal(d.rows[0].start, 0);
-    assert.equal(d.rows[0].end, 20);
+    assert.equal(d.rows[0].startTic, 0);
+    assert.equal(d.rows[0].endTic, 20);
   });
 
   test('an unfinished route with fights is in the PB view', t => {
     const s = setup(t, { record2: true });
     a607(s); withFights(s);
     const d = json(PB(s, '--json'));
-    assert.deepEqual(d.rows.map(x => [x.route, x.id, x.start, x.end]), [['record', 'fight-1', 0, 20], ['attempts-only', 'fight-2', 20, 95]]);
+    assert.deepEqual(d.rows.map(x => [x.route, x.id, x.startTic, x.endTic]), [['record', 'fight-1', 0, 20], ['attempts-only', 'fight-2', 20, 95]]);
   });
 
   test('the PB view lists only the category\'s routes', t => {
@@ -99,8 +99,8 @@ describe('stats fights on the catalogue routes (BL23 AC16)', () => {
     const d = json(PB(s, 'st04m607', '--route', 'attempts-only', '--json'));
     assert.equal(d.rows.length, 1);
     assert.equal(d.rows[0].id, 'fight-2');
-    assert.equal(d.rows[0].start, 20);
-    assert.equal(d.rows[0].end, 95);
+    assert.equal(d.rows[0].startTic, 20);
+    assert.equal(d.rows[0].endTic, 95);
   });
 
   test('stats fights --route R with no fights is { note, rows: [] } on stdout', t => {

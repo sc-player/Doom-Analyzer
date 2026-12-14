@@ -5,8 +5,8 @@ const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
 const byRegion = (a, b) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a.localeCompare(b));
 
 // perRun: [{ run, visits: [{ region, entry, spent, pickedUp }] }]; pbName: the PB run's name (pb is null where it did not visit).
-// Rows { region, key, pb: { spent, pickedUp, held } | null, best, median, pickedUp, runs }: per run a region's visits are summed
-// (held = ammo at the first entry); best = lowest spent, median = median spent, pickedUp = median picked up. A (region, key) with no
+// Rows { region, key, pbSpent, pbPickedUp, pbHeld (null where the PB did not visit), bestSpent, medianSpent, medianPickedUp, runs }: per run a region's visits are summed
+// (held = ammo at the first entry); bestSpent = lowest spent, medianSpent = median spent, medianPickedUp = median picked up. A (region, key) with no
 // spending and no pickup in any run is left out. Sorted by median spent descending, region ascending (null last), ammo order.
 export function ammoStats(perRun, pbName) {
   const regions = new Map();   // region -> Map(run name -> { spent, pickedUp, held })
@@ -31,10 +31,10 @@ export function ammoStats(perRun, pbName) {
       const spent = totals.map(t => t.spent[k]), picked = totals.map(t => t.pickedUp[k]);
       if (!spent.some(Boolean) && !picked.some(Boolean)) continue;
       rows.push({ region, key: k,
-        pb: pbTotal ? { spent: pbTotal.spent[k], pickedUp: pbTotal.pickedUp[k], held: pbTotal.held[k] } : null,
-        best: Math.min(...spent), median: median(spent), pickedUp: median(picked), runs: totals.length });
+        pbSpent: pbTotal ? pbTotal.spent[k] : null, pbPickedUp: pbTotal ? pbTotal.pickedUp[k] : null, pbHeld: pbTotal ? pbTotal.held[k] : null,
+        bestSpent: Math.min(...spent), medianSpent: median(spent), medianPickedUp: median(picked), runs: totals.length });
     }
   }
-  rows.sort((a, b) => b.median - a.median || byRegion(a.region, b.region) || AMMO_TYPES.indexOf(a.key) - AMMO_TYPES.indexOf(b.key));
+  rows.sort((a, b) => b.medianSpent - a.medianSpent || byRegion(a.region, b.region) || AMMO_TYPES.indexOf(a.key) - AMMO_TYPES.indexOf(b.key));
   return rows;
 }

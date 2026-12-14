@@ -37,7 +37,7 @@ describe('stats sections --route (BL23 AC14)', () => {
   test('without --route the JSON keeps rows and pbRoute and has no route keys', t => {
     const s = fixture(t);
     const d = json(SEC(s, '--json'));
-    assert.deepEqual(d.pbRoute, { pb: 100, sumOfBest: 100, loss: 0 });
+    assert.deepEqual(d.pbRoute, { pbTics: 100, sumOfBestTics: 100, lossTics: 0 });
     assert.deepEqual(d.rows.map(pair), ['start>tag:3', 'tag:3>tag:4', 'tag:4>line:12', 'line:12>exit']);
     for (const k of ['route', 'reference', 'total']) assert.ok(!(k in d), k);
   });
@@ -69,20 +69,20 @@ describe('stats sections --route (BL23 AC14)', () => {
     const d = json(SEC(s, '--route', 'attempts-only', '--json'));
     const a = sec(d, 'start>tag:3');
     assert.equal(a.runs, 2);
-    assert.equal(a.pb, 20);
-    assert.equal(a.best, 20);
+    assert.equal(a.pbTics, 20);
+    assert.equal(a.bestTics, 20);
     assert.equal(a.bestRun, 'st04m602');
-    assert.equal(a.median, 20);
-    assert.equal(a.pbLoss, null);
+    assert.equal(a.medianTics, 20);
+    assert.equal(a.pbLossTics, null);
     assert.equal(a.deaths, 1);
     assert.equal(a.resets, 0);
     const b = sec(d, 'tag:3>tag:4');
     assert.equal(b.runs, 1);
-    assert.equal(b.pb, 75);
-    assert.equal(b.best, 75);
+    assert.equal(b.pbTics, 75);
+    assert.equal(b.bestTics, 75);
     assert.equal(b.bestRun, 'st04m607');
-    assert.equal(b.median, 75);
-    assert.equal(b.pbLoss, null);
+    assert.equal(b.medianTics, 75);
+    assert.equal(b.pbLossTics, null);
     assert.equal(b.deaths, 0);
   });
 
@@ -91,7 +91,7 @@ describe('stats sections --route (BL23 AC14)', () => {
     const d = json(SEC(s, '--route', 'attempts-only', '--json'));
     assert.deepEqual(d.route, { id: 'attempts-only', name: 'attempts-only', finished: false, furthest: 'tag:4' });
     assert.deepEqual(d.reference, { name: 'st04m607', kind: 'attempt', pb: false, tics: 95 });
-    assert.deepEqual(d.total, { reference: 95, sumOfBest: 95, loss: null });
+    assert.deepEqual(d.total, { referenceTics: 95, sumOfBestTics: 95, lossTics: null });
   });
 
   test('a finished route is measured against the user\'s PB and keeps the PB columns and loss line', t => {
@@ -107,15 +107,15 @@ describe('stats sections --route (BL23 AC14)', () => {
     const d = json(SEC(s, '--route', 'record', '--json'));
     const a = sec(d, 'start>tag:3');
     assert.equal(a.runs, 2);
-    assert.equal(a.pb, 20);
+    assert.equal(a.pbTics, 20);
     const b = sec(d, 'tag:3>exit+line:12+tag:4');
     assert.equal(b.runs, 1);
-    assert.equal(b.pb, 80);
-    assert.equal(b.best, 80);
+    assert.equal(b.pbTics, 80);
+    assert.equal(b.bestTics, 80);
     assert.equal(b.bestRun, 'st04m602');
-    assert.equal(b.pbLoss, 0);
+    assert.equal(b.pbLossTics, 0);
     assert.deepEqual(d.reference, { name: 'st04m602', kind: 'run', pb: true, tics: 100 });
-    assert.deepEqual(d.total, { reference: 100, sumOfBest: 100, loss: 0 });
+    assert.deepEqual(d.total, { referenceTics: 100, sumOfBestTics: 100, lossTics: 0 });
     assert.equal(d.rows[d.rows.length - 1].to, 'exit+line:12+tag:4');
   });
 
@@ -129,8 +129,8 @@ describe('stats sections --route (BL23 AC14)', () => {
     assert.doesNotMatch(L[1], /lossS/);
     const d = json(SEC(s, '--route', 'record', '--json'));
     assert.equal(d.reference.pb, false);
-    assert.equal(d.total.loss, null);
-    for (const x of d.rows) assert.equal(x.pbLoss, null, pair(x));
+    assert.equal(d.total.lossTics, null);
+    for (const x of d.rows) assert.equal(x.pbLossTics, null, pair(x));
     // guard: without --route the PB note stays
     const n = SEC(s);
     assert.equal(n.status, 0, n.stderr);
@@ -188,12 +188,12 @@ describe('stats sections --route (BL23 AC14)', () => {
     assert.equal(d.reference.pb, false);
     const a = sec(d, 'start>tag:3');
     assert.equal(a.runs, 2); // st04m603 joins tag:3 into the unit exit+line:12+tag:3 (under 2 s apart), so it has no boundary at tag:3
-    assert.equal(a.pb, 20);
-    assert.equal(a.best, 20);
+    assert.equal(a.pbTics, 20);
+    assert.equal(a.bestTics, 20);
     assert.equal(a.bestRun, 'someplayer/st04m602');
     const b = sec(d, 'tag:3>tag:4');
     assert.equal(b.runs, 1);
-    assert.equal(b.pb, 75);
+    assert.equal(b.pbTics, 75);
     assert.equal(b.bestRun, 'someplayer/st04m604');
     assert.doesNotMatch(r.stdout, /"st04m60[0-9]"/);
   });
@@ -206,7 +206,7 @@ describe('stats sections --route (BL23 AC14)', () => {
     assert.equal(d.reference.tics, 95);
     const b = sec(d, 'tag:3>tag:4');
     assert.equal(b.runs, 2);
-    assert.equal(b.best, 75);
+    assert.equal(b.bestTics, 75);
     assert.equal(b.bestRun, 'st04m607');
   });
 
@@ -234,14 +234,14 @@ describe('stats sections --route (BL23 AC14)', () => {
     ];
     let t;
     assert.doesNotThrow(() => { t = sectionTable(runs, 'b'); });
-    assert.deepEqual(t.pbRoute, { pb: 12, sumOfBest: 10, loss: 2 });
+    assert.deepEqual(t.pbRoute, { pbTics: 12, sumOfBestTics: 10, lossTics: 2 });
     const s1 = t.sections.find(x => x.from === 'start' && x.to === 'x');
-    assert.equal(s1.pb, 12);
-    assert.equal(s1.best, 10);
+    assert.equal(s1.pbTics, 12);
+    assert.equal(s1.bestTics, 10);
     assert.equal(s1.bestRun, 'a');
-    assert.equal(s1.pbLoss, 2);
+    assert.equal(s1.pbLossTics, 2);
     const s2 = t.sections.find(x => x.from === 'x' && x.to === 'y');
     assert.equal(s2.onPbRoute, false);
-    assert.equal(s2.pb, null);
+    assert.equal(s2.pbTics, null);
   });
 });

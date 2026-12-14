@@ -18,7 +18,8 @@
     "stats attempts route attempts still add attempts with no completed unit (early resets) to the finished routes (fight data rule); routes list/deaths leave them out of the routes: document in AC21",
     "map runs no longer prints the outside-every-region note (it skips the region load); decide in AC21 whether to restore it from stored data",
     "map regions --csv has no id column, so it cannot be joined to other CSVs on region",
-    "test/unit/dsda.test.mjs:453 flaked once (the fake dsda-doom never ran) under load; reran green"
+    "test/unit/dsda.test.mjs:453 flaked once (the fake dsda-doom never ran) under load; reran green",
+    "--csv is untested in the baseline script (after.sh has no --csv entries)"
   ],
   "acs": [
     {
@@ -91,11 +92,11 @@
     },
     {
       "id": "AC18",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC19",
-      "status": "pending"
+      "status": "done"
     },
     {
       "id": "AC20",
