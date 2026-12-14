@@ -29,7 +29,7 @@ export function buildRoutes(runs, { cat } = {}) {
 // Returns { doc, added, removed, kept, changed } (route ids).
 export function mergeRoutes(doc, built, { cats } = {}) {
   const auth = new Set(cats ?? built.map(b => b.cat));
-  const key = (cat, units) => JSON.stringify([cat ?? '', units]);
+  const key = (cat, units) => JSON.stringify([cat ?? 'm', units]);
   const byKey = new Map(built.map(b => [key(b.cat, b.units), b]));
   const used = new Set();
   const routes = [];
@@ -43,7 +43,7 @@ export function mergeRoutes(doc, built, { cats } = {}) {
     if (b) {
       used.add(b);
       next = { ...structuredClone(old), finished: b.finished, furthest: b.furthest, owners: [...b.owners] };
-    } else if (auth.has(old.cat ?? '')) {
+    } else if (auth.has(old.cat ?? 'm')) {
       const named = old.name !== undefined && old.autoName !== true;
       if (!named && !(old.fights?.length)) { removed.push(old.id); continue; }
       next = { ...structuredClone(old), owners: [] };
@@ -70,7 +70,7 @@ const isExitUnit = (key) => typeof key === 'string' && key.split('+').includes('
 export function catalogueRoutes(doc, cat) {
   const out = [];
   for (const stored of doc?.routes ?? []) {
-    const c = stored.cat ?? '';
+    const c = stored.cat ?? 'm';
     if (cat !== undefined && c !== cat) continue;
     const hasUnits = Array.isArray(stored.units);
     const units = hasUnits ? [...stored.units] : [];
@@ -145,7 +145,7 @@ export function autoNames(routes, { milestoneName, regionOf } = {}) {
 // categories' routes are left alone. Returns { doc, categories: [{ cat, added, removed, kept, changed, routes }] } (ids; routes
 // = how many routes the category has in the result; a report line counts its own category's ids only).
 export function buildCatalogue(doc, groups, { milestoneName } = {}) {
-  const catOf = new Map((doc.routes ?? []).map(r => [r.id, r.cat ?? '']));
+  const catOf = new Map((doc.routes ?? []).map(r => [r.id, r.cat ?? 'm']));
   const origById = new Map((doc.routes ?? []).map(r => [r.id, r]));
   let cur = doc;
   const reports = [];
@@ -163,7 +163,7 @@ export function buildCatalogue(doc, groups, { milestoneName } = {}) {
   const categories = reports.map(r => ({
     ...r,
     changed: r.kept.filter(id => !same(origById.get(id), finalById.get(id))),
-    routes: routes.filter(x => (x.cat ?? '') === r.cat).length,
+    routes: routes.filter(x => (x.cat ?? 'm') === r.cat).length,
   }));
   return { doc: final, categories };
 }

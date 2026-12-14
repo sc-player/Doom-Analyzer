@@ -1275,7 +1275,9 @@ function main() {
         // the view's fight data (user, 2026-12-06): generated for analysis from every run and attempt of the category
         const all_ = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} routes fights --propose --write`);
         // the routes declared for this category (a route's cat, default m)
-        const doc = routeScope(all_);
+        // a route with no units array (legacy, hand-made) has nothing to follow: left out, like followedRoutes does
+        const scoped = routeScope(all_);
+        const doc = { ...scoped, routes: scoped.routes.filter(r => Array.isArray(r.units)) };
         const input = all().map(r => {
           const ms = routeMilestones(r.tl, lines);
           // bare stems: fight-data.json lives in the owner's folder, so its run names stay bare (BL19 AC19)

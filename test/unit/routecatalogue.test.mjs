@@ -568,9 +568,10 @@ describe('catalogueRoutes (BL23 AC4)', () => {
       { id: 'n1', units: ['a'] },
       route('m2', 'm', ['b']),
     ] };
-    assert.deepEqual(cr(doc, 'm').map((r) => r.id), ['m1', 'm2']);
+    // BL23 review: a route with no cat is UV Max (scripts/CLAUDE.md), not UV Speed
+    assert.deepEqual(cr(doc, 'm').map((r) => r.id), ['m1', 'n1', 'm2']);
     const speed = cr(doc, '');
-    assert.deepEqual(speed.map((r) => r.id), ['s1', 'n1']);
+    assert.deepEqual(speed.map((r) => r.id), ['s1']);
     assert.ok(speed.every((r) => r.cat === ''));
     assert.deepEqual(cr(doc, 'x'), []);
   });
@@ -1074,5 +1075,36 @@ describe('referenceFor (BL23 AC13)', () => {
     let got;
     assert.doesNotThrow(() => { got = pick(U, runs); });
     assert.ok(runs.includes(got));
+  });
+});
+
+describe('missing cat means UV Max (BL23 review)', () => {
+  const noCat = { id: 'old', units: ['a', 'exit'], fights: ['f1'], name: 'my route' };
+  const doc = { routes: [noCat] };
+  const built = (cat, units) => ({ id: catalogue.routeId(cat, units), cat, units, finished: true, furthest: 'exit', owners: [''] });
+
+  test('regression: catalogueRoutes(doc, "m") includes a route with no cat', () => {
+    assert.deepEqual(catalogue.catalogueRoutes(doc, 'm').map(r => r.id), ['old']);
+  });
+
+  test('regression: catalogueRoutes(doc, "") does not include a route with no cat', () => {
+    assert.deepEqual(catalogue.catalogueRoutes(doc, '').map(r => r.id), []);
+  });
+
+  test('regression: mergeRoutes matches a built route in cat m to a cat-less stored route with the same units', () => {
+    const r = catalogue.mergeRoutes(doc, [built('m', ['a', 'exit'])]);
+    assert.equal(r.doc.routes.length, 1, JSON.stringify(r.doc.routes.map(x => x.id)));
+    assert.deepEqual(r.added, []);
+    const kept = r.doc.routes[0];
+    assert.equal(kept.id, 'old');
+    assert.equal(kept.name, 'my route');
+    assert.deepEqual(kept.fights, ['f1']);
+  });
+
+  test('regression: a build for cat "" does not touch or remove a cat-less route', () => {
+    const r = catalogue.mergeRoutes({ routes: [{ id: 'old', units: ['a', 'exit'], fights: [] }] }, [built('', ['b', 'exit'])]);
+    assert.deepEqual(r.removed, []);
+    assert.ok(r.doc.routes.some(x => x.id === 'old'));
+    assert.deepEqual(r.doc.routes.find(x => x.id === 'old'), { id: 'old', units: ['a', 'exit'], fights: [] });
   });
 });

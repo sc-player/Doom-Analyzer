@@ -835,3 +835,32 @@ describe('scripts/category.mjs builds the routes catalogue (BL23 AC6)', () => {
     assert.deepEqual(log.spawns(), []);
   });
 });
+
+// BL23 review: category.mjs builds the catalogue for every category, UV Speed (cat '') included. Its fight-less auto routes
+// must not make the fight data build warn.
+describe('scripts/category.mjs on a UV Speed map (BL23 review)', () => {
+  const UVS = 'strg04-00200.lmp';
+  const UVS_RUN = () => FINISH({ analysis: { '100k': 0, '100s': 0, missed_monsters: 5, missed_secrets: 1, category: 'UV Speed' } });
+  const run = (t, args = ['update', DIR]) => {
+    const s = setup(t, { [`${DIR}/${UVS}`]: demoBuf({ tics: 400 }) });
+    const f = fake(s.sb, { [UVS]: UVS_RUN() });
+    const log = spawnLog(s.sb);
+    const r = cli(s.sb, args, { scenarioPath: f.scenarioPath, env: log.env });
+    return { ...s, r, log };
+  };
+
+  test('guard: update of a UV Speed map exits 0 and prints no warning', t => {
+    const { r } = run(t);
+    assert.equal(r.code, 0, r.stderr);
+    assert.doesNotMatch(r.stderr, /warning/);
+  });
+
+  test('guard: the catalogue gets a UV Speed route with cat "" and the fight data is built without warning for it', t => {
+    const { r, mapDir, log } = run(t);
+    const doc = JSON.parse(readFileSync(join(mapDir, 'fights.json'), 'utf8'));
+    assert.deepEqual(doc.routes.map(x => x.cat), ['']);
+    assert.deepEqual(log.spawns().map(a => a.slice(1)), [['routes', 'build'], ['stats', 'fights', '--build', '--cat', '']]);
+    assert.doesNotMatch(r.stderr, /warning/);
+    assert.match(r.stdout, /fight data: (wrote|unchanged) .*fight-data\.json/);
+  });
+});
