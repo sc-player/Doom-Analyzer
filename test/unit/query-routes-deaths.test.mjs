@@ -1,7 +1,7 @@
 // BL25 AC8: `routes deaths`, finish rate and deaths per catalogue route, from the kept attempt traces.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
@@ -12,7 +12,7 @@ import { toCsv } from '../../scripts/lib/demo.mjs';
 import { thingNamer } from '../../scripts/lib/names.mjs';
 
 const POSS = thingNamer({ things: [] }).sprite('POSS');
-const HEADER = 'route,id,finished,attempts,finishRate,deaths,resets,topRegion,topKiller';
+const HEADER = 'route,id,finished,attempts,finishRate,deaths,resets,topRegion,topRegionName,topKiller';
 
 // the user's attempts.csv with sector, killer and position columns (addAttempt writes only five columns); a row with
 // `trace` also gets its kept trace. The positions lie inside the sector's 128-wide square.
@@ -78,6 +78,30 @@ function expectPlayer(rows) {
 }
 
 describe('routes deaths (BL25 AC8)', () => {
+  // BL24 AC15: topRegion is the region id, topRegionName its display name
+  test('routes deaths: topRegion is the id, topRegionName the name', (t) => {
+    const s = fixture(t);
+    const p = join(s.md, 'map', 'region-map.json');
+    const rm = JSON.parse(readFileSync(p, 'utf8'));
+    const names = { yard: 'front yard', hall: 'main hall', exit: 'exit room' };
+    rm.regions = rm.regions.map(r => ({ ...r, name: names[r.id] ?? r.name }));
+    writeFileSync(p, JSON.stringify(rm));
+    const rows = rowsOf(s.q('routes', 'deaths', '--cat', 'm', '--json'));
+    for (const r of rows) {
+      assert.equal(r.topRegion, 'yard', r.id);
+      assert.equal(r.topRegionName, 'front yard', r.id);
+    }
+    const none = rowsOf(s.q('routes', 'deaths', '--owner', 'someplayer', '--cat', 'm', '--json')).find(r => r.id === 'record');
+    assert.equal(none.topRegion, null);
+    assert.equal(none.topRegionName, null);
+    const csv = s.q('routes', 'deaths', '--cat', 'm', '--csv');
+    assert.equal(csv.status, 0, csv.stderr);
+    assert.equal(csv.stdout.trim().split(/\r?\n/)[0],'route,id,finished,attempts,finishRate,deaths,resets,topRegion,topRegionName,topKiller');
+    const text = s.q('routes', 'deaths', '--cat', 'm');
+    assert.equal(text.status, 0, text.stderr);
+    assert.match(text.stdout, /front yard/);
+  });
+
   test('prints one row per route of the category with finished, attempts, finish rate, deaths, top region and killer', (t) => {
     const s = fixture(t);
     expectUser(rowsOf(s.q('routes', 'deaths', '--cat', 'm', '--json')));
@@ -104,7 +128,7 @@ describe('routes deaths (BL25 AC8)', () => {
     const c = lines[1].split(',');
     assert.deepEqual([c[0], c[1], c[2], c[3]], ['record', 'record', '1', '2']);
     assert.ok(near(Number(c[4]), 1 / 3), c[4]);
-    assert.deepEqual(c.slice(5), ['1', '1', 'yard', POSS]);
+    assert.deepEqual(c.slice(5), ['1', '1', 'yard', 'yard', POSS]);
   });
 
   test('attempts without a kept trace and early resets count nowhere', (t) => {

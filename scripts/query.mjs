@@ -680,14 +680,21 @@ function loadPlaced(mapPath) {
     const sj = JSON.parse(readFileSync(sp, 'utf8'));
     secrets = new Set((Array.isArray(sj) ? sj : sj.sectors ?? []).filter(s => s.secret).map(s => s.id));
   }
-  return placedPickups(Array.isArray(raw) ? raw : raw.things ?? [], regionOfSector, secrets);
+  const placed = placedPickups(Array.isArray(raw) ? raw : raw.things ?? [], regionOfSector, secrets);
+  // BL24 AC15: region = the id (null for no region or a sector in two regions), regionName = the name (joined with ' / ' for two)
+  const idOfName = new Map((rm.regions ?? []).map(r => [r.name, r.id]));
+  const split = (name, rest) => ({ region: name == null ? null : (idOfName.get(name) ?? null), regionName: name, ...rest });
+  return {
+    items: placed.items.map(({ region, secret, ...i }) => ({ ...i, ...split(region, { secret }) })),
+    counts: placed.counts.map(({ region, kind, ...c }) => ({ ...split(region, { kind }), ...c })),
+  };
 }
 
 function mapPickups(mapPath, o) {
   const { items, counts } = loadPlaced(mapPath);
-  const rows = counts.map(c => ({ region: c.region ?? '-', kind: c.kind, count: c.count, secret: c.secret }));
+  const rows = counts.map(c => ({ region: c.regionName ?? '-', kind: c.kind, count: c.count, secret: c.secret }));
   if (o.json) console.log(JSON.stringify({ rows: counts, items }, null, 2));
-  else if (o.csv) process.stdout.write(toCsv(rows, ['region', 'kind', 'count', 'secret']));
+  else if (o.csv) process.stdout.write(toCsv(counts, ['region', 'regionName', 'kind', 'count', 'secret']));
   else console.log(table(rows, ['region', 'kind', 'count', 'secret']));
 }
 
@@ -828,7 +835,7 @@ function main() {
   const regionOf = (r, tic) => regions.name(r.regionAtTic.get(tic) ?? null);
   // a run's region visits by region name (fights: pause splits and piece boundaries); [] without regions
   const visitsOf = r => (regions ? regionRoute(r.regionByTic).map(v => ({ region: regions.name(v.region), enter: v.enter })) : []);
-  const withRegion = (obj, r, tic) => (regions ? { ...obj, region: regionOf(r, tic) } : obj);
+  const withRegion = (obj, r, tic) => { if (!regions) return obj; const id = r.regionAtTic.get(tic) ?? null; return { ...obj, region: id, regionName: regions.name(id) }; };
   // a run's order of milestone units (weapons count; under 2 s apart = one unit). An attempt's last unit, reached less
   // than 2 s before it ended, may be incomplete (the next milestone could have joined it): it is left out
   const WITHIN = 70;
@@ -876,7 +883,7 @@ function main() {
       head + NL + table(rows, cols) + NL + totalLine + NL + 'runs include attempts (--finished: finished runs only); a best may do less ' +
       'work than the PB (see the kills): judge comparability case by case');
   };
-  const rc = regions ? ['region'] : [];
+  const rc = regions ? ['region', 'regionName'] : [];
   // any owner's finished run in the category (a zero-user map still answers; BL19 AC13)
   if (command !== 'map-attempts' && command !== 'stats-pickups' && command !== 'stats-ammo' && command !== 'routes-deaths' && !L.hasRuns()) fail(`no finished runs for category '${o.cat}' in ${mapPath}`);
   // things by name (things.json, DEHACKED renames included; sprites paired with types by the runs' kill/pickup rows)
@@ -885,7 +892,9 @@ function main() {
   const out = (data, rows, cols, text) => {
     if (o.json) console.log(JSON.stringify(data, null, 2));
     else if (o.csv) process.stdout.write(toCsv(rows, cols));
-    else console.log(text ?? table(rows, cols));
+    else if (text != null) console.log(text);
+    else if (cols.includes('regionName')) console.log(table(rows.map(r => ('regionName' in r ? { ...r, region: r.regionName } : r)), cols.filter(c => c !== 'regionName')));
+    else console.log(table(rows, cols));   // text shows the region's name where CSV and JSON have id and name (BL24 AC15)
   };
   switch (command) {
     case 'runs': {
@@ -928,16 +937,16 @@ function main() {
       const res = routeDeaths(cat, fin, att, (sector, x, y) => regions.at({ sector, x, y }));
       const total = routeDeathsTotal(cat, fin, att);
       const rows = res.map(x => ({ route: x.name, id: x.id, finished: x.finished, attempts: x.attempts, finishRate: x.finishRate,
-        deaths: x.deaths, resets: x.resets, topRegion: x.topRegion == null ? null : regions.name(x.topRegion), topKiller: x.topKiller == null ? null : names.sprite(x.topKiller),
+        deaths: x.deaths, resets: x.resets, topRegion: x.topRegion ?? null, topRegionName: x.topRegion == null ? null : regions.name(x.topRegion), topKiller: x.topKiller == null ? null : names.sprite(x.topKiller),
         _noRegion: x.topRegion == null && x.topRegionDeaths > 0 }));
-      const cols = ['route', 'id', 'finished', 'attempts', 'finishRate', 'deaths', 'resets', 'topRegion', 'topKiller'];
+      const cols = ['route', 'id', 'finished', 'attempts', 'finishRate', 'deaths', 'resets', 'topRegion', 'topRegionName', 'topKiller'];
       const data = rows.map(({ _noRegion, ...x }) => x);
       const txt = rows.map(x => ({ ...x, finishRate: x.finishRate == null ? '-' : `${Math.round(100 * x.finishRate)}%`,
-        topRegion: x.topRegion ?? (x._noRegion ? '(no region)' : '-'), topKiller: x.topKiller ?? '-' }));
+        topRegion: x.topRegionName ?? (x._noRegion ? '(no region)' : '-'), topRegionName: x.topRegionName ?? '-', topKiller: x.topKiller ?? '-' }));
       const totalRow = { route: 'total', id: '', finished: total.finished, attempts: total.attempts,
-        finishRate: total.finishRate == null ? '-' : `${Math.round(100 * total.finishRate)}%`, deaths: total.deaths, resets: total.resets, topRegion: '-', topKiller: '-' };
+        finishRate: total.finishRate == null ? '-' : `${Math.round(100 * total.finishRate)}%`, deaths: total.deaths, resets: total.resets, topRegion: '-', topRegionName: '-', topKiller: '-' };
       out({ rows: data, total }, data, cols, `${res.length} route${res.length === 1 ? '' : 's'} of ${o.owner || 'yours'}: finish rate = finished / (finished + attempts); ` +
-        'an attempt counts on every route its units so far match' + String.fromCharCode(10) + table([...txt, totalRow], cols) +
+        'an attempt counts on every route its units so far match' + String.fromCharCode(10) + table([...txt, totalRow], cols.filter(c => c !== 'topRegionName')) +
         String.fromCharCode(10) + 'note: route rows are not additive: an attempt on several routes is in each row and once in the total' +
         (attRows.length > att.length ? String.fromCharCode(10) + `note: ${attRows.length - att.length} of ${attRows.length} attempts have no kept trace and are not counted` : ''));
       break;
@@ -1121,12 +1130,12 @@ function main() {
     case 'stats-pickups': {
       if (!runs.length) { noPb('pickups', { runs: 0, rows: [] }); break; }
       const items = pickupStats(placedForStats.items, runs.map(r => ({ name: r.name, events: r.events })));
-      const rows = items.map(i => ({ id: i.id, name: i.name, kind: i.kind, region: i.region, secret: i.secret,
+      const rows = items.map(i => ({ id: i.id, name: i.name, kind: i.kind, region: i.region, regionName: i.regionName, secret: i.secret,
         took: i.took, runs: i.runs, medianTic: i.medianTic, firstTic: i.firstTic, lastTic: i.lastTic }));
-      const text = table(items.map(i => ({ id: i.id, name: i.name, kind: i.kind, region: i.region ?? '-', secret: i.secret ? 'yes' : '',
+      const text = table(items.map(i => ({ id: i.id, name: i.name, kind: i.kind, region: i.regionName ?? '-', secret: i.secret ? 'yes' : '',
         took: `${i.took}/${i.runs}`, median: i.medianTic == null ? '-' : formatTics(i.medianTic) })),
       ['id', 'name', 'kind', 'region', 'secret', 'took', 'median']);
-      out({ runs: runs.length, rows: items }, rows, ['id', 'name', 'kind', 'region', 'secret', 'took', 'runs', 'medianTic', 'firstTic', 'lastTic'], text);
+      out({ runs: runs.length, rows: items }, rows, ['id', 'name', 'kind', 'region', 'regionName', 'secret', 'took', 'runs', 'medianTic', 'firstTic', 'lastTic'], text);
       break;
     }
     case 'stats-ammo': {
@@ -1147,15 +1156,15 @@ function main() {
         break;
       }
       const stats = ammoStats(perRun, pbRun?.name);
-      const rows = stats.map(s => ({ region: s.region, name: regions.name(s.region), key: s.key, ammo: labels[s.key],
+      const rows = stats.map(s => ({ region: s.region, regionName: regions.name(s.region), key: s.key, ammo: labels[s.key],
         pb: s.pb, best: s.best, median: s.median, pickedUp: s.pickedUp, runs: s.runs }));
-      const csvRows = rows.map(r => ({ region: r.region, name: r.name, key: r.key, ammo: r.ammo, pb: r.pb?.spent ?? '',
+      const csvRows = rows.map(r => ({ region: r.region, regionName: r.regionName, key: r.key, ammo: r.ammo, pb: r.pb?.spent ?? '',
         pbPickedUp: r.pb?.pickedUp ?? '', pbHeld: r.pb?.held ?? '', best: r.best, median: r.median, pickedUp: r.pickedUp, runs: r.runs }));
-      const txt = rows.map(r => ({ region: r.name, ammo: r.ammo, pb: r.pb ? r.pb.spent : '-', best: r.best, median: r.median, picked: r.pickedUp, runs: r.runs }));
+      const txt = rows.map(r => ({ region: r.regionName, ammo: r.ammo, pb: r.pb ? r.pb.spent : '-', best: r.best, median: r.median, picked: r.pickedUp, runs: r.runs }));
       const tcols = ['region', 'ammo', 'pb', 'best', 'median', 'picked', 'runs'];
       const NL = String.fromCharCode(10);
       out({ runs: perRun.length, skipped, labels, rows }, csvRows,
-        ['region', 'name', 'key', 'ammo', 'pb', 'pbPickedUp', 'pbHeld', 'best', 'median', 'pickedUp', 'runs'],
+        ['region', 'regionName', 'key', 'ammo', 'pb', 'pbPickedUp', 'pbHeld', 'best', 'median', 'pickedUp', 'runs'],
         table(txt, tcols) + (skipNote ? NL + skipNote : ''));
       break;
     }
@@ -1168,7 +1177,7 @@ function main() {
       const b = killBursts(runs, pbRun.name, n, { nameOf }).map(x => withRegion(x, byName.get(x.best.run), x.best.start));
       const rows = b.map(x => ({ section: `${x.from} -> ${x.to}`, run: x.best.run, start: formatTics(x.best.start),
         best: sec(x.best.tics), pb: sec(x.pb?.tics), gain: sec(x.gain), things: [...new Set(x.best.names)].join(', '),
-        region: x.region }));
+        ...(regions ? { region: x.region, regionName: x.regionName } : {}) }));
       out({ rows: b }, rows, ['section', ...rc, 'run', 'start', 'best', 'pb', 'gain', 'things']);
       break;
     }
@@ -1189,9 +1198,9 @@ function main() {
       let rows;
       try { rows = sectorDeltas(a, b, o.from, o.to); } catch (e) { fail(e.message); }
       rows = rows.map(r => withRegion(r, a, a.tl.firstEntry[r.sector]));
-      const txt = rows.map(r => ({ sector: r.sector, region: r.region, [a.name]: sec(r.a), [b.name]: sec(r.b), delta: sec(r.delta) }));
+      const txt = rows.map(r => ({ sector: r.sector, region: r.regionName, [a.name]: sec(r.a), [b.name]: sec(r.b), delta: sec(r.delta) }));
       out({ rows }, rows, ['sector', ...rc, 'a', 'b', 'delta'], `delta = ${b.name} - ${a.name}, seconds after ${o.from}\n` +
-        table(txt, ['sector', ...rc, a.name, b.name, 'delta']));
+        table(txt, ['sector', ...(regions ? ['region'] : []), a.name, b.name, 'delta']));
       break;
     }
     case 'route': {
@@ -1199,11 +1208,13 @@ function main() {
       const r = pickAny(args[0]);
       // visits, plus weapons obtained and keys as their own steps
       const steps = routeWithItems(r.regionByTic, r.events);
-      const data = steps.map(s => (s.kind === 'visit' ? { region: s.region, name: regions.name(s.region), enter: s.enter, tics: s.tics }
+      const data = steps.map(s => (s.kind === 'visit' ? { region: s.region, regionName: regions.name(s.region), enter: s.enter, tics: s.tics }
         : { got: s.item, kind: s.kind, tic: s.tic }));
       const txt = steps.map(s => (s.kind === 'visit' ? { at: formatTics(s.enter), step: regions.name(s.region), time: sec(s.tics) }
         : { at: formatTics(s.tic), step: `  got ${s.item}`, time: '' }));
-      out({ rows: data }, txt, ['at', 'step', 'time'], table(txt, ['at', 'step', 'time']) + String.fromCharCode(10) + `end ${r.time}`);
+      const csv = steps.map(s => (s.kind === 'visit' ? { at: formatTics(s.enter), region: s.region, regionName: regions.name(s.region), step: regions.name(s.region), time: sec(s.tics) }
+        : { at: formatTics(s.tic), region: '', regionName: '', step: `  got ${s.item}`, time: '' }));
+      out({ rows: data }, csv, ['at', 'region', 'regionName', 'step', 'time'], table(txt, ['at', 'step', 'time']) + String.fromCharCode(10) + `end ${r.time}`);
       break;
     }
     case 'groups': {
@@ -1239,13 +1250,14 @@ function main() {
       const r = pickAny(args[0]);
       const labels = ammoLabels(r.wad).long;
       const a = ammoByVisit(traceRows(r), regionRoute(r.regionByTic));
-      const data = { run: r.name, labels, visits: a.visits.map(v => ({ region: v.region, name: regions.name(v.region), ...v })),
+      const data = { run: r.name, labels, visits: a.visits.map(v => ({ ...v, region: v.region, regionName: regions.name(v.region) })),
         total: a.total };
-      const txt = data.visits.map(v => ({ at: formatTics(v.enter), region: v.name, time: sec(v.tics),
+      const txt = data.visits.map(v => ({ at: formatTics(v.enter), region: v.regionName, time: sec(v.tics),
         ...Object.fromEntries(AMMO_TYPES.map(k => [labels[k], ammoCell(v, k)])), weapons: weaponList(v, 3) }));
       const cols = ['at', 'region', 'time', ...AMMO_TYPES.map(k => labels[k]), 'weapons'];
       const NL = String.fromCharCode(10);
-      out({ rows: data.visits, run: data.run, labels: data.labels, total: data.total }, txt, cols, `${r.name}: ammo per region visit (held at entry->exit, -spent, +picked up; a visit runs to the next ` +
+      const csv = data.visits.map((v, i) => ({ at: txt[i].at, region: v.region, regionName: v.regionName, time: txt[i].time, ...Object.fromEntries(AMMO_TYPES.map(k => [labels[k], txt[i][labels[k]]])), weapons: txt[i].weapons }));
+      out({ rows: data.visits, run: data.run, labels: data.labels, total: data.total }, csv, ['at', 'region', 'regionName', ...cols.slice(2)], `${r.name}: ammo per region visit (held at entry->exit, -spent, +picked up; a visit runs to the next ` +
         'entry; weapons: time held and attacks)' + NL + table(txt, cols) + NL +
         'total: ' + AMMO_TYPES.map(k => `${labels[k]} ${ammoCell(a.total, k)}`).join('; ') + NL +
         'weapons: ' + weaponList(a.total) + NL + `end ${r.time}`);
@@ -1258,10 +1270,10 @@ function main() {
       if (!existsSync(ap) && !L.owners().length) fail(`no attempts.csv for this map (${ap})`);
       const attempts = existsSync(ap) ? parseCsv(readFileSync(ap, 'utf8')).filter(a => a.intended === o.cat) : [];
       const rows = deathsByRegion(attempts, (sector, x, y) => regions.at({ sector, x, y }))
-        .map(r => ({ region: r.region, name: regions.name(r.region), ...Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'region')) }));
-      const txt = rows.map(r => ({ ...r, name: r.name ?? '(no region)', killers: r.killers.slice(0, 3).map(k => `${names.sprite(k.killer)} ${k.n}`).join(', '),
+        .map(r => ({ region: r.region, regionName: regions.name(r.region), ...Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'region')) }));
+      const txt = rows.map(r => ({ ...r, name: r.regionName ?? '(no region)', killers: r.killers.slice(0, 3).map(k => `${names.sprite(k.killer)} ${k.n}`).join(', '),
         medianEndT: formatTics(r.medianEnd) }));
-      out({ rows }, rows, ['region', 'name', 'attempts', 'deaths', 'resets', 'medianEnd'],
+      out({ rows }, rows, ['region', 'regionName', 'attempts', 'deaths', 'resets', 'medianEnd'],
         `${attempts.length} attempts, where they ended` + String.fromCharCode(10) +
         table(txt, ['name', 'attempts', 'deaths', 'resets', 'killers', 'medianEndT']));
       break;
@@ -1674,11 +1686,11 @@ function main() {
       const byName = new Map(everyRun.map(r => [r.name, r]));
       const killsIn = (r, id) => (r ? r.events.filter(e => e.type === 'kill' && r.regionAtTic.get(e.tic) === id).length : null);
       const rows = regionTimes(everyRun, pbRun.name, regions.list, { include })
-        .map(r => ({ ...r, pbKills: r.pb == null ? null : killsIn(pbRun, r.region), bestKills: killsIn(byName.get(r.bestRun), r.region),
+        .map(({ name, ...r }) => ({ region: r.region, regionName: name, ...r, pbKills: r.pb == null ? null : killsIn(pbRun, r.region), bestKills: killsIn(byName.get(r.bestRun), r.region),
           ...(ended.get(r.region) ?? { deaths: 0, resets: 0 }), context: regions.context(r.region) }));
-      const txt = rows.map(r => ({ ...r, pbFirstT: r.pbFirst == null ? '-' : formatTics(r.pbFirst), pbS: sec(r.pb), bestS: sec(r.best),
+      const txt = rows.map(r => ({ ...r, name: r.regionName, pbFirstT: r.pbFirst == null ? '-' : formatTics(r.pbFirst), pbS: sec(r.pb), bestS: sec(r.best),
         medianS: sec(r.median), lossS: sec(r.loss), 'kills pb/best': `${r.pbKills ?? '-'}/${r.bestKills ?? '-'}` }));
-      out({ rows }, rows, ['region', 'name', 'pbFirst', 'pb', 'best', 'bestRun', 'pbKills', 'bestKills', 'median', 'runs', 'loss', 'deaths', 'resets', 'context'],
+      out({ rows }, rows, ['region', 'regionName', 'pbFirst', 'pb', 'best', 'bestRun', 'pbKills', 'bestKills', 'median', 'runs', 'loss', 'deaths', 'resets', 'context'],
         'time spent in each region (seconds), in the order the PB enters them; runs: finished runs and attempts that were done with the region; ' +
         'kills pb/best: kills made there (a best may do less work: judge case by case); deaths, resets: attempts that ended there; ' +
         'context: from its textures' + String.fromCharCode(10) +

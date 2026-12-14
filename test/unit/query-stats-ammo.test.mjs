@@ -125,9 +125,9 @@ describe('stats ammo (BL25 AC6)', () => {
     assert.equal(out.skipped, 1);
     assert.deepEqual(out.labels, { clip: 'bullets', shell: 'shells', misl: '40mm', cell: '.223' });
     assert.equal(out.rows.length, 5);
-    assert.deepEqual(out.rows[0], { region: 'hall', name: 'hall', key: 'clip', ammo: 'bullets', pb: { spent: 6, pickedUp: 10, held: 44 }, best: 6, median: 8, pickedUp: 6.5, runs: 2 });
+    assert.deepEqual(out.rows[0], { region: 'hall', regionName: 'hall', key: 'clip', ammo: 'bullets', pb: { spent: 6, pickedUp: 10, held: 44 }, best: 6, median: 8, pickedUp: 6.5, runs: 2 });
     const shell = rowOf(out, 'exit', 'shell');
-    assert.equal(shell.name, 'exit room');
+    assert.equal(shell.regionName, 'exit room');
     assert.equal(shell.median, 1);
   });
 
@@ -136,7 +136,7 @@ describe('stats ammo (BL25 AC6)', () => {
     const r = run(sb, '--csv');
     assert.equal(r.code, 0, r.stderr);
     const ls = r.stdout.split(/\r?\n/).filter(l => l.trim());
-    assert.equal(ls[0], 'region,name,key,ammo,pb,pbPickedUp,pbHeld,best,median,pickedUp,runs');
+    assert.equal(ls[0], 'region,regionName,key,ammo,pb,pbPickedUp,pbHeld,best,median,pickedUp,runs');
     assert.equal(ls.length, 6);
     assert.ok(ls.includes('hall,hall,clip,bullets,6,10,44,6,8,6.5,2'), r.stdout);
     assert.ok(ls.includes('exit,exit room,clip,bullets,8,0,48,3,5.5,0,2'), r.stdout);

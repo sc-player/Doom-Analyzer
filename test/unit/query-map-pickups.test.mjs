@@ -51,12 +51,12 @@ function setup(t, opts = {}, mapOpts) {
 }
 
 const COUNTS = [
-  { region: 'exit room', kind: 'ammo', count: 1, secret: 1 },
-  { region: 'exit room', kind: 'armor', count: 1, secret: 1 },
-  { region: 'hall', kind: 'health', count: 1, secret: 0 },
-  { region: 'hall', kind: 'key', count: 1, secret: 0 },
-  { region: 'yard', kind: 'weapon', count: 1, secret: 0 },
-  { region: 'yard', kind: 'ammo', count: 2, secret: 0 },
+  { region: 'exit', regionName: 'exit room', kind: 'ammo', count: 1, secret: 1 },
+  { region: 'exit', regionName: 'exit room', kind: 'armor', count: 1, secret: 1 },
+  { region: 'hall', regionName: 'hall', kind: 'health', count: 1, secret: 0 },
+  { region: 'hall', regionName: 'hall', kind: 'key', count: 1, secret: 0 },
+  { region: 'yard', regionName: 'yard', kind: 'weapon', count: 1, secret: 0 },
+  { region: 'yard', regionName: 'yard', kind: 'ammo', count: 2, secret: 0 },
 ];
 
 describe('map pickups (BL25 AC2)', () => {
@@ -80,7 +80,8 @@ describe('map pickups (BL25 AC2)', () => {
     assert.equal(out.items.length, 7);
     const armor = out.items.find(i => i.id === 6);
     assert.equal(armor.secret, true);
-    assert.equal(armor.region, 'exit room');
+    assert.equal(armor.region, 'exit');
+    assert.equal(armor.regionName, 'exit room');
     for (const id of [8, 9, 10]) assert.ok(!out.items.some(i => i.id === id), `id ${id} is not listed`);
   });
 
@@ -89,9 +90,9 @@ describe('map pickups (BL25 AC2)', () => {
     const r = cli(sb, [MAP, 'map', 'pickups', '--csv']);
     assert.equal(r.code, 0, r.stderr);
     const lines = r.stdout.split(/\r?\n/).filter(l => l.trim());
-    assert.equal(lines[0], 'region,kind,count,secret');
+    assert.equal(lines[0], 'region,regionName,kind,count,secret');
     assert.equal(lines.length, 7);
-    assert.ok(lines.includes('exit room,ammo,1,1'));
+    assert.ok(lines.includes('exit,exit room,ammo,1,1'));
   });
 
   test('map pickups --json is { rows, items }', (t) => {
@@ -108,6 +109,7 @@ describe('map pickups (BL25 AC2)', () => {
     const regions = json(j).rows;
     const last = regions[regions.length - 1];
     assert.equal(last.region, null);
+    assert.equal(last.regionName, null);
     assert.equal(last.kind, 'ammo');
     const text = cli(sb, [MAP, 'map', 'pickups']);
     assert.equal(text.code, 0, text.stderr);
@@ -118,7 +120,9 @@ describe('map pickups (BL25 AC2)', () => {
     const sb = setup(t, { sectorRegions: { ...SECTOR_REGIONS, 2: ['hall', 'yard'] } });
     const r = cli(sb, [MAP, 'map', 'pickups', '--json']);
     assert.equal(r.code, 0, r.stderr);
-    assert.equal(json(r).items.find(i => i.id === 4).region, 'hall / yard');
+    const item = json(r).items.find(i => i.id === 4);
+    assert.equal(item.region, null);
+    assert.equal(item.regionName, 'hall / yard');
   });
 
   test('works for a map with no runs of the user\'s and no PB', (t) => {

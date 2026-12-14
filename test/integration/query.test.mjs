@@ -117,7 +117,7 @@ describe('BL7+BL8: routes and deaths by region on the real strg04 data', () => {
     assert.ok(rows.length > 5);
     for (const r of rows) {
       assert.equal(r.attempts, r.deaths + r.resets, JSON.stringify(r));
-      if (r.region != null) assert.ok(r.name, JSON.stringify(r));
+      if (r.region != null) assert.ok(r.regionName, JSON.stringify(r));
     }
   });
 });

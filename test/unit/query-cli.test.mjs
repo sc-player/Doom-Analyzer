@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { INDEX_COLUMNS } from '../../scripts/lib/category.mjs';
-import { toCsv } from '../../scripts/lib/demo.mjs';
+import { parseCsv, toCsv } from '../../scripts/lib/demo.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
 import { assertShape } from '../helpers/json-shape.mjs';
 import { mapWithOthers, simpleTrace } from '../helpers/others-fixture.mjs';
@@ -190,9 +190,9 @@ describe('scripts/query.mjs with regions (BL5 AC7)', () => {
     withRegions(sb);
     const rows = json(cli(sb, ['strg/strg04', 'stats', 'regions', '--cat', 'm', '--json'])).rows;
     assert.deepEqual(rows, [
-      { region: 'yard', name: 'yard', pbFirst: 0, pb: 20, best: 20, bestRun: 'strg04m-00189', pbKills: 3, bestKills: 3, median: 25, runs: 3, loss: 0, deaths: 0, resets: 0, context: null },
-      { region: 'hall', name: 'hall', pbFirst: 20, pb: 40, best: 25, bestRun: 'strg04m-00300', pbKills: 0, bestKills: 0, median: 40, runs: 3, loss: 15, deaths: 0, resets: 0, context: null },
-      { region: 'exit', name: 'exit room', pbFirst: 60, pb: 41, best: 41, bestRun: 'strg04m-00189', pbKills: 0, bestKills: 0, median: 51, runs: 3, loss: 0, deaths: 0, resets: 0, context: null },
+      { region: 'yard', regionName: 'yard', pbFirst: 0, pb: 20, best: 20, bestRun: 'strg04m-00189', pbKills: 3, bestKills: 3, median: 25, runs: 3, loss: 0, deaths: 0, resets: 0, context: null },
+      { region: 'hall', regionName: 'hall', pbFirst: 20, pb: 40, best: 25, bestRun: 'strg04m-00300', pbKills: 0, bestKills: 0, median: 40, runs: 3, loss: 15, deaths: 0, resets: 0, context: null },
+      { region: 'exit', regionName: 'exit room', pbFirst: 60, pb: 41, best: 41, bestRun: 'strg04m-00189', pbKills: 0, bestKills: 0, median: 51, runs: 3, loss: 0, deaths: 0, resets: 0, context: null },
     ]);
   });
 
@@ -200,9 +200,10 @@ describe('scripts/query.mjs with regions (BL5 AC7)', () => {
     const sb = setup(t);
     withRegions(sb);
     const ms = json(cli(sb, ['strg/strg04', 'run', 'milestones', '239', '--cat', 'm', '--json']));
-    assert.deepEqual(ms.rows.map(m => [m.id, m.region]), [['tag:3', 'hall'], ['tag:4', 'exit room'], ['line:12', 'exit room'], ['exit', 'exit room']]);
+    assert.deepEqual(ms.rows.map(m => [m.id, m.region]), [['tag:3', 'hall'], ['tag:4', 'exit'], ['line:12', 'exit'], ['exit', 'exit']]);
+    assert.deepEqual(ms.rows.map(m => [m.id, m.regionName]), [['tag:3', 'hall'], ['tag:4', 'exit room'], ['line:12', 'exit room'], ['exit', 'exit room']]);
     const rows = json(cli(sb, ['strg/strg04', 'run', 'sectors', '239', 'pb', '--cat', 'm', '--json'])).rows;
-    assert.deepEqual(rows.map(r => [r.sector, r.region]), [[1, 'yard'], [2, 'hall'], [3, 'exit room']]);
+    assert.deepEqual(rows.map(r => [r.sector, r.region]), [[1, 'yard'], [2, 'hall'], [3, 'exit']]);
   });
 
   test('regions without region-map.json is an error that says how to make one', (t) => {
@@ -230,8 +231,8 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
     const sb = setup(t);
     withRegions(sb);
     assert.deepEqual(json(cli(sb, ['strg/strg04', 'run', 'route', '239', '--cat', 'm', '--json'])).rows, [
-      { region: 'yard', name: 'yard', enter: 0, tics: 30 }, { region: 'hall', name: 'hall', enter: 30, tics: 40 },
-      { region: 'exit', name: 'exit room', enter: 70, tics: 51 },
+      { region: 'yard', regionName: 'yard', enter: 0, tics: 30 }, { region: 'hall', regionName: 'hall', enter: 30, tics: 40 },
+      { region: 'exit', regionName: 'exit room', enter: 70, tics: 51 },
     ]);
   });
 
@@ -368,8 +369,8 @@ describe('scripts/query.mjs routes and deaths by region (BL7+BL8 AC5)', () => {
     withRegions(sb);
     withAttempts(sb);
     assert.deepEqual(json(cli(sb, ['strg/strg04', 'map', 'deaths', '--cat', 'm', '--json'])).rows, [
-      { region: 'hall', name: 'hall', attempts: 2, deaths: 2, resets: 0, killers: [{ killer: 'SKEL', n: 2 }], medianEnd: 600 },
-      { region: 'yard', name: 'yard', attempts: 1, deaths: 0, resets: 1, killers: [], medianEnd: 100 },
+      { region: 'hall', regionName: 'hall', attempts: 2, deaths: 2, resets: 0, killers: [{ killer: 'SKEL', n: 2 }], medianEnd: 600 },
+      { region: 'yard', regionName: 'yard', attempts: 1, deaths: 0, resets: 1, killers: [], medianEnd: 100 },
     ]);
   });
 
@@ -501,7 +502,7 @@ describe('scripts/query.mjs ammo (BL16 step 2)', () => {
     const a = json(cli(sb, ['strg/strg04', 'run', 'ammo', '239', '--cat', 'm', '--json']));
     assert.equal(a.run, 'strg04m-00239');
     assert.deepEqual(a.labels, { clip: 'bullets', shell: 'shells', misl: '40mm', cell: '.223' });
-    assert.deepEqual(a.rows.map(v => [v.region, v.name, v.enter, v.tics, v.end]),
+    assert.deepEqual(a.rows.map(v => [v.region, v.regionName, v.enter, v.tics, v.end]),
       [['yard', 'yard', 0, 30, 30], ['hall', 'hall', 30, 40, 70], ['exit', 'exit room', 70, 51, null]]);
     const [yard, hall, exit] = a.rows;
     assert.deepEqual([yard.entry, yard.exit, yard.spent, yard.pickedUp, yard.fires, yard.weaponTics],
@@ -2586,5 +2587,201 @@ describe('run group --json shape (BL24 AC14)', () => {
       const out = run(sb, 'weapons', '239');
       assertShape(out, { extras: ['runs', 'gameData', 'ammo', 'monsters', 'notes'], gone: ['weapons'] }, 'run weapons');
     });
+  });
+});
+
+// BL24 AC15 (F2): `region` is the region id (what regions.at() returns, the `id` of `map regions`), `regionName` the display
+// name, on every command that prints a region. A sector in two regions has region null and the names joined in regionName.
+describe('region and regionName on every command (BL24 AC15)', () => {
+  const REGION_NAMES = { yard: 'front yard', hall: 'main hall', exit: 'exit room' };
+  // every name differs from its id (the exit room's too), so an id / name mix-up cannot pass
+  const names = sb => {
+    const p = join(sb.paths.runs, 'strg', 'strg04', 'map', 'region-map.json');
+    const rm = JSON.parse(readFileSync(p, 'utf8'));
+    rm.regions = rm.regions.map(r => ({ ...r, name: REGION_NAMES[r.id] }));
+    rm.sectorRegions = { 1: ['yard'], 2: ['hall'], 3: ['exit'], 5: ['hall', 'exit'] };
+    writeFileSync(p, JSON.stringify(rm));
+  };
+  const thingAt = (id, x, y, type, name, category, sector) => ({ id, x, y, type, name, category, sector, spawns: true });
+  const placed = sb => {
+    const md = join(sb.paths.runs, 'strg', 'strg04', 'map');
+    writeFileSync(join(md, 'things.json'), JSON.stringify([
+      thingAt(1, 64, 32, 2012, 'Medikit', 'health', 1),
+      thingAt(2, 200, 40, 2007, 'Clip', 'ammo', 2),
+      thingAt(3, 330, 40, 2018, 'Green armor', 'armor', 3),
+      thingAt(4, 40, 100, 2007, 'Clip', 'ammo', 4),
+      thingAt(5, 90, 100, 2007, 'Clip', 'ammo', 5),
+    ]));
+    writeFileSync(join(md, 'sectors.json'), JSON.stringify([0, 1, 2, 3, 4, 5].map(id => ({ id, secret: false }))));
+  };
+  const regionSb = (t, { ammo = false } = {}) => {
+    const sb = setup(t); withRegions(sb); names(sb); placed(sb); withAttempts(sb);
+    if (ammo) put239(sb, ammoTrace());
+    return sb;
+  };
+  const mapLevel = args => args[0] === 'map' && (args[1] === 'regions' || args[1] === 'pickups'); // these take no --cat
+  const q = (sb, args, flag) => cli(sb, ['strg/strg04', ...args, ...(mapLevel(args) ? [] : ['--cat', 'm']), ...(flag ? [flag] : [])]);
+  const idName = sb => new Map(json(q(sb, ['map', 'regions'], '--json')).rows.map(r => [r.id, r.name]));
+  const sortKey = r => `${r.regionName}|${r.kind}`;
+
+  const ENTRIES = [
+    { label: 'map pickups (rows)', args: ['map', 'pickups'], min: 3 },
+    { label: 'map pickups (items)', args: ['map', 'pickups'], part: 'items', min: 3 },
+    { label: 'stats pickups', args: ['stats', 'pickups'], min: 3 },
+    { label: 'run milestones', args: ['run', 'milestones', '239'], min: 4 },
+    { label: 'run sectors', args: ['run', 'sectors', '239', 'pb'], min: 3 },
+    { label: 'stats bursts', args: ['stats', 'bursts', '--n', '3'], min: 1 },
+    { label: 'run pickups', args: ['run', 'pickups', '239'], min: 1 },
+    { label: 'stats regions', args: ['stats', 'regions'], min: 3, noName: true },
+    { label: 'stats ammo', args: ['stats', 'ammo'], ammo: true, min: 1, noName: true },
+    { label: 'map deaths', args: ['map', 'deaths'], min: 2, noName: true },
+    { label: 'run route', args: ['run', 'route', '239'], min: 3, noName: true },
+    { label: 'run ammo', args: ['run', 'ammo', '239'], ammo: true, min: 3, noName: true },
+  ];
+
+  test('the oracle: map regions lists the ids with the fixture names', (t) => {
+    const sb = regionSb(t);
+    assert.deepEqual(Object.fromEntries(idName(sb)), REGION_NAMES);
+  });
+
+  test('every command that prints a region has region (id or null) and regionName (its name), in JSON and CSV', async (t) => {
+    for (const e of ENTRIES) {
+      await t.test(`${e.label} --json`, (t) => {
+        const sb = regionSb(t, { ammo: e.ammo });
+        const ids = idName(sb);
+        const out = json(q(sb, e.args, '--json'));
+        const rows = out[e.part ?? 'rows'];
+        assert.ok(rows.length > 0, 'no rows');
+        let withRegion = 0;
+        for (const r of rows) {
+          if (!('region' in r)) { assert.equal(e.label, 'run route', `row without region: ${JSON.stringify(r)}`); continue; }
+          assert.ok('regionName' in r, `no regionName in ${JSON.stringify(r)}`);
+          if (r.region === null) {
+            assert.ok(r.regionName === null || r.regionName.includes(' / '), `region null but regionName ${r.regionName}`);
+          } else {
+            withRegion++;
+            assert.ok(ids.has(r.region), `region '${r.region}' is not an id of map regions`);
+            assert.equal(r.regionName, ids.get(r.region));
+          }
+          if (e.noName) assert.ok(!('name' in r), `row still has name: ${JSON.stringify(r)}`);
+        }
+        assert.ok(withRegion >= e.min, `${withRegion} rows with a region, expected at least ${e.min}`);
+      });
+
+      await t.test(`${e.label} --csv`, (t) => {
+        const sb = regionSb(t, { ammo: e.ammo });
+        const ids = idName(sb);
+        const r = q(sb, e.args, '--csv');
+        assert.equal(r.code, 0, r.stderr);
+        const rows = parseCsv(r.stdout);
+        assert.ok(rows.length > 0, 'no rows');
+        const header = Object.keys(rows[0]);
+        assert.ok(header.includes('region'), `header ${header}`);
+        assert.ok(header.includes('regionName'), `header ${header}`);
+        assert.equal(header.indexOf('regionName'), header.indexOf('region') + 1, `header ${header}`);
+        let withRegion = 0;
+        for (const row of rows) {
+          if (row.region === '') continue;
+          withRegion++;
+          assert.ok(ids.has(row.region), `region '${row.region}' is not an id of map regions`);
+          assert.equal(row.regionName, ids.get(row.region));
+        }
+        assert.ok(withRegion >= e.min, `${withRegion} rows with a region, expected at least ${e.min}`);
+      });
+    }
+  });
+
+  test('map pickups: region is the id and regionName the name; a sector in two regions has region null and the names joined; no region has both null', (t) => {
+    const sb = regionSb(t);
+    const out = json(q(sb, ['map', 'pickups'], '--json'));
+    const expected = [
+      { region: 'exit', regionName: 'exit room', kind: 'armor', count: 1, secret: 0 },
+      { region: 'yard', regionName: 'front yard', kind: 'health', count: 1, secret: 0 },
+      { region: 'hall', regionName: 'main hall', kind: 'ammo', count: 1, secret: 0 },
+      { region: null, regionName: 'main hall / exit room', kind: 'ammo', count: 1, secret: 0 },
+      { region: null, regionName: null, kind: 'ammo', count: 1, secret: 0 },
+    ];
+    assert.deepEqual([...out.rows].sort((a, b) => sortKey(a).localeCompare(sortKey(b))), expected.sort((a, b) => sortKey(a).localeCompare(sortKey(b))));
+    const by = id => out.items.find(i => i.id === id);
+    assert.equal(by(5).region, null);
+    assert.equal(by(5).regionName, 'main hall / exit room');
+    assert.equal(by(4).region, null);
+    assert.equal(by(4).regionName, null);
+    assert.equal(by(3).region, 'exit');
+    assert.equal(by(3).regionName, 'exit room');
+    for (const i of out.items) assert.deepEqual(Object.keys(i).sort(), ['id', 'name', 'kind', 'x', 'y', 'region', 'regionName', 'secret'].sort());
+  });
+
+  test('map pickups --csv header and empty cells', (t) => {
+    const sb = regionSb(t);
+    const lines = q(sb, ['map', 'pickups'], '--csv').stdout.split(/\r?\n/).filter(l => l.trim());
+    assert.equal(lines[0], 'region,regionName,kind,count,secret');
+    assert.ok(lines.includes('exit,exit room,armor,1,0'), lines.join('\n'));
+    assert.ok(lines.includes(',main hall / exit room,ammo,1,0'), lines.join('\n'));
+    assert.ok(lines.includes(',,ammo,1,0'), lines.join('\n'));
+  });
+
+  test('map pickups text still shows names (pin)', (t) => {
+    const sb = regionSb(t);
+    const lines = q(sb, ['map', 'pickups']).stdout.split(/\r?\n/).filter(l => l.trim());
+    assert.ok(lines.some(l => /^front yard\s+health\s+1\s+0$/.test(l)), lines.join('\n'));
+    assert.ok(lines.some(l => /^main hall \/ exit room\s+ammo/.test(l)), lines.join('\n'));
+    assert.ok(lines.some(l => /^-\s+ammo\s+1\s+0$/.test(l)), lines.join('\n'));
+    assert.ok(!lines.some(l => /^yard\s/.test(l)), 'the region id is not a column');
+  });
+
+  test('stats pickups: region id and regionName; name stays the pickup\'s', (t) => {
+    const sb = regionSb(t);
+    const rows = json(q(sb, ['stats', 'pickups'], '--json')).rows;
+    const by = id => rows.find(i => i.id === id);
+    assert.equal(by(1).name, 'Medikit');
+    assert.equal(by(1).region, 'yard');
+    assert.equal(by(1).regionName, 'front yard');
+    assert.equal(by(5).region, null);
+    assert.equal(by(5).regionName, 'main hall / exit room');
+    assert.equal(by(4).region, null);
+    assert.equal(by(4).regionName, null);
+    const header = q(sb, ['stats', 'pickups']).stdout.split(/\r?\n/).find(l => l.trim());
+    assert.match(header, /^id\s+name\s+kind\s+region\s+secret\s+took\s+median$/);
+  });
+
+  test('stats regions row has no name key; map deaths and run route likewise (exact rows)', (t) => {
+    const sb = regionSb(t);
+    const exit = json(q(sb, ['stats', 'regions'], '--json')).rows.find(r => r.region === 'exit');
+    assert.equal(exit.regionName, 'exit room');
+    assert.ok(!('name' in exit));
+    assert.deepEqual(json(q(sb, ['run', 'route', '239'], '--json')).rows.find(r => r.region === 'exit'),
+      { region: 'exit', regionName: 'exit room', enter: 70, tics: 51 });
+    assert.deepEqual(json(q(sb, ['map', 'deaths'], '--json')).rows[0],
+      { region: 'hall', regionName: 'main hall', attempts: 2, deaths: 2, resets: 0, killers: [{ killer: 'SKEL', n: 2 }], medianEnd: 600 });
+  });
+
+  test('without regions the commands carry neither region nor regionName (pin)', (t) => {
+    const sb = setup(t);
+    for (const args of [['run', 'milestones', '239'], ['run', 'sectors', '239', 'pb'], ['run', 'pickups', '239'], ['stats', 'bursts', '--n', '3']]) {
+      const rows = json(q(sb, args, '--json')).rows;
+      assert.ok(rows.length > 0, args.join(' '));
+      for (const r of rows) {
+        assert.ok(!('region' in r), `${args.join(' ')}: ${JSON.stringify(r)}`);
+        assert.ok(!('regionName' in r), `${args.join(' ')}: ${JSON.stringify(r)}`);
+      }
+    }
+  });
+
+  test('text tables keep the names (pin)', (t) => {
+    const sb = regionSb(t);
+    const cases = [
+      [['run', 'milestones', '239'], [/main hall/, /exit room/]],
+      [['run', 'sectors', '239', 'pb'], [/main hall/, /exit room/]],
+      [['stats', 'regions'], [/main hall/, /exit room/]],
+      [['map', 'deaths'], [/main hall/, /front yard/]],
+      [['run', 'route', '239'], [/main hall/, /exit room/]],
+    ];
+    for (const [args, wanted] of cases) {
+      const r = q(sb, args);
+      assert.equal(r.code, 0, r.stderr);
+      for (const re of wanted) assert.match(r.stdout, re, args.join(' '));
+      assert.ok(!/(^|\s)hall(\s|$)/m.test(r.stdout.replaceAll('main hall', '')), `${args.join(' ')} prints the id hall`);
+    }
   });
 });

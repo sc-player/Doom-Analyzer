@@ -135,7 +135,7 @@ describe('stats pickups (BL25 AC4)', () => {
     assert.equal(out.runs, 3);
     assert.equal(out.rows.length, 7);
     const by = id => out.rows.find(i => i.id === id);
-    assert.deepEqual(by(4), { id: 4, name: 'thing 4', kind: 'health', x: 40, y: 80, region: 'hall', secret: false, took: 2, runs: 3, medianTic: 45, firstTic: 40, lastTic: 50 });
+    assert.deepEqual(by(4), { id: 4, name: 'thing 4', kind: 'health', x: 40, y: 80, region: 'hall', regionName: 'hall', secret: false, took: 2, runs: 3, medianTic: 45, firstTic: 40, lastTic: 50 });
     assert.equal(by(3).medianTic, null);
     assert.equal(by(6).secret, true);
   });
@@ -145,10 +145,10 @@ describe('stats pickups (BL25 AC4)', () => {
     const r = run(sb, '--csv');
     assert.equal(r.code, 0, r.stderr);
     const ls = r.stdout.split(/\r?\n/).filter(l => l.trim());
-    assert.equal(ls[0], 'id,name,kind,region,secret,took,runs,medianTic,firstTic,lastTic');
+    assert.equal(ls[0], 'id,name,kind,region,regionName,secret,took,runs,medianTic,firstTic,lastTic');
     assert.equal(ls.length, 8);
-    assert.ok(ls.includes('3,thing 3,ammo,yard,false,0,3,,,'), r.stdout);
-    assert.ok(ls.includes('4,thing 4,health,hall,false,2,3,45,40,50'), r.stdout);
+    assert.ok(ls.includes('3,thing 3,ammo,yard,yard,false,0,3,,,'), r.stdout);
+    assert.ok(ls.includes('4,thing 4,health,hall,hall,false,2,3,45,40,50'), r.stdout);
   });
 
   test('a drop at an unplaced position is not listed and does not change counts', (t) => {
@@ -240,6 +240,7 @@ describe('stats pickups (BL25 AC4)', () => {
     const items = json(j).rows;
     assert.equal(items[items.length - 1].id, 11);
     assert.equal(items[items.length - 1].region, null);
+    assert.equal(items[items.length - 1].regionName, null);
     const text = run(sb);
     assert.equal(text.code, 0, text.stderr);
     assert.match(rowOf(text, 11), /^11\s+thing 11\s+ammo\s+-\s+0\/3\s+-$/);
