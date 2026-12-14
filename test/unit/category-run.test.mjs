@@ -263,10 +263,10 @@ describe('processDemos: map level (BL11 AC13)', () => {
       { file: F189, owner: '', intended: 'm', source: 'strg/strg04/strg04m-00189.lmp', sha1: sha(F189),
         recorded: '2026-11-20T11:00:00.000Z', wad: 'strg', map: 'MAP04', complevel: '2', tics: '400', finished: 'true', time: '6:10.17',
         timeTics: '12956', kills: '224/224', items: '43/114', secrets: '3/3', category: 'UV Max', satisfied: 'm',
-        error: '', check: '' },
+        error: '', check: '', milestones: '' },
       { file: O007, owner: '', intended: 'os', source: src(O007), sha1: sha(O007), recorded: REC, wad: 'strg', map: 'MAP04', complevel: '2',
         tics: '402', finished: 'true', time: '7:00.00', timeTics: '14700', kills: '0/0', items: '43/114', secrets: '3/3',
-        category: 'NoMo 100S', satisfied: 'o;os', error: '', check: '' },
+        category: 'NoMo 100S', satisfied: 'o;os', error: '', check: '', milestones: '' },
     ]);
   });
 
@@ -302,10 +302,10 @@ describe('processDemos: map level (BL11 AC13)', () => {
     assert.deepEqual(readCsv(att), [
       { file: S002, intended: 'm', sha1: sha1hex(g.bufs[S002]), endTic: '99', endTime: '0:02.86',
         endSector: '12', health: '50', cause: 'reset', kills: '5', items: '2', secrets: '1',
-        deathTic: '', killer: '', inflictor: '', damage: '', endX: '0', endY: '0', deathX: '', deathY: '' },
+        deathTic: '', killer: '', inflictor: '', damage: '', endX: '0', endY: '0', deathX: '', deathY: '', milestones: '' },
       { file: A100, intended: 'm', sha1: sha1hex(g.bufs[A100]), endTic: '399', endTime: '0:11.43',
         endSector: '12', health: '0', cause: 'death', kills: '5', items: '2', secrets: '1',
-        deathTic: '', killer: '', inflictor: '', damage: '', endX: '0', endY: '0', deathX: '', deathY: '' },
+        deathTic: '', killer: '', inflictor: '', damage: '', endX: '0', endY: '0', deathX: '', deathY: '', milestones: '' },
     ]);
     const traces = walk(g.sb.paths.runs).filter(p => basename(p) === 'trace.csv' && !p.includes('/runs/'));
     assert.deepEqual(traces, []);
@@ -2391,5 +2391,122 @@ describe("processDemos: a player's view set beside the user's (BL19 AC10)", () =
     assert.match(row.error, /runs/, 'the error names the clash');
     assert.ok(!existsSync(join(mapPath(ctx), 'runs', 'category.json')), 'no view written over runs/');
     assert.deepEqual(userBytes(ctx), before, "the user's files unchanged");
+  });
+});
+
+// BL24 AC8: the milestone count is stored in index.csv (finished rows) and attempts.csv when the demo is processed
+describe('BL24 AC8: the milestone count is stored', () => {
+  const MS_LINES = [
+    { id: 10, special: 38, tag: 3, trigger: 'S1', action: 'Floor lower to lowest adjacent' },
+    { id: 11, special: 103, tag: 4, trigger: 'S1', action: 'Door open stay' },
+  ];
+  const eventRow = (tic, tag) => traceLine({ tic, type: 'line_use',
+    detail: `line=${tag === 3 ? 10 : 11};special=${tag === 3 ? 38 : 103};tag=${tag}` });
+  const putLines = (sb, doc = MS_LINES) => {
+    mkdirSync(join(mapDir(sb), 'map'), { recursive: true });
+    writeFileSync(join(mapDir(sb), 'map', 'lines.json'), JSON.stringify(doc));
+  };
+  const withTrace = (scn, text) => ({ ...scn, files: { ...scn.files, 'trace.csv': text } });
+  // 3 milestones: tag 3, tag 4, the exit
+  const FINISH_MS = () => withTrace(FINISH(), trace([...START_LINES, eventRow(1, 3), eventRow(2, 4),
+    traceLine({ tic: 2, type: 'exit', detail: 'secret=0' })]));
+  // 1 milestone: tag 3
+  const ATTEMPT_MS = () => withTrace(ATTEMPT(), trace([...START_LINES, eventRow(1, 3), traceLine({ tic: 399, health: 0 })]));
+  const OLD_INDEX = INDEX_COLUMNS.filter(c => c !== 'milestones');
+  const OLD_ATTEMPTS = ATTEMPT_COLUMNS.filter(c => c !== 'milestones');
+
+  // F189 (finished) and A100 (attempt) with the given scenarios
+  function given(t, { lines = MS_LINES, fin = FINISH_MS(), att = ATTEMPT_MS() } = {}) {
+    const ctx = setup(t, { [F189]: { buf: demoBuf({ tics: 400 }) }, [A100]: { buf: demoBuf({ tics: 401 }) } });
+    const fake = useFake(t, ctx.sb, { [F189]: fin, [A100]: att });
+    if (lines) putLines(ctx.sb, lines);
+    return { ...ctx, fake, paths: [ctx.demo(F189), ctx.demo(A100)] };
+  }
+  const idxOf = (g, file) => rowOf(join(mapDir(g.sb), 'index.csv'), file);
+  const attOf = (g, file) => rowOf(join(mapDir(g.sb), 'attempts.csv'), file);
+
+  test('a finished run\'s index row gets the count of its trace; an unfinished row stays empty', async (t) => {
+    const g = given(t);
+    await run(g, g.paths);
+    assert.equal(idxOf(g, F189).milestones, '3');
+    assert.equal(idxOf(g, A100).milestones, '');
+  });
+
+  test('an attempt\'s attempts.csv row gets the count of its trace', async (t) => {
+    const g = given(t);
+    await run(g, g.paths);
+    assert.equal(attOf(g, A100).milestones, '1');
+  });
+
+  test('with no lines.json the column is empty, not 0', async (t) => {
+    const g = given(t, { lines: null });
+    await run(g, g.paths);
+    assert.equal(idxOf(g, F189).milestones, '');
+    assert.equal(attOf(g, A100).milestones, '');
+  });
+
+  test('a trace with no milestone events counts 0 (attempt) and 1 (the exit, finished) when lines.json exists', async (t) => {
+    const g = given(t, { fin: FINISH(), att: ATTEMPT() });
+    await run(g, g.paths);
+    assert.equal(idxOf(g, F189).milestones, '1');
+    assert.equal(attOf(g, A100).milestones, '0');
+  });
+
+  test('the stored count is the count the query computes from the kept traces', async (t) => {
+    const { gunzipSync } = await import('node:zlib');
+    const { milestoneCount } = await import('../../scripts/lib/timeline.mjs');
+    const g = given(t);
+    await run(g, g.paths);
+    const finText = readFileSync(join(mapDir(g.sb), 'runs', '0610.17_strg04m-00189', 'trace.csv'), 'utf8');
+    const attText = gunzipSync(readFileSync(join(mapDir(g.sb), 'attempts', 'strg04m-00100.csv.gz'))).toString('utf8');
+    assert.equal(milestoneCount(finText, MS_LINES), Number(idxOf(g, F189).milestones));
+    assert.equal(milestoneCount(attText, MS_LINES), Number(attOf(g, A100).milestones));
+    assert.deepEqual([milestoneCount(finText, MS_LINES), milestoneCount(attText, MS_LINES)], [3, 1]);
+  });
+
+  test('rows already in the index and attempts files (old header) keep an empty count when new demos are processed', async (t) => {
+    const g = given(t);
+    const old = idxRow({ file: F200, source: src(F200), sha1: 's200', finished: 'true', recorded: REC, time: '6:30.00',
+      timeTics: '13650', intended: 'm', category: 'UV Max', satisfied: 'm', wad: 'strg', map: 'MAP04' });
+    writeFileSync(join(mapDir(g.sb), 'index.csv'), toCsv([old], OLD_INDEX));
+    const oldAtt = { file: S002, intended: 'm', sha1: 's002', endTic: '99', endTime: '0:02.86', endSector: '12', health: '50',
+      cause: 'reset', kills: '5', items: '2', secrets: '1', deathTic: '', killer: '', inflictor: '', damage: '',
+      endX: '0', endY: '0', deathX: '', deathY: '' };
+    writeFileSync(join(mapDir(g.sb), 'attempts.csv'), toCsv([oldAtt], OLD_ATTEMPTS));
+    await run(g, g.paths);
+    assert.match(firstLine(join(mapDir(g.sb), 'index.csv')), /,check,milestones$/);
+    assert.match(firstLine(join(mapDir(g.sb), 'attempts.csv')), /,deathY,milestones$/);
+    assert.equal(idxOf(g, F200).milestones, '');
+    assert.equal(idxOf(g, F189).milestones, '3');
+    assert.equal(attOf(g, S002).milestones, '');
+    assert.equal(attOf(g, A100).milestones, '1');
+  });
+
+  test('a row written with the column keeps its stored value when new demos are processed', async (t) => {
+    const g = given(t);
+    const kept = idxRow({ file: F201, source: src(F201), sha1: 's201', finished: 'true', recorded: REC, time: '6:31.00',
+      timeTics: '13685', intended: 'm', category: 'UV Max', satisfied: 'm', wad: 'strg', map: 'MAP04', milestones: '7' });
+    writeFileSync(join(mapDir(g.sb), 'index.csv'), toCsv([kept], INDEX_COLUMNS));
+    await run(g, g.paths);
+    assert.equal(idxOf(g, F201).milestones, '7');
+    assert.equal(idxOf(g, F189).milestones, '3');
+  });
+
+  test('a demo already indexed is counted only when retraced', async (t) => {
+    const g = given(t, { lines: null });
+    await run(g, g.paths);
+    assert.equal(idxOf(g, F189).milestones, '');
+    putLines(g.sb);
+    await run(g, g.paths);
+    assert.equal(idxOf(g, F189).milestones, '');
+    await run(g, g.paths, { retrace: true });
+    assert.equal(idxOf(g, F189).milestones, '3');
+    assert.equal(attOf(g, A100).milestones, '1');
+  });
+
+  test('lines.json in the { lines: [...] } form is read', async (t) => {
+    const g = given(t, { lines: { lines: MS_LINES } });
+    await run(g, g.paths);
+    assert.equal(idxOf(g, F189).milestones, '3');
   });
 });

@@ -4,13 +4,13 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-import { INDEX_COLUMNS } from '../../scripts/lib/category.mjs';
-import { toCsv } from '../../scripts/lib/demo.mjs';
+import { INDEX_COLUMNS, ATTEMPT_COLUMNS } from '../../scripts/lib/category.mjs';
+import { parseCsv, toCsv } from '../../scripts/lib/demo.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
 import { mapWithOthers } from '../helpers/others-fixture.mjs';
 
@@ -37,27 +37,34 @@ function trace({ t3, t4, end, finished = true }) {
   return [HEADER, ...rows.sort((a, b) => a.tic - b.tic).map(row)].join('\n') + '\n';
 }
 
-const idx = (file, time, timeTics) => ({
+const idx = (file, time, timeTics, milestones = '') => ({
   ...Object.fromEntries(INDEX_COLUMNS.map(c => [c, ''])),
   file, intended: 'm', source: `strg/strg04/${file}`, recorded: '2026-11-20T10:00:00.000Z', wad: 'strg', map: 'MAP04',
-  tics: String(timeTics + 10), finished: 'true', time, timeTics: String(timeTics), category: 'UV Max', satisfied: 'm',
+  tics: String(timeTics + 10), finished: 'true', time, timeTics: String(timeTics), category: 'UV Max', satisfied: 'm', milestones,
 });
 
 // two finished UV Max runs (00189 the PB, 00239); attempts 00001 (died at 45, after tag 3), 00002 (reset at 15),
 // 00003 (no kept trace) and a NoMo attempt 00004
-function setup(t) {
+// stored: { '<number>': count } puts a stored milestone count in the index rows (00189, 00239) and attempts rows (00001-00004);
+// without it the files are the old ones (an empty index column, the 5-column attempts header)
+function setup(t, { stored } = {}) {
+  const st = n => (stored && stored[n] != null ? String(stored[n]) : '');
   const sb = withSandbox(t, {});
   const md = join(sb.paths.runs, 'strg', 'strg04');
   const put = (rel, data) => { const p = join(md, ...rel.split('/')); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, data); };
   put('map/lines.json', JSON.stringify(LINES));
   put('map/things.json', '[]');
-  put('index.csv', toCsv([idx('strg04m-00189.lmp', '0:02.86', 100), idx('strg04m-00239.lmp', '0:03.43', 120)], INDEX_COLUMNS));
+  put('index.csv', toCsv([idx('strg04m-00189.lmp', '0:02.86', 100, st('00189')), idx('strg04m-00239.lmp', '0:03.43', 120, st('00239'))], INDEX_COLUMNS));
   put('runs/0002.86_strg04m-00189/trace.csv', trace({ t3: 20, t4: 60, end: 100 }));
   put('runs/0003.43_strg04m-00239/trace.csv', trace({ t3: 30, t4: 70, end: 120 }));
   put('strg04m/analysis/pb.json', JSON.stringify({ pb: 'runs/0002.86_strg04m-00189', file: 'strg04m-00189.lmp' }));
-  put('attempts.csv', 'file,intended,endTic,endTime,cause\n' +
-    'strg04m-00001.lmp,m,45,0:01.29,death\nstrg04m-00002.lmp,m,15,0:00.43,reset\n' +
-    'strg04m-00003.lmp,m,80,0:02.29,death\nstrg04o-00004.lmp,o,30,0:00.86,death\n');
+  put('attempts.csv', stored
+    ? 'file,intended,endTic,endTime,cause,milestones\n' +
+      `strg04m-00001.lmp,m,45,0:01.29,death,${st('00001')}\nstrg04m-00002.lmp,m,15,0:00.43,reset,${st('00002')}\n` +
+      `strg04m-00003.lmp,m,80,0:02.29,death,${st('00003')}\nstrg04o-00004.lmp,o,30,0:00.86,death,${st('00004')}\n`
+    : 'file,intended,endTic,endTime,cause\n' +
+      'strg04m-00001.lmp,m,45,0:01.29,death\nstrg04m-00002.lmp,m,15,0:00.43,reset\n' +
+      'strg04m-00003.lmp,m,80,0:02.29,death\nstrg04o-00004.lmp,o,30,0:00.86,death\n');
   put('attempts/strg04m-00001.csv.gz', gzipSync(trace({ t3: 25, t4: 999, end: 45, finished: false })));
   put('attempts/strg04m-00002.csv.gz', gzipSync(trace({ t3: 999, t4: 999, end: 15, finished: false })));
   put('attempts/strg04o-00004.csv.gz', gzipSync(trace({ t3: 999, t4: 999, end: 30, finished: false })));
@@ -355,5 +362,133 @@ describe('query attempts: a player\'s run names are qualified (BL19 AC19)', () =
     assert.doesNotMatch(JSON.stringify(r.noTrace), /"st04m606/);
     const bare = JSON.stringify(r).match(/"st04m60\d/g) ?? [];
     assert.deepEqual(bare, [], 'bare run names in the attempts output');
+  });
+});
+
+// BL24 AC9: map runs lists the milestone count stored at processing time and reads a trace only for a row without one
+describe('BL24 AC9: map runs reads the stored count', () => {
+  const NAMES = ['strg04m-00189', 'strg04m-00239', 'strg04m-00001', 'strg04m-00002'];
+  const ALL = { '00189': 9, '00239': 8, '00001': 7, '00002': 6 };
+  const TRUE_COUNTS = { '00189': 4, '00239': 4, '00001': 1, '00002': 0 };
+  const md = sb => join(sb.paths.runs, 'strg', 'strg04');
+  const runs = (sb, ...extra) => json(cli(sb, ['strg/strg04', 'map', 'runs', '--cat', 'm', ...extra, '--json']));
+  const counts = rows => rows.map(r => r.milestones);
+  const R189 = ['runs', '0002.86_strg04m-00189'], R239 = ['runs', '0003.43_strg04m-00239'];
+  const rm = (sb, ...parts) => rmSync(join(md(sb), ...parts), { force: true });
+
+  test('a stored count is listed instead of the trace\'s', (t) => {
+    const sb = setup(t, { stored: ALL });
+    assert.deepEqual(runs(sb), [
+      { name: NAMES[0], time: '0:02.86', timeTics: 100, end: 'exit', milestones: 9, pb: true },
+      { name: NAMES[1], time: '0:03.43', timeTics: 120, end: 'exit', milestones: 8, pb: false },
+      { name: NAMES[2], time: '0:01.29', timeTics: 45, end: 'death', milestones: 7, pb: false },
+      { name: NAMES[3], time: '0:00.43', timeTics: 15, end: 'reset', milestones: 6, pb: false },
+    ]);
+  });
+
+  test('a run with a stored count is listed without reading its trace', (t) => {
+    const sb = setup(t, { stored: { '00189': 9, '00001': 7 } });
+    writeFileSync(join(md(sb), ...R189, 'trace.csv'), 'garbage');
+    writeFileSync(join(md(sb), 'attempts', 'strg04m-00001.csv.gz'), 'garbage');
+    const r = cli(sb, ['strg/strg04', 'map', 'runs', '--cat', 'm', '--json']);
+    assert.equal(r.code, 0, r.stderr);
+    const rows = JSON.parse(r.stdout);
+    assert.deepEqual(rows.map(x => x.name), NAMES);
+    assert.deepEqual(counts(rows), [9, 4, 7, 0]);
+  });
+
+  test('a row without a stored count loads its trace and counts as today', (t) => {
+    const sb = setup(t, { stored: { '00189': 9, '00001': 7 } });
+    assert.deepEqual(counts(runs(sb)), [9, 4, 7, 0]);
+  });
+
+  test('rows of files without the column (old files) are counted from the trace', (t) => {
+    const sb = setup(t);
+    const oldCols = INDEX_COLUMNS.filter(c => c !== 'milestones');
+    writeFileSync(join(md(sb), 'index.csv'), toCsv(parseCsv(readFileSync(join(md(sb), 'index.csv'), 'utf8')), oldCols));
+    assert.match(readFileSync(join(md(sb), 'index.csv'), 'utf8').split(/\r?\n/)[0], /,check$/);
+    assert.deepEqual(counts(runs(sb)), [4, 4, 1, 0]);
+  });
+
+  test('the output is identical whether the counts are stored or counted (text, json, csv)', (t) => {
+    const counted = setup(t), stored = setup(t, { stored: TRUE_COUNTS });
+    for (const fmt of [[], ['--json'], ['--csv']]) {
+      const a = cli(counted, ['strg/strg04', 'map', 'runs', '--cat', 'm', ...fmt]);
+      const b = cli(stored, ['strg/strg04', 'map', 'runs', '--cat', 'm', ...fmt]);
+      assert.equal(a.code, 0, a.stderr);
+      assert.equal(b.stdout, a.stdout, `format ${fmt[0] ?? 'text'}`);
+    }
+  });
+
+  test('an empty stored count is not 0: it falls back to the trace', (t) => {
+    const sb = setup(t, { stored: { '00189': 9, '00239': '', '00001': 7, '00002': 6 } });
+    const rows = runs(sb);
+    assert.equal(rows.find(x => x.name === NAMES[1]).milestones, 4);
+  });
+
+  test('a stored count never lists a run whose trace is gone', (t) => {
+    const sb = setup(t, { stored: ALL });
+    rm(sb, ...R239, 'trace.csv');
+    rm(sb, 'attempts', 'strg04m-00002.csv.gz');
+    assert.deepEqual(runs(sb).map(x => x.name), [NAMES[0], NAMES[2]]);
+  });
+
+  test('--finished lists the finished runs with stored counts and loads no attempt', (t) => {
+    const sb = setup(t, { stored: ALL });
+    writeFileSync(join(md(sb), 'attempts', 'strg04m-00001.csv.gz'), 'garbage');
+    const rows = runs(sb, '--finished');
+    assert.deepEqual(rows.map(x => x.name), [NAMES[0], NAMES[1]]);
+    assert.deepEqual(counts(rows), [9, 8]);
+  });
+
+  test('--owner lists that player\'s rows with their stored counts, an empty one counted from the trace', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const dir = md(sb);
+    const ip = join(dir, 'index.csv');
+    const rows = parseCsv(readFileSync(ip, 'utf8')).map(r => (r.owner === 'someplayer' && r.file === 'st04m602.lmp' ? { ...r, milestones: '9' } : r));
+    writeFileSync(ip, toCsv(rows, INDEX_COLUMNS));
+    writeFileSync(join(dir, 'attempts', 'someplayer', 'attempts.csv'),
+      'file,intended,endTic,endTime,cause,milestones\nst04m604.lmp,m,165,0:04.71,death,8\n');
+    assert.deepEqual(json(cli(sb, ['strg/strg04', 'map', 'runs', '--cat', 'm', '--owner', 'someplayer', '--json'])), [
+      { name: 'someplayer/st04m602', time: '0:02.00', timeTics: 70, end: 'exit', milestones: 9, pb: false },
+      { name: 'someplayer/st04m603', time: '0:02.50', timeTics: 88, end: 'exit', milestones: 3, pb: false },
+      { name: 'someplayer/st04m604', time: '0:04.71', timeTics: 165, end: 'death', milestones: 8, pb: false },
+    ]);
+  });
+
+  test('--detail with a stored count still needs the detail trace to exist', (t) => {
+    const sb = setup(t, { stored: ALL });
+    const r = cli(sb, ['strg/strg04', 'map', 'runs', '--cat', 'm', '--detail']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no detail trace for strg04m-00189/);
+    assert.match(r.stderr, /--retrace/);
+  });
+
+  test('with --detail and the detail traces present, the stored count is listed', (t) => {
+    const sb = setup(t, { stored: ALL });
+    const dir = md(sb);
+    writeFileSync(join(dir, ...R189, 'trace-detail.csv.gz'), gzipSync(trace({ t3: 20, t4: 60, end: 100 })));
+    writeFileSync(join(dir, ...R239, 'trace-detail.csv.gz'), gzipSync(trace({ t3: 30, t4: 70, end: 120 })));
+    writeFileSync(join(dir, 'attempts', 'strg04m-00001.detail.csv.gz'), gzipSync(trace({ t3: 25, t4: 999, end: 45, finished: false })));
+    writeFileSync(join(dir, 'attempts', 'strg04m-00002.detail.csv.gz'), gzipSync(trace({ t3: 999, t4: 999, end: 15, finished: false })));
+    const rows = runs(sb, '--detail');
+    assert.deepEqual(rows.map(x => x.name), NAMES);
+    assert.deepEqual(counts(rows), [9, 8, 7, 6]);
+  });
+
+  test('no finished run for the category is still the same error', (t) => {
+    const sb = setup(t, { stored: ALL });
+    const r = cli(sb, ['strg/strg04', 'map', 'runs', '--cat', 'o']);
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /no finished runs for category 'o'/);
+  });
+
+  test('no other command is affected by the stored count', (t) => {
+    const sb = setup(t, { stored: ALL });
+    const ms = json(cli(sb, ['strg/strg04', 'run', 'milestones', '00189', '--cat', 'm', '--json']));
+    assert.equal(ms.length, 4);
+    const a = json(cli(sb, ['strg/strg04', 'map', 'attempts', '--cat', 'm', '--json']));
+    const cause = file => a.attempts.find(x => x.file === file)?.cause;
+    assert.deepEqual([cause('strg04m-00001.lmp'), cause('strg04m-00002.lmp')], ['death', 'reset']);
   });
 });

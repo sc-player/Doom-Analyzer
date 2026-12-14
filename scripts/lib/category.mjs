@@ -14,7 +14,7 @@ export const CATEGORIES = {
 };
 
 export const INDEX_COLUMNS = ['file', 'owner', 'intended', 'source', 'sha1', 'recorded', 'wad', 'map', 'complevel', 'tics', 'finished',
-  'time', 'timeTics', 'kills', 'items', 'secrets', 'category', 'satisfied', 'error', 'check'];
+  'time', 'timeTics', 'kills', 'items', 'secrets', 'category', 'satisfied', 'error', 'check', 'milestones'];
 
 // view category.json keys, in the order they are written
 export const CATEGORY_KEYS = ['name', 'wad', 'mapFolder', 'map', 'category', 'categoryName', 'skill', 'source',
@@ -348,7 +348,7 @@ export function stillRecording({ buf, mtimeMs, now, graceMs = 60000 }) {
 
 // attempts/attempts.csv columns, run.json key order, analysis/progress.csv columns
 export const ATTEMPT_COLUMNS = ['file', 'intended', 'sha1', 'endTic', 'endTime', 'endSector', 'health', 'cause',
-  'kills', 'items', 'secrets', 'deathTic', 'killer', 'inflictor', 'damage', 'endX', 'endY', 'deathX', 'deathY'];
+  'kills', 'items', 'secrets', 'deathTic', 'killer', 'inflictor', 'damage', 'endX', 'endY', 'deathX', 'deathY', 'milestones'];
 export const RUN_KEYS = ['source', 'file', 'intended', 'sha1', 'recorded', 'time', 'timeTics', 'kills', 'items',
   'secrets', 'category', 'satisfied', 'analysis', 'port', 'traceBuild', 'tags'];
 export const PROGRESS_COLUMNS = ['date', 'attempts', 'finishes', 'finishRate', 'bestTime', 'pbSoFar'];

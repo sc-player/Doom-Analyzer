@@ -20,6 +20,7 @@ import {
 import { parseDemo, parseCsv, toCsv, formatTics, parseHeader, findEndMarker } from './demo.mjs';
 import { playDemo, mapPool } from './dsda.mjs';
 import { getConfig } from './config.mjs';
+import { milestoneCount } from './timeline.mjs';
 import { readRegistryFile } from './wads-registry.mjs';
 import { wadInspector, lumpComplevel } from './complevel.mjs';
 import { footerWads } from './dsda.mjs';
@@ -287,6 +288,15 @@ function ownersOf(g) {
   return ['', ...players];
 }
 
+// The milestone count of a trace (BL24 AC8), as a string: '' when the map has no lines.json (or an unreadable one).
+function milestonesOf(g, traceText) {
+  const p = join(getConfig().runsDir, ...g.dir.split('/'), 'map', 'lines.json');
+  if (!g.lines) {
+    try { g.lines = { v: existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null }; } catch { g.lines = { v: null }; }
+  }
+  return g.lines.v == null ? '' : String(milestoneCount(traceText, g.lines.v));
+}
+
 // A map group: its dir, demos (items) and existing index.csv; views are loaded on first use.
 function mapGroup(g, cfg, warnings) {
   const dir = join(cfg.runsDir, ...g.dir.split('/'));
@@ -376,9 +386,10 @@ export async function processDemos(paths, opts = {}) {
     const { group: g, play, base, item } = job;
     if (play.message) { outcomes[item.i] = { ...base, status: 'failed', failed: true, message: play.message }; continue; }
     job.row = withReplay(job.row, play);
-    if (play.finished) g.finished.push(job);
+    const count = milestonesOf(g, job.traceText);
+    if (play.finished) { job.row.milestones = count; g.finished.push(job); }
     else {
-      job.summary = attemptSummary(job.traceText);
+      job.summary = { ...attemptSummary(job.traceText), milestones: count === '' ? null : Number(count) };
       // no tic rows: indexed with the error and not retried (a 0-tic demo would be retried forever)
       if (job.summary.error) {
         job.row.error = job.row.error || job.summary.error;

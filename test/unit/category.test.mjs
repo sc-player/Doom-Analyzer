@@ -42,7 +42,7 @@ const STRG04M_VIEW = {
 };
 
 const COLUMNS = ['file', 'owner', 'intended', 'source', 'sha1', 'recorded', 'wad', 'map', 'complevel', 'tics', 'finished', 'time', 'timeTics',
-  'kills', 'items', 'secrets', 'category', 'satisfied', 'error', 'check'];   // check: BL18
+  'kills', 'items', 'secrets', 'category', 'satisfied', 'error', 'check', 'milestones'];   // check: BL18; milestones: BL24 AC8
 const KEYS = ['name', 'wad', 'mapFolder', 'map', 'category', 'categoryName', 'skill', 'source', 'attemptMinTics'];
 
 const row = over => ({ ...Object.fromEntries(INDEX_COLUMNS.map(c => [c, ''])), ...over });
@@ -576,6 +576,12 @@ describe('indexRow / withReplay / mergeIndex (BL11 AC7)', () => {
     assert.deepEqual(r, before);
   });
 
+  test('indexRow and withReplay leave milestones empty (category-run fills it in)', () => {
+    const r = indexRow({ path: P, buf: B, mtime });
+    assert.equal(r.milestones, '');
+    assert.equal(withReplay(r, PLAY_189).milestones, '');
+  });
+
   test('withReplay records an unfinished replay', () => {
     const r = indexRow({ path: P, buf: B, mtime });
     const play = {
@@ -1029,11 +1035,25 @@ describe('attemptSummary (AC8)', () => {
     assert.deepEqual(x, {
       file: 'strg04m-00100.lmp', intended: 'm', sha1: 'ab12', endTic: '499', endTime: '0:14.29',
       endSector: '412', health: '0', cause: 'death', kills: '7', items: '3', secrets: '1',
-      deathTic: '', killer: '', inflictor: '', damage: '', endX: '0', endY: '0', deathX: '', deathY: '',
+      deathTic: '', killer: '', inflictor: '', damage: '', endX: '0', endY: '0', deathX: '', deathY: '', milestones: '',
     });
     assert.deepEqual(parseCsv(toCsv([x], ATTEMPT_COLUMNS)), [x]);
     assert.deepEqual(ATTEMPT_COLUMNS, ['file', 'intended', 'sha1', 'endTic', 'endTime', 'endSector', 'health',
-      'cause', 'kills', 'items', 'secrets', 'deathTic', 'killer', 'inflictor', 'damage', 'endX', 'endY', 'deathX', 'deathY']);
+      'cause', 'kills', 'items', 'secrets', 'deathTic', 'killer', 'inflictor', 'damage', 'endX', 'endY', 'deathX', 'deathY', 'milestones']);
+  });
+
+  // BL24 AC8: the milestone count is stored at processing time, as the last column of index.csv and attempts.csv
+  test('INDEX_COLUMNS and ATTEMPT_COLUMNS end in milestones; run.json does not carry it', () => {
+    assert.equal(INDEX_COLUMNS.at(-1), 'milestones');
+    assert.equal(ATTEMPT_COLUMNS.at(-1), 'milestones');
+    assert.ok(!RUN_KEYS.includes('milestones'));
+  });
+
+  test("attemptRow writes the summary's milestones as a string; a missing one is empty", () => {
+    const r = row({ file: 'strg04m-00100.lmp', intended: 'm', sha1: 'ab12', tics: '500', finished: 'false' });
+    assert.equal(attemptRow(r, { ...DEATH_SUMMARY, milestones: 3 }).milestones, '3');
+    assert.equal(attemptRow(r, { ...DEATH_SUMMARY }).milestones, '');
+    assert.equal(attemptRow(r, { ...DEATH_SUMMARY, milestones: null }).milestones, '');
   });
 
   test('attemptRow writes the death event fields (BL1 AC3)', () => {

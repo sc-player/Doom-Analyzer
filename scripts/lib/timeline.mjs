@@ -119,6 +119,11 @@ export function milestones(tl, lines) {
   return out.sort((a, b) => a.tic - b.tic);
 }
 
+// How many milestones a trace reaches (BL24 AC8): the one rule behind the count stored at processing time and the fallback.
+export function milestoneCount(traceText, lines) {
+  return milestones(timeline(traceText), lines).length;
+}
+
 // Longest common subsequence of two id lists -> [[i, j], ...] index pairs (deterministic).
 function lcsPairs(x, y) {
   const n = x.length, m = y.length;

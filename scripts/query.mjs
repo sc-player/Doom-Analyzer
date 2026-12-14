@@ -65,7 +65,7 @@ import { getConfig } from './lib/config.mjs';
 import { countsFor, runFolderName, mapViews, CATEGORIES, folderDemos, attemptsFile } from './lib/category.mjs';
 import { parseCsv, toCsv, formatTics } from './lib/demo.mjs';
 import {
-  timeline, milestones, compareRuns, sectionTable, routeGroups, killBursts, pickupDiff, sectorDeltas, ticPositions,
+  timeline, milestones, milestoneCount, compareRuns, sectionTable, routeGroups, killBursts, pickupDiff, sectorDeltas, ticPositions,
   regionTimes, routeWithItems, routeIds, regionRouteGroups, deathsByRegion, stretchTotals, regionRoute,
 } from './lib/timeline.mjs';
 import { sectorGraph, areaAt } from './lib/regions.mjs';
@@ -209,7 +209,7 @@ const qualify = (who, s) => (who ? `${who}/${s}` : s);
 // The map's runs and attempts for one owner ('' = the user; a player's rows, attempts file and trace folder, their view
 // is <owner><code>; BL19 AC10). The user's
 // pb.json flags its run; a player has no pb flag, and their fastest finished run stands in as their PB (pbRun).
-function load(mapPath, code, { detail = false, owner = '' } = {}) {
+function load(mapPath, code, { detail = false, owner = '', listOnly = false } = {}) {
   const { runsDir } = getConfig();
   const parts = mapPath.split(/[\\/]+/).filter(Boolean);
   const dir = join(runsDir, ...parts);
@@ -218,10 +218,17 @@ function load(mapPath, code, { detail = false, owner = '' } = {}) {
   const lines = existsSync(join(dir, 'map', 'lines.json')) ? JSON.parse(readFileSync(join(dir, 'map', 'lines.json'), 'utf8')) : [];
   const thingsRaw = existsSync(join(dir, 'map', 'things.json')) ? JSON.parse(readFileSync(join(dir, 'map', 'things.json'), 'utf8')) : [];
   const things = Array.isArray(thingsRaw) ? thingsRaw : thingsRaw.things ?? [];
-  const regions = loadRegions(dir, lines);
+  const regions = listOnly ? null : loadRegions(dir, lines);
   const outside = new Set();
   // a run from its trace text: finished (end 'exit') or an attempt (end 'death' | 'reset' at endTic)
-  const makeRun = (text, fields) => {
+  // listOnly (map runs, BL24 AC9): the listing needs the milestone count only: the stored one (index.csv / attempts.csv
+  // `milestones`, empty = unknown) when there is one, else counted from the trace; no timeline is kept
+  const makeRun = (readTrace, fields, stored = '') => {
+    if (listOnly) {
+      const count = stored !== '' && stored != null && Number.isFinite(Number(stored)) ? Number(stored) : milestoneCount(readTrace(), lines);
+      return { ...fields, milestones: [], events: [], count };
+    }
+    const text = readTrace();
     const tl = timeline(text);
     const run = { ...fields, tl, milestones: milestones(tl, lines), events: tl.events };
     if (regions) {
@@ -251,9 +258,9 @@ function load(mapPath, code, { detail = false, owner = '' } = {}) {
         const tp = join(folder, detail ? 'trace-detail.csv.gz' : 'trace.csv');
         if (!existsSync(tp)) fail(`no detail trace for ${qualify(who, stem(r.file))} (${tp}): node scripts/category.mjs update ${mapPath} --retrace`);
         const bare = stem(r.file).toLowerCase();
-        return makeRun(readText(tp), { stem: bare, name: qualify(who, bare), file: r.file, wad: r.wad || parts[0], tracePath: tp,
+        return makeRun(() => readText(tp), { stem: bare, name: qualify(who, bare), file: r.file, wad: r.wad || parts[0], tracePath: tp,
           kind: 'run', end: 'exit', complevel: r.complevel === '' || r.complevel == null ? null : Number(r.complevel), time: r.time, timeTics: Number(r.timeTics), endTic: Number(r.timeTics),
-          pb: !!pbFile && r.file.toLowerCase() === pbFile.toLowerCase() });
+          pb: !!pbFile && r.file.toLowerCase() === pbFile.toLowerCase() }, r.milestones);
       })
       .filter(Boolean)
       .sort((a, b) => a.timeTics - b.timeTics || a.name.localeCompare(b.name));
@@ -270,9 +277,9 @@ function load(mapPath, code, { detail = false, owner = '' } = {}) {
         if (!existsSync(tp)) return null;
         const endTic = Number(a.endTic);
         const bare = stem(a.file).toLowerCase();
-        return makeRun(readText(tp), { stem: bare, name: qualify(who, bare), file: a.file, wad: parts[0],
+        return makeRun(() => readText(tp), { stem: bare, name: qualify(who, bare), file: a.file, wad: parts[0],
           tracePath: tp, kind: 'attempt', end: a.cause || 'reset', complevel: complevelOf(who, a.file), time: a.endTime || formatTics(endTic), timeTics: endTic, endTic, pb: false,
-          attempt: a });
+          attempt: a }, a.milestones);
       }).filter(Boolean).sort((x, y) => x.name.localeCompare(y.name));
       return attemptRuns;
     };
@@ -784,7 +791,7 @@ function main() {
   if (command === 'map-weapons') return mapWeapons(mapPath, o);
   if (command === 'map-pickups') return mapPickups(mapPath, o);
   const placedForStats = command === 'stats-pickups' ? loadPlaced(mapPath) : null;
-  const L = load(mapPath, o.cat, { detail: o.detail, owner: o.owner });
+  const L = load(mapPath, o.cat, { detail: o.detail, owner: o.owner, listOnly: command === 'runs' });
   const { runs, attempts: loadAttempts, things, pbRun, regions, dir, lines, wad } = L;
   // attempts as runs (user, 2026-12-05): a run that ends in a death or reset; none with --finished
   const attempts = () => (o.finished ? [] : loadAttempts());
@@ -882,7 +889,7 @@ function main() {
   };
   switch (command) {
     case 'runs': {
-      const data = all().map(r => ({ name: r.name, time: r.time, timeTics: r.timeTics, end: r.end, milestones: r.milestones.length, pb: r.pb }));
+      const data = all().map(r => ({ name: r.name, time: r.time, timeTics: r.timeTics, end: r.end, milestones: r.count, pb: r.pb }));
       out(data, data, ['name', 'time', 'timeTics', 'end', 'milestones', 'pb']);
       break;
     }

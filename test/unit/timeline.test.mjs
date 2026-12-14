@@ -580,3 +580,42 @@ describe('stretchTotals (BL15 b)', () => {
     assert.deepEqual(stretchTotals(undefined, 0, 5), { kills: 0, damage: 0 });
   });
 });
+
+describe('milestoneCount (BL24 AC8)', () => {
+  const MS_LINES = [
+    { id: 10, tag: 3, trigger: 'S1', special: 38 },
+    { id: 11, tag: 4, trigger: 'S1', special: 103 },
+  ];
+  const useRow = (tic, id, special, tag) => ({ tic, type: 'line_use', detail: `line=${id};special=${special};tag=${tag}` });
+  const tics = n => Array.from({ length: n + 1 }, (_, tic) => ({ tic }));
+  const sorted = rows => rows.sort((a, b) => a.tic - b.tic);
+  const FULL = trace(sorted([...tics(100), useRow(20, 10, 38, 3), useRow(60, 11, 103, 4),
+    { tic: 100, type: 'exit', detail: 'secret=0' }]));
+
+  test('milestoneCount is the length of milestones(timeline(text), lines)', async () => {
+    const { milestoneCount, milestones, timeline } = await load();
+    assert.equal(milestoneCount(FULL, MS_LINES), 3);
+    assert.equal(milestoneCount(FULL, MS_LINES), milestones(timeline(FULL), MS_LINES).length);
+  });
+
+  test('milestoneCount counts only what needs no lines when lines is empty', async () => {
+    const { milestoneCount } = await load();
+    assert.equal(milestoneCount(FULL, []), 1);
+  });
+
+  test('milestoneCount takes the { lines } form of lines.json', async () => {
+    const { milestoneCount } = await load();
+    assert.equal(milestoneCount(FULL, { lines: MS_LINES }), 3);
+  });
+
+  test('milestoneCount of a trace with no events is 0', async () => {
+    const { milestoneCount } = await load();
+    assert.equal(milestoneCount(trace(tics(100)), MS_LINES), 0);
+  });
+
+  test('milestoneCount counts a tag once however many lines or times it fires', async () => {
+    const { milestoneCount } = await load();
+    const text = trace(sorted([...tics(100), useRow(20, 10, 38, 3), useRow(30, 10, 38, 3)]));
+    assert.equal(milestoneCount(text, MS_LINES), 1);
+  });
+});
