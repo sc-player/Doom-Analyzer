@@ -1,9 +1,9 @@
 {
   "feature": "Route names: no raw keys, no numbered duplicates",
   "slug": "bl28-route-names",
-  "status": "building",
+  "status": "done",
   "created": "2026-12-15T20:33:31.926Z",
-  "updated": "2026-12-15T22:21:53.521Z",
+  "updated": "2026-12-15T22:23:37.921Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -15,7 +15,8 @@
   "backlogId": "BL28",
   "backlogFile": "docs/backlog.html",
   "followUps": [
-    "Number left: real catalogue has one name ending in a bare number when two UV Speed routes share every difference (speed route ... SSG platform switch 2)"
+    "BL32: a number is still the last resort for look-alike routes (accepted into backlog)",
+    "Name the 7 unnamed STRG MAP04 units into fights.json unitNames (needs user approval to write real data)"
   ],
   "acs": [
     {
@@ -60,7 +61,8 @@
     },
     {
       "id": "AC6",
-      "status": "pending"
+      "status": "done",
+      "greenEvidence": "docs, changelog, backlog (BL28 removed, BL32 added, republished); npm run test:all 2347 pass"
     }
   ],
   "log": [
@@ -103,6 +105,10 @@
     {
       "at": "2026-12-15T22:21:53.521Z",
       "event": "AC5 done"
+    },
+    {
+      "at": "2026-12-15T22:23:37.921Z",
+      "event": "AC6 done; feature done"
     }
   ],
   "interviewConfirmed": "2026-12-15T20:34:45.275Z",

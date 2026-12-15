@@ -87,7 +87,7 @@
     <div class="frame"><table>
       <thead><tr><th class="n">#</th><th>Phase and items</th><th>Goal</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL28</span> <span class="id">BL30</span> <span class="id">BL31</span> follow-ups of the query audit</td>
+        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL30</span> <span class="id">BL31</span> <span class="id">BL32</span> follow-ups of the query audit</td>
           <td>Finish the core analysis loop so it gives useful, trustworthy results on a real map: Phase 1 finishes every open BL item,
           and BL items found along the way join it (user, 2026-12-06). BL16 (ammo and
           weapon efficiency) is done. The weapon simulator items (BE) are not blockers.</td></tr>
@@ -119,14 +119,14 @@
     BL6</s> done (query CLI); (5) <s>regions BL5</s> done (seeds in <code>regions.json</code>);
     (6) <s>routes and deaths per region BL7+BL8</s> done; (7) <s>map briefing BL9</s> done (brief and notes, context for Claude).</p>
     <ol class="items">
-      <li><span class="id">BL28</span><div class="body"><span class="title">Auto route names in fights.json: raw milestone keys and duplicates</span>
-        <span class="why">BL23 follow-up, seen after the BL24 retrace of STRG MAP04: some auto names (<code>autoNames</code>) contain raw milestone keys (<code>tag:4</code>, <code>secret:...</code>) instead of the milestone names, and two routes can get the same name. Use the names from <code>fights.json</code> <code>milestones</code> where they exist, and make duplicates unique.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
       <li><span class="id">BL30</span><div class="body"><span class="title">map regions --csv has no id column; map runs lost its outside-every-region note</span>
         <span class="why">Two gaps left by BL24. <code>map regions --csv</code> has no region id column (JSON has it as <code>region</code>). <code>map runs</code> reads the stored milestone count and skips the region load, so the note that a run spends time outside every region is gone: restore it from stored data, or drop it.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
       <li><span class="id">BL31</span><div class="body"><span class="title">Keep where an attempt ended when it completed no unit</span>
         <span class="why">BL27 follow-up (2026-12-15): an attempt with no completed unit is on no route, so its end no longer shows in any fight. Option: record <code>endedIn: { fight: null, beforeFirstUnit: true, tic, cause }</code> and a <code>summary.beforeFirstUnit</code> count in the fight data, with routes still empty. Decide if the opening-stretch deaths and resets are worth a count of their own.</span></div>
+        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
+      <li><span class="id">BL32</span><div class="body"><span class="title">Auto route names: a number is still the last resort for look-alike routes</span>
+        <span class="why">BL28 follow-up (2026-12-15): when two routes of one category differ only in ways the name phrases cannot tell apart, the name still ends in a number (STRG MAP04 UV Speed: <code>skips ... SSG platform switch 2</code>). Options: add the unit where they first diverge, the route’s owners or best time, or let Claude type a name for those routes.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
     </ol>
   </section>
