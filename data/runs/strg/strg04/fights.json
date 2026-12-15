@@ -865,8 +865,7 @@
       "owners": [
         ""
       ],
-      "name": "skips start room, then skips SSG platform switch 2",
-      "autoName": true
+      "name": "hell knight switch first"
     },
     {
       "id": "speed-rl-first",
@@ -908,8 +907,7 @@
         ""
       ],
       "fights": [],
-      "name": "skips start room, then skips SSG platform switch",
-      "autoName": true
+      "name": "blue key, then the final arena"
     },
     {
       "id": "e11f0acd",
