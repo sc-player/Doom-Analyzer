@@ -707,11 +707,15 @@ describe('scripts/category.mjs builds the routes catalogue (BL23 AC6)', () => {
     const f = fake(s.sb, { [F189]: FINISH(), [A100]: ATTEMPT() });
     return { ...s, f, args: ['add', s.demo(`${DIR}/${F189}`), s.demo(`${DIR}/${A100}`)] };
   };
+  // BL28: a route is auto-named only when its units have names; the milestone name of 'exit' is stored in fights.json
+  const NAMED_EXIT = { map: 'strg/strg04', fights: [], milestones: { exit: 'exit' }, routes: [] };
+  const writeNamed = mapDir => { mkdirSync(mapDir, { recursive: true }); writeFileSync(join(mapDir, 'fights.json'), JSON.stringify(NAMED_EXIT)); };
   const OTHERS = { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }), [`${DIR}/others/player4/${F200}`]: demoBuf({ tics: 402 }) };
   const OTHERS_SCENARIO = { [F189]: FINISH(), [F200]: FINISH({ time: '5:00.00' }) };
 
   test('add builds the routes catalogue for a map that has no fights.json', (t) => {
     const { sb, mapDir, f, args } = addSetup(t);
+    writeNamed(mapDir);
     const r = cli(sb, args, { scenarioPath: f.scenarioPath });
     assert.equal(r.code, 0, r.stderr);
     const doc = routesDoc(mapDir);
@@ -749,7 +753,7 @@ describe('scripts/category.mjs builds the routes catalogue (BL23 AC6)', () => {
   test('add keeps the hand-written routes of an existing fights.json and merges the built ones into them', (t) => {
     const { sb, mapDir, f, args } = addSetup(t);
     mkdirSync(mapDir, { recursive: true });
-    writeFileSync(join(mapDir, 'fights.json'), JSON.stringify({ fights: FIGHTS,
+    writeFileSync(join(mapDir, 'fights.json'), JSON.stringify({ fights: FIGHTS, milestones: NAMED_EXIT.milestones,
       routes: [{ id: 'r', cat: 'm', units: ['exit'], fights: ['all'] }] }));
     const r = cli(sb, args, { scenarioPath: f.scenarioPath });
     assert.equal(r.code, 0, r.stderr);
@@ -778,6 +782,7 @@ describe('scripts/category.mjs builds the routes catalogue (BL23 AC6)', () => {
   test('a failing demo still exits 1 and the catalogue is built from what worked', (t) => {
     const { sb, demo, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }), [`${DIR}/${A100}`]: demoBuf({ tics: 401 }) });
     const f = fake(sb, { [F189]: FINISH(), [A100]: FAIL });
+    writeNamed(mapDir);
     const r = cli(sb, ['add', demo(`${DIR}/${F189}`), demo(`${DIR}/${A100}`)], { scenarioPath: f.scenarioPath });
     assert.equal(r.code, 1, r.stderr);
     assert.deepEqual(routesDoc(mapDir).routes, [ROUTE_EXIT]);

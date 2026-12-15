@@ -17,6 +17,9 @@ const MAP = 'strg/strg04';
 const REC = ['tag:3', 'exit+line:12+tag:4'];
 const ONLY = ['tag:3', 'tag:4'];
 const P603 = ['exit+line:12+tag:3'];
+const UNIT_NAMES = { 'tag:3': 'door', 'tag:4': 'lift', 'exit+line:12+tag:4': 'lift and exit', 'exit+line:12+tag:3': 'door and exit' };
+// BL28: a route with an unnamed unit gets no auto name, so the built fixtures name their units (milestones, whole keys)
+const NAMED = { map: MAP, fights: [], milestones: UNIT_NAMES, routes: [] };
 const NOTE_M = 'no routes catalogue for UV Max [m] in strg/strg04: build it with node scripts/query.mjs strg/strg04 routes build (node scripts/category.mjs update strg/strg04 builds it too)';
 
 // fights: null removes fights.json, an object replaces it, undefined keeps the fixture's own
@@ -122,7 +125,7 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
   });
 
   test('built catalogue: names, ids and owners come from the catalogue, counts are live', t => {
-    const s = setup(t, { fights: null });
+    const s = setup(t, { fights: NAMED });
     assert.equal(s.q('routes', 'build', '--cat', 'm').status, 0);
     const rec = routeId('m', REC), p603 = routeId('m', P603), only = routeId('m', ONLY);
     const d = json(s.q('routes', 'list', '--cat', 'm', '--json'));
@@ -145,7 +148,7 @@ describe('query routes list reads the catalogue (BL23 AC8)', () => {
   });
 
   test('text shows the auto name in the route column and `you, someplayer` in owners', t => {
-    const s = setup(t, { fights: null });
+    const s = setup(t, { fights: NAMED });
     assert.equal(s.q('routes', 'build', '--cat', 'm').status, 0);
     const rec = routeId('m', REC), p603 = routeId('m', P603);
     const stored = s.doc().routes;

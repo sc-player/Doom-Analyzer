@@ -106,9 +106,19 @@ export function catalogueRoutes(doc, cat) {
 // Short auto names for catalogue routes (BL23 AC4b). Each route is named by its first difference from its closest relative
 // in the same category (longest shared start, then most shared units, then id). Routes with no name or autoName: true get
 // an entry; typed names are kept out of the result but reserve their name. Unique per category, deterministic, pure.
+// A unit key is named by unitNames[key] (non-empty string), else milestoneName(key) on the whole key (never split, never a
+// region, never the raw key). A route with an unnamed unit, or whose name would need an unnamed unit's label, is left out
+// (BL28); unnamed routes still count as relatives for the others' names.
 // Returns Map<id, name>.
-export function autoNames(routes, { milestoneName, regionOf } = {}) {
-  const label = (k) => milestoneName?.(k) ?? regionOf?.(k) ?? k;
+export function autoNames(routes, { milestoneName, unitNames } = {}) {
+  const nameOf = (k) => {
+    const u = unitNames?.[k];
+    if (typeof u === 'string' && u !== '') return u;
+    const m = milestoneName?.(k);
+    return typeof m === 'string' && m !== '' ? m : undefined;
+  };
+  const MISSING = Symbol('missing');
+  const label = (k) => nameOf(k) ?? (() => { throw MISSING; })();
   const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const isTyped = (r) => r.name && !r.autoName && r.hasName !== false;
   const out = new Map();
@@ -122,8 +132,10 @@ export function autoNames(routes, { milestoneName, regionOf } = {}) {
     const taken = new Set(group.filter(r => isTyped(r)).map(r => r.name));
     for (const r of group) {
       if (isTyped(r)) continue;
+      if (r.units.some(u => nameOf(u) === undefined)) continue;
       const others = group.filter(o => o !== r);
-      const base = baseName(r, others);
+      let base;
+      try { base = baseName(r, others); } catch (e) { if (e === MISSING) continue; throw e; }
       let name = base;
       for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
       taken.add(name);

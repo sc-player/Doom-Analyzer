@@ -646,7 +646,10 @@ describe('autoNames (BL23 AC4b)', () => {
   const BLUE = 'key:blue-card';
   const NAMES = {
     [RL]: 'opening grab', [CG]: 'chaingun', [SW]: 'SSG switch', [SSG]: 'SSG', [BLUE]: 'blue key', exit: 'exit',
+    u1: 'one', u2: 'two', u3: 'three', u4: 'four',
   };
+  const J = 'secret:591+tag:46'; // a joined key no stored name covers
+  const RAW = /\b(got|key|secret|tag|line):/;
   const milestoneName = (k) => NAMES[k];
   const opts = { milestoneName };
   const rt = (id, cat, us, extra) => ({ id, cat, units: us, finished: us.at(-1) === 'exit', ...extra });
@@ -678,6 +681,7 @@ describe('autoNames (BL23 AC4b)', () => {
       'got:chaingun': 'chaingun', 'tag:8': 'SSG platform switch', 'tag:7': 'hell knight switch', 'tag:16': 'backpack nook switch',
       'secret:103': 'central hall rocket launcher secret', 'got:super shotgun': 'SSG', 'key:blue-card': 'blue key',
       'key:red-card': 'red key', 'tag:2': 'covered bridge switch', 'tag:46': 'soulsphere switch',
+      [RL]: 'opening grab', [J]: 'soulsphere pair',
       'secret:591': 'soulsphere secret', 'tag:30': 'final switch', exit: 'exit', 'got:chainsaw': 'chainsaw',
     };
     const real = [
@@ -719,27 +723,133 @@ describe('autoNames (BL23 AC4b)', () => {
     assert.notEqual(names.get('P'), names.get('Q'));
   });
 
-  test('a unit with no milestone name is shown with its region', () => {
+  test('a region is not a name: a unit with only a region is unnamed', () => {
     const mn = (k) => (k === BLUE ? undefined : NAMES[k]);
     const regionOf = (k) => (k === BLUE ? 'main hall' : undefined);
     const names = catalogue.autoNames([rt('X', 'm', [RL, BLUE, SSG, 'exit']), rt('Y', 'm', [RL, SSG, 'exit'])], { milestoneName: mn, regionOf });
-    assert.ok(names.get('X')?.includes('main hall'), String(names.get('X')));
-    assert.ok(names.get('Y')?.includes('main hall'), String(names.get('Y')));
+    assert.equal(names.has('X'), false);
+    for (const n of vals(names)) {
+      assert.ok(!n.includes('main hall'), n);
+      assert.ok(!RAW.test(n), n);
+    }
   });
 
-  test('with no milestone name and no region the unit key is shown', () => {
+  test('a unit with no name never shows its raw key: the route with it and the route that skips it are both left out', () => {
     const mn = (k) => (k === BLUE ? undefined : NAMES[k]);
     const names = catalogue.autoNames([rt('X', 'm', [RL, BLUE, SSG, 'exit']), rt('Y', 'm', [RL, SSG, 'exit'])], { milestoneName: mn });
-    assert.ok(names.get('X')?.includes('key:blue-card'), String(names.get('X')));
-    assert.ok(names.get('Y')?.includes('key:blue-card'), String(names.get('Y')));
+    assert.equal(names.has('X'), false);
+    // Y's name would need the label of X's unnamed unit ("skips <unit>"): omitted too (orchestrator decision)
+    assert.equal(names.has('Y'), false);
+    for (const n of vals(names)) assert.ok(!RAW.test(n), n);
   });
 
-  test('with no options at all every route still gets a name', () => {
-    for (const names of [catalogue.autoNames(mkE()), catalogue.autoNames(mkE(), {})]) {
-      assert.equal(names.size, 3);
-      assert.ok(vals(names).every(nonEmpty));
-      assert.equal(new Set(vals(names)).size, 3);
+  test('with no options at all no unit is named, so no route gets a name', () => {
+    assert.equal(catalogue.autoNames(mkE()).size, 0);
+    assert.equal(catalogue.autoNames(mkE(), {}).size, 0);
+  });
+
+  test('a route with a unit no stored name covers is left out', () => {
+    const names = catalogue.autoNames([rt('only', 'm', [RL, J, 'exit'])], opts);
+    assert.equal(names.has('only'), false);
+    assert.equal(names.size, 0);
+  });
+
+  test('a joined key is not split: milestoneName knowing both parts does not name it', () => {
+    const milestoneName2 = (k) => ({ ...NAMES, 'secret:591': 'soulsphere secret', 'tag:46': 'soulsphere switch' })[k];
+    const names = catalogue.autoNames([rt('only', 'm', [RL, J, 'exit'])], { milestoneName: milestoneName2 });
+    assert.equal(names.has('only'), false);
+  });
+
+  test('a unit named in unitNames names a joined key', () => {
+    const X = rt('X', 'm', [RL, J, SSG, 'exit']);
+    const Y = rt('Y', 'm', [RL, SSG, 'exit']);
+    const names = catalogue.autoNames([X, Y], { ...opts, unitNames: { [J]: 'soulsphere pair' } });
+    assert.ok(nonEmpty(names.get('X')), 'X named');
+    assert.ok(nonEmpty(names.get('Y')), 'Y named');
+    assert.ok(names.get('X').includes('soulsphere pair'), String(names.get('X')));
+    assert.ok(names.get('Y').includes('soulsphere pair'), String(names.get('Y')));
+    for (const n of vals(names)) assert.ok(!RAW.test(n), n);
+    assert.notEqual(names.get('X'), names.get('Y'));
+  });
+
+  test('unitNames wins over milestoneName', () => {
+    const names = catalogue.autoNames([rt('X', 'm', [RL, BLUE, SSG, 'exit']), rt('Y', 'm', [RL, SSG, 'exit'])],
+      { milestoneName, unitNames: { [BLUE]: 'blue card' } });
+    for (const id of ['X', 'Y']) {
+      assert.ok(names.get(id)?.includes('blue card'), String(names.get(id)));
+      assert.ok(!names.get(id).includes('blue key'), names.get(id));
     }
+  });
+
+  test('unitNames alone can name every unit', () => {
+    const unitNames = { [RL]: 'opening grab', [BLUE]: 'blue card', [SSG]: 'SSG', exit: 'exit' };
+    const names = catalogue.autoNames([rt('X', 'm', [RL, BLUE, SSG, 'exit']), rt('Y', 'm', [RL, SSG, 'exit'])], { unitNames });
+    assert.ok(nonEmpty(names.get('X')), 'X named');
+    assert.ok(nonEmpty(names.get('Y')), 'Y named');
+    for (const n of vals(names)) assert.ok(!RAW.test(n), n);
+  });
+
+  test('a unit absent from unitNames falls back to milestoneName', () => {
+    const X = rt('X', 'm', [RL, J, BLUE, 'exit']);
+    const Y = rt('Y', 'm', [RL, J, 'exit']);
+    const Y2 = rt('Y2', 'm', [RL, 'exit']);
+    const names = catalogue.autoNames([X, Y, Y2], { ...opts, unitNames: { [J]: 'soulsphere pair' } });
+    for (const id of ['X', 'Y', 'Y2']) assert.ok(nonEmpty(names.get(id)), id);
+    assert.ok(names.get('X').includes('blue key'), names.get('X'));
+    for (const n of vals(names)) assert.ok(!RAW.test(n), n);
+    assert.ok(names.get('Y2').includes('soulsphere pair'), names.get('Y2'));
+  });
+
+  test('in a mixed set the routes with all units named still get names', () => {
+    const A = rt('A', 'm', [RL, SW, SSG, 'exit']);
+    const B = rt('B', 'm', [RL, SW, CG, SSG, 'exit']);
+    const U = rt('U', 'm', [RL, J, SSG, 'exit']);
+    const T = rt('T', 'm', [RL, J, 'exit'], { name: 'mine' });
+    const names = catalogue.autoNames([A, B, U, T], opts);
+    assert.equal(names.has('U'), false);
+    assert.equal(names.has('T'), false);
+    assert.equal(names.get('A'), 'skips chaingun');
+    assert.equal(names.get('B'), 'adds chaingun');
+  });
+
+  test('an unnamed route still counts as a relative for the others\' base names', () => {
+    const names = catalogue.autoNames([rt('P', 'm', [RL, SW]), rt('U', 'm', [RL, SW, J, 'exit'])], opts);
+    assert.equal(names.get('P'), 'stops at SSG switch');
+    assert.equal(names.has('U'), false);
+  });
+
+  test('an empty unitNames value counts as unnamed', () => {
+    const mn = (k) => (k === BLUE ? undefined : NAMES[k]);
+    const names = catalogue.autoNames([rt('X', 'm', [RL, BLUE, SSG, 'exit']), rt('Y', 'm', [RL, SSG, 'exit'])],
+      { milestoneName: mn, unitNames: { [BLUE]: '' } });
+    assert.equal(names.has('X'), false);
+    for (const n of vals(names)) assert.ok(!RAW.test(n), n);
+  });
+
+  test('no returned name contains a raw kind: key', () => {
+    const MS = {
+      [RL]: 'opening grab', 'got:chaingun': 'chaingun', 'tag:8': 'SSG platform switch', 'tag:7': 'hell knight switch',
+      'tag:16': 'backpack nook switch', 'secret:103': 'central hall rocket launcher secret', 'got:super shotgun': 'SSG',
+      'key:blue-card': 'blue key', 'key:red-card': 'red key', 'tag:2': 'covered bridge switch', 'tag:30': 'final switch',
+      exit: 'exit', 'got:chainsaw': 'chainsaw',
+    };
+    const real = [
+      rt('record', 'm', [RL, CG, 'tag:8', 'tag:7', 'tag:16', 'secret:103', SSG, BLUE, 'key:red-card', 'tag:2', J, 'tag:30', 'exit']),
+      rt('old', 'm', [RL, 'tag:8', SSG, CG, 'tag:7', 'tag:16', 'secret:103', BLUE, 'key:red-card', 'tag:2', J, 'tag:30', 'exit']),
+      rt('old-cg-before-ssg', 'm', [RL, 'tag:8', CG, 'tag:7', 'tag:16', 'secret:103', SSG, BLUE, 'key:red-card', 'tag:2', J, 'tag:30']),
+      rt('record-chainsaw', 'm', [RL, CG, 'got:chainsaw', 'tag:8', 'tag:7', 'tag:16', 'secret:103', SSG, BLUE, 'key:red-card', 'tag:2', J, 'tag:30']),
+      rt('record-red-switch-first', 'm', [RL, CG, 'tag:7', 'tag:8', 'tag:16', 'secret:103', SSG]),
+      rt('extra', 'm', [RL, CG, 'tag:99', 'exit']),
+    ];
+    const names = catalogue.autoNames(real, { milestoneName: (k) => MS[k] });
+    for (const n of vals(names)) assert.ok(!RAW.test(n), n);
+    assert.ok(nonEmpty(names.get('record-red-switch-first')), 'the route with no unnamed unit is named');
+    for (const id of ['record', 'old', 'old-cg-before-ssg', 'record-chainsaw', 'extra']) assert.equal(names.has(id), false, id);
+  });
+
+  test('unitNames do not name a route with another unit still unnamed', () => {
+    const names = catalogue.autoNames([rt('only', 'm', [RL, J, 'tag:99', 'exit'])], { ...opts, unitNames: { [J]: 'soulsphere pair' } });
+    assert.equal(names.has('only'), false);
   });
 
   test("a map's only route gets a very short name: to exit", () => {
@@ -754,7 +864,7 @@ describe('autoNames (BL23 AC4b)', () => {
 
   test('a lone route with a long unit list stays short', () => {
     const us = Array.from({ length: 13 }, (_, i) => `tag:${i + 1}`);
-    const names = catalogue.autoNames([rt('only', 'm', us)], opts);
+    const names = catalogue.autoNames([rt('only', 'm', us)], { milestoneName: (k) => NAMES[k] ?? k.replace('tag:', 'switch ') });
     const n = names.get('only');
     assert.ok(nonEmpty(n));
     assert.ok(n.length <= 24, `"${n}" is ${n.length} characters`);
@@ -771,7 +881,7 @@ describe('autoNames (BL23 AC4b)', () => {
   });
 
   test('names are unique among many similar routes', () => {
-    const names = catalogue.autoNames(mk24(), {});
+    const names = catalogue.autoNames(mk24(), opts);
     assert.equal(names.size, 24);
     assert.ok(vals(names).every(nonEmpty));
     assert.equal(new Set(vals(names)).size, 24);

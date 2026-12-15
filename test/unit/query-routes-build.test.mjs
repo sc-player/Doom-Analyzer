@@ -16,6 +16,9 @@ const MAP = 'strg/strg04';
 const REC = ['tag:3', 'exit+line:12+tag:4'];
 const ONLY = ['tag:3', 'tag:4'];
 const P603 = ['exit+line:12+tag:3'];
+// BL28: a unit is named by a milestones entry on its whole key (joined keys too); a route with an unnamed unit gets no auto name
+const UNIT_NAMES = { 'tag:3': 'door', 'tag:4': 'lift', 'exit+line:12+tag:4': 'lift and exit', 'exit+line:12+tag:3': 'door and exit' };
+const NAMED = { map: MAP, fights: [], milestones: UNIT_NAMES, routes: [] };
 
 // fights: null removes fights.json, an object replaces it, undefined keeps the fixture's own
 function setup(t, { user = true, others = true, fights } = {}) {
@@ -43,7 +46,7 @@ const byUnits = (doc, units) => doc.routes.find(r => JSON.stringify(r.units) ===
 
 describe('query routes build (BL23 AC5)', () => {
   test('routes build creates fights.json when the map has none', t => {
-    const s = setup(t, { user: true, others: false, fights: null });
+    const s = setup(t, { user: true, others: false, fights: NAMED });
     const r = s.q('routes', 'build');
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /^routes UV Max \[m\]: 1 added, 0 removed, 0 kept, 0 changed$/m);
@@ -85,7 +88,7 @@ describe('query routes build (BL23 AC5)', () => {
   });
 
   test('every unnamed route gets a unique auto name', t => {
-    const s = setup(t, { fights: null });
+    const s = setup(t, { fights: NAMED });
     assert.equal(s.q('routes', 'build').status, 0);
     const d = s.doc();
     assert.equal(d.routes.length, 3);
@@ -108,6 +111,7 @@ describe('query routes build (BL23 AC5)', () => {
 
   test('routes build merges into an existing fights.json: matched routes keep id and fights, unsupported unnamed ones go', t => {
     const s = setup(t, { user: true, others: false });
+    writeFileSync(s.file, JSON.stringify({ ...s.doc(), milestones: UNIT_NAMES }, null, 1) + '\n');
     const r = s.q('routes', 'build');
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /^routes UV Max \[m\]: 0 added, 1 removed, 1 kept, 1 changed$/m);
@@ -137,7 +141,7 @@ describe('query routes build (BL23 AC5)', () => {
   });
 
   test('a name the user typed is never overwritten and an auto name is recomputed', t => {
-    const s = setup(t, { fights: null });
+    const s = setup(t, { fights: NAMED });
     assert.equal(s.q('routes', 'build').status, 0);
     const d = s.doc();
     const rec = byUnits(d, REC);
@@ -158,7 +162,7 @@ describe('query routes build (BL23 AC5)', () => {
   });
 
   test('milestone names reach the auto name', t => {
-    const milestones = { 'tag:4': 'door switch' };
+    const milestones = { 'tag:3': 'start door', 'tag:4': 'door switch' };
     const s = setup(t, { user: true, others: false, fights: { map: MAP, fights: [], milestones, routes: [] } });
     addOAttempt(s.sb);
     const r = s.q('routes', 'build', '--cat', 'o');
@@ -175,7 +179,9 @@ describe('query routes build (BL23 AC5)', () => {
     assert.equal(r2.status, 0, r2.stderr);
     const e = s.doc();
     assert.equal(e.routes.length, 1);
-    assert.equal(e.routes[0].name, 'to tag:4');
+    // BL28: without the milestone names the units are unnamed: no auto name, never a raw key
+    assert.equal(e.routes[0].name, undefined);
+    assert.equal(e.routes[0].autoName, undefined);
   });
 
   test("--cat builds one category and leaves the others' routes alone", t => {

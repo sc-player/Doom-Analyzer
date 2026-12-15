@@ -1,0 +1,77 @@
+{
+  "feature": "Route names: no raw keys, no numbered duplicates",
+  "slug": "bl28-route-names",
+  "status": "building",
+  "created": "2026-12-15T20:33:31.926Z",
+  "updated": "2026-12-15T21:46:04.321Z",
+  "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
+  "testCommand": "npm test",
+  "testSingleCommand": "node --test {file}",
+  "settings": {
+    "commitPerAC": true,
+    "approveEachStep": false,
+    "autoAdvanceOnGates": true
+  },
+  "backlogId": "BL28",
+  "backlogFile": "docs/backlog.html",
+  "followUps": [],
+  "acs": [
+    {
+      "id": "AC1",
+      "status": "done",
+      "testFiles": [
+        "test/unit/routecatalogue.test.mjs"
+      ],
+      "redEvidence": "14 failing in autoNames suite",
+      "greenEvidence": "npm test 2235 pass; dependent fixtures in category-cli, query-route-match, query-routes-build, query-routes-list given unit names"
+    },
+    {
+      "id": "AC2",
+      "status": "pending"
+    },
+    {
+      "id": "AC3",
+      "status": "pending"
+    },
+    {
+      "id": "AC4",
+      "status": "pending"
+    },
+    {
+      "id": "AC5",
+      "status": "pending"
+    },
+    {
+      "id": "AC6",
+      "status": "pending"
+    }
+  ],
+  "log": [
+    {
+      "at": "2026-12-15T20:33:31.927Z",
+      "event": "created; interview in progress"
+    },
+    {
+      "at": "2026-12-15T20:34:45.275Z",
+      "event": "interview confirmed; planning"
+    },
+    {
+      "at": "2026-12-15T21:21:31.950Z",
+      "event": "plan revised (unnamed units reported) and approved; building"
+    },
+    {
+      "at": "2026-12-15T21:21:45.538Z",
+      "event": "plan revised (unnamed units reported) and approved by user; building"
+    },
+    {
+      "at": "2026-12-15T21:21:58.645Z",
+      "event": "plan revised (unnamed units reported) and approved by user; building"
+    },
+    {
+      "at": "2026-12-15T21:46:04.321Z",
+      "event": "AC1 done"
+    }
+  ],
+  "interviewConfirmed": "2026-12-15T20:34:45.275Z",
+  "planApproved": "2026-12-15T21:21:58.645Z"
+}

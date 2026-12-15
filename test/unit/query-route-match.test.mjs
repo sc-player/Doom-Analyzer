@@ -16,6 +16,8 @@ function cells(stdout, key) {
   return { header: splitCells(h), row: splitCells(row) };
 }
 const byId = (d, id) => d.rows.find(r => r.id === id);
+// BL28: a route with an unnamed unit gets no auto name, so the built fixture names its units (milestones, whole keys)
+const NAMED = { map: 'strg/strg04', fights: [], routes: [], milestones: { 'tag:3': 'door', 'tag:4': 'lift', 'exit+line:12+tag:4': 'lift and exit', 'exit+line:12+tag:3': 'door and exit' } };
 const NOMO = { id: 'nomo', cat: 'o', units: ['tag:3', 'tag:4'], fights: [] };
 
 describe('routes list --match on the catalogue (BL23 AC10)', () => {
@@ -118,7 +120,7 @@ describe('routes list --match on the catalogue (BL23 AC10)', () => {
   });
 
   test('--match on a built catalogue reads the stored name, finished flag and furthest', t => {
-    const s = setup(t, { fights: null });
+    const s = setup(t, { fights: NAMED });
     assert.equal(s.q('routes', 'build', '--cat', 'm').status, 0);
     const d = json(s.q('routes', 'list', '--cat', 'm', '--match', 'someplayer/st04m604', '--json'));
     const idOnly = routeId('m', ['tag:3', 'tag:4']), idRec = routeId('m', ['tag:3', 'exit+line:12+tag:4']);
