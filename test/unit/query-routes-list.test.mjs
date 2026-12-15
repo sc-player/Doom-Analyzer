@@ -380,3 +380,48 @@ describe('query routes list with no catalogue (BL23 AC9)', () => {
     assert.match(r.stderr, /routes --owner and --match cannot be combined/);
   });
 });
+
+describe('routes list reports unnamed units (BL28 AC3)', () => {
+  const J = 'exit+line:12+tag:4';
+  const withDoor = s => s.edit(d => { d.milestones = { 'tag:3': 'door' }; });
+
+  test('text lists the units no name covers, after the table, with their routes', t => {
+    const s = setup(t);
+    withDoor(s);
+    const r = s.q('routes', 'list', '--cat', 'm');
+    assert.equal(r.status, 0, r.stderr);
+    const lines = r.stdout.split('\n');
+    const i = lines.findIndex(l => /^units without a name/.test(l));
+    assert.ok(i >= 0, r.stdout);
+    assert.ok(lines.slice(i).includes(`- ${J}: exit + line 12 + tag 4 (routes: record)`), r.stdout);
+    assert.ok(lines.slice(i).includes('- tag:4: tag 4 (routes: attempts-only)'), r.stdout);
+    assert.ok(lines.findIndex(l => l === 'record' || l.startsWith('record  ')) < i, 'the table comes first');
+    assert.match(r.stdout, /stats fights --describe/);
+    assert.deepEqual(cells(r.stdout, 'record').header.slice(0, 2), ['route', 'id']);
+  });
+
+  test('--json gets unnamedUnits beside branches, none and noUnits; rows unchanged', t => {
+    const s = setup(t);
+    withDoor(s);
+    const d = json(s.q('routes', 'list', '--cat', 'm', '--json'));
+    assert.deepEqual(d.rows.map(r => r.id), ['record', 'attempts-only']);
+    assert.deepEqual(d.unnamedUnits, [
+      { unit: J, parts: ['exit', 'line 12', 'tag 4'], regions: [], routes: ['record'] },
+      { unit: 'tag:4', parts: ['tag 4'], regions: [], routes: ['attempts-only'] },
+    ]);
+  });
+
+  test('nothing when every unit is named, and routes list --match never prints it', t => {
+    const s = setup(t);
+    withDoor(s);
+    assert.match(s.q('routes', 'list', '--cat', 'm').stdout, /^units without a name/m);
+    s.edit(d => { d.unitNames = { 'tag:3': 'door', 'tag:4': 'lift', [J]: 'lift and exit' }; });
+    const r = s.q('routes', 'list', '--cat', 'm');
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /units without a name/);
+    assert.equal('unnamedUnits' in json(s.q('routes', 'list', '--cat', 'm', '--json')), false);
+    s.edit(d => { delete d.unitNames; });
+    const m = json(s.q('routes', 'list', '--cat', 'm', '--match', 'someplayer/st04m604', '--json'));
+    assert.equal('unnamedUnits' in m, false);
+  });
+});

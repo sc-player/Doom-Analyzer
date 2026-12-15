@@ -3061,3 +3061,18 @@ describe('region and regionName on every command (BL24 AC15)', () => {
     }
   });
 });
+
+describe('query CLI: stats brief reports unnamed units (BL28 AC3)', () => {
+  test('stats brief --cat m lists them in text and cat.unnamedUnits in JSON', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = cli(sb, ['strg/strg04', 'stats', 'brief', '--cat', 'm']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stdout, /^- \d+ units? without a name: .*exit\+line:12\+tag:4/m);
+    const j = json(cli(sb, ['strg/strg04', 'stats', 'brief', '--cat', 'm', '--json']));
+    assert.deepEqual(Object.keys(j).sort(), ['cat', 'rows']);
+    assert.ok(Array.isArray(j.cat.unnamedUnits), JSON.stringify(j.cat.unnamedUnits));
+    const row = j.cat.unnamedUnits.find(x => x.unit === 'exit+line:12+tag:4');
+    assert.ok(row, JSON.stringify(j.cat.unnamedUnits));
+    assert.ok(row.routes.includes('record'));
+  });
+});

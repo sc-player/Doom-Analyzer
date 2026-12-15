@@ -115,7 +115,8 @@ function buildRoutes(maps) {
   const QUERY = join(dirname(fileURLToPath(import.meta.url)), 'query.mjs');
   for (const key of maps) {
     const r = spawnSync(process.execPath, [QUERY, key, 'routes', 'build'], { encoding: 'utf8' });
-    if (r.status === 0) { if (r.stdout.trim()) console.log(r.stdout.trim()); }
+    // the report lines only: the 'units without a name' section (BL28 AC3) is for `routes build` / `routes list` run by hand
+    if (r.status === 0) { const report = r.stdout.split(/\r?\n(?=units without a name)/)[0].trim(); if (report) console.log(report); }
     else console.error(`warning: routes for ${key} not built: ${(r.stderr || '').trim()}`);
   }
 }

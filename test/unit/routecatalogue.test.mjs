@@ -1475,3 +1475,104 @@ describe('buildCatalogue unit names (BL28 AC2)', () => {
     for (const x of r.doc.routes) assert.ok(!rawKey(x.name ?? ''), x.id);
   });
 });
+
+// BL28 AC3: the units no stored name covers are reported (pure list; the CLIs print it)
+describe('unnamedUnits (BL28 AC3)', () => {
+  const R = (id, units) => ({ id, cat: 'm', units });
+  const mn = k => ({ 'tag:3': 'door', 'got:shotgun': 'shotgun' })[k];
+  const JU = 'got:shotgun+tag:7';
+
+  test('lists a joined unit with no stored name, parts via milestoneName else plain text', () => {
+    const l = catalogue.unnamedUnits([R('a', ['tag:3', JU])], { milestoneName: mn });
+    assert.deepEqual(l, [{ unit: JU, parts: ['shotgun', 'tag 7'], regions: [], routes: ['a'] }]);
+  });
+
+  test('a single milestone with a milestoneName is not listed', () => {
+    assert.deepEqual(catalogue.unnamedUnits([R('a', ['tag:3', 'got:shotgun'])], { milestoneName: mn }), []);
+  });
+
+  test('a unit with a unitNames entry is not listed', () => {
+    const l = catalogue.unnamedUnits([R('a', ['tag:3', JU])], { milestoneName: mn, unitNames: { [JU]: 'shotgun room' } });
+    assert.deepEqual(l, []);
+  });
+
+  test('unitNames beats a missing milestoneName for a single key', () => {
+    assert.deepEqual(catalogue.unnamedUnits([R('a', ['tag:9'])], { milestoneName: mn, unitNames: { 'tag:9': 'x' } }), []);
+  });
+
+  test('an empty-string unitNames entry counts as unnamed', () => {
+    const l = catalogue.unnamedUnits([R('a', ['tag:3', JU])], { milestoneName: mn, unitNames: { [JU]: '' } });
+    assert.equal(l.length, 1);
+    assert.equal(l[0].unit, JU);
+  });
+
+  test('an unnamed single milestone is listed with one part', () => {
+    const l = catalogue.unnamedUnits([R('a', ['tag:9'])], { milestoneName: mn });
+    assert.deepEqual(l, [{ unit: 'tag:9', parts: ['tag 9'], regions: [], routes: ['a'] }]);
+  });
+
+  test('a unit shared by several routes lists every route, sorted, once', () => {
+    const l = catalogue.unnamedUnits([R('b', ['x+y']), R('a', ['x+y', 'tag:3']), R('c', ['tag:3'])], { milestoneName: mn });
+    assert.equal(l.length, 1);
+    assert.equal(l[0].unit, 'x+y');
+    assert.deepEqual(l[0].routes, ['a', 'b']);
+  });
+
+  test('rows and routes are in a deterministic order independent of input order', () => {
+    const rs = [R('r1', ['q+z', 'a+b']), R('r2', ['m+n', 'a+b']), R('r3', ['q+z'])];
+    const one = catalogue.unnamedUnits(rs, { milestoneName: mn });
+    const two = catalogue.unnamedUnits([rs[2], rs[0], rs[1]], { milestoneName: mn });
+    assert.deepEqual(one, two);
+    assert.deepEqual(one.map(x => x.unit), ['a+b', 'm+n', 'q+z']);
+  });
+
+  test('regionOf fills regions per part, de-duplicated, undefined results skipped', () => {
+    const regionOf = p => ({ 'tag:7': 'hall', x: 'hall' })[p];
+    const l = catalogue.unnamedUnits([R('a', ['x+tag:7'])], { milestoneName: mn, regionOf });
+    assert.deepEqual(l[0].regions, ['hall']);
+  });
+
+  test('works with no options object and with routes lacking units', () => {
+    assert.deepEqual(catalogue.unnamedUnits([{ id: 'n', cat: 'm' }]), []);
+    assert.deepEqual(catalogue.unnamedUnits([]), []);
+  });
+});
+
+// BL28 AC3: buildCatalogue returns the unnamed units of the routes it built
+describe('buildCatalogue unnamed (BL28 AC3)', () => {
+  const J = 'exit+line:12+tag:4';
+  const U = (key, tic) => ({ key, tic, end: tic });
+  const fin = { name: 'fin', end: 'exit', kind: 'run', owner: '', units: [U('tag:3', 20), U(J, 100)] };
+  const att = { name: 'att', end: 'death', kind: 'attempt', owner: '', units: [U('tag:3', 20), U('tag:4', 95)] };
+  const groups = (runs = [fin, att]) => [{ cat: 'm', runs }];
+  const PART = { 'tag:3': 'door', 'tag:4': 'lift' };
+
+  test('returns unnamed for the built categories routes', () => {
+    const r = catalogue.buildCatalogue({ routes: [], unitNames: { ...PART } }, groups());
+    const finRoute = r.doc.routes.find(x => x.finished);
+    const attRoute = r.doc.routes.find(x => !x.finished);
+    assert.equal(finRoute.name, undefined);
+    // att's phrase (skips the unnamed joined unit) needs its label, so it has no name either (AC1 rule)
+    assert.equal(attRoute.name, undefined);
+    assert.deepEqual(r.unnamed, [{ unit: J, parts: ['exit', 'line 12', 'tag 4'], regions: [], routes: [finRoute.id] }]);
+  });
+
+  test('unnamed is empty when every unit is named, and other categories routes are not counted', () => {
+    const other = { id: 'oroute', cat: 'o', name: 'typed o', units: ['p+q'], finished: false, furthest: 'p+q', owners: [''], fights: [] };
+    const r = catalogue.buildCatalogue({ routes: [other], unitNames: { ...PART, [J]: 'lift and exit' } }, groups());
+    assert.deepEqual(r.unnamed, []);
+  });
+
+  test('a typed-name route in the built category with an unnamed unit is counted', () => {
+    const typed = { id: 'typed', cat: 'm', name: 'my route', units: ['tag:3', J], finished: true, furthest: J, owners: [''], fights: [] };
+    const r = catalogue.buildCatalogue({ routes: [typed], unitNames: { ...PART } }, groups());
+    const row = r.unnamed.find(x => x.unit === J);
+    assert.ok(row, JSON.stringify(r.unnamed));
+    assert.deepEqual(row.routes, ['typed']);
+  });
+
+  test('the document and categories are unchanged by the new return: three keys', () => {
+    const r = catalogue.buildCatalogue({ routes: [], unitNames: { ...PART, [J]: 'lift and exit' } }, groups());
+    assert.deepEqual(Object.keys(r).sort(), ['categories', 'doc', 'unnamed']);
+  });
+});

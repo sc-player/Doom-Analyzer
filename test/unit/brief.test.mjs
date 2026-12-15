@@ -84,3 +84,14 @@ test('briefMapText names the owner of a player\'s unprocessed demos', () => {
   assert.equal(w.length, 1, `expected one warning line, got: ${JSON.stringify(w)}`);
   assert.match(w[0], /^warning: 1 demos? of player alpha are not processed yet: run node scripts\/category\.mjs update strg\/strg04 first \(workflow step 10\)$/);
 });
+
+// BL28 AC3: the unnamed units, one line under the category
+test('briefStatsText prints one line for the unnamed units under the category, nothing for none or an absent field', () => {
+  const rows = [{ unit: 'a+b', parts: ['a', 'b'], regions: [], routes: ['r1'] }, { unit: 'tag:9', parts: ['tag 9'], regions: [], routes: ['r1', 'r2'] }];
+  const t = briefStatsText(MAP.categories, { ...CAT, unnamedUnits: rows });
+  const lines = t.split('\n').filter(l => /without a name/.test(l));
+  assert.equal(lines.length, 1, t);
+  assert.match(t, /^- 2 units without a name: a\+b, tag:9/m);
+  assert.doesNotMatch(briefStatsText(MAP.categories, CAT), /without a name/);
+  assert.doesNotMatch(briefStatsText(MAP.categories, { ...CAT, unnamedUnits: [] }), /without a name/);
+});

@@ -165,6 +165,43 @@ export function autoNames(routes, { milestoneName, unitNames } = {}) {
   }
 }
 
+// BL28 AC3: the unit keys of these routes that no stored name covers (the same test autoNames uses: unitNames[key] or
+// milestoneName(whole key), non-empty). One row per unit, sorted by unit: { unit, parts (one per '+' part: its milestone name,
+// else plain text 'tag:4' -> 'tag 4'), regions (regionOf(part) results, de-duplicated; [] without regionOf), routes (ids, sorted) }. Pure.
+export function unnamedUnits(routes, { milestoneName, unitNames, regionOf } = {}) {
+  const named = (k) => {
+    const u = unitNames?.[k];
+    if (typeof u === 'string' && u !== '') return true;
+    const m = milestoneName?.(k);
+    return typeof m === 'string' && m !== '';
+  };
+  const byUnit = new Map();
+  for (const r of routes) {
+    for (const u of r.units ?? []) {
+      if (named(u)) continue;
+      if (!byUnit.has(u)) byUnit.set(u, new Set());
+      byUnit.get(u).add(r.id);
+    }
+  }
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  return [...byUnit.keys()].sort(cmp).map(unit => {
+    const split = unit.split('+');
+    const parts = split.map(p => {
+      const m = milestoneName?.(p);
+      return typeof m === 'string' && m !== '' ? m : p.replace(/^([a-z]+):/, '$1 ');
+    });
+    const regions = [...new Set(split.map(p => regionOf?.(p)).filter(x => typeof x === 'string'))];
+    return { unit, parts, regions, routes: [...byUnit.get(unit)].sort(cmp) };
+  });
+}
+
+// One text section for a list of unnamedUnits rows ('' for none).
+export function unnamedUnitsText(rows) {
+  if (!rows?.length) return '';
+  return ['units without a name (where each milestone happens: stats fights --describe; name them in fights.json milestones / unitNames)',
+    ...rows.map(r => `- ${r.unit}: ${r.parts.join(' + ')}${r.regions?.length ? ` [${r.regions.join(', ')}]` : ''} (routes: ${r.routes.join(', ')})`)].join('\n');
+}
+
 // BL23 AC5: build the catalogue routes of several categories into a fights.json doc (pure; the doc is not changed).
 // groups: [{ cat, runs }] in report order (runs as buildRoutes takes them, every owner's). Each category is built, merged
 // (mergeRoutes, that category authoritative) and its unnamed routes get auto names (autoNames; typed names stay). Other
@@ -191,7 +228,8 @@ export function buildCatalogue(doc, groups, { milestoneName } = {}) {
     changed: r.kept.filter(id => !same(origById.get(id), finalById.get(id))),
     routes: routes.filter(x => (x.cat ?? '') === r.cat).length,
   }));
-  return { doc: final, categories };
+  const unnamed = unnamedUnits(catalogueRoutes(final).filter(r => cats.has(r.cat) && !r.noUnits), { milestoneName, unitNames: final.unitNames });
+  return { doc: final, categories, unnamed };
 }
 
 // A route as <id> or <id> (<name>) when the name differs, for messages.

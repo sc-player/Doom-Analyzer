@@ -86,7 +86,7 @@ import { attemptProgress, bestRoute } from './lib/attempts.mjs';
 import { groupSpans, groupTotals } from './lib/groups.mjs';
 import { accessGraph, reachableWith } from './lib/access.mjs';
 import { briefMapText, briefStatsText } from './lib/brief.mjs';
-import { buildCatalogue, catalogueRoutes, listRoutes, pickRoute, followedRoutes, cutAfterLastUnit } from './lib/routecatalogue.mjs';
+import { buildCatalogue, unnamedUnits, unnamedUnitsText, catalogueRoutes, listRoutes, pickRoute, followedRoutes, cutAfterLastUnit } from './lib/routecatalogue.mjs';
 import { routeSections } from './lib/routesections.mjs';
 import { placedPickups, pickupStats } from './lib/pickups.mjs';
 import { ammoStats } from './lib/ammostats.mjs';
@@ -579,7 +579,8 @@ function brief(mapPath, o, part) {
       if (pbRun && regions) pbGroups = groupSpans(regionRoute(pbRun.regionByTic), regions.groups)
         .map(x => ({ group: x.group, enter: formatTics(x.enter), leave: formatTics(x.leave), time: sec(x.tics) }));
     }
-    cat = { ...c, routes, pbGroups, fights: fightRows, funnel,
+    const unnamedList = unnamedUnits(catalogueRoutes(fights, code).filter(r => !r.noUnits), { milestoneName: k => fights?.milestones?.[k], unitNames: fights?.unitNames });
+    cat = { ...c, routes, pbGroups, fights: fightRows, funnel, unnamedUnits: unnamedList,
       notes: { path: shown(join(view, 'notes.md')), exists: existsSync(join(view, 'notes.md')) } };
   }
   if (o.json) { console.log(JSON.stringify({ rows: categories, cat }, null, 2)); return; }
@@ -746,15 +747,16 @@ function routesBuild(mapPath, o, catGiven) {
   if (existsSync(file)) {
     try { before = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { fail(`${file}: not valid JSON (${e.message})`); }
   }
-  const { doc, categories } = buildCatalogue(before, groups, { milestoneName: k => before.milestones?.[k] });
+  const { doc, categories, unnamed } = buildCatalogue(before, groups, { milestoneName: k => before.milestones?.[k] });
   const written = !existsSync(file) || JSON.stringify(doc) !== JSON.stringify(before);
   if (written) writeFileSync(file, JSON.stringify(doc, null, 2) + String.fromCharCode(10));
   const named = categories.map(c => ({ cat: c.cat, name: CATEGORIES[c.cat]?.name ?? c.cat, added: c.added, removed: c.removed, kept: c.kept, changed: c.changed, routes: c.routes }));
-  if (o.json) { console.log(JSON.stringify({ map: mapPath, file, written, categories: named }, null, 2)); return; }
+  if (o.json) { console.log(JSON.stringify({ map: mapPath, file, written, categories: named, ...(unnamed.length ? { unnamedUnits: unnamed } : {}) }, null, 2)); return; }
   const text = named.map(c => (!c.added.length && !c.removed.length && !c.changed.length
     ? `routes ${c.name} [${c.cat}]: unchanged (${c.routes} route${c.routes === 1 ? '' : 's'})`
     : `routes ${c.name} [${c.cat}]: ${c.added.length} added, ${c.removed.length} removed, ${c.kept.length} kept, ${c.changed.length} changed`));
   if (written) text.push(`wrote ${file}`);
+  if (unnamed.length) text.push(unnamedUnitsText(unnamed));
   console.log(text.join(String.fromCharCode(10)));
 }
 
@@ -1134,12 +1136,15 @@ function main() {
       const nNo = tree.noUnits.length;
       const jsonRoutes = tree.routes.map(x => renameKeys(x, { best: 'bestTics', furthest: 'furthestTics' }));
       const jsonBranches = tree.branches.map(b => ({ ...b, sides: b.sides.map(sd => renameKeys(sd, { best: 'bestTics' })) }));
-      out({ rows: jsonRoutes, branches: jsonBranches, none: tree.none, noUnits: tree.noUnits }, rrows, rcols,
+      const fdoc = readFights(dir);
+      const unnamedList = unnamedUnits(tree.routes, { milestoneName: k => fdoc?.milestones?.[k], unitNames: fdoc?.unitNames });
+      out({ rows: jsonRoutes, branches: jsonBranches, none: tree.none, noUnits: tree.noUnits, ...(unnamedList.length ? { unnamedUnits: unnamedList } : {}) }, rrows, rcols,
         `${plural(tree.routes.length, 'route')}: ${nDone} finished (${plural(nFin, 'finished run')}), ${tree.routes.length - nDone} from attempts only; ` +
         `${plural(nAtt, 'attempt')}: ${onRoute.size} on a route, ${tree.none.length} early resets` +
         NL + '(an attempt counts on every route its milestones so far match)' + NL + table(rrows, rcols) +
         (brows.length ? NL + NL + 'where runs split (route: a finished run went that way; ended there: attempts that died or reset after reaching it)' +
           NL + table(brows, bcols) : '') +
+        (unnamedList.length ? NL + NL + unnamedUnitsText(unnamedList) : '') +
         (nNo ? NL + `${nNo} route${nNo === 1 ? '' : 's'} without units left out (re-propose them to keep their units)` : ''));
       break;
     }

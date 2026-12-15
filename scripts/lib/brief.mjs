@@ -41,6 +41,7 @@ export function briefStatsText(categories, cat = null) {
   if (cat) {
     L.push('', `## ${cat.name} (${cat.code || "''"})`, `PB ${pbTime(cat.pb) ?? '-'}${cat.pbRun ? ` (${cat.pbRun})` : ''}; ${cat.finished} finished, ${cat.attempts} attempts`);
     if (cat.routes.length) { L.push('', '### Routes'); for (const r of cat.routes) L.push(`- ${r.id}: ${r.finished} finished, ${r.attempts} attempts, best ${r.best ?? '-'}`); }
+    if (cat.unnamedUnits?.length) L.push('', `- ${cat.unnamedUnits.length} unit${cat.unnamedUnits.length === 1 ? '' : 's'} without a name: ${cat.unnamedUnits.map(u => u.unit).join(', ')} (where each happens: stats fights --describe)`);
     if (cat.pbGroups.length) { L.push('', '### PB by region group'); for (const g of cat.pbGroups) L.push(`- ${g.group} ${g.enter}-${g.leave} (${g.time})`); }
     if (cat.fights.length) {
       L.push('', '### Fights, most deaths first');

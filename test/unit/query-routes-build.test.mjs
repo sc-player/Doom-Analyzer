@@ -340,3 +340,57 @@ describe('query routes build unit names (BL28 AC2)', () => {
     assert.doesNotMatch(r.stdout, /wrote/);
   });
 });
+
+describe('routes build reports unnamed units (BL28 AC3)', () => {
+  const J = 'exit+line:12+tag:4';
+  const FIGHTS = { map: MAP, fights: [], milestones: { 'tag:3': 'door' }, routes: [] };
+  const ROW = { unit: J, parts: ['exit', 'line 12', 'tag 4'], regions: [], routes: [routeId('m', REC)] };
+
+  test('text lists the unnamed unit with its parts and route', t => {
+    const s = setup(t, { user: true, others: false, fights: FIGHTS });
+    const r = s.q('routes', 'build');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^units without a name/m);
+    assert.ok(r.stdout.split('\n').includes(`- ${J}: exit + line 12 + tag 4 (routes: ${routeId('m', REC)})`), r.stdout);
+    assert.doesNotMatch(r.stdout, /^- tag:3/m);
+    assert.match(r.stdout, /stats fights --describe/);
+    const d = s.doc();
+    assert.equal(d.routes.length, 1);
+    assert.equal(d.routes[0].name, undefined);
+  });
+
+  test('--json has unnamedUnits and the old keys unchanged', t => {
+    const s = setup(t, { user: true, others: false, fights: FIGHTS });
+    const r = s.q('routes', 'build', '--json');
+    assert.equal(r.status, 0, r.stderr);
+    const j = JSON.parse(r.stdout);
+    assert.deepEqual(Object.keys(j).sort(), ['categories', 'file', 'map', 'unnamedUnits', 'written']);
+    assert.deepEqual(j.unnamedUnits, [ROW]);
+    assert.deepEqual(j.categories, [{ cat: 'm', name: 'UV Max', added: [routeId('m', REC)], removed: [], kept: [], changed: [], routes: 1 }]);
+  });
+
+  test('nothing is printed once every unit is named', t => {
+    const s = setup(t, { user: true, others: false, fights: FIGHTS });
+    const first = s.q('routes', 'build');
+    assert.equal(first.status, 0, first.stderr);
+    assert.match(first.stdout, /^units without a name/m);
+    const d = s.doc();
+    d.milestones = UNIT_NAMES;
+    writeFileSync(s.file, JSON.stringify(d, null, 1) + '\n');
+    const r = s.q('routes', 'build');
+    assert.equal(r.status, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /units without a name/);
+    const j = s.q('routes', 'build', '--json');
+    assert.equal(j.status, 0, j.stderr);
+    assert.equal('unnamedUnits' in JSON.parse(j.stdout), false);
+  });
+
+  test('a second build still reports (it is state, not a change)', t => {
+    const s = setup(t, { user: true, others: false, fights: FIGHTS });
+    assert.equal(s.q('routes', 'build').status, 0);
+    const r = s.q('routes', 'build');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /unchanged/);
+    assert.match(r.stdout, /^units without a name/m);
+  });
+});

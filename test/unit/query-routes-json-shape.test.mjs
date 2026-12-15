@@ -14,7 +14,7 @@ describe('routes group --json: { rows, ...extras } (BL24 AC12)', () => {
 
     await t.test('routes list', () => {
       const out = json(s.q('routes', 'list', '--cat', 'm', '--json'));
-      assertShape(out, { extras: ['branches', 'none', 'noUnits'], gone: ['routes'] }, 'routes list');
+      assertShape(out, { extras: ['branches', 'none', 'noUnits', 'unnamedUnits'], gone: ['routes'] }, 'routes list');
       assert.deepEqual(out.rows.map(r => r.id), ['record', 'attempts-only']);
     });
 

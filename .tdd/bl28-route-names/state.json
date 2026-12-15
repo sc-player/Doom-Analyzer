@@ -3,7 +3,7 @@
   "slug": "bl28-route-names",
   "status": "building",
   "created": "2026-12-15T20:33:31.926Z",
-  "updated": "2026-12-15T21:54:00.630Z",
+  "updated": "2026-12-15T22:11:46.916Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -37,7 +37,9 @@
     },
     {
       "id": "AC3",
-      "status": "pending"
+      "status": "done",
+      "redEvidence": "25 failing (unnamedUnits missing, section/JSON/brief absent)",
+      "greenEvidence": "npm test 2268 pass; 2 tests corrected (att phrase rule; brief fixture needs fights.json)"
     },
     {
       "id": "AC4",
@@ -80,6 +82,10 @@
     {
       "at": "2026-12-15T21:54:00.630Z",
       "event": "AC2 done"
+    },
+    {
+      "at": "2026-12-15T22:11:46.916Z",
+      "event": "AC3 done"
     }
   ],
   "interviewConfirmed": "2026-12-15T20:34:45.275Z",
