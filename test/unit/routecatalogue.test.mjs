@@ -917,6 +917,101 @@ describe('autoNames (BL23 AC4b)', () => {
     assert.notEqual(names.get('A'), 'chaingun first');
   });
 
+  // BL28 AC4: colliding names are extended, a number only as the last resort
+  const mkCollide = (kind) => {
+    const r = kind === 'next' ? [BLUE, CG, SW, 'exit'] : kind === 'stops' ? [BLUE, CG, SW] : [BLUE, CG, SW, 'exit'];
+    const s = kind === 'next' ? [BLUE, SW, 'exit'] : kind === 'stops' ? [BLUE, SW] : [BLUE, SW, 'exit'];
+    return [
+      rt('p', 'm', [RL, SW, 'exit']),
+      rt('q', 'm', kind === 'next' ? [RL, CG, SW, SSG, 'exit'] : [RL, CG, SW, 'exit']),
+      rt('r', 'm', r),
+      rt('s', 'm', s),
+    ];
+  };
+  const asObj = (m) => Object.fromEntries(entries(m));
+  const NEXT = { p: 'skips chaingun, then skips SSG', q: 'adds chaingun, then adds SSG', r: 'adds chaingun', s: 'skips chaingun' };
+  const STOPS = { p: 'skips chaingun (to exit)', q: 'adds chaingun (to exit)', r: 'adds chaingun (stops at SSG switch)', s: 'skips chaingun (stops at SSG switch)' };
+  const unique = (m) => new Set(vals(m)).size === m.size;
+
+  test('a base name taken by a typed route is extended with the route\'s next difference', () => {
+    const A = rt('A', 'm', [RL, SW, SSG, 'exit'], { name: 'adds chaingun' });
+    const B = rt('B', 'm', [RL, CG, SW, SSG, BLUE, 'exit']);
+    const names = catalogue.autoNames([A, B], opts);
+    assert.equal(names.get('B'), 'adds chaingun, then adds blue key');
+    assert.equal(names.has('A'), false);
+    assert.doesNotMatch(names.get('B'), /\d$/);
+  });
+
+  test('two auto routes with the same base are both extended by their next difference, no number', () => {
+    const names = catalogue.autoNames(mkCollide('next'), opts);
+    assert.deepEqual(asObj(names), NEXT);
+    assert.ok(unique(names));
+    for (const v of vals(names)) {
+      assert.doesNotMatch(v, / \d+$/);
+      assert.ok(v.length <= 80, v);
+    }
+  });
+
+  test('routes that share a base and have no next difference are told apart by where they stop', () => {
+    const names = catalogue.autoNames(mkCollide('stops'), opts);
+    assert.deepEqual(asObj(names), STOPS);
+    assert.ok(unique(names));
+    for (const v of vals(names)) assert.doesNotMatch(v, /\d$/);
+  });
+
+  test('a typed name equal to an extended name pushes the route on to where it stops', () => {
+    const R = mkCollide('next');
+    R[0] = { ...R[0], name: 'adds chaingun, then adds SSG' };
+    const names = catalogue.autoNames(R, opts);
+    assert.equal(names.get('q'), 'adds chaingun, then adds SSG (to exit)');
+    assert.equal(names.get('r'), 'adds chaingun');
+    assert.equal(names.get('s'), 'skips chaingun');
+    assert.equal(names.has('p'), false);
+  });
+
+  test('a number is the last resort: routes nothing else separates are numbered in id order', () => {
+    const names = catalogue.autoNames(mkCollide('number'), opts);
+    assert.deepEqual(asObj(names), { p: 'skips chaingun', q: 'adds chaingun', r: 'adds chaingun 2', s: 'skips chaingun 2' });
+    assert.ok(unique(names));
+  });
+
+  test('an extension never uses an unnamed unit\'s label: the route is omitted instead', () => {
+    const A = rt('A', 'm', [RL, SW, SSG, BLUE, 'exit'], { name: 'adds chaingun' });
+    const B = rt('B', 'm', [RL, CG, SW, SSG, 'exit']);
+    const mn = (k) => (k === BLUE ? undefined : NAMES[k]);
+    const names = catalogue.autoNames([A, B], { milestoneName: mn });
+    assert.equal(names.has('B'), false);
+    for (const v of vals(names)) assert.doesNotMatch(v, RAW);
+  });
+
+  test('extended names do not depend on the input order', () => {
+    for (const [kind, want] of [['next', NEXT], ['stops', STOPS]]) {
+      const base = mkCollide(kind);
+      const ref = entries(catalogue.autoNames(base, opts));
+      assert.deepEqual(asObj(new Map(ref)), want);
+      for (const p of perms(base)) assert.deepEqual(entries(catalogue.autoNames(p, opts)), ref);
+    }
+  });
+
+  test('extended names are unique per category and a name free in another category is not extended', () => {
+    const z = rt('z', 'o', [RL, 'exit']);
+    const names = catalogue.autoNames([...mkCollide('next'), z], opts);
+    assert.equal(names.get('z'), 'to exit');
+    for (const id of ['p', 'q', 'r', 's']) assert.equal(names.get(id), NEXT[id]);
+    assert.equal(vals(names).filter((v) => v === names.get('z')).length, 1);
+  });
+
+  test('a number is only added when the unnumbered name is also used', () => {
+    const names = catalogue.autoNames(mk24(), opts);
+    assert.equal(names.size, 24);
+    assert.ok(unique(names));
+    const all = new Set(vals(names));
+    for (const v of all) {
+      const m = /^(.*) (\d+)$/.exec(v);
+      if (m) assert.ok(all.has(m[1]), `${v} has no unnumbered ${m[1]}`);
+    }
+  });
+
   test('an auto name is recomputed', () => {
     const E = mkE();
     E[0] = { ...E[0], name: 'stale', autoName: true };

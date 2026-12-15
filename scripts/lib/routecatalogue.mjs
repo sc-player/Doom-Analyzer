@@ -109,6 +109,9 @@ export function catalogueRoutes(doc, cat) {
 // A unit key is named by unitNames[key] (non-empty string), else milestoneName(key) on the whole key (never split, never a
 // region, never the raw key). A route with an unnamed unit, or whose name would need an unnamed unit's label, is left out
 // (BL28); unnamed routes still count as relatives for the others' names.
+// A name taken by a typed route or shared by auto routes is extended (BL28 AC4), all routes of a collision alike: first with
+// the route's next difference ('<base>, then <phrase>', the base phrase's units removed from both routes), then with where it
+// stops (' (to exit)' / ' (stops at <label>)', only when that separates something), a number only as the last resort (id order).
 // Returns Map<id, name>.
 export function autoNames(routes, { milestoneName, unitNames } = {}) {
   const nameOf = (k) => {
@@ -129,23 +132,66 @@ export function autoNames(routes, { milestoneName, unitNames } = {}) {
   }
   for (const group of cats.values()) {
     group.sort(byId);
-    const taken = new Set(group.filter(r => isTyped(r)).map(r => r.name));
+    const typedNames = new Set(group.filter(r => isTyped(r)).map(r => r.name));
+    let autos = [];
     for (const r of group) {
       if (isTyped(r)) continue;
       if (r.units.some(u => nameOf(u) === undefined)) continue;
       const others = group.filter(o => o !== r);
-      let base;
-      try { base = baseName(r, others); } catch (e) { if (e === MISSING) continue; throw e; }
-      let name = base;
-      for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
-      taken.add(name);
-      out.set(r.id, name);
+      try {
+        const o = relative(r, others);
+        const d = o ? diffOf(r.units, o.units) : null;
+        const base = d ? d.phrase : r.finished ? 'to exit' : `to ${label(r.units.at(-1))}`;
+        autos.push({ r, o, d, cur: base, base });
+      } catch (e) { if (e !== MISSING) throw e; }
+    }
+    // routes whose name is taken by a typed route or by another auto route
+    const colliding = () => {
+      const count = new Map();
+      for (const e of autos) count.set(e.cur, (count.get(e.cur) ?? 0) + 1);
+      return autos.filter(e => typedNames.has(e.cur) || count.get(e.cur) > 1);
+    };
+    const drop = new Set();
+    // 1. the route's next difference (the base phrase's units removed from both routes), all colliding routes at once
+    const nexts = new Map();
+    for (const e of colliding()) {
+      if (!e.d?.remove.length) continue;
+      try {
+        const ru = e.r.units.filter(u => !e.d.remove.includes(u));
+        const ou = e.o.units.filter(u => !e.d.remove.includes(u));
+        if (ru.length === ou.length && ru.every((u, i) => u === ou[i])) continue;
+        const d2 = diffOf(ru, ou);
+        if (d2) nexts.set(e, `${e.base}, then ${d2.phrase}`);
+      } catch (x) { if (x !== MISSING) throw x; drop.add(e); }
+    }
+    for (const [e, n] of nexts) e.cur = n;
+    autos = autos.filter(e => !drop.has(e));
+    // 2. where the route stops, when that separates at least one collision
+    const stops = new Map();
+    const hit = new Map();
+    for (const e of colliding()) {
+      try { stops.set(e, e.r.finished ? ' (to exit)' : ` (stops at ${label(e.r.units.at(-1))})`); } catch (x) { if (x !== MISSING) throw x; drop.add(e); }
+      if (!hit.has(e.cur)) hit.set(e.cur, []);
+      hit.get(e.cur).push(e);
+    }
+    for (const [name, es] of hit) {
+      const live = es.filter(e => stops.has(e));
+      if (typedNames.has(name) || new Set(live.map(e => stops.get(e))).size > 1) for (const e of live) e.cur += stops.get(e);
+    }
+    autos = autos.filter(e => !drop.has(e));
+    // 3. a number, the last resort, in id order
+    const seen = new Set(typedNames);
+    for (const e of autos) {
+      let name = e.cur;
+      for (let n = 2; seen.has(name); n++) name = `${e.cur} ${n}`;
+      seen.add(name);
+      out.set(e.r.id, name);
     }
   }
   return out;
 
-  function baseName(r, others) {
-    if (!others.length) return r.finished ? 'to exit' : `to ${label(r.units.at(-1))}`;
+  // the closest relative: longest shared start, then most shared units, then id (others are in id order)
+  function relative(r, others) {
     const prefixLen = (o) => { let i = 0; while (i < r.units.length && i < o.units.length && r.units[i] === o.units[i]) i++; return i; };
     const shared = (o) => r.units.filter(u => o.units.includes(u)).length;
     let best = null;
@@ -153,15 +199,21 @@ export function autoNames(routes, { milestoneName, unitNames } = {}) {
       const cand = { o, p: prefixLen(o), s: shared(o) };
       if (!best || cand.p > best.p || (cand.p === best.p && cand.s > best.s)) best = cand;
     }
-    const { o, p } = best;
-    const mine = r.units[p];
-    const theirs = o.units[p];
-    if (mine === undefined) return `stops at ${label(r.units.at(-1))}`;
-    if (theirs === undefined) return `adds ${label(mine)}`;
-    if (!r.units.includes(theirs)) return `skips ${label(theirs)}`;
-    if (!o.units.includes(mine)) return `adds ${label(mine)}`;
+    return best?.o ?? null;
+  }
+
+  // the first difference of unit sequence ru from ou: { phrase, remove (the units the phrase names) }
+  function diffOf(ru, ou) {
+    let p = 0;
+    while (p < ru.length && p < ou.length && ru[p] === ou[p]) p++;
+    const mine = ru[p];
+    const theirs = ou[p];
+    if (mine === undefined) return { phrase: `stops at ${label(ru.at(-1))}`, remove: [] };
+    if (theirs === undefined) return { phrase: `adds ${label(mine)}`, remove: [mine] };
+    if (!ru.includes(theirs)) return { phrase: `skips ${label(theirs)}`, remove: [theirs] };
+    if (!ou.includes(mine)) return { phrase: `adds ${label(mine)}`, remove: [mine] };
     const before = `${label(mine)} before ${label(theirs)}`;
-    return p <= 1 || before.length > 40 ? `${label(mine)} first` : before;
+    return { phrase: p <= 1 || before.length > 40 ? `${label(mine)} first` : before, remove: [mine, theirs] };
   }
 }
 
