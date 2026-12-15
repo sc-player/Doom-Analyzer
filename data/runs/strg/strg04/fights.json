@@ -20,13 +20,13 @@
     "got:chainsaw": "chainsaw"
   },
   "unitNames": {
-    "got:rocket launcher+got:shotgun+secret:73": "start room shotgun and secret-ledge rocket launcher",
-    "got:rocket launcher+secret:73": "secret-ledge rocket launcher",
-    "got:rocket launcher+got:shotgun": "start room rocket launcher and shotgun",
-    "got:rocket launcher+secret:103": "central hall secret-ledge rocket launcher",
-    "got:shotgun+tag:7": "hell knight switch, shotgun on the way",
-    "got:chaingun+tag:30": "final switch in the final arena, with the chaingun",
-    "secret:591+tag:46": "soulsphere room secret and switch"
+    "got:rocket launcher+got:shotgun+secret:73": "start room",
+    "got:rocket launcher+secret:73": "rocket launcher secret ledge",
+    "got:rocket launcher+got:shotgun": "start room, no secret",
+    "got:rocket launcher+secret:103": "central hall secret ledge",
+    "got:shotgun+tag:7": "west rock cave",
+    "got:chaingun+tag:30": "final arena",
+    "secret:591+tag:46": "soulsphere room"
   },
   "fights": [
     {
@@ -654,7 +654,7 @@
       "owners": [
         ""
       ],
-      "name": "skips start room shotgun and secret-ledge rocket launcher",
+      "name": "skips start room",
       "autoName": true
     },
     {
@@ -800,7 +800,7 @@
       "owners": [
         ""
       ],
-      "name": "skips hell knight switch, shotgun on the way",
+      "name": "skips west rock cave",
       "autoName": true
     },
     {
@@ -865,7 +865,7 @@
       "owners": [
         ""
       ],
-      "name": "skips start room shotgun and secret-ledge rocket launcher, then skips SSG platform switch 2",
+      "name": "skips start room, then skips SSG platform switch 2",
       "autoName": true
     },
     {
@@ -908,7 +908,7 @@
         ""
       ],
       "fights": [],
-      "name": "skips start room shotgun and secret-ledge rocket launcher, then skips SSG platform switch",
+      "name": "skips start room, then skips SSG platform switch",
       "autoName": true
     },
     {
@@ -1070,7 +1070,7 @@
         ""
       ],
       "fights": [],
-      "name": "skips central hall secret-ledge rocket launcher",
+      "name": "skips central hall secret ledge",
       "autoName": true
     },
     {
@@ -1119,7 +1119,7 @@
         ""
       ],
       "fights": [],
-      "name": "skips soulsphere room secret and switch",
+      "name": "skips soulsphere room",
       "autoName": true
     },
     {
@@ -1144,7 +1144,7 @@
         ""
       ],
       "fights": [],
-      "name": "skips central hall secret-ledge rocket launcher",
+      "name": "skips central hall secret ledge",
       "autoName": true
     },
     {
