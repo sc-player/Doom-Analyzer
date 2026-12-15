@@ -72,7 +72,7 @@ describe('stats fights --build: the owner\'s routes only (BL23 AC6b)', () => {
     const f = rec.items.find(x => x.kind === 'fight');
     assert.ok(f, 'a fight item');
     assert.equal(f.id, 'fight-1');
-    assert.equal(f.through, 2);   // the run and the user's attempt st04m601, not the player's rows
+    assert.equal(f.through, 1);   // the run alone; st04m601 completed no unit
     assert.equal(f.bestRun, 'st04m602');
     assert.deepEqual(d.fights.map(x => x.id), ['fight-1']);
   });

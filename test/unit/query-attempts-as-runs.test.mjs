@@ -4,7 +4,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -148,7 +148,7 @@ describe('attempts as runs: outline', () => {
     writeFileSync(join(md, 'fights.json'), JSON.stringify({
       fights: [{ id: 'f1', name: 'yard fight', from: 'start', to: 'tag:3' }, { id: 'f2', name: 'hall fight', from: 'tag:3', to: 'tag:4' },
         { id: 'f3', name: 'exit fight', from: 'tag:4', to: 'exit' }],
-      routes: [{ id: 'route', cat: 'm', reference: 'strg04m-00189', fights: ['f1', 'f2', 'f3'] }],
+      routes: [{ id: 'route', cat: 'm', reference: 'strg04m-00189', units: ['tag:3', 'tag:4', 'exit+line:12'], fights: ['f1', 'f2', 'f3'] }],
     }));
     // attempt 00001 with ammo columns: tag 3 at 25, a kill at 30, dies at 45
     const head = 'tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,ammo_clip,ammo_shell,ammo_misl,ammo_cell,detail';
@@ -166,10 +166,16 @@ describe('attempts as runs: outline', () => {
     assertRenamed(outline, 'run outline', RENAMES['run outline']);
     assertRenamed(outline, 'run outline', AMMO_RENAMES['run outline']);
     // BL24 AC18: stats attempts names the position startTic (and through[] startTic/endTic)
+    // 00001 dies 20 tics after tag 3 (no completed unit: on no route); 00006 completed tag 3 and ended in the next fight
+    appendFileSync(join(md, 'attempts.csv'), 'strg04m-00006.lmp,m,200,0:05.71,death\n');
+    writeFileSync(join(md, 'attempts', 'strg04m-00006.csv.gz'), gzipSync(trace({ t3: 25, t4: 999, end: 200, finished: false })));
     const sa = json(cli(sb, ['strg/strg04', 'stats', 'attempts', '--cat', 'm', '--json']));
     const ended = sa.attempts.find(a => a.endedIn);
     assert.ok(ended, 'an attempt that ended in a fight');
+    assert.equal(ended.name, 'strg04m-00006');
     assert.equal(ended.endedIn.startTic, 25);
+    const first = sa.attempts.find(a => a.name === 'strg04m-00001');
+    assert.deepEqual([first.routes, first.endedIn], [[], null]);
     assertRenamed(sa, 'stats attempts', RENAMES['stats attempts endedIn']);
     assert.match(cli(sb, ['strg/strg04', 'run', 'outline', '00001', '--cat', 'm']).stdout, /\[hall fight\]\s+died after 0\.57 s, 1 kills/);
   });
@@ -305,7 +311,7 @@ describe('attempts as runs: loading and runs', () => {
     const b = cli(sb, ['strg/strg04', 'stats', 'fights', '--build', '--cat', 'm']);
     assert.equal(b.code, 0, b.stderr);
     const data = JSON.parse(readFileSync(join(md, 'strg04m', 'analysis', 'fight-data.json'), 'utf8'));
-    assert.deepEqual(data.summary, { runs: 2, attempts: 3, onRoutes: 3, noRoute: 0, undecided: 0, pastRoute: 0 });
+    assert.deepEqual(data.summary, { runs: 2, attempts: 3, onRoutes: 1, noRoute: 2, undecided: 0, pastRoute: 0 });
     assert.deepEqual(data.routes[0].runs.sort(), ['strg04m-00189', 'strg04m-00239']);
     assert.equal(data.attempts.find(a => a.name === 'strg04m-00001').endedIn.cause, 'death');
     // stats fights --describe: every route milestone with what the map says, every fight's profile over the runs through it
@@ -314,9 +320,9 @@ describe('attempts as runs: loading and runs', () => {
     const desc = JSON.parse(ds.stdout);
     assert.deepEqual(desc.milestones.find(m => m.id === 'tag:3').kind, 'switch');
     const first = desc.fights.find(f => f.from === 'start');
-    assert.deepEqual([first.runs, first.tics], [4, 110]);   // start > tag 3: 189 100, 239 120, attempts 00001 and 00005 110 each
+    assert.deepEqual([first.runs, first.tics], [3, 110]);   // start > tag 3: 189 100, 239 120, attempt 00001 110 (00005 completed no unit)
     assert.match(cli(sb, ['strg/strg04', 'stats', 'fights', '--describe', '--cat', 'm']).stdout, /^milestones\n/);
-    assert.match(b.stdout, /fight-data\.json: 2 runs, 3 attempts \(3 on a route, 0 on none, 0 undecided, 0 past their route\)/);
+    assert.match(b.stdout, /fight-data\.json: 2 runs, 3 attempts \(1 on a route, 2 on none, 0 undecided, 0 past their route\)/);
   });
 
   test('an attempt of another category, or without a kept trace, is no run of this one', (t) => {

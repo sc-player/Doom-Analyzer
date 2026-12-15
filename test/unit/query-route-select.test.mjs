@@ -43,7 +43,7 @@ describe('stats attempts and stats fights --build on the catalogue (BL23 AC11)',
     const d = json(S(s, '--route', 'attempts-only', '--json'));
     assert.deepEqual(ids(d), ['attempts-only']);
     assert.deepEqual(d.attempts.map(a => a.name).sort(), ['st04m601', 'st04m607']);
-    for (const a of d.attempts) assert.deepEqual(a.routes, ['attempts-only']);
+    assert.deepEqual(d.attempts.map(a => [a.name, a.routes]).sort(), [['st04m601', []], ['st04m607', ['attempts-only']]]);
     const text = S(s, '--route', 'attempts-only');
     assert.equal(text.stdout.split('\n').filter(l => l.startsWith('route ')).length, 1);
   });
@@ -113,7 +113,7 @@ describe('stats attempts and stats fights --build on the catalogue (BL23 AC11)',
     const d = data(s);
     assert.deepEqual(ids(d), ['attempts-only']);
     assert.deepEqual(d.routes[0].runs, []);
-    assert.deepEqual(d.routes[0].attempts, ['st04m601']);
+    assert.deepEqual(d.routes[0].attempts, []);
     assert.ok(d.routes[0].items.every(i => i.kind === 'milestone'));
   });
 
@@ -134,7 +134,7 @@ describe('stats attempts and stats fights --build on the catalogue (BL23 AC11)',
     assert.deepEqual(ids(d), ['record']);
     const fight = d.routes[0].items.find(i => i.kind === 'fight' && i.id === 'fight-1');
     assert.ok(fight);
-    assert.equal(fight.through, 2);
+    assert.equal(fight.through, 1);   // st04m601 reached tag 3 but its unit is incomplete
     assert.deepEqual(d.fights.map(f => f.id), ['fight-1']);
   });
 

@@ -304,17 +304,17 @@ describe('query attempts', () => {
     const r = q('stats', 'attempts', '--json');
     assert.equal(r.status, 0, r.stderr);
     const d = JSON.parse(r.stdout);
-    assert.deepEqual(d.routes.map(x => [x.id, x.attempts, x.runs]), [['route', 2, 1]]);
+    assert.deepEqual(d.routes.map(x => [x.id, x.attempts, x.runs]), [['route', 1, 1]]);
     assert.deepEqual(d.routes[0].fights.map(f => [f.id, f.entered, f.through, f.died, f.reset, f.bestTics]),
-      [['fight-1', 3, 2, 0, 1, 800], ['fight-2', 2, 1, 1, 0, 600]]);
+      [['fight-1', 2, 2, 0, 0, 800], ['fight-2', 2, 1, 1, 0, 600]]);
     const a2 = d.attempts.find(a => a.name === 't01m-00002');
     assert.deepEqual([a2.routes, a2.through.map(c => c.fight), a2.endedIn.fight, a2.endedIn.tics, a2.endedIn.kills], [['route'], ['fight-1'], 'fight-2', 350, 3]);
     // the catalogue: every fight once over every run and attempt (the same as the one route here)
-    assert.deepEqual(d.rows.map(f => [f.id, f.entered, f.through, f.died, f.reset]), [['fight-1', 3, 2, 0, 1], ['fight-2', 2, 1, 1, 0]]);
+    assert.deepEqual(d.rows.map(f => [f.id, f.entered, f.through, f.died, f.reset]), [['fight-1', 2, 2, 0, 0], ['fight-2', 2, 1, 1, 0]]);
     assert.deepEqual(d.noTrace, ['t01m-00004.lmp']);     // t01m-00005 is another category
     const text = q('stats', 'attempts');
-    assert.match(text.stdout, /route route \(t01m-00001\): 2 attempts, 1 finished runs/);
-    assert.match(text.stdout, /2 attempts and 1 finished runs; 2 on a route, 0 fit no route/);
+    assert.match(text.stdout, /route route \(t01m-00001\): 1 attempts, 1 finished runs/);
+    assert.match(text.stdout, /2 attempts and 1 finished runs; 1 on a route, 1 fit no route/);
     assert.match(text.stdout, /1 attempts without a kept trace/);
   });
 });
@@ -441,8 +441,8 @@ describe('query fights: other players\' runs (BL19 AC13, AC14, AC15)', () => {
     const text = readFileSync(join(mapDir(sb), 'strg04m', 'analysis', 'fight-data.json'), 'utf8');
     const rec2 = JSON.parse(text).routes.find(r => r.id === 'record2');
     assert.ok(rec2, 'record2 is listed in the user\'s fight-data');
-    // no run of the user's finished record2; the user's own attempt st04m601 (tag 3, then death) is on it, the player's attempt is not
-    assert.deepEqual([rec2.runs, rec2.attempts], [[], ['st04m601']]);
+    // no run of the user's finished record2; the user's own attempt st04m601 (tag 3, then death) completed no unit, so it is on no route (BL27); the player's attempt is not
+    assert.deepEqual([rec2.runs, rec2.attempts], [[], []]);
     assert.doesNotMatch(text, /someplayer/);
   });
 

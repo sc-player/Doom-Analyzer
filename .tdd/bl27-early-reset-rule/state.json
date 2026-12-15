@@ -1,0 +1,16 @@
+{
+  "feature": "One early-reset rule for every command",
+  "slug": "bl27-early-reset-rule",
+  "status": "planning",
+  "created": "2026-12-15T02:00:00.000Z",
+  "updated": "2026-12-15T02:00:00.000Z",
+  "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
+  "testCommand": "npm test",
+  "testSingleCommand": "node --test {file}",
+  "settings": { "commitPerAC": true, "approveEachStep": false, "autoAdvanceOnGates": true },
+  "backlogId": "BL27",
+  "backlogFile": "docs/backlog.html",
+  "followUps": [],
+  "acs": [],
+  "log": [{ "at": "2026-12-15T02:00:00.000Z", "event": "interview done from backlog and the user's decision: none everywhere" }]
+}

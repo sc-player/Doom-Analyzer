@@ -43,8 +43,8 @@ describe('fightData', () => {
     const { fightData } = await load();
     const d = fightData({ doc, runs: runs() });
     const f = id => d.fights.find(x => x.id === id);
-    // f0: through by run1, run2, d1, d2, d3 (5); d0 died in it once, though it is on both routes
-    assert.deepEqual([f('f0').entered, f('f0').through, f('f0').died, f('f0').reset], [6, 5, 1, 0]);
+    // f0: through by run1, run2, d1, d2, d3 (5); d0 completed no unit, so it is credited with no fight (BL27)
+    assert.deepEqual([f('f0').entered, f('f0').through, f('f0').died, f('f0').reset], [5, 5, 0, 0]);
     assert.deepEqual([f('f0').best, f('f0').bestRun], [90, 'run2']);
     // d1 died after a: fb on one route, fc on the other; counted as undecided on both, died on neither
     assert.deepEqual([f('fb').died, f('fb').undecided, f('fc').died, f('fc').undecided], [0, 1, 0, 1]);
@@ -66,29 +66,56 @@ describe('fightData', () => {
     const d = fightData({ doc, runs: runs() });
     const rb = d.routes.find(r => r.id === 'rb');
     assert.deepEqual(rb.items.map(i => `${i.kind}:${i.id}`), ['milestone:start', 'fight:f0', 'milestone:a', 'fight:fb', 'milestone:b', 'fight:fb2', 'milestone:exit']);
-    assert.deepEqual([rb.finished, rb.runs, rb.attempts], [true, ['run1'], ['d0', 'd1', 'd2']]);
+    assert.deepEqual([rb.finished, rb.runs, rb.attempts], [true, ['run1'], ['d1', 'd2']]);
     const it = id => rb.items.find(i => i.kind === 'fight' && i.id === id);
-    // on this route d0 died in f0 and d1 in fb (unambiguous per route); d2 reset in fb2
-    assert.deepEqual([it('f0').entered, it('f0').through, it('f0').died], [4, 3, 1]);
+    // on this route d1 died in fb (unambiguous per route); d2 reset in fb2; d0 completed no unit and is on no route (BL27)
+    assert.deepEqual([it('f0').entered, it('f0').through, it('f0').died], [3, 3, 0]);
     assert.deepEqual([it('fb').entered, it('fb').through, it('fb').died, it('fb').reset], [3, 2, 1, 0]);
     assert.deepEqual([it('fb2').entered, it('fb2').through, it('fb2').reset], [2, 1, 1]);
     // the state going in, from the fastest run through it and as medians over every run that entered
     assert.deepEqual(it('fb').stateIn.best, { run: 'run1', health: 90, armor: 0, weapon: 2, ammo: { clip: 50, shell: 0, misl: 0, cell: 0 }, weapons: ['pistol'] });
     assert.equal(it('fb').stateIn.median.health, 91);                 // entered at 100 (run1), 95 (d1), 99 (d2): 90, 91, 91
     assert.deepEqual(rb.items.find(i => i.kind === 'milestone' && i.id === 'b').reached, 2);
+    assert.equal(rb.items.find(i => i.kind === 'milestone' && i.id === 'start').reached, 3);   // run1, d1, d2
   });
 
   test('attempts: the routes each matches, the fights it got through, and where it ended', async () => {
     const { fightData } = await load();
     const d = fightData({ doc, runs: runs() });
     const at = n => d.attempts.find(a => a.name === n);
-    assert.deepEqual(at('d0').routes, ['rb', 'rc']);
+    // d0 completed no unit: on no route, through no fight, ended in none (BL27)
+    assert.deepEqual([at('d0').routes, at('d0').through, at('d0').endedIn], [[], [], null]);
     // where it ended: the fight, when it entered it, its time and kills there
-    assert.deepEqual(at('d0').endedIn, { fight: 'f0', tic: 60, cause: 'death', start: 0, tics: 60, kills: 0 });
     assert.deepEqual(at('d1').endedIn, { fight: null, undecided: ['fb', 'fc'], tic: 150, cause: 'death' });
     assert.deepEqual(at('d3').through.map(c => c.fight), ['f0', 'fc']);
     assert.deepEqual(at('x').routes, []);
-    assert.deepEqual(d.summary, { runs: 2, attempts: 5, onRoutes: 4, noRoute: 1, undecided: 1, pastRoute: 0 });
+    assert.deepEqual(d.summary, { runs: 2, attempts: 5, onRoutes: 3, noRoute: 2, undecided: 1, pastRoute: 0 });
+  });
+
+  test('an attempt with milestones reached but no completed unit is on no route and credited with no fight', async () => {
+    const { fightData } = await load();
+    const m1 = run('m1', 'attempt', 'death', 150, [['a', 100]]);
+    m1.units = [];
+    const d = fightData({ doc, runs: [run('run1', 'run', 'exit', 300, [['a', 100], ['b', 200], ['exit', 300]]),
+      run('run2', 'run', 'exit', 280, [['a', 90], ['c', 180], ['exit', 280]]), m1] });
+    const a = d.attempts.find(x => x.name === 'm1');
+    assert.deepEqual([a.routes, a.through, a.endedIn], [[], [], null]);
+    assert.deepEqual(d.routes.map(r => r.attempts), [[], []]);
+    const f0 = d.fights.find(f => f.id === 'f0');
+    assert.deepEqual([f0.entered, f0.through, f0.died, f0.reset, f0.undecided], [2, 2, 0, 0, 0]);
+    assert.deepEqual(d.summary, { runs: 2, attempts: 1, onRoutes: 0, noRoute: 1, undecided: 0, pastRoute: 0 });
+  });
+
+  test('with no finished route an attempt with no completed unit is on no route either', async () => {
+    const { fightData } = await load();
+    const d2 = { fights: [{ id: 'g0', from: 'start', to: 'a' }, { id: 'g1', from: 'a', to: 'z' }],
+      routes: [{ id: 'rz', units: ['a', 'z'], fights: ['g0', 'g1'] }] };
+    const d = fightData({ doc: d2, runs: [run('e', 'attempt', 'reset', 30, [])] });
+    assert.deepEqual([d.attempts[0].routes, d.attempts[0].endedIn], [[], null]);
+    assert.deepEqual(d.routes[0].attempts, []);
+    const g0 = d.fights.find(f => f.id === 'g0');
+    assert.deepEqual([g0.entered, g0.died, g0.reset], [0, 0, 0]);
+    assert.deepEqual(d.summary, { runs: 0, attempts: 1, onRoutes: 0, noRoute: 1, undecided: 0, pastRoute: 0 });
   });
 
   // an attempt that died right after routes part matches both: the regions it went through after its last milestone,

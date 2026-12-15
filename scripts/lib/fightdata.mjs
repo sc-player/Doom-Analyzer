@@ -50,14 +50,10 @@ export function fightData({ doc, runs }) {
   const matched = runs.map(r => {
     const keys = mergeUnits(r.units, known).map(u => u.key);
     const matches = route => keys.length === route.units.length && keys.every((k, i) => route.units[i] === k);
-    let on;
+    let on;   // an attempt with no completed unit is on no route (BL27): attemptsByRoute puts it on none
     if (r.kind === 'run') {
       const fin = routes.filter(g => isFinished(g) && matches(g));
       on = fin.length ? fin : routes.filter(g => !isFinished(g) && matches(g));
-    } else if (!keys.length) {
-      // an attempt with no complete unit is on every route (it has not left the start yet)
-      const fin = routes.filter(g => isFinished(g));
-      on = fin.length ? fin : routes;
     } else on = routes.filter(g => attemptRoutes.byRoute.get(g.id)?.includes(r.name));
     const kills = r.kills.map(k => k.tic);
     const progress = new Map(on.map(g => [g.id, attemptProgress(r.ms, g.fights, { visits: r.visits, kills, end: r.endTic,

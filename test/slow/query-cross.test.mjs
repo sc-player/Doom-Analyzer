@@ -158,6 +158,28 @@ describe('BL24: the JSON contract on the real strg04 data', () => {
     assert.ok(deaths.total.attempts <= sum('attempts'), 'an attempt is counted once in the total');
   });
 
+  // BL27: an attempt with no completed unit is on no route, in routes list and in stats attempts alike
+  test('stats attempts and routes list agree per route and on the attempts on no route, for every category and owner', (t) => {
+    if (!ok(t)) return;
+    const check = (extra, label) => {
+      const list = get(`routes list ${extra}`), sa = get(`stats attempts ${extra}`);
+      assert.deepEqual(sa.routes.map(r => r.id).sort(), list.rows.map(r => r.id).sort(), `${label}: route ids`);
+      for (const r of list.rows) {
+        const names = sa.attempts.filter(a => a.routes.includes(r.id)).map(a => a.name).sort();
+        assert.deepEqual(names, [...r.attempts].sort(), `${label}: attempts on ${r.id}`);
+        assert.equal(sa.routes.find(x => x.id === r.id).attempts, r.attempts.length, `${label}: count on ${r.id}`);
+      }
+      assert.deepEqual(sa.attempts.filter(a => !a.routes.length).map(a => a.name).sort(), [...list.none].sort(), `${label}: on no route`);
+      assert.equal(sa.summary.noRoute, list.none.length, `${label}: noRoute`);
+      return list;
+    };
+    for (const cat of ['m', 'o', 'os']) {
+      const list = check(`--cat ${cat}`, cat);
+      const owners = new Set(list.rows.flatMap(r => r.owners || []).filter(Boolean));
+      for (const p of owners) check(`--cat ${cat} --owner ${p}`, `${cat} owner ${p}`);
+    }
+  });
+
   test('no row of any command has a number under a bare tic name', (t) => {
     if (!ok(t)) return;
     for (const cmd of COMMANDS) assertNoBareTicNames(get(cmd), cmd);

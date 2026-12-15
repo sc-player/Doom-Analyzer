@@ -18,6 +18,7 @@ const CLI = fileURLToPath(new URL('../../scripts/query.mjs', import.meta.url));
 function fixture(t) {
   const s = setup(t, { record2: true });
   addAttempt(s.sb, 'st04m607', { t3: 20, t4: 95, end: 165 });
+  addAttempt(s.sb, 'st04m608', { t3: 20, end: 120 });
   writeFileSync(join(s.md, 'runs', '0002.86_st04m602', 'trace.csv'),
     runTrace({ t3: 20, t4: 95, end: 100, medi: true, kills: [10, 12, 14, 16, 18], damage: [[30, 5]] }));
   writeFileSync(join(s.md, 'runs', 'someplayer_0002.00_st04m602', 'trace.csv'),

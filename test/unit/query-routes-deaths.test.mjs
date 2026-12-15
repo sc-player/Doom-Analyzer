@@ -196,7 +196,7 @@ describe('routes deaths (BL25 AC8)', () => {
   });
 
   // BL24 AC4: one attempt-counting rule across routes list, routes deaths and stats attempts
-  test('routes list and routes deaths give the same attempts per route; stats attempts adds the early resets to the finished routes', (t) => {
+  test('routes list, routes deaths and stats attempts give the same attempts per route; an attempt with no completed unit is on no route in all three (BL27)', (t) => {
     const s = fixture(t);
     const l = json(s.q('routes', 'list', '--cat', 'm', '--json'));
     const rec = l.rows.find(r => r.id === 'record'), ao = l.rows.find(r => r.id === 'attempts-only');
@@ -206,10 +206,14 @@ describe('routes deaths (BL25 AC8)', () => {
     const [drec, dao] = rowsOf(s.q('routes', 'deaths', '--cat', 'm', '--json'));
     assert.deepEqual([drec.attempts, dao.attempts], [2, 3]);
     const a = json(s.q('stats', 'attempts', '--cat', 'm', '--json'));
-    // stats attempts counts fights too: an attempt that completed no unit (st04m601, an early reset) entered the first fight of every route,
-    // so it is on the finished routes there (the fight data's rule for an attempt with no unit); routes list and routes deaths leave it out of the routes (it is in none)
-    assert.equal(a.routes.find(r => r.id === 'record').attempts, 2 + 1);
+    assert.equal(a.routes.find(r => r.id === 'record').attempts, 2);
     assert.equal(a.routes.find(r => r.id === 'attempts-only').attempts, 3);
+    // st04m601 (tag 3 at 25, dies at 45) completed no unit: on no route
+    const early = a.attempts.find(x => x.name === 'st04m601');
+    assert.deepEqual([early.routes, early.through, early.endedIn], [[], [], null]);
+    assert.deepEqual(a.attempts.filter(x => !x.routes.length).map(x => x.name).sort(), [...l.none].sort());
+    assert.equal(a.summary.noRoute, l.none.length);
+    assert.match(s.q('stats', 'attempts', '--cat', 'm').stdout, /1 fit no route/);
   });
 
   // BL24 AC5: the de-duplicated total
