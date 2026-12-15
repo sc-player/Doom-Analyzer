@@ -942,7 +942,7 @@ describe('autoNames (BL23 AC4b)', () => {
     assert.doesNotMatch(names.get('B'), /\d$/);
   });
 
-  test('two auto routes with the same base are both extended by their next difference, no number', () => {
+  test('two auto routes with the same base are told apart by the next difference of the route that has one, no number', () => {
     const names = catalogue.autoNames(mkCollide('next'), opts);
     assert.deepEqual(asObj(names), NEXT);
     assert.ok(unique(names));
@@ -959,7 +959,7 @@ describe('autoNames (BL23 AC4b)', () => {
     for (const v of vals(names)) assert.doesNotMatch(v, /\d$/);
   });
 
-  test('a typed name equal to an extended name pushes the route on to where it stops', () => {
+  test('a typed name equal to an extended name: the cumulative form is the last resort', () => {
     const R = mkCollide('next');
     R[0] = { ...R[0], name: 'adds chaingun, then adds SSG' };
     const names = catalogue.autoNames(R, opts);
@@ -1010,6 +1010,54 @@ describe('autoNames (BL23 AC4b)', () => {
       const m = /^(.*) (\d+)$/.exec(v);
       if (m) assert.ok(all.has(m[1]), `${v} has no unnumbered ${m[1]}`);
     }
+  });
+
+  // BL28 AC7: a collision adds one difference, not a chain
+  const mkSameNext = () => [
+    rt('a', 'm', [RL, CG, SW, SSG, BLUE]),
+    rt('b', 'm', [CG, BLUE, SW]),
+    rt('c', 'm', [BLUE, CG, 'exit']),
+  ];
+  const SAME1 = { a: 'adds opening grab', b: 'skips opening grab (stops at SSG switch)', c: 'skips opening grab (to exit)' };
+  const mkTyped = () => [...mkSameNext(), rt('d', 'm', [RL, SW], { name: 'skips opening grab (to exit)' })];
+  const SAME3 = { a: 'adds chaingun', b: 'skips opening grab, then blue key first (stops at SSG switch)', c: 'skips opening grab, then blue key first (to exit)' };
+
+  test('routes with the same base and the same next difference are told apart by where they stop, alone', () => {
+    const names = catalogue.autoNames(mkSameNext(), opts);
+    assert.deepEqual(asObj(names), SAME1);
+    for (const v of vals(names)) assert.doesNotMatch(v, /then/);
+    assert.ok(unique(names));
+  });
+
+  test('a collision name carries one difference: never a next difference and a stop together unless nothing else separates', () => {
+    for (const R of [mkSameNext(), mkCollide('next'), mkCollide('stops')]) {
+      for (const v of vals(catalogue.autoNames(R, opts))) assert.doesNotMatch(v, /, then .*\((to exit|stops at)/, v);
+    }
+  });
+
+  test('the stops-at name is skipped when a typed name already has it: the cumulative form is the last resort', () => {
+    const names = catalogue.autoNames(mkTyped(), opts);
+    assert.equal(names.has('d'), false);
+    assert.deepEqual(asObj(names), SAME3);
+    assert.ok(unique(names));
+  });
+
+  test('the strategy is chosen per group, not per route, whatever the input order', () => {
+    const sets = [[mkSameNext(), SAME1], [mkCollide('next'), NEXT], [mkCollide('stops'), STOPS], [mkCollide('number'), null], [mkTyped(), SAME3]];
+    for (const [base, want] of sets) {
+      const ref = entries(catalogue.autoNames(base, opts));
+      if (want) assert.deepEqual(asObj(new Map(ref)), want);
+      for (const p of perms(base)) assert.deepEqual(entries(catalogue.autoNames(p, opts)), ref);
+    }
+  });
+
+  test('a group the next difference only partly separates keeps the base on the route with none', () => {
+    const names = catalogue.autoNames(mkCollide('next'), opts);
+    assert.equal(names.get('p'), 'skips chaingun, then skips SSG');
+    assert.equal(names.get('s'), 'skips chaingun');
+    assert.equal(names.get('q'), 'adds chaingun, then adds SSG');
+    assert.equal(names.get('r'), 'adds chaingun');
+    for (const v of vals(names)) assert.doesNotMatch(v, /\((to exit|stops at)/);
   });
 
   test('an auto name is recomputed', () => {

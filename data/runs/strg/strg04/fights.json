@@ -654,8 +654,7 @@
       "owners": [
         ""
       ],
-      "name": "skips start room",
-      "autoName": true
+      "name": "start room, no secret"
     },
     {
       "id": "record-no-ssg-switch",
@@ -828,7 +827,7 @@
       "owners": [
         ""
       ],
-      "name": "skips SSG platform switch, then skips SSG (to exit)",
+      "name": "skips SSG platform switch (to exit)",
       "autoName": true
     },
     {
@@ -889,7 +888,7 @@
       "owners": [
         ""
       ],
-      "name": "skips SSG platform switch, then skips SSG (stops at red key)",
+      "name": "skips SSG platform switch (stops at red key)",
       "autoName": true
     },
     {
@@ -1183,7 +1182,7 @@
         ""
       ],
       "fights": [],
-      "name": "skips backpack nook switch, then skips central hall rocket launcher secret (stops at final switch)",
+      "name": "skips backpack nook switch (stops at final switch)",
       "autoName": true
     },
     {
@@ -1200,7 +1199,7 @@
         ""
       ],
       "fights": [],
-      "name": "skips backpack nook switch, then skips central hall rocket launcher secret (stops at blue key)",
+      "name": "skips backpack nook switch (stops at blue key)",
       "autoName": true
     },
     {

@@ -3,7 +3,7 @@
   "slug": "bl28-route-names",
   "status": "done",
   "created": "2026-12-15T20:33:31.926Z",
-  "updated": "2026-12-15T22:23:37.921Z",
+  "updated": "2026-12-15T23:03:57.378Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -63,6 +63,15 @@
       "id": "AC6",
       "status": "done",
       "greenEvidence": "docs, changelog, backlog (BL28 removed, BL32 added, republished); npm run test:all 2347 pass"
+    },
+    {
+      "id": "AC7",
+      "status": "done",
+      "testFiles": [
+        "test/unit/routecatalogue.test.mjs"
+      ],
+      "redEvidence": "3 failing (N1,N2,N4): chained next+stops names",
+      "greenEvidence": "npm test 2282 pass"
     }
   ],
   "log": [
@@ -109,6 +118,10 @@
     {
       "at": "2026-12-15T22:23:37.921Z",
       "event": "AC6 done; feature done"
+    },
+    {
+      "at": "2026-12-15T23:03:57.378Z",
+      "event": "AC7 added at user request (one difference on a collision, regions as unit labels) and done"
     }
   ],
   "interviewConfirmed": "2026-12-15T20:34:45.275Z",

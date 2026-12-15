@@ -109,9 +109,10 @@ export function catalogueRoutes(doc, cat) {
 // A unit key is named by unitNames[key] (non-empty string), else milestoneName(key) on the whole key (never split, never a
 // region, never the raw key). A route with an unnamed unit, or whose name would need an unnamed unit's label, is left out
 // (BL28); unnamed routes still count as relatives for the others' names.
-// A name taken by a typed route or shared by auto routes is extended (BL28 AC4), all routes of a collision alike: first with
-// the route's next difference ('<base>, then <phrase>', the base phrase's units removed from both routes), then with where it
-// stops (' (to exit)' / ' (stops at <label>)', only when that separates something), a number only as the last resort (id order).
+// A name taken by a typed route or shared by auto routes (a group: one base name) is told apart by one difference (BL28 AC7),
+// one strategy for the whole group, the first that makes every name distinct and not taken: (1) '<base>, then <next difference>'
+// (a route with none keeps the base), (2) where it stops on the base (' (to exit)' / ' (stops at <label>)'), (3) the next
+// difference and where it stops together, (4) a number in id order. Never mixed inside a group; independent of input order.
 // Returns Map<id, name>.
 export function autoNames(routes, { milestoneName, unitNames } = {}) {
   const nameOf = (k) => {
@@ -145,41 +146,40 @@ export function autoNames(routes, { milestoneName, unitNames } = {}) {
         autos.push({ r, o, d, cur: base, base });
       } catch (e) { if (e !== MISSING) throw e; }
     }
-    // routes whose name is taken by a typed route or by another auto route
-    const colliding = () => {
-      const count = new Map();
-      for (const e of autos) count.set(e.cur, (count.get(e.cur) ?? 0) + 1);
-      return autos.filter(e => typedNames.has(e.cur) || count.get(e.cur) > 1);
+    // groups: auto routes sharing a base name, or whose base equals a typed name; resolved in base-name order
+    const nextOf = (e) => {
+      if (!e.d?.remove.length) return null;
+      const ru = e.r.units.filter(u => !e.d.remove.includes(u));
+      const ou = e.o.units.filter(u => !e.d.remove.includes(u));
+      if (ru.length === ou.length && ru.every((u, i) => u === ou[i])) return null;
+      return diffOf(ru, ou).phrase;
     };
+    const count = new Map();
+    for (const e of autos) count.set(e.base, (count.get(e.base) ?? 0) + 1);
+    const bases = [...new Set(autos.filter(e => typedNames.has(e.base) || count.get(e.base) > 1).map(e => e.base))].sort();
     const drop = new Set();
-    // 1. the route's next difference (the base phrase's units removed from both routes), all colliding routes at once
-    const nexts = new Map();
-    for (const e of colliding()) {
-      if (!e.d?.remove.length) continue;
-      try {
-        const ru = e.r.units.filter(u => !e.d.remove.includes(u));
-        const ou = e.o.units.filter(u => !e.d.remove.includes(u));
-        if (ru.length === ou.length && ru.every((u, i) => u === ou[i])) continue;
-        const d2 = diffOf(ru, ou);
-        if (d2) nexts.set(e, `${e.base}, then ${d2.phrase}`);
-      } catch (x) { if (x !== MISSING) throw x; drop.add(e); }
-    }
-    for (const [e, n] of nexts) e.cur = n;
-    autos = autos.filter(e => !drop.has(e));
-    // 2. where the route stops, when that separates at least one collision
-    const stops = new Map();
-    const hit = new Map();
-    for (const e of colliding()) {
-      try { stops.set(e, e.r.finished ? ' (to exit)' : ` (stops at ${label(e.r.units.at(-1))})`); } catch (x) { if (x !== MISSING) throw x; drop.add(e); }
-      if (!hit.has(e.cur)) hit.set(e.cur, []);
-      hit.get(e.cur).push(e);
-    }
-    for (const [name, es] of hit) {
-      const live = es.filter(e => stops.has(e));
-      if (typedNames.has(name) || new Set(live.map(e => stops.get(e))).size > 1) for (const e of live) e.cur += stops.get(e);
+    for (const base of bases) {
+      const members = autos.filter(e => e.base === base);
+      const nexts = new Map();
+      for (const e of members) {
+        try { nexts.set(e, nextOf(e)); } catch (x) { if (x !== MISSING) throw x; drop.add(e); }
+      }
+      const live = members.filter(e => !drop.has(e));
+      const taken = new Set(typedNames);
+      for (const e of autos) if (e.base !== base && !drop.has(e)) taken.add(e.cur);
+      const stop = (e) => (e.r.finished ? ' (to exit)' : ` (stops at ${label(e.r.units.at(-1))})`);
+      const strategies = [
+        (e) => (nexts.get(e) ? `${base}, then ${nexts.get(e)}` : base),
+        (e) => base + stop(e),
+        (e) => (nexts.get(e) ? `${base}, then ${nexts.get(e)}${stop(e)}` : base),
+      ];
+      for (const name of strategies) {
+        const names = live.map(name);
+        if (new Set(names).size === names.length && names.every(n => !taken.has(n))) { live.forEach((e, i) => { e.cur = names[i]; }); break; }
+      }
     }
     autos = autos.filter(e => !drop.has(e));
-    // 3. a number, the last resort, in id order
+    // 4. a number, the last resort, in id order
     const seen = new Set(typedNames);
     for (const e of autos) {
       let name = e.cur;
