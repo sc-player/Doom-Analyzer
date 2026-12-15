@@ -3,7 +3,7 @@
   "slug": "bl28-route-names",
   "status": "building",
   "created": "2026-12-15T20:33:31.926Z",
-  "updated": "2026-12-15T22:21:23.793Z",
+  "updated": "2026-12-15T22:21:53.521Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -14,7 +14,9 @@
   },
   "backlogId": "BL28",
   "backlogFile": "docs/backlog.html",
-  "followUps": [],
+  "followUps": [
+    "Number left: real catalogue has one name ending in a bare number when two UV Speed routes share every difference (speed route ... SSG platform switch 2)"
+  ],
   "acs": [
     {
       "id": "AC1",
@@ -49,7 +51,12 @@
     },
     {
       "id": "AC5",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/integration/route-names.test.mjs"
+      ],
+      "redEvidence": "n/a: verification of AC1-AC4 on real data (passes at once)",
+      "greenEvidence": "4 integration tests pass; read-only"
     },
     {
       "id": "AC6",
@@ -92,6 +99,10 @@
     {
       "at": "2026-12-15T22:21:23.793Z",
       "event": "AC4 done"
+    },
+    {
+      "at": "2026-12-15T22:21:53.521Z",
+      "event": "AC5 done"
     }
   ],
   "interviewConfirmed": "2026-12-15T20:34:45.275Z",
