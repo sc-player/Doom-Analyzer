@@ -250,9 +250,9 @@ Commands:
   and how fast they got; user, 2026-12-06) are routes too. Attempt prefix rule (BL24, user, 2026-12-14; one function,
   `attemptsByRoute` in `routetree.mjs`, used by `routes list`, `routes deaths` and the fight data): an attempt is on every route,
   finished or not, whose units its completed units prefix-match (the stretch it died in does not count against it), so one attempt
-  can be on several routes and `routes list` attempts equal `routes deaths` attempts per route. Early resets: attempts that match
-  no route. `stats attempts` uses the same rule except for an attempt with no completed unit, which its fight data puts on the
-  finished routes only (BL27 asks whether to align it).
+  can be on several routes and `routes list` attempts equal `routes deaths` attempts per route. Early resets (an attempt with no completed unit, BL27, user, 2026-12-14): on no route, in
+  `routes list`, `routes deaths`, `stats attempts` and the stored fight data alike, so their counts and `none` agree; such an attempt
+  counts in `noRoute` and in no fight (its end stays in `map deaths`).
 - `routes list --match <run> [--route R]` (BL19 AC16, BL23; the run may be `<player>/<run>`): which routes in `fights.json` (the catalogue, not the
   routes built from the runs) the run's milestone units follow, in order: `finished`, `furthest` and `match` columns (yes / -) and, for a route it
   doesn't follow, where it first differs (an attempt follows a route when its completed units are a prefix of it) (`differs`: index, the route's unit and the run's unit). Needs no PB of the user's.
