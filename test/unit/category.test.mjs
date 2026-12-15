@@ -1899,6 +1899,38 @@ describe('applyIntent (BL12 AC16)', () => {
   });
 });
 
+describe('applyIntent: the category check follows the intent (R8, BL29)', () => {
+  const OTHER = 'complevel 2 (most strg04 demos: 9)';
+  const NOTE = (code, sat) => `category: the finished run does not satisfy ${code} (satisfied: ${sat})`;
+
+  test('regression: applyIntent clears a stale category check when intent is set to UV Speed', () => {
+    const r = fin({ n: 1, intended: 'm', satisfied: '', check: `${OTHER}; ${NOTE('m', 'none')}` });
+    const { index } = applyIntent([r], [{ file: r.file, code: '' }]);
+    assert.equal(index[0].intended, '');
+    assert.equal(index[0].check, OTHER);
+  });
+
+  test('regression: applyIntent adds the category check when the new intent is not satisfied', () => {
+    const r = fin({ n: 2, intended: 'm', satisfied: 'm', check: '' });
+    const { index } = applyIntent([r], [{ file: r.file, code: 'o' }]);
+    assert.equal(index[0].intended, 'o');
+    assert.equal(index[0].check, NOTE('o', 'm'));
+  });
+
+  test('regression: applyIntent keeps check and does not repeat the category note when the intent still fails', () => {
+    const r = fin({ n: 3, intended: 'm', satisfied: 'm', check: OTHER });
+    const absent = fin({ n: 4, intended: 'm', satisfied: 'm', check: `${OTHER}; ${NOTE('m', 'none')}` });
+    const lines = [{ file: r.file, code: 'o' }];
+    const once = applyIntent([r, absent], lines).index;
+    const twice = applyIntent(once, lines).index;
+    assert.equal(once[0].check, `${OTHER}; ${NOTE('o', 'm')}`);
+    assert.equal(twice[0].check, once[0].check);
+    assert.equal(twice[0].check.split(NOTE('o', 'm')).length - 1, 1);
+    assert.equal(once[1].check, absent.check);
+    assert.equal(twice[1].check, absent.check);
+  });
+});
+
 describe("applyIntent: a player's rows and intent lines (BL19 AC7)", () => {
   test("regression: an owner-qualified intent line does not change the user's row with the same file name", () => {
     const user = row({ file: 'strg04m-00189.lmp', owner: '', intended: 'm', sha1: 'u' });

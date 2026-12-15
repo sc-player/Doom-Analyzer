@@ -87,7 +87,7 @@
     <div class="frame"><table>
       <thead><tr><th class="n">#</th><th>Phase and items</th><th>Goal</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL27</span> <span class="id">BL28</span> <span class="id">BL29</span> <span class="id">BL30</span> follow-ups of the query audit</td>
+        <tr><td class="n">1</td><td><b>Core analysis</b><br><span class="id">BL27</span> <span class="id">BL28</span> <span class="id">BL30</span> follow-ups of the query audit</td>
           <td>Finish the core analysis loop so it gives useful, trustworthy results on a real map: Phase 1 finishes every open BL item,
           and BL items found along the way join it (user, 2026-12-06). BL16 (ammo and
           weapon efficiency) is done. The weapon simulator items (BE) are not blockers.</td></tr>
@@ -124,9 +124,6 @@
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
       <li><span class="id">BL28</span><div class="body"><span class="title">Auto route names in fights.json: raw milestone keys and duplicates</span>
         <span class="why">BL23 follow-up, seen after the BL24 retrace of STRG MAP04: some auto names (<code>autoNames</code>) contain raw milestone keys (<code>tag:4</code>, <code>secret:...</code>) instead of the milestone names, and two routes can get the same name. Use the names from <code>fights.json</code> <code>milestones</code> where they exist, and make duplicates unique.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">BL29</span><div class="body"><span class="title">strg04m-00079 shows a check flag after the retrace</span>
-        <span class="why">After the BL24 retrace of STRG MAP04, <code>strg04m-00079</code> carries a flag in the <code>check</code> column of <code>index.csv</code>. Find out which check (complevel, WAD, map, category) and whether the demo or the check is wrong.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
       <li><span class="id">BL30</span><div class="body"><span class="title">map regions --csv has no id column; map runs lost its outside-every-region note</span>
         <span class="why">Two gaps left by BL24. <code>map regions --csv</code> has no region id column (JSON has it as <code>region</code>). <code>map runs</code> reads the stored milestone count and skips the region load, so the note that a run spends time outside every region is gone: restore it from stored data, or drop it.</span></div>

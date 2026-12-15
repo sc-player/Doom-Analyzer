@@ -205,5 +205,27 @@
       "dsda-doom/prboom2/src/dsda/trace.c"
     ],
     "greenEvidence": "unit 718/718; death.test 5/5 with the rebuilt fork"
+  },
+  {
+    "id": "R8",
+    "slug": "bl29-stale-category-check",
+    "title": "intent.csv change leaves the stale category check on a row",
+    "status": "done",
+    "reported": "2026-12-14T22:50:03.476Z",
+    "symptom": "strg04m-00079 (223/224 kills) was set to UV Speed in intent.csv and category.mjs update ran: intended changed, but check still says \"category: the finished run does not satisfy m (satisfied: none)\"",
+    "rootCause": "the category note is written once by withReplay at replay time from the intended code of that moment; applyIntent (category.mjs ~l.306) only recomputes intended, so the stored note goes stale when intent.csv changes",
+    "testFile": "test/unit/category.test.mjs",
+    "testName": "regression: applyIntent clears a stale category check when intent is set to UV Speed (+2)",
+    "log": [
+      {
+        "at": "2026-12-14T22:50:03.477Z",
+        "event": "reproduced on real data"
+      }
+    ],
+    "redEvidence": "category.test 282 tests, 3 fail (the new R8 tests)",
+    "fixFiles": [
+      "scripts/lib/category.mjs"
+    ],
+    "greenEvidence": "unit+integration 2288/2288; test file hash unchanged"
   }
 ]

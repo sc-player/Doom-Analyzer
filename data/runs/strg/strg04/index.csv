@@ -236,7 +236,7 @@ strg04m-00075.lmp,,m,strg/strg04/strg04m-00075.lmp,33f670b6e3329e28d78ab03b66c1a
 strg04m-00076.lmp,,m,strg/strg04/strg04m-00076.lmp,206e1cc37eb603d323b11477388568f117db3fa2,2026-11-23T07:21:27.349Z,strg,MAP04,2,3712,false,,,,,,,,,,
 strg04m-00077.lmp,,m,strg/strg04/strg04m-00077.lmp,cb6512e73ce7bc66f1ca1765d0e144e892103260,2026-11-23T07:22:39.402Z,strg,MAP04,2,2479,false,,,,,,,,,,
 strg04m-00078.lmp,,m,strg/strg04/strg04m-00078.lmp,9bf92c55157158919d3da19c89290c0819efb4f6,2026-11-23T07:27:03.890Z,strg,MAP04,2,9214,false,,,,,,,,,,
-strg04m-00079.lmp,,m,strg/strg04/strg04m-00079.lmp,e1199515be4f0c2d4f13120ece5af0ca2cf3aae3,2026-11-23T07:33:44.310Z,strg,MAP04,2,13723,true,6:30.60,13671,223/224,55/114,3/3,UV Speed,,,category: the finished run does not satisfy m (satisfied: none),12
+strg04m-00079.lmp,,,strg/strg04/strg04m-00079.lmp,e1199515be4f0c2d4f13120ece5af0ca2cf3aae3,2026-11-23T07:33:44.310Z,strg,MAP04,2,13723,true,6:30.60,13671,223/224,55/114,3/3,UV Speed,,,,12
 strg04m-00080.lmp,,m,strg/strg04/strg04m-00080.lmp,2cdb5fcdeea4027608b927bc72ad4706c25a4e8c,2026-11-23T07:36:31.689Z,strg,MAP04,2,5815,false,,,,,,,,,,
 strg04m-00081.lmp,,m,strg/strg04/strg04m-00081.lmp,38cab901352e2aeddd42bcee03b07dc15366413d,2026-11-23T07:36:34.173Z,strg,MAP04,2,44,false,,,,,,,,,,
 strg04m-00082.lmp,,m,strg/strg04/strg04m-00082.lmp,357eb246d63116b0a893e67e8fe77383ca050796,2026-11-23T07:38:04.920Z,strg,MAP04,2,3133,false,,,,,,,,,,

@@ -172,12 +172,28 @@ export function withReplay(row, play) {
   // BL18: a finished run that does not satisfy the lettered category its name gives (UV Speed and unknown codes: none;
   // a replay without dsda-doom's analysis can't tell)
   if (play.finished && play.analysis && row.intended && row.intended !== '?' && !out.satisfied.split(';').includes(row.intended)) {
-    out.check = addCheck(row.check, `category: the finished run does not satisfy ${row.intended} (satisfied: ${out.satisfied || 'none'})`);
+    out.check = addCheck(row.check, categoryNote(row.intended, out.satisfied));
   }
   return out;
 }
 
 const addCheck = (check, note) => [check, note].filter(Boolean).join('; ');
+
+const CATEGORY_NOTE = 'category: the finished run does not satisfy ';
+const categoryNote = (intended, satisfied) => `${CATEGORY_NOTE}${intended} (satisfied: ${satisfied || 'none'})`;
+
+// R8: check with its category note recomputed for the row's (new) intended code.
+function recheckCategory(row) {
+  const parts = str(row.check).split('; ').filter(Boolean);
+  const kept = parts.filter(p => !p.startsWith(CATEGORY_NOTE));
+  const hadNote = kept.length !== parts.length;
+  const satisfied = str(row.satisfied);
+  const i = row.intended;
+  if (str(row.finished) === 'true' && i && i !== '?' && !satisfied.split(';').includes(i) && (satisfied !== '' || hadNote)) {
+    kept.push(categoryNote(i, satisfied));
+  }
+  return kept.join('; ');
+}
 
 // BL18 (user, 2026-12-06): what a demo's names say against what the demo records, from the widest setting down:
 // complevel (complevelCheck, per map folder), WAD, map, category. The file name and the folders on its path can name a
@@ -324,7 +340,9 @@ export function applyIntent(index, intentRows) {
   }
   const out = index.map(r => {
     const k = `${str(r.owner)}|${demoKey(r.file)}`;
-    return { ...r, intended: override.has(k) ? override.get(k) : intendedCode(r.file) ?? '?' };
+    const next = { ...r, intended: override.has(k) ? override.get(k) : intendedCode(r.file) ?? '?' };
+    if (override.has(k)) next.check = recheckCategory(next);
+    return next;
   });
   return { index: out, warnings };
 }
