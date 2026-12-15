@@ -19,6 +19,15 @@
     "exit": "exit",
     "got:chainsaw": "chainsaw"
   },
+  "unitNames": {
+    "got:rocket launcher+got:shotgun+secret:73": "start room shotgun and secret-ledge rocket launcher",
+    "got:rocket launcher+secret:73": "secret-ledge rocket launcher",
+    "got:rocket launcher+got:shotgun": "start room rocket launcher and shotgun",
+    "got:rocket launcher+secret:103": "central hall secret-ledge rocket launcher",
+    "got:shotgun+tag:7": "hell knight switch, shotgun on the way",
+    "got:chaingun+tag:30": "final switch in the final arena, with the chaingun",
+    "secret:591+tag:46": "soulsphere room secret and switch"
+  },
   "fights": [
     {
       "id": "opening-grab",
@@ -521,7 +530,7 @@
       "owners": [
         ""
       ],
-      "name": "adds chainsaw",
+      "name": "adds chainsaw, then stops at final switch",
       "autoName": true
     },
     {
@@ -645,7 +654,7 @@
       "owners": [
         ""
       ],
-      "name": "skips got:rocket launcher+got:shotgun+secret:73",
+      "name": "skips start room shotgun and secret-ledge rocket launcher",
       "autoName": true
     },
     {
@@ -736,7 +745,7 @@
       "owners": [
         ""
       ],
-      "name": "adds chainsaw 2",
+      "name": "adds chainsaw, then stops at SSG",
       "autoName": true
     },
     {
@@ -791,7 +800,7 @@
       "owners": [
         ""
       ],
-      "name": "skips got:shotgun+tag:7",
+      "name": "skips hell knight switch, shotgun on the way",
       "autoName": true
     },
     {
@@ -819,7 +828,7 @@
       "owners": [
         ""
       ],
-      "name": "skips SSG platform switch 2",
+      "name": "skips SSG platform switch, then skips SSG (to exit)",
       "autoName": true
     },
     {
@@ -856,7 +865,7 @@
       "owners": [
         ""
       ],
-      "name": "skips got:rocket launcher+got:shotgun+secret:73 2",
+      "name": "skips start room shotgun and secret-ledge rocket launcher, then skips SSG platform switch 2",
       "autoName": true
     },
     {
@@ -881,7 +890,7 @@
       "owners": [
         ""
       ],
-      "name": "skips SSG platform switch",
+      "name": "skips SSG platform switch, then skips SSG (stops at red key)",
       "autoName": true
     },
     {
@@ -899,7 +908,7 @@
         ""
       ],
       "fights": [],
-      "name": "skips got:rocket launcher+got:shotgun+secret:73",
+      "name": "skips start room shotgun and secret-ledge rocket launcher, then skips SSG platform switch",
       "autoName": true
     },
     {
@@ -1061,7 +1070,7 @@
         ""
       ],
       "fights": [],
-      "name": "skips got:rocket launcher+secret:103",
+      "name": "skips central hall secret-ledge rocket launcher",
       "autoName": true
     },
     {
@@ -1110,7 +1119,7 @@
         ""
       ],
       "fights": [],
-      "name": "skips secret:591+tag:46",
+      "name": "skips soulsphere room secret and switch",
       "autoName": true
     },
     {
@@ -1135,7 +1144,7 @@
         ""
       ],
       "fights": [],
-      "name": "skips got:rocket launcher+secret:103",
+      "name": "skips central hall secret-ledge rocket launcher",
       "autoName": true
     },
     {
@@ -1176,7 +1185,7 @@
         ""
       ],
       "fights": [],
-      "name": "skips backpack nook switch",
+      "name": "skips backpack nook switch, then skips central hall rocket launcher secret (stops at final switch)",
       "autoName": true
     },
     {
@@ -1193,7 +1202,7 @@
         ""
       ],
       "fights": [],
-      "name": "skips backpack nook switch 2",
+      "name": "skips backpack nook switch, then skips central hall rocket launcher secret (stops at blue key)",
       "autoName": true
     },
     {
