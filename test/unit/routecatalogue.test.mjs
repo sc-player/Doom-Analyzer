@@ -1381,3 +1381,97 @@ describe('listRoutes attempts (BL24 AC4)', () => {
     assert.deepEqual(l.none, ['t0', 'qq']);
   });
 });
+
+// BL28 AC2: buildCatalogue reads doc.unitNames itself and hands it to autoNames (before milestoneName).
+describe('buildCatalogue unit names (BL28 AC2)', () => {
+  const J = 'exit+line:12+tag:4';
+  const U = (key, tic) => ({ key, tic, end: tic });
+  const fin = { name: 'fin', end: 'exit', kind: 'run', owner: '', units: [U('tag:3', 20), U(J, 100)] };
+  const att = { name: 'att', end: 'death', kind: 'attempt', owner: '', units: [U('tag:3', 20), U('tag:4', 95)] };
+  const groups = (runs = [fin, att]) => [{ cat: 'm', runs }];
+  const NAMES = { 'tag:3': 'door', 'tag:4': 'lift', [J]: 'lift and exit' };
+  const rawKey = (n) => /tag:|exit\+line/.test(n);
+
+  test('stored unitNames name a route with a joined unit', () => {
+    const doc = { routes: [], unitNames: { ...NAMES } };
+    const r = catalogue.buildCatalogue(doc, groups());
+    assert.equal(r.doc.routes.length, 2);
+    for (const x of r.doc.routes) {
+      assert.equal(x.autoName, true);
+      assert.equal(typeof x.name, 'string');
+      assert.ok(x.name.length > 0);
+      assert.ok(!rawKey(x.name), x.name);
+    }
+    const want = catalogue.autoNames(catalogue.catalogueRoutes(r.doc), { unitNames: NAMES });
+    assert.equal(want.size, 2);
+    for (const x of r.doc.routes) assert.equal(x.name, want.get(x.id));
+  });
+
+  test('a single finished route with a joined unit is named "to exit"', () => {
+    const doc = { routes: [], unitNames: { ...NAMES } };
+    const r = catalogue.buildCatalogue(doc, groups([fin]));
+    assert.equal(r.doc.routes.length, 1);
+    assert.equal(r.doc.routes[0].name, 'to exit');
+    assert.equal(r.doc.routes[0].autoName, true);
+  });
+
+  test('unitNames beats milestones', () => {
+    const doc = { routes: [], milestones: { [J]: 'old label' }, unitNames: { ...NAMES, [J]: 'new label' } };
+    const r = catalogue.buildCatalogue(doc, groups(), { milestoneName: (k) => doc.milestones[k] });
+    const names = r.doc.routes.map(x => x.name);
+    assert.ok(names.every(n => typeof n === 'string'), JSON.stringify(names));
+    assert.ok(names.some(n => n.includes('new label')), JSON.stringify(names));
+    assert.ok(names.every(n => !n.includes('old label')), JSON.stringify(names));
+  });
+
+  test('the output keeps unitNames and milestones unchanged and the input is not changed', () => {
+    const doc = { map: 'm/x', extra: { a: 1 }, milestones: { [J]: 'old label', 'tag:3': 'start' }, unitNames: { ...NAMES }, routes: [] };
+    const copy = structuredClone(doc);
+    const r = catalogue.buildCatalogue(doc, groups());
+    assert.equal(JSON.stringify(r.doc.unitNames), JSON.stringify(doc.unitNames));
+    assert.equal(JSON.stringify(r.doc.milestones), JSON.stringify(doc.milestones));
+    assert.deepEqual(r.doc.extra, { a: 1 });
+    assert.deepEqual(Object.keys(r.doc).filter(k => k !== 'routes'), Object.keys(doc).filter(k => k !== 'routes'));
+    assert.deepEqual(doc, copy);
+    assert.ok(r.doc.routes.every(x => x.autoName === true), 'routes carry auto names');
+  });
+
+  test('typed names are untouched and the other route gets an auto name', () => {
+    const typed = { id: 'typed', cat: 'm', name: 'my route', units: ['tag:3', J], finished: true, furthest: J, owners: [''], fights: [] };
+    const doc = { routes: [typed], unitNames: { ...NAMES } };
+    const r = catalogue.buildCatalogue(doc, groups());
+    const t = r.doc.routes.find(x => x.id === 'typed');
+    assert.equal(t.name, 'my route');
+    assert.equal(t.autoName, undefined);
+    const other = r.doc.routes.find(x => x.id !== 'typed');
+    assert.equal(r.doc.routes.length, 2);
+    assert.equal(typeof other.name, 'string');
+    assert.equal(other.autoName, true);
+    assert.ok(!rawKey(other.name), other.name);
+  });
+
+  test('a second build changes nothing', () => {
+    const opts = {};
+    const r1 = catalogue.buildCatalogue({ routes: [], unitNames: { ...NAMES } }, groups(), opts);
+    assert.ok(r1.doc.routes.length === 2 && r1.doc.routes.every(x => typeof x.name === 'string' && x.autoName === true), 'first build names the routes');
+    const r2 = catalogue.buildCatalogue(r1.doc, groups(), opts);
+    assert.equal(JSON.stringify(r2.doc), JSON.stringify(r1.doc));
+    for (const c of r2.categories) {
+      assert.deepEqual(c.changed, []);
+      assert.deepEqual(c.added, []);
+      assert.deepEqual(c.removed, []);
+    }
+  });
+
+  test('a route with a unit missing from unitNames and milestones stays unnamed', () => {
+    const { 'tag:4': _drop, ...partial } = NAMES;
+    const r = catalogue.buildCatalogue({ routes: [], unitNames: partial }, groups());
+    const finished = r.doc.routes.find(x => x.finished);
+    const unnamed = r.doc.routes.find(x => x.units.includes('tag:4'));
+    assert.equal(unnamed.name, undefined);
+    assert.equal(unnamed.autoName, undefined);
+    // the finished route's phrase (skips tag:4) would need the unnamed unit's label, so it is left out too (AC1 rule)
+    assert.equal(finished.name, undefined);
+    for (const x of r.doc.routes) assert.ok(!rawKey(x.name ?? ''), x.id);
+  });
+});

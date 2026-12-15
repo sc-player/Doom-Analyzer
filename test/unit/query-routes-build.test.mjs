@@ -297,3 +297,46 @@ describe('query routes build (BL23 AC5)', () => {
     assert.equal(r.status, 1);
   });
 });
+
+describe('query routes build unit names (BL28 AC2)', () => {
+  const FIGHTS = { map: MAP, fights: [], unitNames: UNIT_NAMES, routes: [] };
+  const rawKey = (n) => /tag:|exit\+line/.test(n);
+
+  test('routes build names a route with a joined key from unitNames in fights.json', t => {
+    const s = setup(t, { user: true, others: false, fights: FIGHTS });
+    const r = s.q('routes', 'build');
+    assert.equal(r.status, 0, r.stderr);
+    const d = s.doc();
+    assert.equal(d.routes.length, 1);
+    assert.deepEqual(d.routes[0].units, REC);
+    assert.equal(d.routes[0].name, 'to exit');
+    assert.equal(d.routes[0].autoName, true);
+    assert.deepEqual(d.unitNames, UNIT_NAMES);
+  });
+
+  test('with every owner, unitNames alone name all routes', t => {
+    const s = setup(t, { user: true, others: true, fights: FIGHTS });
+    const r = s.q('routes', 'build');
+    assert.equal(r.status, 0, r.stderr);
+    const ms = s.doc().routes.filter(x => x.cat === 'm');
+    assert.equal(ms.length, 3);
+    for (const x of ms) {
+      assert.equal(x.autoName, true);
+      assert.equal(typeof x.name, 'string');
+      assert.ok(!rawKey(x.name), x.name);
+    }
+    assert.equal(new Set(ms.map(x => x.name)).size, 3);
+  });
+
+  test('a second routes build with unitNames says unchanged', t => {
+    const s = setup(t, { user: true, others: false, fights: FIGHTS });
+    assert.equal(s.q('routes', 'build').status, 0);
+    const first = s.bytes();
+    assert.equal(s.doc().routes[0].name, 'to exit');
+    const r = s.q('routes', 'build');
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(first.equals(s.bytes()));
+    assert.match(r.stdout, /unchanged \(1 route\)/);
+    assert.doesNotMatch(r.stdout, /wrote/);
+  });
+});

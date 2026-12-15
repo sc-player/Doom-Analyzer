@@ -181,7 +181,7 @@ export function buildCatalogue(doc, groups, { milestoneName } = {}) {
     reports.push({ cat, added: m.added, removed: m.removed, kept: m.kept.filter(id => catOf.get(id) === cat) });
   }
   const cats = new Set(groups.map(g => g.cat));
-  const names = autoNames(catalogueRoutes(cur).filter(r => cats.has(r.cat) && !r.noUnits), { milestoneName });
+  const names = autoNames(catalogueRoutes(cur).filter(r => cats.has(r.cat) && !r.noUnits), { milestoneName, unitNames: cur.unitNames });
   const routes = (cur.routes ?? []).map(r => (names.has(r.id) ? { ...r, name: names.get(r.id), autoName: true } : r));
   const final = { ...cur, routes };
   const finalById = new Map(routes.map(r => [r.id, r]));

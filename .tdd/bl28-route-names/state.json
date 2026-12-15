@@ -3,7 +3,7 @@
   "slug": "bl28-route-names",
   "status": "building",
   "created": "2026-12-15T20:33:31.926Z",
-  "updated": "2026-12-15T21:46:04.321Z",
+  "updated": "2026-12-15T21:54:00.630Z",
   "repo": "C:/Users/phili/source/repos/doom-run-analyzer",
   "testCommand": "npm test",
   "testSingleCommand": "node --test {file}",
@@ -27,7 +27,13 @@
     },
     {
       "id": "AC2",
-      "status": "pending"
+      "status": "done",
+      "testFiles": [
+        "test/unit/routecatalogue.test.mjs",
+        "test/unit/query-routes-build.test.mjs"
+      ],
+      "redEvidence": "10 failing (unitNames not passed by buildCatalogue)",
+      "greenEvidence": "npm test 2245 pass; one test corrected (finished route phrase needs unnamed unit => omitted, AC1 rule)"
     },
     {
       "id": "AC3",
@@ -70,6 +76,10 @@
     {
       "at": "2026-12-15T21:46:04.321Z",
       "event": "AC1 done"
+    },
+    {
+      "at": "2026-12-15T21:54:00.630Z",
+      "event": "AC2 done"
     }
   ],
   "interviewConfirmed": "2026-12-15T20:34:45.275Z",
