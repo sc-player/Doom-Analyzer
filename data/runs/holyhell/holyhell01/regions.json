@@ -6,107 +6,107 @@
     },
     {
       "id": "key:7815",
-      "name": "blue skull key"
+      "name": "blue key temple ring"
     },
     {
       "id": "weapon:250",
-      "name": "bfg9000"
+      "name": "central star hall"
     },
     {
       "id": "weapon:251",
-      "name": "super shotgun"
+      "name": "central star hall"
     },
     {
       "id": "weapon:252",
-      "name": "plasma rifle"
+      "name": "central star hall"
     },
     {
       "id": "weapon:253",
-      "name": "rocket launcher"
+      "name": "central star hall"
     },
     {
       "id": "item:24",
-      "name": "megasphere"
+      "name": "megasphere nook"
     },
     {
       "id": "item:254",
-      "name": "backpack"
+      "name": "central star hall"
     },
     {
       "id": "item:255",
-      "name": "backpack 2"
+      "name": "central star hall"
     },
     {
       "id": "item:272",
-      "name": "invulnerability"
+      "name": "central star hall"
     },
     {
       "id": "item:276",
-      "name": "megasphere 2"
+      "name": "central star hall"
     },
     {
       "id": "item:834",
-      "name": "megasphere 3"
+      "name": "central star hall"
     },
     {
       "id": "item:901",
-      "name": "backpack 3"
+      "name": "central star hall"
     },
     {
       "id": "item:902",
-      "name": "backpack 4"
+      "name": "central star hall"
     },
     {
       "id": "item:903",
-      "name": "backpack 5"
+      "name": "central star hall"
     },
     {
       "id": "item:904",
-      "name": "backpack 6"
+      "name": "central star hall"
     },
     {
       "id": "item:905",
-      "name": "backpack 7"
+      "name": "central star hall"
     },
     {
       "id": "item:906",
-      "name": "backpack 8"
+      "name": "central star hall"
     },
     {
       "id": "item:909",
-      "name": "soulsphere"
+      "name": "east hall"
     },
     {
       "id": "item:912",
-      "name": "soulsphere 2"
+      "name": "east hall"
     },
     {
       "id": "item:1763",
-      "name": "megasphere 4"
+      "name": "east spectre cave"
     },
     {
       "id": "item:1766",
-      "name": "megasphere 5"
+      "name": "east spectre cave"
     },
     {
       "id": "item:6311",
-      "name": "megasphere 6"
+      "name": "right complex north inner block"
     },
     {
       "id": "item:6820",
-      "name": "invulnerability 2"
+      "name": "north room gallery"
     },
     {
       "id": "item:6824",
-      "name": "megasphere 7"
+      "name": "north room gallery"
     },
     {
       "id": "item:6881",
-      "name": "megasphere 8"
+      "name": "south diamond room"
     },
     {
       "id": "item:7208",
-      "name": "megasphere 9"
+      "name": "west yard north building"
     },
     {
       "id": "item:7503",
@@ -118,243 +118,243 @@
     },
     {
       "id": "item:7551",
-      "name": "soulsphere 3"
+      "name": "north strip soulsphere cell"
     },
     {
       "id": "item:7552",
-      "name": "partial invisibility"
+      "name": "north strip invisibility cell"
     },
     {
       "id": "item:7568",
-      "name": "soulsphere 4"
+      "name": "blue key temple ring"
     },
     {
       "id": "item:7570",
-      "name": "soulsphere 5"
+      "name": "south diamond room"
     },
     {
       "id": "item:7571",
-      "name": "soulsphere 6"
+      "name": "south diamond room"
     },
     {
       "id": "item:7574",
-      "name": "soulsphere 7"
+      "name": "south diamond room"
     },
     {
       "id": "item:7576",
-      "name": "soulsphere 8"
+      "name": "north room gallery"
     },
     {
       "id": "item:7578",
-      "name": "soulsphere 9"
+      "name": "column hall"
     },
     {
       "id": "item:7579",
-      "name": "soulsphere 10"
+      "name": "column hall"
     },
     {
       "id": "item:7581",
-      "name": "soulsphere 11"
+      "name": "right complex south ring"
     },
     {
       "id": "item:7583",
-      "name": "soulsphere 12"
+      "name": "right complex north ring"
     },
     {
       "id": "item:7585",
-      "name": "soulsphere 13"
+      "name": "right complex north ring"
     },
     {
       "id": "item:7586",
-      "name": "soulsphere 14"
+      "name": "right complex south ring"
     },
     {
       "id": "item:7590",
-      "name": "megasphere 11"
+      "name": "far-right east gallery"
     },
     {
       "id": "item:7593",
-      "name": "invulnerability 4"
+      "name": "far-right east gallery"
     },
     {
       "id": "item:7594",
-      "name": "megasphere 12"
+      "name": "far-right east gallery"
     },
     {
       "id": "item:7598",
-      "name": "soulsphere 15"
+      "name": "far-right north hall"
     },
     {
       "id": "item:7599",
-      "name": "soulsphere 16"
+      "name": "far-right north hall"
     },
     {
       "id": "item:7600",
-      "name": "soulsphere 17"
+      "name": "far-right north hall"
     },
     {
       "id": "item:7601",
-      "name": "soulsphere 18"
+      "name": "far-right south hall"
     },
     {
       "id": "item:7602",
-      "name": "soulsphere 19"
+      "name": "far-right south hall"
     },
     {
       "id": "item:7603",
-      "name": "soulsphere 20"
+      "name": "far-right south hall"
     },
     {
       "id": "item:7606",
-      "name": "megasphere 13"
+      "name": "right complex north ring"
     },
     {
       "id": "item:7608",
-      "name": "megasphere 14"
+      "name": "right complex grid pens"
     },
     {
       "id": "item:7612",
-      "name": "megasphere 15"
+      "name": "right complex south ring"
     },
     {
       "id": "item:7617",
-      "name": "megasphere 16"
+      "name": "right complex south inner block"
     },
     {
       "id": "item:7623",
-      "name": "megasphere 17"
+      "name": "right complex north inner block"
     },
     {
       "id": "item:7626",
-      "name": "megasphere 18"
+      "name": "column hall"
     },
     {
       "id": "item:7629",
-      "name": "megasphere 19"
+      "name": "column hall"
     },
     {
       "id": "item:8125",
-      "name": "megasphere 20"
+      "name": "central star hall"
     },
     {
       "id": "item:8126",
-      "name": "megasphere 21"
+      "name": "column hall"
     },
     {
       "id": "item:8189",
-      "name": "soulsphere 21"
+      "name": "north round room"
     },
     {
       "id": "secret:1311",
-      "name": "secret (sector 1311)"
+      "name": "secret room"
     },
     {
       "id": "s1:144",
-      "name": "S1 floor lower to lowest adjacent (tag 1)"
+      "name": "central star hall"
     },
     {
       "id": "s1:1091",
-      "name": "S1 floor lower to lowest adjacent (tag 46)"
+      "name": "blue key temple ring"
     },
     {
       "id": "s1:1422",
-      "name": "S1 floor lower to lowest adjacent (tag 460)"
+      "name": "north metal hall"
     },
     {
       "id": "s1:1915",
-      "name": "S1 door open stay (tag 134)"
+      "name": "column hall"
     },
     {
       "id": "s1:1926",
-      "name": "S1 floor lower to lowest adjacent (tag 134)"
+      "name": "column hall"
     },
     {
       "id": "s1:2619",
-      "name": "S1 floor lower to lowest adjacent (tag 167)"
+      "name": "right complex north ring"
     },
     {
       "id": "s1:2797",
-      "name": "S1 floor lower to lowest adjacent (tag 169)"
+      "name": "right complex south ring"
     },
     {
       "id": "s1:2925",
-      "name": "S1 floor lower to lowest adjacent (tag 50)"
+      "name": "right complex north inner block"
     },
     {
       "id": "s1:2931",
-      "name": "S1 floor lower to lowest adjacent (tag 171)"
+      "name": "right complex south ring"
     },
     {
       "id": "s1:2936",
-      "name": "S1 floor lower to lowest adjacent (tag 170)"
+      "name": "right complex north ring"
     },
     {
       "id": "s1:3031",
-      "name": "S1 floor lower to lowest adjacent (tag 49)"
+      "name": "right complex south inner block"
     },
     {
       "id": "s1:4289",
-      "name": "S1 door open stay (tag 216)"
+      "name": "far-right east gallery"
     },
     {
       "id": "s1:4315",
-      "name": "S1 door open stay (tag 217)"
+      "name": "far-right east gallery"
     },
     {
       "id": "s1:4364",
-      "name": "S1 floor lower to lowest adjacent (tag 166)"
+      "name": "right complex grid pens"
     },
     {
       "id": "s1:4366",
-      "name": "S1 floor lower to lowest adjacent (tag 173)"
+      "name": "far-right east gallery"
     },
     {
       "id": "s1:4455",
-      "name": "S1 floor lower to lowest adjacent (tag 203)"
+      "name": "north round room"
     },
     {
       "id": "s1:4552",
-      "name": "S1 floor lower to lowest adjacent (tag 205)"
+      "name": "north room gallery"
     },
     {
       "id": "s1:5300",
-      "name": "S1 floor lower to lowest adjacent (tag 243)"
+      "name": "south diamond room"
     },
     {
       "id": "s1:5395",
-      "name": "S1 floor lower to lowest adjacent (tag 276)"
+      "name": "east hall"
     },
     {
       "id": "s1:5400",
-      "name": "S1 floor lower to lowest adjacent (tag 277)"
+      "name": "blue key temple ring"
     },
     {
       "id": "s1:5789",
-      "name": "S1 door open stay (tag 280)"
+      "name": "north strip east passage"
     },
     {
       "id": "s1:5847",
-      "name": "S1 floor lower to lowest adjacent (tag 287)"
+      "name": "north strip east room"
     },
     {
       "id": "s1:5853",
-      "name": "S1 door open, wait, close (tag 328)"
+      "name": "north strip east door cell"
     },
     {
       "id": "s1:5858",
-      "name": "S1 door open, wait, close (tag 328) 2"
+      "name": "north strip invisibility cell"
     },
     {
       "id": "s1:5864",
-      "name": "S1 door open, wait, close (tag 329)"
+      "name": "north strip west door cell"
     },
     {
       "id": "s1:5869",
-      "name": "S1 door open, wait, close (tag 329) 2"
+      "name": "north strip soulsphere cell"
     },
     {
       "id": "s1:6760",
-      "name": "S1 floor lower to highest adjacent (tag 28)"
+      "name": "central star hall"
     },
     {
       "id": "s1:7509",
@@ -362,31 +362,31 @@
     },
     {
       "id": "s1:8000",
-      "name": "S1 floor lower to lowest adjacent (tag 377)"
+      "name": "west yard north building"
     },
     {
       "id": "s1:8363",
-      "name": "S1 floor lower to lowest adjacent (tag 378)"
+      "name": "west yard north building"
     },
     {
       "id": "s1:8366",
-      "name": "S1 floor lower to lowest adjacent (tag 380)"
+      "name": "west yard north building"
     },
     {
       "id": "s1:8369",
-      "name": "S1 floor lower to lowest adjacent (tag 379)"
+      "name": "west yard north building"
     },
     {
       "id": "s1:8372",
-      "name": "S1 floor lower to lowest adjacent (tag 381)"
+      "name": "west yard north building"
     },
     {
       "id": "s1:8709",
-      "name": "S1 floor lower to lowest adjacent (tag 439)"
+      "name": "south grid block"
     },
     {
       "id": "s1:8719",
-      "name": "S1 floor lower to lowest adjacent (tag 438)"
+      "name": "south grid block"
     },
     {
       "id": "s1:8905",
@@ -402,15 +402,15 @@
     },
     {
       "id": "s1:9026",
-      "name": "S1 door open stay (fast) (tag 463)"
+      "name": "north metal hall"
     },
     {
       "id": "s1:9485",
-      "name": "S1 floor lower to lowest adjacent (tag 476)"
+      "name": "far-west cave"
     },
     {
       "id": "s1:9518",
-      "name": "S1 floor raise to next higher, change texture (tag 478)"
+      "name": "far-west cave"
     },
     {
       "id": "s1:9629",
@@ -470,13 +470,443 @@
     },
     {
       "id": "s1:11370",
-      "name": "S1 floor lower to lowest adjacent (tag 477)"
+      "name": "far-west cave"
     },
     {
       "id": "exit:0",
-      "name": "exit"
+      "name": "central star hall"
+    },
+    {
+      "id": "name:80",
+      "sector": 80,
+      "name": "south hall"
+    },
+    {
+      "id": "name:87",
+      "sector": 87,
+      "name": "north strip"
+    },
+    {
+      "id": "name:90",
+      "sector": 90,
+      "name": "great revenant pen"
+    },
+    {
+      "id": "name:94",
+      "sector": 94,
+      "name": "revenant pen 1"
+    },
+    {
+      "id": "name:95",
+      "sector": 95,
+      "name": "revenant pen 2"
+    },
+    {
+      "id": "name:96",
+      "sector": 96,
+      "name": "revenant pen 3"
+    },
+    {
+      "id": "name:97",
+      "sector": 97,
+      "name": "revenant pen 4"
+    },
+    {
+      "id": "name:98",
+      "sector": 98,
+      "name": "revenant pen row"
+    },
+    {
+      "id": "name:102",
+      "sector": 102,
+      "name": "revenant pen west"
+    },
+    {
+      "id": "name:265",
+      "sector": 265,
+      "name": "south cave imp pen 1"
+    },
+    {
+      "id": "name:266",
+      "sector": 266,
+      "name": "south cave imp pen 2"
+    },
+    {
+      "id": "name:267",
+      "sector": 267,
+      "name": "south cave big imp pen"
+    },
+    {
+      "id": "name:268",
+      "sector": 268,
+      "name": "south cave imp pen 3"
+    },
+    {
+      "id": "name:272",
+      "sector": 272,
+      "name": "south cave mixed pen"
+    },
+    {
+      "id": "name:384",
+      "sector": 384,
+      "name": "right complex cross corridor"
+    },
+    {
+      "id": "name:396",
+      "sector": 396,
+      "name": "right complex northwest rooms"
+    },
+    {
+      "id": "name:399",
+      "sector": 399,
+      "name": "right complex southwest rooms"
+    },
+    {
+      "id": "name:566",
+      "sector": 566,
+      "name": "north cacodemon chamber"
+    },
+    {
+      "id": "name:608",
+      "sector": 608,
+      "name": "south cacodemon and pain elemental chamber"
+    },
+    {
+      "id": "name:886",
+      "sector": 886,
+      "name": "far-right wedge"
+    },
+    {
+      "id": "name:910",
+      "sector": 910,
+      "name": "far-right south pens"
+    },
+    {
+      "id": "name:914",
+      "sector": 914,
+      "name": "far-right north pens"
+    },
+    {
+      "id": "name:922",
+      "sector": 922,
+      "name": "far-right north strip"
+    },
+    {
+      "id": "name:923",
+      "sector": 923,
+      "name": "far-right south strip"
+    },
+    {
+      "id": "name:974",
+      "sector": 974,
+      "name": "north room pen 1"
+    },
+    {
+      "id": "name:975",
+      "sector": 975,
+      "name": "north room pen 2"
+    },
+    {
+      "id": "name:980",
+      "sector": 980,
+      "name": "north room pen 3"
+    },
+    {
+      "id": "name:981",
+      "sector": 981,
+      "name": "north room pen 4"
     }
   ],
   "exclude": [],
-  "sectors": {}
+  "sectors": {},
+  "cuts": [
+    [
+      0,
+      87
+    ],
+    [
+      63,
+      89
+    ],
+    [
+      64,
+      88
+    ],
+    [
+      77,
+      86
+    ],
+    [
+      78,
+      86
+    ],
+    [
+      78,
+      80
+    ],
+    [
+      79,
+      86
+    ],
+    [
+      79,
+      83
+    ],
+    [
+      136,
+      138
+    ],
+    [
+      1165,
+      1167
+    ],
+    [
+      1167,
+      1683
+    ],
+    [
+      1167,
+      1685
+    ],
+    [
+      1681,
+      1683
+    ],
+    [
+      1682,
+      1683
+    ],
+    [
+      1685,
+      1686
+    ],
+    [
+      1686,
+      1687
+    ],
+    [
+      1686,
+      1688
+    ],
+    [
+      386,
+      649
+    ],
+    [
+      390,
+      395
+    ],
+    [
+      391,
+      399
+    ],
+    [
+      391,
+      396
+    ],
+    [
+      392,
+      398
+    ],
+    [
+      393,
+      397
+    ],
+    [
+      394,
+      400
+    ],
+    [
+      395,
+      396
+    ],
+    [
+      398,
+      399
+    ],
+    [
+      405,
+      534
+    ],
+    [
+      406,
+      423
+    ],
+    [
+      422,
+      843
+    ],
+    [
+      450,
+      484
+    ],
+    [
+      478,
+      479
+    ],
+    [
+      478,
+      481
+    ],
+    [
+      481,
+      587
+    ],
+    [
+      486,
+      587
+    ],
+    [
+      487,
+      587
+    ],
+    [
+      490,
+      587
+    ],
+    [
+      491,
+      587
+    ],
+    [
+      492,
+      587
+    ],
+    [
+      493,
+      494
+    ],
+    [
+      493,
+      495
+    ],
+    [
+      495,
+      545
+    ],
+    [
+      498,
+      545
+    ],
+    [
+      500,
+      545
+    ],
+    [
+      503,
+      508
+    ],
+    [
+      505,
+      545
+    ],
+    [
+      506,
+      545
+    ],
+    [
+      507,
+      545
+    ],
+    [
+      546,
+      638
+    ],
+    [
+      590,
+      637
+    ],
+    [
+      892,
+      921
+    ],
+    [
+      892,
+      893
+    ],
+    [
+      892,
+      920
+    ],
+    [
+      908,
+      918
+    ],
+    [
+      908,
+      917
+    ],
+    [
+      908,
+      916
+    ],
+    [
+      909,
+      910
+    ],
+    [
+      909,
+      919
+    ],
+    [
+      909,
+      911
+    ],
+    [
+      910,
+      919
+    ],
+    [
+      911,
+      919
+    ],
+    [
+      912,
+      919
+    ],
+    [
+      913,
+      919
+    ],
+    [
+      914,
+      918
+    ],
+    [
+      915,
+      918
+    ],
+    [
+      916,
+      918
+    ],
+    [
+      917,
+      918
+    ],
+    [
+      918,
+      922
+    ],
+    [
+      918,
+      921
+    ],
+    [
+      919,
+      923
+    ],
+    [
+      919,
+      920
+    ],
+    [
+      922,
+      924
+    ],
+    [
+      923,
+      924
+    ]
+  ]
 }

@@ -1,0 +1,11 @@
+{
+  "name": "holyhell01",
+  "wad": "holyhell",
+  "mapFolder": "holyhell01",
+  "map": "MAP01",
+  "category": "",
+  "categoryName": "UV Speed",
+  "skill": 4,
+  "source": "holyhell/holyhell01",
+  "attemptMinTics": null
+}

@@ -1,0 +1,182 @@
+{
+  "map": "holyhell/holyhell01",
+  "fights": [],
+  "routes": [
+    {
+      "id": "9324a3b4",
+      "cat": "m",
+      "units": [
+        "got:super shotgun",
+        "got:chaingun+tag:1",
+        "got:plasma rifle+got:rocket launcher",
+        "got:BFG9000",
+        "got:shotgun",
+        "tag:46",
+        "tag:134",
+        "tag:49",
+        "tag:50",
+        "tag:166",
+        "tag:169",
+        "tag:170",
+        "tag:171",
+        "tag:173",
+        "tag:167",
+        "tag:216",
+        "tag:217",
+        "tag:243",
+        "tag:203",
+        "tag:205",
+        "tag:276",
+        "tag:277",
+        "exit"
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        ""
+      ],
+      "fights": []
+    },
+    {
+      "id": "adb84894",
+      "cat": "m",
+      "units": [
+        "got:super shotgun",
+        "got:chaingun+tag:1",
+        "got:plasma rifle+got:rocket launcher",
+        "got:BFG9000",
+        "got:shotgun",
+        "tag:46",
+        "tag:134",
+        "tag:49",
+        "tag:50",
+        "tag:166",
+        "tag:169",
+        "tag:170",
+        "tag:171",
+        "tag:173",
+        "tag:167",
+        "tag:217",
+        "tag:216",
+        "tag:243"
+      ],
+      "finished": false,
+      "furthest": "tag:243",
+      "owners": [
+        ""
+      ],
+      "fights": []
+    },
+    {
+      "id": "e34b5a35",
+      "cat": "m",
+      "units": [
+        "got:super shotgun",
+        "got:chaingun+tag:1",
+        "got:plasma rifle+got:rocket launcher",
+        "got:BFG9000",
+        "got:shotgun",
+        "tag:46",
+        "tag:134",
+        "tag:49",
+        "tag:50",
+        "tag:166",
+        "tag:169",
+        "tag:170",
+        "tag:171",
+        "tag:167",
+        "tag:173"
+      ],
+      "finished": false,
+      "furthest": "tag:173",
+      "owners": [
+        ""
+      ],
+      "fights": []
+    },
+    {
+      "id": "f38d283e",
+      "cat": "m",
+      "units": [
+        "got:super shotgun",
+        "got:chaingun+tag:1",
+        "got:plasma rifle+got:rocket launcher",
+        "got:BFG9000",
+        "tag:46",
+        "got:shotgun",
+        "tag:134",
+        "tag:49",
+        "tag:50",
+        "tag:166",
+        "tag:169",
+        "tag:170",
+        "tag:171",
+        "tag:173",
+        "tag:167",
+        "tag:216",
+        "tag:217",
+        "tag:243",
+        "tag:203"
+      ],
+      "finished": false,
+      "furthest": "tag:203",
+      "owners": [
+        ""
+      ],
+      "fights": []
+    },
+    {
+      "id": "6678b195",
+      "cat": "m",
+      "units": [
+        "got:super shotgun",
+        "got:chaingun+tag:1",
+        "got:plasma rifle+got:rocket launcher",
+        "tag:46",
+        "got:BFG9000",
+        "got:shotgun",
+        "tag:134",
+        "tag:49",
+        "tag:50",
+        "tag:166",
+        "tag:169",
+        "tag:170",
+        "tag:167",
+        "tag:171",
+        "tag:173"
+      ],
+      "finished": false,
+      "furthest": "tag:173",
+      "owners": [
+        ""
+      ],
+      "fights": []
+    },
+    {
+      "id": "3e758b40",
+      "cat": "m",
+      "units": [
+        "got:super shotgun",
+        "got:chaingun+tag:1",
+        "got:plasma rifle+got:rocket launcher",
+        "got:BFG9000",
+        "got:shotgun",
+        "tag:46",
+        "tag:134",
+        "tag:49",
+        "tag:50",
+        "tag:166",
+        "tag:169",
+        "tag:170",
+        "tag:167",
+        "tag:171"
+      ],
+      "finished": false,
+      "furthest": "tag:171",
+      "owners": [
+        ""
+      ],
+      "fights": []
+    }
+  ]
+}
