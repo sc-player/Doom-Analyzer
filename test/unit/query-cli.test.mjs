@@ -86,6 +86,23 @@ describe('scripts/query.mjs (BL6 AC7)', () => {
     ]);
   });
 
+  test('run compare and run milestones show the catalogue\'s milestone names where fights.json names them; JSON and CSV keep the ids and add the names', (t) => {
+    const sb = setup(t);
+    const fp = join(sb.paths.runs, 'strg', 'strg04', 'fights.json');
+    writeFileSync(fp, JSON.stringify({ milestones: { 'tag:3': 'main switch' }, routes: [], fights: [] }));
+    const txt = cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--cat', 'm']).stdout;
+    assert.match(txt, /start\s+main switch\s/);
+    assert.doesNotMatch(txt, /tag:3/);
+    assert.match(txt, /main switch\s+tag:4/, 'an unnamed milestone shows its id');
+    const c = json(cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--cat', 'm', '--json']));
+    assert.deepEqual([c.rows[0].to, c.rows[0].toName, c.rows[1].fromName, c.rows[1].toName], ['tag:3', 'main switch', 'main switch', 'tag:4']);
+    const csv = cli(sb, ['strg/strg04', 'run', 'compare', '239', 'pb', '--cat', 'm', '--csv']).stdout;
+    assert.match(csv.split(/\r?\n/)[0], /^kind,from,to,fromName,toName,/);
+    const m = json(cli(sb, ['strg/strg04', 'run', 'milestones', 'pb', '--cat', 'm', '--json'])).rows;
+    assert.deepEqual(m.map(x => [x.id, x.name]), [['tag:3', 'main switch'], ['tag:4', null], ['line:12', null], ['exit', null]]);
+    assert.match(cli(sb, ['strg/strg04', 'run', 'milestones', 'pb', '--cat', 'm']).stdout, /tag:3\s+main switch\s/);
+  });
+
   test('without --cat the UV Speed view: every finished run, its PB from strg04/analysis/pb.json', (t) => {
     const sb = setup(t);
     const rs = json(cli(sb, ['strg/strg04', 'map', 'runs', '--json']));

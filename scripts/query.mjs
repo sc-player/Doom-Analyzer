@@ -912,6 +912,9 @@ function main() {
     else console.log(table(rows, cols));
   };
   // text shows the region's name where CSV and JSON have id and name (BL24 AC15): the table for callers that pass no text
+  // a milestone's catalogue name (fights.json milestones; its id when unnamed): the wording routes list uses
+  const fp = join(dir, 'fights.json'); let msDoc; const msNames = () => (msDoc ??= (existsSync(fp) ? JSON.parse(readFileSync(fp, 'utf8')).milestones ?? {} : {}));
+  const mname = id => (id === 'start' || id === 'end' ? id : msNames()[id] ?? id);
   const nameTable = (rows, cols) => table(rows.map(r => ('regionName' in r ? { ...r, region: r.regionName } : r)), cols.filter(c => c !== 'regionName'));
   switch (command) {
     case 'runs': {
@@ -971,8 +974,9 @@ function main() {
     case 'milestones': {
       const r = pickAny(args[0]);
       const data = r.milestones.map(m => withRegion(m, r, m.tic));
-      const rows = data.map(m => ({ ...m, time: formatTics(m.tic) }));
-      { const cols = ['tic', 'time', 'id', ...rc, 'label']; out({ rows: data }, rows, cols, nameTable(rows, cols)); }
+      const named = Object.keys(msNames()).length > 0;   // a map with no milestone names has no name column
+      const rows = data.map(m => ({ ...m, ...(named ? { name: msNames()[m.id] ?? null } : {}), time: formatTics(m.tic) }));
+      { const cols = ['tic', 'time', 'id', ...(named ? ['name'] : []), ...rc, 'label']; out({ rows: named ? rows.map(({ time, ...m }) => m) : data }, rows, cols, nameTable(rows, cols)); }
       break;
     }
     case 'compare': {
@@ -1009,10 +1013,14 @@ function main() {
         break;
       }
       const c = asFarAsBoth(compareRuns(a, b), a, b);
-      const rows = c.segments.map(s => ({ kind: s.kind, from: s.from, to: s.to, [a.name]: sec(s.a.tics), [b.name]: sec(s.b.tics),
-        delta: sec(s.deltaTics), cumulative: sec(s.cumulativeTics), route: s.kind === 'route' ? `${s.a.ids.join(' ')} | ${s.b.ids.join(' ')}` : '' }));
-      const cols = ['kind', 'from', 'to', a.name, b.name, 'delta', 'cumulative', 'route'];
-      out({ rows: c.segments, a: { name: a.name }, b: { name: b.name }, ...Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'segments')) }, rows, cols, `${a.name} vs ${b.name} (delta = ${b.name} - ${a.name})\n${table(rows, cols)}\n` +
+      // CSV and JSON keep the milestone ids and add the names; the text shows the names (the BL24 id and name rule)
+      const rows = c.segments.map(s => ({ kind: s.kind, from: s.from, to: s.to, fromName: mname(s.from), toName: mname(s.to), [a.name]: sec(s.a.tics), [b.name]: sec(s.b.tics),
+        delta: sec(s.deltaTics), cumulative: sec(s.cumulativeTics), route: s.kind === 'route' ? `${s.a.ids.join(' ')} | ${s.b.ids.join(' ')}` : '',
+        routeNames: s.kind === 'route' ? `${s.a.ids.map(mname).join(' > ')} | ${s.b.ids.map(mname).join(' > ')}` : '' }));
+      const cols = ['kind', 'from', 'to', 'fromName', 'toName', a.name, b.name, 'delta', 'cumulative', 'route', 'routeNames'];
+      const textRows = rows.map(r => ({ ...r, from: r.fromName, to: r.toName, route: r.routeNames }));
+      const textCols = cols.filter(k => !['fromName', 'toName', 'routeNames'].includes(k));
+      out({ rows: c.segments.map(s => ({ ...s, fromName: mname(s.from), toName: mname(s.to) })), a: { name: a.name }, b: { name: b.name }, ...Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'segments')) }, rows, cols, `${a.name} vs ${b.name} (delta = ${b.name} - ${a.name})\n${table(textRows, textCols)}\n` +
         `total ${sec(c.total.aTics)} vs ${sec(c.total.bTics)}  delta ${sec(c.total.deltaTics)}`);
       break;
     }

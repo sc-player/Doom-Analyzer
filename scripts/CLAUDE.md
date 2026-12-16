@@ -198,7 +198,7 @@ and exit 0. `routes fights --propose <player>/<run>` may take a player's run as 
 on that route (a player's `fight-data.json` has the same shape as the user's).
 
 Commands:
-- `run milestones <run>`: keys, secrets, first activation of one-shot switches S1 and shoot-switches G1 keyed by tag, exit.
+- `run milestones <run>`: keys, secrets, first activation of one-shot switches S1 and shoot-switches G1 keyed by tag, exit. A milestone shows its catalogue name (fights.json `milestones`; its id when unnamed) in the text of `run milestones` and `run compare` (user, 2026-12-16: names, not tag ids); JSON and CSV keep `id` / `from` / `to` and add `name` / `fromName` / `toName` (and `routeNames` in the compare CSV), the BL24 id-and-name rule; a map with no milestone names has no `name` column.
   Walk-overs, repeatable switches and exit lines are not milestones ("a specific action you do").
 - `run compare <a> [b] [--by regions]`, `stats sections` (PB/best/median, sum of best), `stats regions` (time per region), `run route <run>`,
   `routes regions [--all]` (named regions only unless `--all`), `stats bursts`, `run pickups` (one table, a `who` column says which run took the item; was two lists), `run sectors`, `map deaths` (where attempts

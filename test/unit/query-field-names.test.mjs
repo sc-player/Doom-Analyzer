@@ -140,7 +140,7 @@ describe('tic columns end in Tic or Tics (BL24 AC18)', () => {
     assert.equal(head(SANDBOX['stats sections']), 'from,to,runs,pbS,bestS,bestRun,kills pb/best,medianS,lossS,deaths,resets');
     assert.equal(head(SANDBOX['stats fights']), 'route,id,name,from,to,start,time');
     assert.equal(head(SANDBOX['stats attempts']), 'route,fight,entered,through,died,reset,best,median');
-    assert.equal(head(SANDBOX['run compare']), 'kind,from,to,st04m602,someplayer/st04m602,delta,cumulative,route');
+    assert.equal(head(SANDBOX['run compare']), 'kind,from,to,fromName,toName,st04m602,someplayer/st04m602,delta,cumulative,route,routeNames');
     assert.equal(head(SANDBOX['run route']), 'at,region,regionName,step,time');
     assert.equal(firstLine(a.q(...AMMO_ARGS, '--cat', 'm', '--csv')), 'at,region,regionName,time,bullets,shells,40mm,.223,weapons');
   });
