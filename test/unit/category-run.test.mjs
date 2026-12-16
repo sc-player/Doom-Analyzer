@@ -5,7 +5,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, normalize, relative } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -2526,5 +2526,39 @@ describe('BL24 AC8: the milestone count is stored', () => {
     const g = given(t, { lines: { lines: MS_LINES } });
     await run(g, g.paths);
     assert.equal(idxOf(g, F189).milestones, '3');
+  });
+});
+
+// BR5: a file open in another program (Excel holds index.csv) stops the run before anything is written
+describe('regression: a locked output file stops the run with a clear message (BR5)', () => {
+  test('lockedFiles lists the existing output files that cannot be opened for writing', async () => {
+    const { lockedFiles } = await loadRun();
+    const dir = mkdtempSync(join(tmpdir(), 'dra-lock-'));
+    try {
+      mkdirSync(join(dir, 'strg04m', 'analysis'), { recursive: true });
+      writeFileSync(join(dir, 'index.csv'), 'a\n');
+      writeFileSync(join(dir, 'attempts.csv'), 'a\n');
+      writeFileSync(join(dir, 'strg04m', 'analysis', 'progress.csv'), 'a\n');
+      const busy = (p) => { if (/index\.csv$|progress\.csv$/.test(p)) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); return 1; };
+      assert.deepEqual(lockedFiles(dir, { open: busy, close: () => {} }).sort(), ['index.csv', 'strg04m/analysis/progress.csv']);
+      assert.deepEqual(lockedFiles(dir, { open: () => 1, close: () => {} }), []);
+      const other = () => { throw Object.assign(new Error('nope'), { code: 'ENOENT' }); };
+      assert.throws(() => lockedFiles(dir, { open: other, close: () => {} }), /nope/);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  test('processDemos stops before replaying or writing when index.csv is open elsewhere', { timeout: 60000 }, async (t) => {
+    if (process.platform !== 'win32') { t.skip('Windows file sharing only'); return; }
+    const ctx = setup(t, { [F189]: { buf: demoBuf() } });
+    mkdirSync(mapDir(ctx.sb), { recursive: true });
+    const idx = join(mapDir(ctx.sb), 'index.csv');
+    writeFileSync(idx, '');
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH() });
+    const held = await holdOpen(idx, 4000);
+    if (!held) { t.skip('pwsh not available'); return; }
+    if (held.error) { t.skip(held.error); return; }
+    await assert.rejects(run(ctx, [ctx.demo(F189)]), /close index\.csv and run again/);
+    await held.released;
+    assert.equal(existsSync(join(mapDir(ctx.sb), 'runs')), false, 'a run folder was written');
   });
 });

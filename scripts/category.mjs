@@ -100,7 +100,13 @@ async function main() {
     usage(command ? `unknown subcommand: ${command}` : '');
   }
 
-  const result = await processDemos(paths, { jobs, traceBuild: traceBuild(), maps, retrace: !!parsed.values.retrace });
+  let result;
+  try { result = await processDemos(paths, { jobs, traceBuild: traceBuild(), maps, retrace: !!parsed.values.retrace }); } catch (e) {
+    // BR5: a locked output file stops the run before anything is written: one line, no stack trace
+    if (e.code !== 'LOCKED') throw e;
+    console.error(`error: ${e.message}`);
+    process.exit(1);
+  }
   const outcomes = [...result.outcomes, ...refused];
   for (const o of outcomes) console.log(reportLine(o));
   // warnings (an invalid category.json, intent.csv lines) never change the exit code

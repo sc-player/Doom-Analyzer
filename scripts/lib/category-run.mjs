@@ -5,7 +5,7 @@
 // A demo inside the demo dir belongs to its folder (the map key, e.g. strg/strg04); one outside it (or directly in
 // the demo dir) is placed by the WAD/map recorded in it.
 import {
-  copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync,
+  closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -304,6 +304,30 @@ function milestonesOf(g, traceText) {
   return g.lines.v == null ? '' : String(milestoneCount(traceText, g.lines.v));
 }
 
+// BR5: the existing output files of a map folder (index.csv, attempts.csv, a player's attempts.csv, each view's
+// analysis/progress.csv and pb.json) that cannot be opened for writing, as paths relative to the map folder. On Windows a file
+// open in another program (index.csv in Excel) fails the write after the run folders are already written. opts.open / close
+// for tests; an error other than a lock is thrown.
+export function lockedFiles(dir, { open = openSync, close = closeSync } = {}) {
+  const found = [];
+  const add = rel => { if (existsSync(join(dir, ...rel.split('/')))) found.push(rel); };
+  add('index.csv'); add('attempts.csv');
+  if (existsSync(dir)) {
+    for (const d of readdirSync(dir, { withFileTypes: true })) {
+      if (!d.isDirectory()) continue;
+      if (d.name === 'attempts') {
+        for (const o of readdirSync(join(dir, d.name), { withFileTypes: true })) if (o.isDirectory()) add(`attempts/${o.name}/attempts.csv`);
+      } else if (d.name !== 'runs') { add(`${d.name}/analysis/progress.csv`); add(`${d.name}/analysis/pb.json`); }
+    }
+  }
+  return found.filter(rel => {
+    try { close(open(join(dir, ...rel.split('/')), 'r+')); return false; } catch (e) {
+      if (TRANSIENT.has(e.code)) return true;
+      throw e;
+    }
+  });
+}
+
 // A map group: its dir, demos (items) and existing index.csv; views are loaded on first use.
 function mapGroup(g, cfg, warnings) {
   const dir = join(cfg.runsDir, ...g.dir.split('/'));
@@ -313,6 +337,8 @@ function mapGroup(g, cfg, warnings) {
     const k = `${owner}|${code}`;
     return views.get(k) ?? views.set(k, loadView(dir, g, code, warnings, owner)).get(k);
   };
+  const locked = lockedFiles(dir);
+  if (locked.length) throw Object.assign(new Error(`close ${locked.join(', ')} and run again`), { code: 'LOCKED' });
   g.index = readCsvFile(join(dir, 'index.csv'));
   return Object.assign(g, { newRows: [], finished: [], unfinished: [], attempts: [], retraced: new Set() });
 }

@@ -6,6 +6,7 @@ All notable changes to doom-run-analyzer. Newest first. Format based on
 Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are listed here too.
 
 ## [Unreleased]
+- BR5: `category.mjs add` / `update` check every existing output file of a map (index.csv, attempts.csv, each view's progress.csv and pb.json) before replaying: one held open by another program (Excel) stops the run with `close <file> and run again` (exit 1, nothing written, no stack trace).
 - BR4: a `run.json` that no longer parses is copied to `run.json.bak` (then `.bak2`, ...) with a warning before the run folder is rebuilt, so a hand-edited file's keys and tags are not lost.
 - BB3: a replay's time limit scales with the demo's length (`replayTimeoutMs`: 120 s at least, else 60 s plus 10 ms a tic) instead of a fixed 120 s; `timeoutMs` still overrides.
 - BL30: `map regions --csv` has an `id` column first; `map runs` no longer prints the outside-every-region note (it reads the stored milestone count and loads no regions; every command that loads regions still prints it). Dropped from the backlog (user, 2026-12-15): BL31 (an attempt that completed no unit stays on no route; it is not worth extra data) and BL32 (a number stays the last resort, and `routes build` lists those routes to type a name for).
