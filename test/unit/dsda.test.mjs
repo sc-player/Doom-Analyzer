@@ -453,4 +453,34 @@ describe('playDemo with fake dsda-doom', () => {
     assert.equal(existsSync(argsFile), true, 'the fake dsda-doom never ran');
     assert.equal(existsSync(readArgs(argsFile).cwd), false, 'work dir still exists');
   });
+
+  test('regression: playDemo takes its limit from the demo length unless timeoutMs is given', async (t) => {
+    const { playDemo } = await loadDsda();
+    const { buildDemo } = await loadBuildDemo();
+    const sb = await stubSandbox(t, { demos: { 'long.lmp': buildDemo({ tics: 40000, footer: { cmdline: '-iwad "doom2.wad" -file "map.wad"' } }) } });
+    const argsFile = useScenario(t, sb, { hang: true });
+    const orig = globalThis.setTimeout;
+    const seen = [];
+    globalThis.setTimeout = (fn, ms, ...a) => { seen.push(ms); return orig(fn, Math.min(ms, 300), ...a); };
+    try { await playDemo(join(sb.paths.demos, 'long.lmp'), { exe: FAKE }); } finally { globalThis.setTimeout = orig; }
+    assert.ok(seen.includes(60000 + 10 * 40000), `timer values ${seen}`);
+    assert.equal(existsSync(argsFile), true);
+  });
+});
+
+// BB3: the replay timeout scales with the demo's length (a fixed limit killed 68 long demos in a parallel batch)
+describe('replayTimeoutMs (BB3)', () => {
+  test('regression: a short or unknown-length demo keeps the 120 s floor', async () => {
+    const { replayTimeoutMs } = await loadDsda();
+    assert.equal(replayTimeoutMs(0), 120000);
+    assert.equal(replayTimeoutMs(13331), 193310);
+    assert.equal(replayTimeoutMs(null), 120000);
+  });
+
+  test('regression: a long demo gets a longer limit than a short one', async () => {
+    const { replayTimeoutMs } = await loadDsda();
+    const hour = 35 * 3600;
+    assert.ok(replayTimeoutMs(hour) > replayTimeoutMs(35 * 600));
+    assert.ok(replayTimeoutMs(hour) >= 60000 + 10 * hour);
+  });
 });

@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, existsSync, rmSync, 
 import { join, resolve, basename, isAbsolute } from 'node:path';
 import { tmpdir } from 'node:os';
 
-import { parseCmdline, parseLevelstat, parseAnalysis, parseFooter, parseHeader, findEndMarker } from './demo.mjs';
+import { parseCmdline, parseLevelstat, parseAnalysis, parseFooter, parseHeader, findEndMarker, parseDemo } from './demo.mjs';
 import { getConfig } from './config.mjs';
 
 // Deprecated view over getConfig() kept for output/analysis/ one-off scripts.
@@ -82,6 +82,10 @@ export function replayArgs({ demo, iwad, pwads = [], deh = [], workDir, trace = 
   return args;
 }
 
+// BB3: the replay time limit for a demo of this many tics: 120 s at least, else 60 s plus 10 ms a tic (a fixed limit killed
+// long demos in a parallel batch). Unknown length = the floor.
+export const replayTimeoutMs = (tics) => Math.max(120000, 60000 + 10 * (Number.isFinite(tics) ? tics : 0));
+
 // Replays one demo. opts: { exe, wadDirs, iwad, pwads, traceTo, traceDetailTo, timeoutMs, keepWorkDir }
 // Returns { file, finished, map, time, timeTics, kills, items, secrets, category, message, trace? }
 export async function playDemo(demoPath, opts = {}) {
@@ -111,7 +115,7 @@ export async function playDemo(demoPath, opts = {}) {
     mkdirSync(join(work, 'data'), { recursive: true });
     mkdirSync(join(work, 'save'), { recursive: true });
 
-    const res = await run(exe, args, work, opts.timeoutMs || 120000);
+    const res = await run(exe, args, work, opts.timeoutMs || replayTimeoutMs(parseDemo(readFileSync(path)).tics));
     const ls = join(work, 'levelstat.txt');
     if (existsSync(ls)) {
       const st = parseLevelstat(readFileSync(ls, 'latin1'));
