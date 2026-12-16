@@ -655,6 +655,16 @@
       "id": "name:1067",
       "sector": 1067,
       "name": "south diamond approach"
+    },
+    {
+      "id": "name:213",
+      "sector": 213,
+      "name": "east cave"
+    },
+    {
+      "id": "name:246",
+      "sector": 246,
+      "name": "spectre cave descent"
     }
   ],
   "exclude": [],
@@ -947,6 +957,30 @@
     [
       923,
       924
+    ],
+    [
+      213,
+      246
+    ],
+    [
+      246,
+      247
+    ],
+    [
+      245,
+      246
+    ],
+    [
+      247,
+      248
+    ],
+    [
+      251,
+      252
+    ],
+    [
+      251,
+      253
     ]
   ],
   "outside": [
