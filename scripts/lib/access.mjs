@@ -13,23 +13,24 @@ import { areaAt } from './regions.mjs';
 export const PLAYER_WIDTH = 32;
 const ML_BLOCKING = 1;
 
-// The widest run of connected lines among `ids` (map line ids), blocking lines left out.
-function openingWidth(map, ids, byId) {
+// The widest run of connected lines among `ids` (map line ids), blocking lines left out; with `own`, only runs that hold one
+// of those lines count.
+function openingWidth(map, ids, byId, own = null) {
   const ls = ids.map(id => byId.get(id)).filter(l => l && !(l.flags & ML_BLOCKING));
   const len = l => Math.hypot(map.vertices[l.v2].x - map.vertices[l.v1].x, map.vertices[l.v2].y - map.vertices[l.v1].y);
   const seen = new Set();
   let best = 0;
   for (const l of ls) {
     if (seen.has(l.id)) continue;
-    let sum = 0;
+    let sum = 0, mine = !own;
     const stack = [l];
     seen.add(l.id);
     while (stack.length) {
       const x = stack.pop();
-      sum += len(x);
+      sum += len(x); if (own?.includes(x.id)) mine = true;
       for (const y of ls) if (!seen.has(y.id) && [y.v1, y.v2].some(v => v === x.v1 || v === x.v2)) { seen.add(y.id); stack.push(y); }
     }
-    best = Math.max(best, sum);
+    if (mine) best = Math.max(best, sum);
   }
   return best;
 }
@@ -83,9 +84,16 @@ export function accessGraph(map, lines, things, graph) {
   // the node(s) of area a on link l: the pieces with room for the player next to it (none: the link can't be used from
   // inside the area); gaps, teleports and the area's own islands reach every piece
   const ends = (a, l) => { const p = pieceOf.get(a); if (!p) return [a]; const c = p.linkComps.get(l); return (c ?? p.comps.map((_, i) => i)).map(p.node); };
+  // Boundaries between sectors at one floor and ceiling have no wall of their own: tiles side by side (Holy Hell MAP01's
+  // cross corridor: 16x16 floor tiles) make one opening, so such a link is measured with every other flat link of its two
+  // areas (the widest connected run); a lone tile between walls stays a slit.
+  const flat = l => l.kind === 'open' && l.ab && l.ba && l.lines.length
+    && graph.floors[secOf(l.a)] === graph.floors[secOf(l.b)] && graph.ceilings[secOf(l.a)] === graph.ceilings[secOf(l.b)];
+  const flatLines = new Map();
+  for (const l of graph.links) if (flat(l)) for (const x of [l.a, l.b]) flatLines.set(x, [...(flatLines.get(x) ?? []), ...l.lines]);
   for (const l of graph.links) {
     if (l.kind !== 'gap' && l.kind !== 'teleport' && l.lines.length) {
-      const w = openingWidth(map, l.lines, byId);
+      const w = openingWidth(map, flat(l) ? [...new Set([...flatLines.get(l.a), ...flatLines.get(l.b)])] : l.lines, byId, l.lines);
       if (w < PLAYER_WIDTH) { narrow.push([l.a, l.b, w]); continue; }
     }
     const add = (from, to) => { for (const f of ends(from, l)) for (const t of ends(to, l))

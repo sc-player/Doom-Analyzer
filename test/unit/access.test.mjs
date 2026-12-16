@@ -72,6 +72,27 @@ function postsMap(gap) {
   return { map: { map: 'MAP01', vertices, lines, sectors: [sec(0), sec(1), sec(2), sec(3, { ceiling: 0 }), sec(4, { ceiling: 0 }), sec(5, { ceiling: 0 })] },
     lines: lj, key: { ...key('red', 1), x: W / 2, y: -32 } };
 }
+// A west room (0), two 16x16 floor tiles side by side (1 and 2, same floor and ceiling as the rooms: only their boundaries
+// are 16 long) and an east room. The tiles together are a 32-wide passage; `tiles` = 1 leaves one tile, a 16-wide slit
+// walled in on both sides. Holy Hell MAP01's cross corridor is a grid of such tiles.
+function tilesMap(tiles) {
+  const vertices = [], lines = [];
+  const v = (x, y) => { const i = vertices.findIndex(p => p.x === x && p.y === y); if (i >= 0) return i; vertices.push({ x, y }); return vertices.length - 1; };
+  let id = 0;
+  const one = (a, b, s) => lines.push({ id: id++, v1: v(...a), v2: v(...b), flags: 1, special: 0, tag: 0, frontSector: s, backSector: null });
+  const two = (a, b, f, k) => lines.push({ id: id++, v1: v(...a), v2: v(...b), flags: 4, special: 0, tag: 0, frontSector: f, backSector: k });
+  const east = tiles === 2 ? 3 : 2;
+  one([0, 0], [128, 0], 0); one([128, 128], [0, 128], 0); one([0, 128], [0, 0], 0);
+  one([128, 0], [128, 48], 0); two([128, 48], [128, 64], 0, 1);
+  one([128, 48], [144, 48], 1);
+  if (tiles === 2) { two([128, 64], [128, 80], 0, 2); two([128, 64], [144, 64], 1, 2); one([128, 80], [144, 80], 2); one([128, 80], [128, 128], 0); }
+  else { one([128, 64], [144, 64], 1); one([128, 64], [128, 128], 0); }
+  two([144, 48], [144, 64], 1, east); if (tiles === 2) two([144, 64], [144, 80], 2, east);
+  one([144, 0], [272, 0], east); one([272, 0], [272, 128], east); one([272, 128], [144, 128], east);
+  one([144, 0], [144, 48], east); one([144, tiles === 2 ? 80 : 64], [144, 128], east);
+  const sec = i => ({ id: i, floor: 0, ceiling: 128, floorTex: 'FLAT', ceilingTex: 'FLAT', light: 160, special: 0, tag: 0 });
+  return { map: { map: 'MAP01', vertices, lines, sectors: Array.from({ length: east + 1 }, (_, i) => sec(i)) }, east };
+}
 const reach = async (m, lines, things, from, opts) => {
   const { sectorGraph, accessGraph, reachableWith } = await load();
   const g = sectorGraph(m, lines);
@@ -144,5 +165,16 @@ describe('accessGraph / reachableWith (BL17)', () => {
   test('an opening narrower than the player (32) is not passable; exactly 32 is', async () => {
     assert.ok(!(await reach(narrowMap(16), [], [], 0)).has(1), '16 wide: the bars');
     assert.ok((await reach(narrowMap(32), [], [], 0)).has(1), '32 wide: a squeeze glide');
+  });
+});
+
+describe('regression: openings made of several tiles (R9, user, 2026-12-16)', () => {
+  test('regression: floor tiles at one height side by side add up to the opening they make', async () => {
+    const m = tilesMap(2);
+    assert.ok((await reach(m.map, [], [], 0)).has(m.east), 'two 16-wide tiles side by side are a 32-wide passage');
+  });
+  test('a single 16-wide tile between two rooms is still a slit', async () => {
+    const m = tilesMap(1);
+    assert.ok(!(await reach(m.map, [], [], 0)).has(m.east), 'one 16-wide tile, walled in: not passable');
   });
 });

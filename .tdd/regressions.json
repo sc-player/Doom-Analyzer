@@ -227,5 +227,23 @@
       "scripts/lib/category.mjs"
     ],
     "greenEvidence": "unit+integration 2288/2288; test file hash unchanged"
+  },
+  {
+    "id": "R9",
+    "slug": "access-tile-openings",
+    "title": "access layer: tiles side by side are one opening",
+    "status": "done",
+    "reported": "2026-12-16T00:00:00.000Z",
+    "symptom": "HH MAP01: reachableWith never crosses the cross corridor (16x16 tiles at one height); 17 regions the runs enter are unreachable",
+    "rootCause": "openingWidth measured each link alone (16 < 32 = narrow), though the tiles form one flat opening",
+    "testFile": "test/unit/access.test.mjs",
+    "testName": "regression: floor tiles at one height side by side add up to the opening they make",
+    "redEvidence": "tile case fails, one-tile control passes",
+    "fixFiles": [
+      "scripts/lib/access.mjs"
+    ],
+    "greenEvidence": "test:all 2426/2426; HH MAP01 unreached regions 20 -> 3 (keyed doors, exit line)",
+    "commit": null,
+    "log": []
   }
 ]
