@@ -259,6 +259,13 @@ describe('exeCommand', () => {
     assert.deepEqual(exeCommand('/x/f.JS', []), { command: process.execPath, args: ['/x/f.JS'] });
   });
 
+  test('regression: exeCommand needs the dot: names merely ending in mjs or js run directly (BR2)', async () => {
+    const { exeCommand } = await loadDsda();
+    for (const exe of ['/x/dsda-mjs', '/x/fakemjs', '/x/tools-js', '/x/fake.mjs.exe', '/x/fake.jsx', '/x/fake.mjs.bak']) {
+      assert.deepEqual(exeCommand(exe, ['-a']), { command: exe, args: ['-a'] }, exe);
+    }
+  });
+
   test('exeCommand runs other executables directly', async () => {
     const { exeCommand } = await loadDsda();
     assert.deepEqual(exeCommand('C:/g/dsda-doom.exe', ['-iwad', 'd.wad']), { command: 'C:/g/dsda-doom.exe', args: ['-iwad', 'd.wad'] });
