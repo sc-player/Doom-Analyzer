@@ -1,0 +1,11 @@
+{
+  "name": "sapphics",
+  "wad": "strg",
+  "mapFolder": "strg04",
+  "map": "MAP04",
+  "category": "",
+  "categoryName": "UV Speed",
+  "skill": 4,
+  "source": "strg/strg04",
+  "attemptMinTics": null
+}

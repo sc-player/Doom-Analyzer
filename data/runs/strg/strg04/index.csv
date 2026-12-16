@@ -1337,3 +1337,5 @@ strg04-00062.lmp,,,strg/strg04/strg04-00062.lmp,0cdb39317885458ebc756fa9807a3989
 strg04-00063.lmp,,,strg/strg04/strg04-00063.lmp,e2eb68b074e12616c1bcaa3f8a44f7dabe5b9675,2026-12-06T13:39:03.433Z,strg,MAP04,2,2019,false,,,,,,,,,,
 strg04-00064.lmp,,,strg/strg04/strg04-00064.lmp,07c440a377d8e9e314269f57b2c3dbfb297b0397,2026-12-06T13:40:31.462Z,strg,MAP04,2,2941,true,1:17.66,2718,34/224,11/114,1/3,UV Speed,,,,5
 strg04p.lmp,,p,strg/strg04/strg04p.lmp,7443bc1a9cfdd9f61eb7304656179a3ad9ffbbac,2026-12-06T13:42:07.547Z,strg,MAP04,2,3021,true,1:21.57,2855,10/224,10/114,0/3,Pacifist,p,,,4
+sg04m607.lmp,sapphics,,strg/strg04/others/sapphics/sg04m607.lmp,f876efe11bf8671d10e30b82884f542f9dd4aafc,2026-12-16T13:33:52.197Z,,,2,13596,,,,,,,,,"file name sg04m607 says MAP07, but the demo is on MAP04",,
+strg04m-00607.lmp,sapphics,m,strg/strg04/others/sapphics/strg04m-00607.lmp,f876efe11bf8671d10e30b82884f542f9dd4aafc,2026-12-16T13:33:52.197Z,strg,MAP04,2,13596,true,6:07.20,12852,224/224,53/114,3/3,UV Max,m,,,12

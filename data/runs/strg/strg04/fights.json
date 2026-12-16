@@ -442,7 +442,7 @@
       "owners": [
         ""
       ],
-      "name": "SSG before chaingun",
+      "name": "hell knight switch first",
       "autoName": true
     },
     {
@@ -959,7 +959,7 @@
         ""
       ],
       "fights": [],
-      "name": "SSG platform switch first",
+      "name": "hell knight switch first (to exit)",
       "autoName": true
     },
     {
@@ -1240,6 +1240,62 @@
       ],
       "fights": [],
       "name": "adds chaingun",
+      "autoName": true
+    },
+    {
+      "id": "23bc44ab",
+      "cat": "",
+      "units": [
+        "got:rocket launcher+got:shotgun+secret:73",
+        "tag:8",
+        "got:super shotgun",
+        "got:chaingun",
+        "tag:16",
+        "secret:103",
+        "tag:7",
+        "key:blue-card",
+        "key:red-card",
+        "tag:2",
+        "secret:591+tag:46",
+        "tag:30",
+        "exit"
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        "",
+        "sapphics"
+      ],
+      "fights": [],
+      "name": "backpack nook switch first",
+      "autoName": true
+    },
+    {
+      "id": "a25edeba",
+      "cat": "m",
+      "units": [
+        "got:rocket launcher+got:shotgun+secret:73",
+        "tag:8",
+        "got:super shotgun",
+        "got:chaingun",
+        "tag:16",
+        "secret:103",
+        "tag:7",
+        "key:blue-card",
+        "key:red-card",
+        "tag:2",
+        "secret:591+tag:46",
+        "tag:30",
+        "exit"
+      ],
+      "finished": true,
+      "furthest": "exit",
+      "owners": [
+        "",
+        "sapphics"
+      ],
+      "fights": [],
+      "name": "backpack nook switch first",
       "autoName": true
     }
   ]
