@@ -668,7 +668,7 @@ function mapRegions(mapPath, o) {
     group: (rm.regionGroups ?? []).find(g => g.regions.includes(r.id))?.name ?? '',
     sectors: (r.sectors ?? []).length, monsters: r.monsters ?? 0 }));
   if (o.json) console.log(JSON.stringify({ rows, groups }, null, 2));
-  else if (o.csv) process.stdout.write(toCsv(rows, ['name', 'group', 'sectors', 'monsters']));
+  else if (o.csv) process.stdout.write(toCsv(rows, ['id', 'name', 'group', 'sectors', 'monsters']));
   else console.log(table(rows.map(r => ({ region: r.name, group: r.group, sectors: r.sectors, monsters: r.monsters })), ['region', 'group', 'sectors', 'monsters']));
 }
 

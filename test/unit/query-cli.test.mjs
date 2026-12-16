@@ -2031,9 +2031,9 @@ describe('scripts/query.mjs groups: map regions (BL22 AC5)', () => {
     assert.equal(r.code, 0, r.stderr);
     const lines = r.stdout.split('\n').filter(l => l.trim());
     assert.equal(lines.length, 4);
-    assert.match(lines[0], /name.*group.*sectors.*monsters/i);
-    assert.match(lines[1], /^yard,front,3,5$/);
-    assert.match(lines[3], /^exit room,,2,7$/);
+    assert.match(lines[0], /^id,name,group,sectors,monsters/i);
+    assert.match(lines[1], /^[^,]+,yard,front,3,5$/);
+    assert.match(lines[3], /^[^,]+,exit room,,2,7$/);
   });
 
   test('map regions works for a map where the user has no runs (only another player\'s)', (t) => {

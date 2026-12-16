@@ -82,7 +82,7 @@ Order on a new map: a first pass (no cuts) for the texture sheets, texture revie
 reviews the map page before routes and fights build on the regions.
 Side command `--check-runs` (2026-12-06; use it when needed, not every time): lists the areas the map's runs and
 attempts entered that the map calls unreachable (area, sector, which runs, first tic) and writes nothing. `query.mjs`
-prints a note pointing at it when a run spends time outside every region. A real one (a place players do reach) goes
+prints a note pointing at it when a run spends time outside every region (not `map runs`, which loads no regions). A real one (a place players do reach) goes
 in `reached` after a look at how they got there; a glitch or a launch (an arch-vile throw, a corpse pushed) stays out.
 
 Cut rules (2026-12-05/06, checked on STRG MAP04):
