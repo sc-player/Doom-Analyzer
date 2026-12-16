@@ -461,6 +461,14 @@ describe('playDemo with fake dsda-doom', () => {
     assert.equal(existsSync(readArgs(argsFile).cwd), false, 'work dir still exists');
   });
 
+  test('playDemo reports a spawn that throws at once (a bad exe path) instead of throwing', async (t) => {
+    const { playDemo } = await loadDsda();
+    const sb = await stubSandbox(t);
+    const r = await playDemo(join(sb.paths.demos, 'run.lmp'), { exe: 'bad exe' });
+    assert.equal(r.finished, false);
+    assert.match(r.message, /null bytes|ERR_INVALID_ARG_VALUE|exe/);
+  });
+
   test('regression: playDemo takes its limit from the demo length unless timeoutMs is given', async (t) => {
     const { playDemo } = await loadDsda();
     const { buildDemo } = await loadBuildDemo();

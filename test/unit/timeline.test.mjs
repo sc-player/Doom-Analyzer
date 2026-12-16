@@ -392,6 +392,13 @@ describe('pickupDiff (BL6 AC6)', () => {
     });
   });
 
+  test('an item taken after the last milestone has no section (from and to are null)', async () => {
+    const { pickupDiff } = await load();
+    const pb = RE('pb', [], ['k', 100], ['exit', 300]);
+    const run = RE('r2', [pickup(400, 'MEGA', 1, 2)], ['k', 90], ['exit', 280]);
+    assert.deepEqual(pickupDiff(run, pb).onlyRun, [{ thing: 'MEGA', tx: 1, ty: 2, tic: 400, from: null, to: null, runTics: null, pbTics: null }]);
+  });
+
   test('a section the other run does not have gives null for its time', async () => {
     const { pickupDiff } = await load();
     const pb = RE('pb', [], ['k', 100], ['exit', 300]);

@@ -587,3 +587,18 @@ test('a weapon whose attack returns to its ready frame without A_ReFire: the cyc
   const back = ['S_PISTOL1', 'S_PISTOL2', 'S_PISTOL3'].reduce((a, n) => a + s.get(n).tics, 0);
   assert.deepEqual([w.heldCycle, w.releasedCycle, w.hits], [back, back, [4]]);
 });
+
+describe('patched game data: names and broken frames (BR3 coverage)', () => {
+  const names = () => [...parseStates(eng.info).keys()];
+  const patch = async text => { const { patchEngine } = await import('../lib/gamedata.mjs'); return patchEngine(eng, text); };
+
+  test('Bits given as names (SOLID+SHOOTABLE) become MF_ flag names', async () => {
+    const p = await patch('Thing 12 (Imp)\nBits = SOLID+SHOOTABLE\n');
+    assert.deepEqual(monsterFacts(p).monsters.imp.flags, ['MF_SOLID', 'MF_SHOOTABLE']);
+  });
+
+  test('an attack that ends in S_NULL without A_ReFire or the ready frame is an error naming the attack', async () => {
+    const p = await patch(`Frame ${names().indexOf('S_PISTOL3')}\nNext frame = 0\n`);
+    assert.throws(() => weaponTiming(p), /no A_ReFire after S_PISTOL1/);
+  });
+});

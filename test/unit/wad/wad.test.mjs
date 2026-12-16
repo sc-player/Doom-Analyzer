@@ -403,3 +403,42 @@ describe('buildSectorLocator', () => {
     assert.equal(loc(64, 128), 0, 'at (64, 128)');
   });
 });
+
+describe('BSP and ray-cast lookups (BR3 coverage)', () => {
+  test('pointOnSide on a slanted node: 0 below the line (front), 1 above it, with and without the sign shortcut', () => {
+    const node = { x: 0, y: 0, dx: 2, dy: 1 }; // the line y = x / 2, heading right and up
+    assert.equal(wadLib.pointOnSide(4, 0, node), 0);
+    assert.equal(wadLib.pointOnSide(0, 4, node), 1);
+    assert.equal(wadLib.pointOnSide(-4, 1, node), 1); // fx and fy differ in sign: shortcut
+    assert.equal(wadLib.pointOnSide(4, -1, node), 0);
+    assert.equal(wadLib.pointOnSide(-4, -5, node), 0); // same signs: the cross-product test
+    assert.equal(wadLib.pointOnSide(-4, -1, node), 1);
+  });
+
+  test('a two-level node tree is walked down to the subsector (the sector of its first seg)', () => {
+    const i16 = (...v) => { const b = Buffer.alloc(2 * v.length); v.forEach((x, i) => b.writeInt16LE(x, 2 * i)); return b; };
+    const node = (x, y, dx, dy, right, left) => Buffer.concat([i16(x, y, dx, dy), Buffer.alloc(16), Buffer.from([right & 255, right >> 8, left & 255, left >> 8])]);
+    const seg = side => i16(0, 0, 0, 0, side, 0); // v1 v2 angle linedef side offset
+    const segs = Buffer.concat([seg(0), seg(1)]);
+    const ss = Buffer.concat([i16(1, 0), i16(1, 1)]); // numsegs, firstseg: subsector 0 -> seg 0 (front, sector 7), 1 -> seg 1 (back, 8)
+    // node 0 splits at x = 0 (x > 0 gives subsector 0); the root (the last node) splits at x = 10 (x > 10 gives subsector 1,
+    // else node 0)
+    const nodes = Buffer.concat([node(0, 0, 0, 1, 0x8000, 0x8001), node(10, 0, 0, -1, 0, 0x8001)]);
+    const bytes = { 1: nodes, 2: ss, 3: segs };
+    const map = { lumps: { NODES: 1, SSECTORS: 2, SEGS: 3 }, wad: { bytes: l => bytes[l] } };
+    const where = wadLib.buildSectorLocator(map, { lines: [{ frontSector: 7, backSector: 8 }] });
+    assert.equal(where(5, 0), 7);
+    assert.equal(where(-5, 0), 8);
+    assert.equal(where(50, 0), 8);
+  });
+
+  test('nested sectors: the ray-cast locator answers with the smaller one', () => {
+    const vertices = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }, { x: 40, y: 40 }, { x: 60, y: 40 }, { x: 60, y: 60 }, { x: 40, y: 60 }];
+    const ring = (a, front, back) => [0, 1, 2, 3].map(i => ({ v1: a + i, v2: a + ((i + 1) % 4), frontSector: front, backSector: back }));
+    const lines = [...ring(0, 1, null), ...ring(4, 2, null)]; // two sectors that both contain (50, 50)
+    const where = wadLib.raycastSectorLocator({ vertices, lines });
+    assert.equal(where(10, 10), 1);
+    assert.equal(where(50, 50), 2);
+    assert.equal(where(500, 500), null);
+  });
+});

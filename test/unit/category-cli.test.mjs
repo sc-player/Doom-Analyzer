@@ -17,6 +17,7 @@ import { defaultCategory } from '../../scripts/lib/category.mjs';
 import { parseCsv, formatTics } from '../../scripts/lib/demo.mjs';
 import { routeId } from '../../scripts/lib/routecatalogue.mjs';
 import { buildDemo } from '../helpers/build-demo.mjs';
+import { holdOpen } from '../helpers/hold-open.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
 
 const CLI = fileURLToPath(new URL('../../scripts/category.mjs', import.meta.url));
@@ -319,6 +320,33 @@ describe('scripts/category.mjs add (BL11 AC16)', () => {
     const tb = readJson(join(mapDir, 'runs', '0610.17_strg04m-00189', 'run.json')).traceBuild;
     assert.equal(tb, expected);
     assert.match(tb, /^run-trace [0-9a-f]{7}$/);
+  });
+
+  test('add warns and records run-trace unknown when the submodule commit cannot be read', (t) => {
+    const { sb, demo, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
+    const f = fake(sb, { [F189]: FINISH() });
+    const r = cli(sb, ['add', demo(`${DIR}/${F189}`)],
+      { scenarioPath: f.scenarioPath, env: { DRA_TRACE_BUILD: undefined, GIT_DIR: join(sb.root, 'no-such-git-dir') }, cwd: sb.root });
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stderr, /warning: could not read the dsda-doom submodule commit; traceBuild = run-trace unknown/);
+    assert.equal(readJson(join(mapDir, 'runs', '0610.17_strg04m-00189', 'run.json')).traceBuild, 'run-trace unknown');
+  });
+
+  test('regression: add stops with one line and writes nothing when index.csv is open in another program (BR5)', async (t) => {
+    if (process.platform !== 'win32') { t.skip('Windows file sharing only'); return; }
+    const { sb, demo, mapDir } = setup(t, { [`${DIR}/${F189}`]: demoBuf({ tics: 400 }) });
+    const f = fake(sb, { [F189]: FINISH() });
+    mkdirSync(mapDir, { recursive: true });
+    const idx = join(mapDir, 'index.csv');
+    writeFileSync(idx, '');
+    const held = await holdOpen(idx, 8000);
+    if (!held) { t.skip('pwsh not available'); return; }
+    if (held.error) { t.skip(held.error); return; }
+    const r = cli(sb, ['add', demo(`${DIR}/${F189}`)], { scenarioPath: f.scenarioPath });
+    await held.released;
+    assert.equal(r.code, 1);
+    assert.equal(r.stderr.trim(), 'error: close index.csv and run again');
+    assert.equal(existsSync(join(mapDir, 'runs')), false, 'a run folder was written');
   });
 
   test('add with no demo files prints usage and exits 1', (t) => {

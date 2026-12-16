@@ -91,10 +91,7 @@
           <td>Finish the core analysis loop so it gives useful, trustworthy results on a real map: Phase 1 finishes every open BL item,
           and BL items found along the way join it (user, 2026-12-06). BL16 (ammo and
           weapon efficiency) is done. The weapon simulator items (BE) are not blockers.</td></tr>
-        <tr><td class="n">2</td><td><b>Reliability and processing</b><br><span class="id">BR1</span> triage ignores --min-tics<br>
-          <span class="id">BR2</span> tighten the exeCommand test<br><span class="id">BR3</span> coverage threshold<br>
-          <span class="id">BR4</span> keep a broken run.json<br><span class="id">BR5</span> warn when an output file is locked<br>
-          <span class="id">BB3</span> replay timeout scaled to demo length</td>
+        <tr><td class="n">2</td><td><b>Reliability and processing</b> (every item is done)</td>
           <td>Make processing and its failure handling dependable before larger maps and more demos. BR2 before BR3 is the one firm
           dependency. BB4, BB5 and BB6 are not in this phase.</td></tr>
         <tr><td class="n">3</td><td><b>Holy Hell validation</b></td>
@@ -279,9 +276,6 @@
     <h2>Reliability and tooling <span class="id">BR</span></h2>
     <p>Robustness fixes and developer setup.</p>
     <ol class="items">
-      <li><span class="id">BR3</span><div class="body"><span class="title">Enforce a coverage threshold</span>
-        <span class="why"><code>npm run coverage</code> is report-only (98.6% lines after B-01). Add a minimum once the numbers settle.</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
       <li><span class="id">BR6</span><div class="body"><span class="title">Version control for <code>~/.claude</code></span>
         <span class="why">History for the TDD agents and skills. Needs a whitelist <code>.gitignore</code>: that folder also holds credentials and session history.</span></div>
         <div class="chips"><span class="chip deferred">Deferred</span><span class="chip size">S</span></div></li>

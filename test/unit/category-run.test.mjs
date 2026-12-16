@@ -9,7 +9,6 @@ import {
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, normalize, relative } from 'node:path';
 import { createHash } from 'node:crypto';
-import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 
@@ -17,6 +16,7 @@ import {
   defaultCategory, runJson, reportLine, INDEX_COLUMNS, ATTEMPT_COLUMNS, RUN_KEYS, PROGRESS_COLUMNS,
 } from '../../scripts/lib/category.mjs';
 import { parseAnalysis, parseCsv, formatTics, toCsv } from '../../scripts/lib/demo.mjs';
+import { holdOpen } from '../helpers/hold-open.mjs';
 import { loadRegistry } from '../../scripts/lib/wads-registry.mjs';
 import { buildDemo, DEFAULT_PORT } from '../helpers/build-demo.mjs';
 import { withSandbox } from '../helpers/sandbox.mjs';
@@ -996,21 +996,6 @@ const sortedBy = (rows, key) => [...rows].sort((a, b) => (a[key] < b[key] ? -1 :
 // holdOpen(path, ms): another process opens path that way for ms; resolves (to a promise of the release) once it is
 // held; to { error } when pwsh starts but exits without holding it (e.g. the file is busy under load: this used to
 // leave the promise pending, and the test run hung with no timeout); to null without pwsh.
-function holdOpen(path, ms) {
-  return new Promise(resolve => {
-    let ps;
-    try {
-      ps = spawn('pwsh', ['-NoProfile', '-NonInteractive', '-Command',
-        `$f = [System.IO.File]::Open('${path}', 'Open', 'Read', 'Read'); 'held'; Start-Sleep -Milliseconds ${ms}; $f.Close()`]);
-    } catch { resolve(null); return; }
-    const released = new Promise(r => ps.on('close', r));
-    let err = '';
-    ps.stderr.on('data', (d) => { err += d; });
-    ps.on('error', () => resolve(null));
-    ps.on('close', (code) => resolve({ error: `pwsh exited ${code} without holding the file: ${err.trim().slice(0, 200)}` }));
-    ps.stdout.once('data', () => resolve({ released }));
-  });
-}
 
 describe('regression: renames retried while another process holds the file (BL15 d)', () => {
   const eperm = () => Object.assign(new Error('EPERM: operation not permitted, rename'), { code: 'EPERM' });

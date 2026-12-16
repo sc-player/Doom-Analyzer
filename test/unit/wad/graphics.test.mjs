@@ -83,3 +83,19 @@ describe('wadGraphics', () => {
     assert.deepEqual(g2.origin('texture', 'WALL2'), { wad: 'PWAD.wad', replaced: false });
   });
 });
+
+describe('wadGraphics: patches outside the patch markers (BR3 coverage)', () => {
+  const tex = (patchName) => wad([['PLAYPAL', PLAYPAL], ['PNAMES', pnames([patchName])],
+    ['TEXTURE1', texture1([{ name: 'WALL2', width: 2, height: 2, patches: [{ x: 0, y: 0, patch: 0 }] }])],
+    ['LOOSE', patch2()]], 'IWAD');
+
+  test('a texture patch stored as a plain lump (no P_START) is still drawn', () => {
+    const t = wadGraphics([tex('LOOSE')]).texture('WALL2');
+    assert.deepEqual([...t.pixels], [1, -1, 2, 3]);
+  });
+
+  test('a texture whose patch lump exists nowhere is left transparent', () => {
+    const t = wadGraphics([tex('MISSING')]).texture('WALL2');
+    assert.deepEqual([...t.pixels], [-1, -1, -1, -1]);
+  });
+});

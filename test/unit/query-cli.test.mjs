@@ -1059,6 +1059,13 @@ describe('query CLI: a map with no user runs (BL19 AC13)', () => {
 });
 
 describe('query CLI: a player\'s run names (BL19 AC14)', () => {
+  test('someplayer/603 matches the one run whose name contains it', (t) => {
+    const sb = withSandbox(t, {}); mapWithOthers(sb);
+    const r = cli(sb, ['strg/strg04', 'run', 'milestones', 'someplayer/603', '--cat', 'm', '--json']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.ok(JSON.parse(r.stdout).rows.length > 0);
+  });
+
   test('someplayer/st04m60 is ambiguous and names both candidates as someplayer/...', (t) => {
     const sb = withSandbox(t, {}); mapWithOthers(sb);
     const r = cli(sb, ['strg/strg04', 'run', 'milestones', 'someplayer/st04m60', '--cat', 'm']);
@@ -3074,5 +3081,45 @@ describe('query CLI: stats brief reports unnamed units (BL28 AC3)', () => {
     const row = j.cat.unnamedUnits.find(x => x.unit === 'exit+line:12+tag:4');
     assert.ok(row, JSON.stringify(j.cat.unnamedUnits));
     assert.ok(row.routes.includes('record'));
+  });
+});
+
+// BR3 coverage: regions that do not fit the map, runs outside every region
+describe('scripts/query.mjs region edge cases (BR3 coverage)', () => {
+  test('a region-map.json that no longer matches the map warns once and the command goes on without regions', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const p = join(sb.paths.runs, 'strg', 'strg04', 'map', 'region-map.json');
+    const rm = JSON.parse(readFileSync(p, 'utf8'));
+    writeFileSync(p, JSON.stringify({ ...rm, areaRegion: ['yard'] }));
+    const r = cli(sb, ['strg/strg04', 'run', 'milestones', '239', '--cat', 'm', '--json']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stderr, /warning: region-map\.json does not match the map \(run scripts\/regions\.mjs again\); regions not used/);
+  });
+
+  test('a run that spends time in no region points at regions.mjs --check-runs', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const rows = Array.from({ length: 30 }, (_, i) => ({ tic: i, sector: 99 }));
+    writeFileSync(join(sb.paths.runs, 'strg', 'strg04', 'runs', '0002.86_strg04m-00189', 'trace.csv'),
+      trace([...rows, { tic: 30, type: 'exit', sector: 99, detail: 'secret=0' }]));
+    const r = cli(sb, ['strg/strg04', 'stats', 'regions', '--cat', 'm']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stderr, /note: 1 run entered areas outside every region \(strg04m-00189\): node scripts\/regions\.mjs strg\/strg04 --check-runs/);
+  });
+});
+
+describe('map brief: what each key opens (BR3 coverage)', () => {
+  test('a key on the map is listed with its region and what cannot be reached without it', (t) => {
+    const sb = setup(t);
+    withRegions(sb);
+    const things = [
+      { id: 0, x: 64, y: 64, type: 1, name: 'Player 1 start', sector: 0 },
+      { id: 1, x: 200, y: 64, type: 13, name: 'Red keycard', category: 'key', key: 'red', sector: 1 },
+    ];
+    writeFileSync(join(sb.paths.runs, 'strg', 'strg04', 'map', 'things.json'), JSON.stringify(things));
+    const r = cli(sb, ['strg/strg04', 'map', 'brief', '--json']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout).map.keys, [{ key: 'red', region: 'yard', needed: [] }]);
   });
 });

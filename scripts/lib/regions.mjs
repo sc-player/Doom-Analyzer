@@ -1,6 +1,7 @@
 // Map structure (BL5): sector connectivity graph, trigger table, landmark seeds and regions. Pure functions over the
 // prepared map data (map.json geometry, lines.json special lines, things.json, sectors.json); scripts/regions.mjs does
 // the I/O.
+import { MinHeap } from './minheap.mjs';
 
 const MAX_STEP = 24;   // highest climbable floor rise
 const MIN_GAP = 56;    // player height: the smallest opening the player fits through
@@ -179,30 +180,9 @@ function walkCost(edges, cent, from, to, start = cent[from], end = cent[to]) {
   const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
   if (from === to) return dist(start, end);
   const walking = u => (edges[u] ?? []).filter(e => e.at);
-  const heap = [];
-  const push = s => {
-    heap.push(s);
-    for (let i = heap.length - 1; i > 0;) {
-      const up = (i - 1) >> 1;
-      if (heap[up].cost <= heap[i].cost) break;
-      [heap[up], heap[i]] = [heap[i], heap[up]]; i = up;
-    }
-  };
-  const pop = () => {
-    const top = heap[0], last = heap.pop();
-    if (heap.length) {
-      heap[0] = last;
-      for (let i = 0;;) {
-        const l = 2 * i + 1, r = l + 1;
-        let m = i;
-        if (l < heap.length && heap[l].cost < heap[m].cost) m = l;
-        if (r < heap.length && heap[r].cost < heap[m].cost) m = r;
-        if (m === i) break;
-        [heap[m], heap[i]] = [heap[i], heap[m]]; i = m;
-      }
-    }
-    return top;
-  };
+  const heap = new MinHeap();
+  const push = s => heap.push(s);
+  const pop = () => heap.pop();
   const best = new Map();   // arrival (link and area) -> cheapest cost so far
   const arrive = (cost, area, at, key) => {
     if (cost < (best.get(key) ?? Infinity)) { best.set(key, cost); push({ cost, area, at, key }); }

@@ -203,3 +203,13 @@ describe('stats fights on the catalogue routes (BL23 AC16)', () => {
     assert.match(r.stderr, /--owner/);
   });
 });
+
+describe('run outline --route against a fights.json with no routes (BR3 coverage)', () => {
+  test('a route name when fights.json has no routes (only the one implied by its fights) is an error naming that route', t => {
+    const s = setup(t);
+    s.edit(d => { delete d.routes; });
+    const r = s.q('run', 'outline', 'pb', '--cat', 'm', '--route', 'nope');
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /no route nope in fights\.json \(routes: route\)/);
+  });
+});

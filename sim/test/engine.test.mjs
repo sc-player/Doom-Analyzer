@@ -305,3 +305,12 @@ describe('arch-vile gap mode (chaingun)', () => {
       [[8, 66, 10, 94], [16, 66, 10, 94], [24, 66, 10, 94], [32, 66, 10, 94]]);
   });
 });
+
+describe('random sources (BR3 coverage)', () => {
+  test('an unknown RNG model is an error that names the two there are', async () => {
+    const { randomSources } = await import('../lib/engine.mjs');
+    assert.throws(() => randomSources('nope'), /unknown RNG model: nope \(vanilla or boom\)/);
+    assert.equal(typeof randomSources('boom').rng, 'function');
+    assert.equal(typeof randomSources('vanilla').walk, 'function');
+  });
+});

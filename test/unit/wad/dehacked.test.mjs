@@ -258,3 +258,19 @@ describe('parseDehacked: the rest of the format', () => {
     assert.deepEqual(misc, { 'initial bullets': 42, 'bfg cells/shot': 6 });
   });
 });
+
+describe('dehInt and spawn sprites (BR3 coverage)', () => {
+  test('dehInt reads text with no number as 0', () => {
+    assert.equal(lib.dehInt('abc'), 0);
+    assert.equal(lib.dehInt(''), 0);
+    assert.equal(lib.dehInt('0x1F'), 31);
+    assert.equal(lib.dehInt('017'), 15);
+    assert.equal(lib.dehInt('-5 tics'), -5);
+  });
+
+  test('a new Initial frame with no Frame sprite override takes the sprite of that engine frame', () => {
+    const { engine, byMt } = patched('Patch File for DeHackEd v3.0\nDoom version = 21\nPatch format = 6\n\nThing 15 (Cacodemon)\nInitial frame = 100\n');
+    assert.equal(byMt('MT_HEAD').spawnstate, 100);
+    assert.equal(byMt('MT_HEAD').sprite, engine.states[100].sprite);
+  });
+});

@@ -165,7 +165,7 @@ const fixedMul = (a, b) => Math.floor((a * b) / FRAC); // (int64)a*b >> 16; |a*b
 // BSP side test: literal port of dsda-doom R_CompatiblePointOnSide (r_main.c), the one
 // vanilla-format maps use. x, y in map units (may be fractional); node = {x, y, dx, dy} int16
 // map units from NODES. Returns 0 = front (right child), 1 = back (left child).
-function pointOnSide(x, y, node) {
+export function pointOnSide(x, y, node) {
   if (!node.dx) return (x <= node.x ? node.dy > 0 : node.dy < 0) ? 1 : 0;
   if (!node.dy) return (y <= node.y ? node.dx < 0 : node.dx > 0) ? 1 : 0;
   const fx = (toFixed(x) - node.x * FRAC) | 0;         // x -= node->x (int32 wrap, as in C)

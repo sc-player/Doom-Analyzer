@@ -79,3 +79,19 @@ describe('bestRoute', () => {
     assert.equal(pick.progress, P.r3);
   });
 });
+
+describe('attemptProgress: a fight whose start milestone was never reached (BR3 coverage)', () => {
+  test('the attempt ended between fights: the fight it was heading into, from where the last one ended', () => {
+    const fights = [{ id: 'a', from: 'start', to: 'm1' }, { id: 'b', from: 'm2', to: 'm3' }];
+    const p = attemptProgress([{ id: 'm1', tic: 100 }], fights, { kills: [10, 120, 140, 400], end: 200, cause: 'death' });
+    assert.deepEqual(p.completed, [{ id: 'a', start: 0, end: 100 }]);
+    assert.deepEqual(p.endedIn, { id: 'b', start: 100, tics: 100, kills: 2, cause: 'death' });
+    assert.equal(p.offRoute, false);
+  });
+
+  test('when the very first fight never started, it counts from tic 0', () => {
+    const p = attemptProgress([], [{ id: 'x', from: 'zzz', to: 'm1' }], { kills: [5, 50], end: 80, cause: 'reset' });
+    assert.deepEqual(p.completed, []);
+    assert.deepEqual(p.endedIn, { id: 'x', start: 0, tics: 80, kills: 2, cause: 'reset' });
+  });
+});
