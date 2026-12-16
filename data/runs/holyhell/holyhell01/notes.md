@@ -13,6 +13,13 @@ sectors are identical); the slots differ in thing placement, start and exit. Mos
 - 2026-12-16 (user): demos are processed longest first. The first set is the 86 demos of 20,000 tics or more
   (of 2,177 files in `HolyHell01`, file names in mixed case; the data uses lower-case names).
 
+- 2026-12-16 (user): the exit of MAP01 is in the north strip (sector 87, where the finished run ends). The "fireblu" room is
+  not the far-right hall: it is the big flesh-textured room in the middle of the map, between the north strip and the north
+  round room, and belongs to MAP02. A jump there is needed in MAP02 and the access model does not show it as passable (not
+  an issue for MAP01; its sectors are in `outside` here, so MAP02 needs its own regions).
+- 2026-12-16 (user): regions that no run enters and that hold no monsters are out of play (regions.json `outside`): 76 of 129
+  regions, from 86 processed demos. Pickups in those places are no longer in the region data.
+
 ## Findings
 - 2026-12-16: the 44:53.57 run (`holyhell01m-02176`) satisfies UV Max with `unreachable.json` (6,727/6,751 kills, 35/47 items,
   0/1 secrets); without it nothing on this map would. The other 85 of the 86 are attempts that ended in a death.
