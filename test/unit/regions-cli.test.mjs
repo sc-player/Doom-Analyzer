@@ -402,3 +402,72 @@ describe('scripts/regions.mjs --openings (user, 2026-12-05: start joined, Claude
     assert.match(r.stdout, /1 sector \(start\) \| 3 sectors \(shotgun, S1 door open stay \(tag 7\)\)/);
   });
 });
+
+// Runs inform the regions (user, 2026-12-16, Holy Hell MAP01: most of the geometry is never reachable in a quarter map):
+// regions.json `outside` lists sectors that are not playable, and --unvisited proposes them from the runs.
+describe('scripts/regions.mjs: outside and --unvisited (user, 2026-12-16)', () => {
+  const trace = rows => ['tic,type,x,y,z,angle,speed,sector,health,armor,weapon,kills,items,secrets,fwd,side,turn,buttons,detail',
+    ...rows.map(([tic, x, s]) => `${tic},tic,${x}.00,64.00,0.00,0.00,0.000,${s},100,0,1,0,0,0,0,0,0,0,`), ''].join(String.fromCharCode(10))
+  // one run that stays in sector 0, one attempt that reaches sector 1 (where the imp is)
+  const withRuns = md => {
+    mkdirSync(join(md, 'runs', '0001.00_strg04m-00001'), { recursive: true });
+    writeFileSync(join(md, 'runs', '0001.00_strg04m-00001', 'trace.csv'), trace([[0, 100, 0], [1, 200, 0]]));
+  };
+  const files = (sb, md) => [join(md, 'regions.json'), join(md, 'map', 'region-map.json')].map(p => existsSync(p) ? readFileSync(p, 'utf8') : '');
+
+  test('outside (regions.json): the sectors listed get no region and count as clipped', (t) => {
+    const { sb, md, rj } = setup(t);
+    writeFileSync(rj, JSON.stringify({ seeds: [], outside: [3] }));
+    const r = cli(sb, ['strg/strg04']);
+    assert.equal(r.code, 0, r.stderr);
+    const rm = readJson(join(md, 'map', 'region-map.json'));
+    assert.equal(rm.areaRegion[3], null);
+    assert.deepEqual(rm.clipped, [3]);
+    assert.equal(rm.sectorRegions[3], undefined);
+    assert.match(r.stderr, /seed weapon:1 .* is where the player cannot reach/);
+    assert.match(r.stdout, /1 area clipped/);
+  });
+
+  test('--unvisited lists the regions no run entered, with their monsters, and writes nothing', (t) => {
+    const { sb, md } = setup(t);
+    assert.equal(cli(sb, ['strg/strg04']).code, 0);
+    withRuns(md);
+    const before = files(sb, md);
+    const r = cli(sb, ['strg/strg04', '--unvisited']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(files(sb, md), before);
+    assert.match(r.stdout, /2 runs? checked|1 run checked/);
+    assert.match(r.stdout, /3 regions no run entered \(2 without monsters\)/);
+    assert.match(r.stdout, /S1 door open stay \(tag 7\): 1 sector, 1 monster/);
+    assert.match(r.stdout, /unnamed 1: 1 sector, 0 monsters/);
+    assert.match(r.stdout, /shotgun: 1 sector, 0 monsters/);
+    assert.doesNotMatch(r.stdout, /^start:/m);
+    assert.match(r.stdout, /--write/);
+  });
+
+  test('--unvisited --write adds the sectors of unvisited regions with no monsters to outside, and a second run finds nothing new', (t) => {
+    const { sb, md, rj } = setup(t);
+    assert.equal(cli(sb, ['strg/strg04']).code, 0);
+    withRuns(md);
+    const r = cli(sb, ['strg/strg04', '--unvisited', '--write']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(readJson(rj).outside, [2, 3]);
+    assert.match(r.stdout, /added 2 sectors to outside/);
+    const rm = readJson(join(md, 'map', 'region-map.json'));
+    assert.deepEqual(rm.regions.map(x => x.id), ['start', 's1:101']);   // the imp's room stays: its monsters need a place
+    assert.deepEqual(rm.clipped, [2, 3]);
+    const before = files(sb, md);
+    const again = cli(sb, ['strg/strg04', '--unvisited', '--write']);
+    assert.equal(again.code, 0, again.stderr);
+    assert.match(again.stdout, /nothing new to add to outside/);
+    assert.deepEqual(files(sb, md), before);
+  });
+
+  test('--unvisited with no runs says so and adds nothing', (t) => {
+    const { sb, md } = setup(t);
+    assert.equal(cli(sb, ['strg/strg04']).code, 0);
+    const r = cli(sb, ['strg/strg04', '--unvisited', '--write']);
+    assert.notEqual(r.code, 0);
+    assert.match(r.stderr, /no runs on this map to judge by/);
+  });
+});

@@ -49,6 +49,8 @@ export function regionMap(map, lines, things, sectors, config, { textureNames = 
   const playable = reachable(graph, start?.area ?? 0);
   const walkable = reachable(graph, start?.area ?? 0, { jumps: false });
   for (const s of Array.isArray(cfg.reached) ? cfg.reached : []) for (const a of graph.sectorAreas[s] ?? []) playable.add(a);
+  // outside: sectors the runs never enter and that hold no monsters (--unvisited --write; user, 2026-12-16): not playable
+  for (const s of Array.isArray(cfg.outside) ? cfg.outside : []) for (const a of graph.sectorAreas[s] ?? []) playable.delete(a);
   // a switch (or exit switch) in an alcove the player never enters belongs where it is pressed from
   for (const s of resolved.seeds) {
     const m = /^(s1|exit):(\d+)$/.exec(s.id);
@@ -393,13 +395,46 @@ export function checkRuns(map, graph, clipped, runs) {
   return [...byArea].sort((x, y) => x[0] - y[0]).map(([area, rs]) => ({ area, sector: graph.areas[area].sector, runs: rs }));
 }
 
+// The regions no run entered (user, 2026-12-16: runs inform the regions). runs: [{ name, text }] as for checkRuns.
+// -> [{ id, name, sectors, monsters }] in region order.
+export function unvisitedRegions(map, graph, out, runs) {
+  const visited = new Set();
+  for (const r of runs) for (const p of ticPositions(r.text)) {
+    const a = areaAt(map, graph, p.sector, p.x, p.y);
+    if (a != null && out.areaRegion[a] != null) visited.add(out.areaRegion[a]);
+  }
+  return out.regions.filter(r => !visited.has(r.id)).map(r => ({ id: r.id, name: r.name, sectors: r.sectors, monsters: r.monsters }));
+}
+
+// Every finished run's trace and every attempt's, as { name, text } (a player's labelled with the owner: BL19 AC10).
+function loadRuns(dir) {
+  const runsDir = join(dir, 'runs'), attDir = join(dir, 'attempts');
+  const finished = !existsSync(runsDir) ? [] : readdirSync(runsDir).filter(r => existsSync(join(runsDir, r, 'trace.csv')))
+    .map(r => {
+      const p = parseRunFolder(r);
+      const name = p?.owner ? `${p.owner}/${r}` : p ? p.stem : r.replace(/^[^_]*_/, '');
+      return { name, text: readFileSync(join(runsDir, r, 'trace.csv'), 'utf8') };
+    });
+  const attemptsIn = (d, prefix) => readdirSync(d, { withFileTypes: true })
+    .filter(e => e.isFile() && /.csv.gz$/.test(e.name) && !/.detail.csv.gz$/.test(e.name))
+    .map(e => ({ name: prefix + e.name.replace(/.csv.gz$/, ''), text: gunzipSync(readFileSync(join(d, e.name))).toString('utf8') }));
+  const attempts = !existsSync(attDir) ? [] : [
+    ...attemptsIn(attDir, ''),
+    ...readdirSync(attDir, { withFileTypes: true }).filter(e => e.isDirectory())
+      .flatMap(e => attemptsIn(join(attDir, e.name), `${e.name}/`)),
+  ];
+  return { finished, attempts };
+}
+
 function main() {
   const args = process.argv.slice(2);
   const check = args.includes('--check-runs');
+  const unvisited = args.includes('--unvisited');
+  const write = args.includes('--write');
   const describe = args.includes('--describe');
   const openings = args.includes('--openings');
   const mapPath = args.find(a => !a.startsWith('--'));
-  if (!mapPath) fail('usage: node scripts/regions.mjs <map path> [--describe] [--openings] [--check-runs] [--reach <region> [--from <region>] [--without key:red,line:N]]   (e.g. strg/strg04)');
+  if (!mapPath) fail('usage: node scripts/regions.mjs <map path> [--describe] [--openings] [--check-runs] [--unvisited [--write]] [--reach <region> [--from <region>] [--without key:red,line:N]]   (e.g. strg/strg04)');
   const dir = join(getConfig().runsDir, ...mapPath.split(/[\\/]+/).filter(Boolean));
   const md = join(dir, 'map');
   const files = ['map.json', 'lines.json', 'things.json', 'sectors.json'];
@@ -437,24 +472,25 @@ function main() {
       (without.length ? ` (without ${without.join(', ')})` : '') + (yes && used.length ? `; picked up on the way: ${used.join(', ')}` : ''));
     return;
   }
+  if (unvisited) {
+    const { finished, attempts } = loadRuns(dir);
+    if (!finished.length && !attempts.length) fail('no runs on this map to judge by: process its demos first (category.mjs)');
+    const list = unvisitedRegions(map, res.graph, res.out, [...finished, ...attempts]);
+    const free = list.filter(r => r.monsters === 0);
+    console.log(`${plural(finished.length + attempts.length, 'run')} checked (${finished.length} finished, ${plural(attempts.length, 'attempt')})`);
+    console.log(`${plural(list.length, 'region')} no run entered (${free.length} without monsters)`);
+    for (const r of list) console.log(`${r.name}: ${plural(r.sectors.length, 'sector')}, ${plural(r.monsters, 'monster')}`);
+    if (!write) { console.log('--write adds the sectors of the ones without monsters to "outside" in regions.json (monsters need a region, so those stay)'); return; }
+    const have = new Set(Array.isArray(res.config.outside) ? res.config.outside.map(Number) : []);
+    const added = [...new Set(free.flatMap(r => r.sectors))].filter(x => !have.has(x));
+    if (!added.length) { console.log('nothing new to add to outside'); return; }
+    const config = { ...res.config, outside: [...have, ...added].sort((x, y) => x - y) };
+    try { res = regionMap(map, lines, things, sectors, config, { textureNames }); } catch (e) { fail(`${rj}: ${e.message}`); }
+    writeFileSync(rj, JSON.stringify(res.config, null, 2) + '\n');
+    console.log(`added ${plural(added.length, 'sector')} to outside`);
+  }
   if (check) {
-    const runsDir = join(dir, 'runs'), attDir = join(dir, 'attempts');
-    // a player's run (its folder starts with the owner) and a player's attempt (attempts/<owner>/) are labelled with the
-    // owner: '<owner>/<run folder>' and '<owner>/<stem>' (BL19 AC10); the user's are labelled as before
-    const finished = !existsSync(runsDir) ? [] : readdirSync(runsDir).filter(r => existsSync(join(runsDir, r, 'trace.csv')))
-      .map(r => {
-        const p = parseRunFolder(r);
-        const name = p?.owner ? `${p.owner}/${r}` : p ? p.stem : r.replace(/^[^_]*_/, '');
-        return { name, text: readFileSync(join(runsDir, r, 'trace.csv'), 'utf8') };
-      });
-    const attemptsIn = (d, prefix) => readdirSync(d, { withFileTypes: true })
-      .filter(e => e.isFile() && /.csv.gz$/.test(e.name) && !/.detail.csv.gz$/.test(e.name))
-      .map(e => ({ name: prefix + e.name.replace(/.csv.gz$/, ''), text: gunzipSync(readFileSync(join(d, e.name))).toString('utf8') }));
-    const attempts = !existsSync(attDir) ? [] : [
-      ...attemptsIn(attDir, ''),
-      ...readdirSync(attDir, { withFileTypes: true }).filter(e => e.isDirectory())
-        .flatMap(e => attemptsIn(join(attDir, e.name), `${e.name}/`)),
-    ];
+    const { finished, attempts } = loadRuns(dir);
     const found = checkRuns(map, res.graph, res.out.clipped, [...finished, ...attempts]);
     console.log(`${plural(finished.length + attempts.length, 'run')} checked (${finished.length} finished, ${plural(attempts.length, 'attempt')})`);
     if (!found.length) console.log('no run entered an area outside the regions');

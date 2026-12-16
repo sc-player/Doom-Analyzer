@@ -85,6 +85,8 @@ attempts entered that the map calls unreachable (area, sector, which runs, first
 prints a note pointing at it when a run spends time outside every region (not `map runs`, which loads no regions). A real one (a place players do reach) goes
 in `reached` after a look at how they got there; a glitch or a launch (an arch-vile throw, a corpse pushed) stays out.
 
+Runs inform the regions (user, 2026-12-16, Holy Hell MAP01: MAP01 to MAP04 hold the whole map's geometry but each plays one quarter, so most of it is never entered). The map alone still decides the regions, but regions.json `outside` (sectors) takes sectors out of play: they get no region and count as clipped, applied after `reached`. `--unvisited` lists the regions no finished run or attempt of the map entered (with their sectors and monsters) and writes nothing; `--unvisited --write` adds the sectors of those with no monsters to `outside` and rebuilds (a region with monsters stays: closet and pen monsters need a place). Run it once a map has enough demos processed (the finished UV Max run covers everything the category needs; attempts only add), look at the map page, then `--check-runs` is the way back: an area a later run enters that `outside` removed is listed there, and a real one is deleted from `outside` (it wins over `reached`). A place the model cannot see a way into (a jump) goes in `reached` as before.
+
 Cut rules (2026-12-05/06, checked on STRG MAP04):
 - A soft cut needs a change in how the player moves: walls, a doorway or a narrowing between two places. A texture or
   material patch on open ground is no place (STRG's blue key "alcove" was a metal plate on the gorge floor; its "walls"
