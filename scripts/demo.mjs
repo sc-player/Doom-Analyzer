@@ -136,11 +136,23 @@ const TRIAGE_COLS = ['file', 'number', 'bytes', 'recorded', 'format', 'version',
   'tics', 'time', 'port', 'cmdline', 'features', 'error'];
 const PLAYBACK_COLS = ['file', 'finished', 'map', 'time', 'timeTics', 'kills', 'items', 'secrets', 'category', 'message'];
 
+// --min-tics N (triage and playback): a non-negative integer, else an error; undefined when not given
+function minTicsOption() {
+  const minTics = opt['min-tics'];
+  if (minTics !== undefined && !/^\d+$/.test(minTics))
+    throw new Error(`--min-tics must be a non-negative integer, got '${minTics}'`);
+  return minTics === undefined ? undefined : Number(minTics);
+}
+
 async function main() {
   if (command === 'triage') {
     if (!positionals.length) throw new Error('usage: triage <folder>');
     const ctx = { registry: readRegistryFile(getConfig().dataDir), inspect: wadInspector(wadDirs()) };
-    const rows = flagComplevels(demoPaths(positionals).map(p => triageOne(p, ctx)));
+    const min = minTicsOption();
+    // BR1: --min-tics drops demos too short to finish (complevel flags are judged over all of them first); an unreadable demo
+    // has no tic count and stays, so its error is not hidden
+    const rows = flagComplevels(demoPaths(positionals).map(p => triageOne(p, ctx)))
+      .filter(r => min === undefined || r.tics == null || r.tics >= min);
     writeCsv(rows, TRIAGE_COLS);
     const errors = rows.filter(r => r.error).length;
     console.log(`${rows.length} demos, ${errors} errors`);
@@ -152,15 +164,12 @@ async function main() {
     }
   } else if (command === 'playback') {
     if (!positionals.length) throw new Error('usage: playback <demo|folder>...');
-    const minTics = opt['min-tics'];
-    if (minTics !== undefined && !/^\d+$/.test(minTics))
-      throw new Error(`--min-tics must be a non-negative integer, got '${minTics}'`);
+    const min = minTicsOption();
     const jobs = Number(opt.jobs);
     if (!/^\d+$/.test(opt.jobs) || jobs < 1)
       throw new Error(`--jobs must be a positive integer, got '${opt.jobs}'`);
     let paths = demoPaths(positionals);
-    if (minTics !== undefined) {
-      const min = Number(minTics);
+    if (min !== undefined) {
       paths = paths.filter(p => (triageOne(p).tics ?? 0) >= min);
     }
     const dirs = wadDirs();

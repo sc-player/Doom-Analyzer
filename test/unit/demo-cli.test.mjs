@@ -95,6 +95,29 @@ describe('scripts/demo.mjs triage', () => {
     assert.equal(kditd.error, 'unsupported demo version 99');
   });
 
+  test('regression: triage --min-tics keeps demos at the limit or longer, and unreadable demos so errors stay visible', (t) => {
+    const sb = withSandbox(t, {
+      demos: {
+        'r-00099.lmp': demo(STD_CMDLINE, 99),
+        'r-00100.lmp': demo(STD_CMDLINE, 100),
+        'r-00101.lmp': demo(STD_CMDLINE, 101),
+        'bad-00001.lmp': Buffer.from([99, 0, 0, 0]),
+      },
+    });
+    const csv = join(sb.root, 'out', 'triage.csv');
+    const r = cli(sb, ['triage', sb.paths.demos, '--min-tics', '100', '--csv', csv]);
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(parseCsv(readFileSync(csv, 'utf8')).map((x) => x.file), ['bad-00001.lmp', 'r-00100.lmp', 'r-00101.lmp']);
+    assert.ok(lines(r.stdout).includes('3 demos, 1 errors'), r.stdout);
+  });
+
+  test('regression: triage rejects a non-numeric --min-tics', (t) => {
+    const sb = withSandbox(t, { demos: { 'r-00100.lmp': demo(STD_CMDLINE, 100) } });
+    const r = cli(sb, ['triage', sb.paths.demos, '--min-tics', 'abc']);
+    assert.notEqual(r.code, 0);
+    assert.match(r.stderr, /--min-tics/);
+  });
+
   test('triage applies --filter to folder entries', (t) => {
     const d = demo(STD_CMDLINE, 5);
     const sb = withSandbox(t, {

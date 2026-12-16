@@ -6,6 +6,7 @@ All notable changes to doom-run-analyzer. Newest first. Format based on
 Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are listed here too.
 
 ## [Unreleased]
+- BR1: `demo.mjs triage --min-tics N` leaves out demos shorter than N tics (it was accepted and ignored); an unreadable demo stays so its error shows, and a non-numeric value is an error, as for `playback`.
 - BR5: `category.mjs add` / `update` check every existing output file of a map (index.csv, attempts.csv, each view's progress.csv and pb.json) before replaying: one held open by another program (Excel) stops the run with `close <file> and run again` (exit 1, nothing written, no stack trace).
 - BR4: a `run.json` that no longer parses is copied to `run.json.bak` (then `.bak2`, ...) with a warning before the run folder is rebuilt, so a hand-edited file's keys and tags are not lost.
 - BB3: a replay's time limit scales with the demo's length (`replayTimeoutMs`: 120 s at least, else 60 s plus 10 ms a tic) instead of a fixed 120 s; `timeoutMs` still overrides.

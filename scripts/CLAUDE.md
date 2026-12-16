@@ -21,7 +21,7 @@ Shared code is in `scripts/lib/` (pure where possible: buffer/text in, data out;
   2026-12-06): footer `-file` set, aliases for renamed files, no complevel (an entry with one is an error); IWAD-only runs
   are plain entries keyed by id (`"doom": {"files": []}`). Ids are returned as written; file names match
   case-insensitively without extension.
-- `triage <folder> --filter ...`: static header + tic count; discards runs too short to finish. Its wadFlag notes
+- `triage <folder> --filter ... [--min-tics N]`: static header + tic count; `--min-tics N` leaves out demos shorter than N tics (an unreadable demo stays, so its error shows; BR1). Discards runs too short to finish. Its wadFlag notes
   `complevel N (<id> COMPLVL: M)` when a demo differs from its WAD's COMPLVL lump, else `complevel N (most <id> demos: M)`
   when it differs from the most common level of the set. The complevel is per demo: its Boom/MBF header level, else its
   footer `-complevel`, else the vanilla level.
