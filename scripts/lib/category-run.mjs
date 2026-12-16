@@ -14,7 +14,7 @@ import { gzipSync } from 'node:zlib';
 import {
   demoTarget, demoChecks, complevelCheck, groupByMap, defaultCategory, indexRow, withReplay, mergeIndex, stillRecording, attemptSummary, splitOwner,
   attemptRow, attemptsFile, runFolderName, runJson, pickPb, progressRows, countsFor, mapViews, attemptCutoff, demoKey, identityOf,
-  ownerClashes, recordedOrder, folderKey, folderReference, mismatchOf, checkCategory, applyIntent,
+  ownerClashes, recordedOrder, folderKey, folderReference, mismatchOf, checkCategory, applyIntent, parseUnreachable, recomputeSatisfied,
   INDEX_COLUMNS, ATTEMPT_COLUMNS, PROGRESS_COLUMNS, CODE_ORDER,
 } from './category.mjs';
 import { parseDemo, parseCsv, toCsv, formatTics, parseHeader, findEndMarker } from './demo.mjs';
@@ -190,15 +190,19 @@ function removeStaleRuns(dir, g) {
 
 // run.json of every finished run of the merged index: intended follows the index (intent.csv); other keys and their
 // order are kept. A missing or unreadable run.json is skipped.
-function syncRunIntents(dir, merged) {
+function syncRunIntents(dir, merged, syncSatisfied = false) {
   for (const r of merged) {
     if (r.time === '') continue;
     const p = join(dir, 'runs', runFolderName(r.time, r.file, r.owner), 'run.json');
     if (!existsSync(p)) continue;
     let obj;
     try { obj = JSON.parse(readFileSync(p, 'utf8')); } catch { continue; }
-    if (obj === null || typeof obj !== 'object' || obj.intended === r.intended) continue;
-    writeFile(p, json({ ...obj, intended: r.intended }));
+    if (obj === null || typeof obj !== 'object') continue;
+    // with an allowance the satisfied codes follow the index too (they were recomputed from the analysis in this file)
+    const satisfied = r.satisfied === '' ? [] : String(r.satisfied).split(';');
+    const sameSat = !syncSatisfied || r.finished !== 'true' || JSON.stringify(obj.satisfied ?? []) === JSON.stringify(satisfied);
+    if (obj.intended === r.intended && sameSat) continue;
+    writeFile(p, json({ ...obj, intended: r.intended, ...(sameSat ? {} : { satisfied }) }));
   }
 }
 
@@ -239,7 +243,7 @@ function writeMap(g, cfg, { traceBuild, timeZone }) {
   for (const job of [...g.finished, ...g.unfinished.filter(j => !j.keepTrace)]) {
     for (const f of [attTrace(job.row), attDetail(job.row)]) if (existsSync(f)) rmSync(f, RM_OPTS);
   }
-  syncRunIntents(dir, g.merged);
+  syncRunIntents(dir, g.merged, g.allowance.kills > 0 || g.allowance.secrets > 0);
 
   // attempts.csv (the user's) and attempts/<owner>/attempts.csv (a player's): one row per file (intended as in the merged
   // index), ordered by the recorded time of the file's index row, then file. A player's file is written while the player
@@ -328,6 +332,19 @@ export function lockedFiles(dir, { open = openSync, close = closeSync } = {}) {
   });
 }
 
+// The map's unreachable.json (kills and secrets the map makes impossible; user, 2026-12-16) as an allowance. No file, a file
+// that is not valid JSON or one with problems gives none (the last two with warnings).
+function loadAllowance(dir, g, warnings) {
+  const path = join(dir, 'unreachable.json');
+  let obj = null;
+  if (existsSync(path)) {
+    try { obj = JSON.parse(readFileSync(path, 'utf8')); } catch (e) { warnings.push(`${g.dir}/unreachable.json: not valid JSON (${e.message})`); }
+  }
+  const { allowance, problems } = parseUnreachable(obj);
+  for (const p of problems) warnings.push(`${g.dir}/unreachable.json: ${p}`);
+  return allowance;
+}
+
 // A map group: its dir, demos (items) and existing index.csv; views are loaded on first use.
 function mapGroup(g, cfg, warnings) {
   const dir = join(cfg.runsDir, ...g.dir.split('/'));
@@ -340,6 +357,7 @@ function mapGroup(g, cfg, warnings) {
   const locked = lockedFiles(dir);
   if (locked.length) throw Object.assign(new Error(`close ${locked.join(', ')} and run again`), { code: 'LOCKED' });
   g.index = readCsvFile(join(dir, 'index.csv'));
+  g.allowance = loadAllowance(dir, g, warnings);
   return Object.assign(g, { newRows: [], finished: [], unfinished: [], attempts: [], retraced: new Set() });
 }
 
@@ -418,7 +436,7 @@ export async function processDemos(paths, opts = {}) {
   for (const job of replays) {
     const { group: g, play, base, item } = job;
     if (play.message) { outcomes[item.i] = { ...base, status: 'failed', failed: true, message: play.message }; continue; }
-    job.row = withReplay(job.row, play);
+    job.row = withReplay(job.row, play, g.allowance);
     const count = milestonesOf(g, job.traceText);
     if (play.finished) { job.row.milestones = count; g.finished.push(job); }
     else {
@@ -447,6 +465,12 @@ export async function processDemos(paths, opts = {}) {
     // retraced demos: their new rows replace the old ones (a failed replay added no row, so its old row stays)
     const fresh = new Set(g.newRows.map(identityOf));
     const applied = applyIntent(mergeIndex(g.index.filter(r => !fresh.has(identityOf(r))), g.newRows), intentRows);
+    // the map's impossible kills and secrets: finished rows are judged again from the analysis flags in their run.json
+    const mapDir = join(cfg.runsDir, ...g.dir.split('/'));
+    const analysisOf = r => {
+      try { return JSON.parse(readFileSync(join(mapDir, 'runs', runFolderName(r.time, r.file, r.owner), 'run.json'), 'utf8')).analysis ?? null; } catch { return null; }
+    };
+    applied.index = recomputeSatisfied(applied.index, g.allowance, analysisOf);
     for (const w of applied.warnings) warnings.push(`${g.dir}/intent.csv: ${w}`);
     // BL18: complevel per map folder, the WAD's COMPLVL lump (read from this batch's first demo's footer WADs) first
     g.merged = complevelCheck(applied.index, groupLump(g, cfg));

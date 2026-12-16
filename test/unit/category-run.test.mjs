@@ -2547,3 +2547,69 @@ describe('regression: a locked output file stops the run with a clear message (B
     assert.equal(existsSync(join(mapDir(ctx.sb), 'runs')), false, 'a run folder was written');
   });
 });
+
+// A map that makes some kills impossible (unreachable.json, user, 2026-12-16): a max run misses exactly that many.
+describe('unreachable.json: kills a map makes impossible (user, 2026-12-16)', () => {
+  const MISSED3 = { analysis: SPEED_ONLY, kills: '221/224' };   // the engine says: 3 missed, not UV Max
+  const writeAllowance = (sb, obj) => writeFileSync(join(mapDir(sb), 'unreachable.json'), typeof obj === 'string' ? obj : JSON.stringify(obj));
+
+  test('a new replay that missed exactly the allowed kills satisfies UV Max, with no category note', async (t) => {
+    const ctx = setup(t, { [F189]: { buf: demoBuf({ tics: 400 }) } });
+    mkdirSync(mapDir(ctx.sb), { recursive: true });
+    writeAllowance(ctx.sb, { kills: 3, monsters: [1, 2, 3], note: 'sealed closets' });
+    useFake(t, ctx.sb, { [F189]: FINISH(MISSED3) });
+    const res = await run(ctx, [ctx.demo(F189)]);
+    assert.deepEqual(res.warnings, []);
+    const row = rowOf(join(mapDir(ctx.sb), 'index.csv'), F189);
+    assert.equal(row.satisfied, 'm');
+    assert.equal(row.check, '');
+    assert.deepEqual(readJson(join(mapDir(ctx.sb), 'runs', '0610.17_strg04m-00189', 'run.json')).satisfied, ['m']);
+    assert.equal(pbJson(ctx.sb, 'strg04m').file, F189);
+  });
+
+  test('without the file the same replay is not UV Max and says so', async (t) => {
+    const ctx = setup(t, { [F189]: { buf: demoBuf({ tics: 400 }) } });
+    useFake(t, ctx.sb, { [F189]: FINISH(MISSED3) });
+    await run(ctx, [ctx.demo(F189)]);
+    const row = rowOf(join(mapDir(ctx.sb), 'index.csv'), F189);
+    assert.equal(row.satisfied, '');
+    assert.match(row.check, /does not satisfy m/);
+  });
+
+  test('adding the file later fixes the stored rows and run.json on the next update, with no replay', async (t) => {
+    const ctx = setup(t, { [F189]: { buf: demoBuf({ tics: 400 }) } });
+    const fake = useFake(t, ctx.sb, { [F189]: FINISH(MISSED3) });
+    await run(ctx, [ctx.demo(F189)]);
+    fake.clear();
+    writeAllowance(ctx.sb, { kills: 3 });
+    const res = await run(ctx, [], { maps: [MAP] });
+    assert.deepEqual(res.warnings, []);
+    assert.equal(fake.launches().length, 0, 'no replay');
+    const row = rowOf(join(mapDir(ctx.sb), 'index.csv'), F189);
+    assert.equal(row.satisfied, 'm');
+    assert.equal(row.check, '');
+    assert.deepEqual(readJson(join(mapDir(ctx.sb), 'runs', '0610.17_strg04m-00189', 'run.json')).satisfied, ['m']);
+    assert.equal(pbJson(ctx.sb, 'strg04m').file, F189);
+  });
+
+  test('a run that missed more than the allowance stays out of UV Max', async (t) => {
+    const ctx = setup(t, { [F189]: { buf: demoBuf({ tics: 400 }) } });
+    mkdirSync(mapDir(ctx.sb), { recursive: true });
+    writeAllowance(ctx.sb, { kills: 2 });
+    useFake(t, ctx.sb, { [F189]: FINISH(MISSED3) });
+    await run(ctx, [ctx.demo(F189)]);
+    assert.equal(rowOf(join(mapDir(ctx.sb), 'index.csv'), F189).satisfied, '');
+  });
+
+  test('a broken or invalid unreachable.json is a warning and gives no allowance', async (t) => {
+    for (const [text, re] of [['{ nope', /unreachable\.json: not valid JSON/], [JSON.stringify({ kills: -1 }), /unreachable\.json: kills must be a whole number/]]) {
+      const ctx = setup(t, { [F189]: { buf: demoBuf({ tics: 400 }) } });
+      mkdirSync(mapDir(ctx.sb), { recursive: true });
+      writeAllowance(ctx.sb, text);
+      useFake(t, ctx.sb, { [F189]: FINISH(MISSED3) });
+      const res = await run(ctx, [ctx.demo(F189)]);
+      assert.match(res.warnings.join(';'), re);
+      assert.equal(rowOf(join(mapDir(ctx.sb), 'index.csv'), F189).satisfied, '');
+    }
+  });
+});

@@ -134,6 +134,17 @@ categories the finished run satisfied (only with dsda-doom's analysis). A WAD or
 in `error`, never replayed. Complevel and category mismatches are flags in the `check` column; the demo is processed.
 Names that carry nothing (no map number, no WAD's name) are not checked; neither are demos whose header can't be read (BB6).
 
+Impossible kills and secrets (user, 2026-12-16; `unreachable.json`, `parseUnreachable` / `recomputeSatisfied` in `scripts/lib/category.mjs`): some maps
+make kills or secrets unobtainable (Holy Hell MAP01: 24 barons in closets the mapper sealed, and a secret only MAP02 and MAP05
+reach), so a max run there misses exactly that many while dsda-doom's flags count them as missed. A tracked
+`data/runs/<wad>/<map>/unreachable.json` (`{ "kills": 24, "secrets": 1, "monsters": [thing ids], "note": "..." }`; `kills` and
+`secrets` are counts, `monsters` the THINGS lump ids as a record, and when given must be `kills` long) lets UV Max, UV Fast, UV Tyson,
+UV Respawn and NoMo 100S / NM 100S pass with up to that many kills or secrets missed. The count is the rule, so a run that missed
+one more is not max. A map with no file is judged exactly as before; a file that is not valid JSON or has problems is a warning
+and gives no allowance. `add` / `update` read it for every replay and judge the map's finished rows again from the analysis flags
+kept in each `run.json` (no replay), updating `satisfied` in index.csv and run.json and dropping the category note a row no
+longer earns. Items never count: UV Max is kills and secrets.
+
 Other players' demos (BL19, user, 2026-12-07 to 2026-12-12; `scripts/lib/category.mjs`, `category-run.mjs`): a demo in
 `<demo folder>/others/<player>/` belongs to that player (its owner: lower-case `[a-z0-9-]+`, `splitOwner`); a demo in the
 folder itself is the user's. `update` reads the folder and each player folder directly under `others/` (one level; a

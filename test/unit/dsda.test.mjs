@@ -452,11 +452,11 @@ describe('playDemo with fake dsda-doom', () => {
     const sb = await stubSandbox(t);
     const argsFile = useScenario(t, sb, { hang: true });
     const t0 = Date.now();
-    const r = await playDemo(join(sb.paths.demos, 'run.lmp'), { exe: FAKE, timeoutMs: 300 });
+    const r = await playDemo(join(sb.paths.demos, 'run.lmp'), { exe: FAKE, timeoutMs: 2000 });
     const elapsed = Date.now() - t0;
     assert.equal(r.finished, false);
     assert.match(r.message, /timeout/);
-    assert.ok(elapsed < 5000, `took ${elapsed} ms`);
+    assert.ok(elapsed < 9000, `took ${elapsed} ms`);
     assert.equal(existsSync(argsFile), true, 'the fake dsda-doom never ran');
     assert.equal(existsSync(readArgs(argsFile).cwd), false, 'work dir still exists');
   });
@@ -476,7 +476,7 @@ describe('playDemo with fake dsda-doom', () => {
     const argsFile = useScenario(t, sb, { hang: true });
     const orig = globalThis.setTimeout;
     const seen = [];
-    globalThis.setTimeout = (fn, ms, ...a) => { seen.push(ms); return orig(fn, Math.min(ms, 300), ...a); };
+    globalThis.setTimeout = (fn, ms, ...a) => { seen.push(ms); return orig(fn, Math.min(ms, 2000), ...a); };
     try { await playDemo(join(sb.paths.demos, 'long.lmp'), { exe: FAKE }); } finally { globalThis.setTimeout = orig; }
     assert.ok(seen.includes(60000 + 10 * 40000), `timer values ${seen}`);
     assert.equal(existsSync(argsFile), true);

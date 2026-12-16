@@ -163,12 +163,12 @@ const REPLAY_COLUMNS = ['finished', 'time', 'timeTics', 'kills', 'items', 'secre
 
 // Copy of row with the playDemo result filled in; satisfied = the lettered codes a finished run satisfies
 // (from play.analysis and the level totals in play.kills / play.secrets), joined with ';'.
-export function withReplay(row, play) {
+export function withReplay(row, play, allowance = NO_ALLOWANCE) {
   const out = { ...row };
   for (const c of REPLAY_COLUMNS) out[c] = str(play[c]);
   // dsda-doom's -analysis label means nothing for a run that did not finish
   if (!play.finished) out.category = '';
-  out.satisfied = play.finished ? satisfiedCategories(play.analysis, play).join(';') : '';
+  out.satisfied = play.finished ? satisfiedCategories(play.analysis, play, allowance).join(';') : '';
   // BL18: a finished run that does not satisfy the lettered category its name gives (UV Speed and unknown codes: none;
   // a replay without dsda-doom's analysis can't tell)
   if (play.finished && play.analysis && row.intended && row.intended !== '?' && !out.satisfied.split(';').includes(row.intended)) {
@@ -615,6 +615,9 @@ const total = v => {
   const m = /\/\s*(\d+)/.exec(String(v ?? ''));
   return m ? Number(m[1]) : 0;
 };
+// '<got>/<total>' -> [got, total], null when it is not that
+const gotOf = v => { const m = /^\s*(\d+)\s*\/\s*(\d+)/.exec(String(v ?? '')); return m ? [Number(m[1]), Number(m[2])] : null; };
+const NO_ALLOWANCE = { kills: 0, secrets: 0, monsters: [] };
 const isOther = f => f.category === 'Other' || !!(f.turbo || f.coop_spawns || f.solo_net || f.reborn);
 
 // Every lettered category a run satisfies, from dsda-doom's analysis.txt flags (parseAnalysis) and the level totals
@@ -623,20 +626,26 @@ const isOther = f => f.category === 'Other' || !!(f.turbo || f.coop_spawns || f.
 // printed by the trace fork since BL1 and used as printed; each one missing (analysis from an older build) is
 // approximated: any secrets = secret total > 0, any counted monsters = kill total > 0, any monsters = any counted
 // monsters (under-counts maps whose only monsters are uncounted; the printed label's own code is always added).
-export function satisfiedCategories(flags, totals = {}) {
+// allowance ({ kills, secrets } from the map's unreachable.json, see parseUnreachable): that many kills and secrets
+// the map makes impossible, so a max-style run may miss them (user, 2026-12-16); the engine's flags count them as missed.
+export function satisfiedCategories(flags, totals = {}, allowance = NO_ALLOWANCE) {
   if (!flags || !Object.keys(flags).length || isOther(flags)) return [];
   const f = flags, set = new Set();
   const printed = (k, fallback) => (f[k] === undefined || f[k] === '' ? fallback : !!Number(f[k]));
   const anySecrets = printed('any_secrets', total(totals?.secrets) > 0);
   const anyCounted = printed('any_counted_monsters', total(totals?.kills) > 0);
   const anyMonsters = printed('any_monsters', anyCounted);
-  const missed0 = Number(f.missed_monsters) === 0;
-  const maxRule = missed0 && !!f['100s'] && (anySecrets || anyCounted);
+  const missed0 = Number(f.missed_monsters) <= allowance.kills;
+  // all secrets the map allows: the engine's 100s flag, or all but the impossible ones (counts from '<got>/<total>')
+  const secrets = gotOf(totals?.secrets), kills = gotOf(totals?.kills);
+  const secretsOk = !!f['100s'] || (allowance.secrets > 0 && secrets !== null && secrets[0] >= secrets[1] - allowance.secrets);
+  const killsOk = !!f['100k'] || (allowance.kills > 0 && kills !== null && kills[0] >= kills[1] - allowance.kills);
+  const maxRule = missed0 && secretsOk && (anySecrets || anyCounted);
   if (f.skill === 4) {
     const mods = [f.nomonsters, f.fast, f.respawn].filter(Boolean).length;
     if (mods > 1) return [];
-    if (f.nomonsters) { set.add('o'); if (anySecrets && f['100s']) set.add('os'); }
-    else if (f.respawn) { if (f['100s'] && f['100k'] && anyMonsters && (anySecrets || anyCounted)) set.add('r'); }
+    if (f.nomonsters) { set.add('o'); if (anySecrets && secretsOk) set.add('os'); }
+    else if (f.respawn) { if (secretsOk && killsOk && anyMonsters && (anySecrets || anyCounted)) set.add('r'); }
     else if (f.fast) { if (maxRule) set.add('f'); }
     else {
       if (maxRule) set.add('m');
@@ -648,12 +657,60 @@ export function satisfiedCategories(flags, totals = {}) {
   } else if (f.skill === 5) {
     if (f.nomonsters) return [];
     set.add('n');
-    if (anySecrets && f['100s']) set.add('s');
+    if (anySecrets && secretsOk) set.add('s');
   } else return [];
   // label union: the engine saw values we only approximate
   const code = LABEL_CODE[f.category];
   if (code) { set.add(code); if (code === 'str') set.add('p'); }
   return CODE_ORDER.filter(c => set.has(c));
+}
+
+// A map's unreachable.json (user, 2026-12-16): the kills and secrets the map itself makes impossible (Holy Hell MAP01: 24
+// barons in closets the mapper sealed, and a secret only MAP02 and MAP05 reach). { kills, secrets, monsters, note }:
+// counts, the THINGS lump ids of the impossible monsters (a record; the count is what the check uses) and a note.
+// null (no file) is no allowance. A file with problems gives no allowance, so a broken file never passes a run.
+// -> { allowance: { kills, secrets, monsters }, problems: [string] }
+export const UNREACHABLE_KEYS = ['kills', 'secrets', 'monsters', 'note'];
+export function parseUnreachable(obj) {
+  const none = { allowance: { ...NO_ALLOWANCE, monsters: [] }, problems: [] };
+  if (obj === null || obj === undefined) return none;
+  if (typeof obj !== 'object' || Array.isArray(obj)) return { ...none, problems: ['must be a JSON object'] };
+  const problems = [];
+  for (const k of Object.keys(obj)) if (!UNREACHABLE_KEYS.includes(k)) problems.push(`unknown key "${k}"`);
+  const count = k => {
+    if (obj[k] === undefined) return null;
+    if (Number.isInteger(obj[k]) && obj[k] >= 0) return obj[k];
+    problems.push(`${k} must be a whole number >= 0 (got ${JSON.stringify(obj[k])})`);
+    return null;
+  };
+  let kills = count('kills');
+  const secrets = count('secrets');
+  let monsters = [];
+  if (obj.monsters !== undefined) {
+    if (Array.isArray(obj.monsters) && obj.monsters.every(x => Number.isInteger(x) && x >= 0)) monsters = [...obj.monsters];
+    else problems.push('monsters must be whole thing ids (a list of numbers >= 0)');
+  }
+  if (monsters.length) {
+    if (kills === null) kills = monsters.length;
+    else if (kills !== monsters.length) problems.push(`kills ${kills} but ${monsters.length} monsters listed`);
+  }
+  if (problems.length) return { ...none, problems };
+  return { allowance: { kills: kills ?? 0, secrets: secrets ?? 0, monsters }, problems };
+}
+
+// The index rows with satisfied (and the category note of check) recomputed for the map's allowance, from each finished
+// row's stored analysis flags (analysisOf(row), run.json's analysis; null = none stored, the row is kept). With no
+// allowance the rows come back as they are (the same array). Inputs are not mutated.
+export function recomputeSatisfied(index, allowance, analysisOf) {
+  if (!allowance || (allowance.kills === 0 && allowance.secrets === 0)) return index;
+  return index.map(r => {
+    if (str(r.finished) !== 'true') return r;
+    const flags = analysisOf(r);
+    if (!flags) return r;
+    const next = { ...r, satisfied: satisfiedCategories(flags, { kills: r.kills, secrets: r.secrets }, allowance).join(';') };
+    next.check = recheckCategory(next);
+    return next.satisfied === r.satisfied && next.check === r.check ? r : next;
+  });
 }
 
 // Problems of a view's category.json for the view code (one readable string each; [] when valid). Missing keys are
