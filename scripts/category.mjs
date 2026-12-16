@@ -17,6 +17,7 @@ import { parseArgs } from 'node:util';
 import { getConfig } from './lib/config.mjs';
 import { folderKey, mapDemoFiles, reportLine, splitOwner } from './lib/category.mjs';
 import { parseCsv } from './lib/demo.mjs';
+import { UNNAMED_UNITS_HEADING, NUMBERED_ROUTES_HEADING } from './lib/routecatalogue.mjs';
 import { processDemos } from './lib/category-run.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -116,7 +117,7 @@ function buildRoutes(maps) {
   for (const key of maps) {
     const r = spawnSync(process.execPath, [QUERY, key, 'routes', 'build'], { encoding: 'utf8' });
     // the report lines only: the 'units without a name' section (BL28 AC3) is for `routes build` / `routes list` run by hand
-    if (r.status === 0) { const report = r.stdout.split(/\r?\n(?=units without a name)/)[0].trim(); if (report) console.log(report); }
+    if (r.status === 0) { const report = r.stdout.split(new RegExp(`\\r?\\n(?=${UNNAMED_UNITS_HEADING}|${NUMBERED_ROUTES_HEADING})`))[0].trim(); if (report) console.log(report); }
     else console.error(`warning: routes for ${key} not built: ${(r.stderr || '').trim()}`);
   }
 }

@@ -86,7 +86,7 @@ import { attemptProgress, bestRoute } from './lib/attempts.mjs';
 import { groupSpans, groupTotals } from './lib/groups.mjs';
 import { accessGraph, reachableWith } from './lib/access.mjs';
 import { briefMapText, briefStatsText } from './lib/brief.mjs';
-import { buildCatalogue, unnamedUnits, unnamedUnitsText, catalogueRoutes, listRoutes, pickRoute, followedRoutes, cutAfterLastUnit } from './lib/routecatalogue.mjs';
+import { buildCatalogue, unnamedUnits, unnamedUnitsText, numberedRoutesText, catalogueRoutes, listRoutes, pickRoute, followedRoutes, cutAfterLastUnit } from './lib/routecatalogue.mjs';
 import { routeSections } from './lib/routesections.mjs';
 import { placedPickups, pickupStats } from './lib/pickups.mjs';
 import { ammoStats } from './lib/ammostats.mjs';
@@ -747,16 +747,17 @@ function routesBuild(mapPath, o, catGiven) {
   if (existsSync(file)) {
     try { before = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { fail(`${file}: not valid JSON (${e.message})`); }
   }
-  const { doc, categories, unnamed } = buildCatalogue(before, groups, { milestoneName: k => before.milestones?.[k] });
+  const { doc, categories, unnamed, numbered } = buildCatalogue(before, groups, { milestoneName: k => before.milestones?.[k] });
   const written = !existsSync(file) || JSON.stringify(doc) !== JSON.stringify(before);
   if (written) writeFileSync(file, JSON.stringify(doc, null, 2) + String.fromCharCode(10));
   const named = categories.map(c => ({ cat: c.cat, name: CATEGORIES[c.cat]?.name ?? c.cat, added: c.added, removed: c.removed, kept: c.kept, changed: c.changed, routes: c.routes }));
-  if (o.json) { console.log(JSON.stringify({ map: mapPath, file, written, categories: named, ...(unnamed.length ? { unnamedUnits: unnamed } : {}) }, null, 2)); return; }
+  if (o.json) { console.log(JSON.stringify({ map: mapPath, file, written, categories: named, ...(unnamed.length ? { unnamedUnits: unnamed } : {}), ...(numbered.length ? { numberedRoutes: numbered } : {}) }, null, 2)); return; }
   const text = named.map(c => (!c.added.length && !c.removed.length && !c.changed.length
     ? `routes ${c.name} [${c.cat}]: unchanged (${c.routes} route${c.routes === 1 ? '' : 's'})`
     : `routes ${c.name} [${c.cat}]: ${c.added.length} added, ${c.removed.length} removed, ${c.kept.length} kept, ${c.changed.length} changed`));
   if (written) text.push(`wrote ${file}`);
   if (unnamed.length) text.push(unnamedUnitsText(unnamed));
+  if (numbered.length) text.push(numberedRoutesText(numbered));
   console.log(text.join(String.fromCharCode(10)));
 }
 

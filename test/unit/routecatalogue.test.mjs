@@ -975,6 +975,18 @@ describe('autoNames (BL23 AC4b)', () => {
     assert.ok(unique(names));
   });
 
+  test('the routes that needed a number are listed in names.numbered', () => {
+    assert.deepEqual([...catalogue.autoNames(mkCollide('number'), opts).numbered].sort(), ['r', 's']);
+    assert.deepEqual([...catalogue.autoNames(mkCollide('next'), opts).numbered], []);
+  });
+
+  test('the unnamed-units heading is exported for the CLI that strips it', () => {
+    assert.equal(catalogue.UNNAMED_UNITS_HEADING, 'units without a name');
+    assert.ok(catalogue.unnamedUnitsText([{ unit: 'a', parts: ['a'], regions: [], routes: ['x'] }]).startsWith(catalogue.UNNAMED_UNITS_HEADING));
+    assert.ok(catalogue.numberedRoutesText([{ id: 'r', name: 'x 2' }]).startsWith(catalogue.NUMBERED_ROUTES_HEADING));
+    assert.equal(catalogue.numberedRoutesText([]), '');
+  });
+
   test('an extension never uses an unnamed unit\'s label: the route is omitted instead', () => {
     const A = rt('A', 'm', [RL, SW, SSG, BLUE, 'exit'], { name: 'adds chaingun' });
     const B = rt('B', 'm', [RL, CG, SW, SSG, 'exit']);
@@ -1617,6 +1629,26 @@ describe('buildCatalogue unit names (BL28 AC2)', () => {
     assert.equal(finished.name, undefined);
     for (const x of r.doc.routes) assert.ok(!rawKey(x.name ?? ''), x.id);
   });
+
+  test('regression: an auto-named route that can no longer be named loses its old name', () => {
+    const r1 = catalogue.buildCatalogue({ routes: [], unitNames: { ...NAMES } }, groups());
+    assert.ok(r1.doc.routes.every(x => x.autoName === true && x.name), 'first build names both routes');
+    const { 'tag:4': _drop, ...partial } = NAMES;
+    const r2 = catalogue.buildCatalogue({ ...r1.doc, unitNames: partial }, groups());
+    const stale = r2.doc.routes.find(x => x.units.includes('tag:4'));
+    assert.equal(stale.name, undefined);
+    assert.equal(stale.autoName, undefined);
+    const finished = r2.doc.routes.find(x => x.finished);
+    assert.equal(finished.name, undefined);
+    assert.equal(finished.autoName, undefined);
+  });
+
+  test('regression: a typed name stays when its unit loses its label', () => {
+    const typed = { id: 'typed', cat: 'm', name: 'my route', units: ['tag:3', J], finished: true, furthest: J, owners: [''], fights: [] };
+    const { 'tag:4': _drop, ...partial } = NAMES;
+    const r = catalogue.buildCatalogue({ routes: [typed], unitNames: partial }, groups());
+    assert.equal(r.doc.routes.find(x => x.id === 'typed').name, 'my route');
+  });
 });
 
 // BL28 AC3: the units no stored name covers are reported (pure list; the CLIs print it)
@@ -1714,8 +1746,8 @@ describe('buildCatalogue unnamed (BL28 AC3)', () => {
     assert.deepEqual(row.routes, ['typed']);
   });
 
-  test('the document and categories are unchanged by the new return: three keys', () => {
+  test('the document and categories are unchanged by the new return: four keys', () => {
     const r = catalogue.buildCatalogue({ routes: [], unitNames: { ...PART, [J]: 'lift and exit' } }, groups());
-    assert.deepEqual(Object.keys(r).sort(), ['categories', 'doc', 'unnamed']);
+    assert.deepEqual(Object.keys(r).sort(), ['categories', 'doc', 'numbered', 'unnamed']);
   });
 });

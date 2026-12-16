@@ -126,6 +126,7 @@ export function autoNames(routes, { milestoneName, unitNames } = {}) {
   const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const isTyped = (r) => r.name && !r.autoName && r.hasName !== false;
   const out = new Map();
+  const numbered = []; // ids whose name needed a number (the last resort): out.numbered
   const cats = new Map();
   for (const r of routes) {
     if (!cats.has(r.cat)) cats.set(r.cat, []);
@@ -184,10 +185,12 @@ export function autoNames(routes, { milestoneName, unitNames } = {}) {
     for (const e of autos) {
       let name = e.cur;
       for (let n = 2; seen.has(name); n++) name = `${e.cur} ${n}`;
+      if (name !== e.cur) numbered.push(e.r.id);
       seen.add(name);
       out.set(e.r.id, name);
     }
   }
+  out.numbered = numbered;
   return out;
 
   // the closest relative: longest shared start, then most shared units, then id (others are in id order)
@@ -248,9 +251,11 @@ export function unnamedUnits(routes, { milestoneName, unitNames, regionOf } = {}
 }
 
 // One text section for a list of unnamedUnits rows ('' for none).
+export const UNNAMED_UNITS_HEADING = 'units without a name';
+export const NUMBERED_ROUTES_HEADING = 'routes with a numbered name';
 export function unnamedUnitsText(rows) {
   if (!rows?.length) return '';
-  return ['units without a name (where each milestone happens: stats fights --describe; name them in fights.json milestones / unitNames)',
+  return [UNNAMED_UNITS_HEADING + ' (where each milestone happens: stats fights --describe; name them in fights.json milestones / unitNames)',
     ...rows.map(r => `- ${r.unit}: ${r.parts.join(' + ')}${r.regions?.length ? ` [${r.regions.join(', ')}]` : ''} (routes: ${r.routes.join(', ')})`)].join('\n');
 }
 
@@ -271,7 +276,12 @@ export function buildCatalogue(doc, groups, { milestoneName } = {}) {
   }
   const cats = new Set(groups.map(g => g.cat));
   const names = autoNames(catalogueRoutes(cur).filter(r => cats.has(r.cat) && !r.noUnits), { milestoneName, unitNames: cur.unitNames });
-  const routes = (cur.routes ?? []).map(r => (names.has(r.id) ? { ...r, name: names.get(r.id), autoName: true } : r));
+  // an auto-named route that can no longer be named drops its old name (it shows its id); typed names are never touched
+  const routes = (cur.routes ?? []).map(r => {
+    if (names.has(r.id)) return { ...r, name: names.get(r.id), autoName: true };
+    if (r.autoName === true && cats.has(r.cat ?? '')) { const { name: _n, autoName: _a, ...rest } = r; return rest; }
+    return r;
+  });
   const final = { ...cur, routes };
   const finalById = new Map(routes.map(r => [r.id, r]));
   const same = (a, b) => ['units', 'finished', 'furthest', 'owners', 'name', 'autoName'].every(k => JSON.stringify(a?.[k]) === JSON.stringify(b?.[k]));
@@ -280,8 +290,15 @@ export function buildCatalogue(doc, groups, { milestoneName } = {}) {
     changed: r.kept.filter(id => !same(origById.get(id), finalById.get(id))),
     routes: routes.filter(x => (x.cat ?? '') === r.cat).length,
   }));
+  const numbered = names.numbered.map(id => ({ id, name: names.get(id) }));
   const unnamed = unnamedUnits(catalogueRoutes(final).filter(r => cats.has(r.cat) && !r.noUnits), { milestoneName, unitNames: final.unitNames });
-  return { doc: final, categories, unnamed };
+  return { doc: final, categories, unnamed, numbered };
+}
+
+// One text section for buildCatalogue's numbered routes ('' for none): routes the rule could not tell apart, to name by hand.
+export function numberedRoutesText(rows) {
+  if (!rows?.length) return '';
+  return [NUMBERED_ROUTES_HEADING + ' (nothing tells them apart; type a name in fights.json routes)', ...rows.map(r => `- ${r.id}: ${r.name}`)].join('\n');
 }
 
 // A route as <id> or <id> (<name>) when the name differs, for messages.
