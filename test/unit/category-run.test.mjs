@@ -943,6 +943,24 @@ describe('processDemos: safety (BL11 AC15)', () => {
     assert.equal(statSync(join(folder, 'notes.md')).mtimeMs, notesBefore);
   });
 
+  test('regression: a run.json that no longer parses is kept as run.json.bak, not overwritten', async (t) => {
+    const { folder, ...ctx } = given(t);
+    const broken = '{ "tags": ["mine"], "note": ';
+    writeFileSync(join(folder, 'run.json'), broken);
+    await run(ctx, [ctx.demo(F189)]);
+    assert.equal(readFileSync(join(folder, 'run.json.bak'), 'utf8'), broken);
+    assert.equal(typeof readJson(join(folder, 'run.json')).sha1, 'string');
+  });
+
+  test('regression: a second broken run.json does not replace the first backup', async (t) => {
+    const { folder, ...ctx } = given(t);
+    writeFileSync(join(folder, 'run.json.bak'), 'first backup');
+    writeFileSync(join(folder, 'run.json'), '{ nope');
+    await run(ctx, [ctx.demo(F189)]);
+    assert.equal(readFileSync(join(folder, 'run.json.bak'), 'utf8'), 'first backup');
+    assert.equal(readFileSync(join(folder, 'run.json.bak2'), 'utf8'), '{ nope');
+  });
+
   test('processDemos writes nothing outside the map folder and never touches the source demo', async (t) => {
     const { fake, buf, ...ctx } = given(t);
     const skip = rel => rel.startsWith('fake-dsda/') || rel.startsWith('tmp/');

@@ -288,9 +288,6 @@
       <li><span class="id">BR3</span><div class="body"><span class="title">Enforce a coverage threshold</span>
         <span class="why"><code>npm run coverage</code> is report-only (98.6% lines after B-01). Add a minimum once the numbers settle.</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
-      <li><span class="id">BR4</span><div class="body"><span class="title">Keep a broken run.json instead of replacing it</span>
-        <span class="why">If a hand-edited <code>run.json</code> no longer parses, the category update rewrites it with empty tags and the user's keys are lost. Keep the old file as <code>run.json.bak</code> or stop with an error (B-15 code review).</span></div>
-        <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>
       <li><span class="id">BR5</span><div class="body"><span class="title">Stop with a warning when an output file is locked</span>
         <span class="why">On Windows a file open in another program (e.g. <code>index.csv</code> in Excel) makes the write fail after run folders are already written, leaving a stack trace and a <code>.tmp</code>. Check before writing and stop with "close &lt;file&gt; and run again" (B-15 code review).</span></div>
         <div class="chips"><span class="chip">Planned</span><span class="chip size">S</span></div></li>

@@ -5,7 +5,7 @@
 // A demo inside the demo dir belongs to its folder (the map key, e.g. strg/strg04); one outside it (or directly in
 // the demo dir) is placed by the WAD/map recorded in it.
 import {
-  existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync,
+  copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -152,7 +152,14 @@ function writeRun(dir, job, traceBuild) {
   mkdirSync(folder, { recursive: true });
   const rjPath = join(folder, 'run.json');
   let existing;
-  try { existing = existsSync(rjPath) ? JSON.parse(readFileSync(rjPath, 'utf8')) : undefined; } catch { existing = undefined; }
+  try { existing = existsSync(rjPath) ? JSON.parse(readFileSync(rjPath, 'utf8')) : undefined; } catch {
+    // BR4: a hand-edited run.json that no longer parses is kept (run.json.bak, .bak2, ...), never silently replaced
+    let bak = `${rjPath}.bak`;
+    for (let n = 2; existsSync(bak); n++) bak = `${rjPath}.bak${n}`;
+    copyFileSync(rjPath, bak);
+    console.error(`warning: ${rjPath} is not valid JSON: kept as ${basename(bak)} and rewritten`);
+    existing = undefined;
+  }
   writeFile(join(folder, 'demo.lmp'), item.buf);
   writeFile(rjPath, json(runJson(row, play, { traceBuild, port: parseDemo(item.buf).port, existing })));
   writeFile(join(folder, 'trace.csv'), job.traceText);
