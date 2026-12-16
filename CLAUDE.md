@@ -85,7 +85,7 @@ Plan: `docs/test-plan.html`. Built in B-01 (`.tdd/b01-test-harness/`).
 - Commands: `npm test` (unit, ~2 s), `npm run test:integration` (real files, ~2 s), `npm run test:all`,
   `npm run test:slow` (opt-in: replays the 67 demos in `test/fixtures/strg04m-playback-baseline.csv`,
   ~15 s; on a mismatch it writes `output/test-slow/strg04m-playback.csv` to copy over the baseline if
-  intended), `npm run coverage` (unit tier; fails below 100% of lines, branches and functions are reported only: BR3; a line no test can reach is removed or marked `/* node:coverage ignore next */` with the reason, never left uncovered). Single file: `node --test test/unit/demo.test.mjs`.
+  intended), `npm run coverage` (unit tier; fails below 100% of lines, 91% of branches or 97% of functions: BR3, the last two set at the level reached, raise them when tests lift it; a line no test can reach is removed or marked `/* node:coverage ignore next */` with the reason, never left uncovered). Single file: `node --test test/unit/demo.test.mjs`.
 - Layout: `test/unit/**/*.test.mjs` mirrors `scripts/lib/` (e.g. `test/unit/wad/dehacked.test.mjs`);
   `test/integration/*.test.mjs`; `test/slow/`; builders in `test/helpers/` (sandbox, fake dsda-doom,
   demo/WAD builders, `engine-src.mjs`, `paths.mjs`); small text samples in `test/fixtures/`.

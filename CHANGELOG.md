@@ -6,7 +6,7 @@ All notable changes to doom-run-analyzer. Newest first. Format based on
 Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are listed here too.
 
 ## [Unreleased]
-- BR3: `npm run coverage` fails below 100% of lines (`--test-coverage-lines=100`); it was 99.1%. The gaps were tests, not dead code: 25 new tests (the shortest-walk heap moved to `scripts/lib/minheap.mjs`; `pointOnSide` exported to test the slanted-node case; `sim/test/cli.test.mjs` runs both sim command lines; `test/helpers/hold-open.mjs` shared). Branches (91%) and functions (97%) are reported only.
+- BR3: `npm run coverage` fails below 100% of lines (`--test-coverage-lines=100`); it was 99.1%. The gaps were tests, not dead code: 25 new tests (the shortest-walk heap moved to `scripts/lib/minheap.mjs`; `pointOnSide` exported to test the slanted-node case; `sim/test/cli.test.mjs` runs both sim command lines; `test/helpers/hold-open.mjs` shared). Branches (91.2%) and functions (97.4%) fail below 91% and 97%, the level reached (user: set them where we are).
 - BR2: the `exeCommand` test also pins the negatives (`dsda-mjs`, `fakemjs`, `fake.mjs.exe`, `fake.jsx` run directly); the code already needed the dot.
 - BR1: `demo.mjs triage --min-tics N` leaves out demos shorter than N tics (it was accepted and ignored); an unreadable demo stays so its error shows, and a non-numeric value is an error, as for `playback`.
 - BR5: `category.mjs add` / `update` check every existing output file of a map (index.csv, attempts.csv, each view's progress.csv and pb.json) before replaying: one held open by another program (Excel) stops the run with `close <file> and run again` (exit 1, nothing written, no stack trace).

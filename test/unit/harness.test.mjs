@@ -59,7 +59,7 @@ test('npm run test:slow runs only the slow tier', () => {
   assert.deepEqual(globsOf(s), ['test/slow/**/*.test.mjs']);
 });
 
-test('npm run coverage fails below 100% of lines in scripts/ and sim/ (BR3; branches and functions are reported only)', () => {
+test('npm run coverage fails below 100% of lines, 91% of branches and 97% of functions in scripts/ and sim/ (BR3; the branch and function floors sit at the level reached)', () => {
   const s = readPackage().scripts?.coverage ?? '';
   assert.ok(s.startsWith('node --test'), `scripts.coverage should start with "node --test": ${s}`);
   assert.ok(s.includes('--experimental-test-coverage'), `scripts.coverage lacks --experimental-test-coverage: ${s}`);
@@ -67,7 +67,8 @@ test('npm run coverage fails below 100% of lines in scripts/ and sim/ (BR3; bran
     `scripts.coverage lacks --test-coverage-include="scripts/**": ${s}`);
   assert.deepEqual(globsOf(s), ['scripts/**', 'sim/**', UNIT, SIM]);
   assert.ok(s.includes('--test-coverage-lines=100'), `scripts.coverage lacks --test-coverage-lines=100: ${s}`);
-  assert.doesNotMatch(s, /--test-coverage-(branches|functions)/, `branches and functions stay report-only: ${s}`);
+  assert.ok(s.includes('--test-coverage-branches=91'), `scripts.coverage lacks --test-coverage-branches=91: ${s}`);
+  assert.ok(s.includes('--test-coverage-functions=97'), `scripts.coverage lacks --test-coverage-functions=97: ${s}`);
 });
 
 test('test globs are double-quoted so they work under cmd.exe', () => {

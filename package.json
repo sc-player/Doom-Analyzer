@@ -8,6 +8,6 @@
     "test:integration": "node --test \"test/integration/**/*.test.mjs\"",
     "test:all": "node --test \"test/unit/**/*.test.mjs\" \"sim/test/**/*.test.mjs\" \"test/integration/**/*.test.mjs\"",
     "test:slow": "node --test \"test/slow/**/*.test.mjs\"",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-include=\"scripts/**\" --test-coverage-include=\"sim/**\" \"test/unit/**/*.test.mjs\" \"sim/test/**/*.test.mjs\""
+    "coverage": "node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=91 --test-coverage-functions=97 --test-coverage-include=\"scripts/**\" --test-coverage-include=\"sim/**\" \"test/unit/**/*.test.mjs\" \"sim/test/**/*.test.mjs\""
   }
 }
