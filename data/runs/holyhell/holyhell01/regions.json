@@ -1,0 +1,482 @@
+{
+  "seeds": [
+    {
+      "id": "start",
+      "name": "start"
+    },
+    {
+      "id": "key:7815",
+      "name": "blue skull key"
+    },
+    {
+      "id": "weapon:250",
+      "name": "bfg9000"
+    },
+    {
+      "id": "weapon:251",
+      "name": "super shotgun"
+    },
+    {
+      "id": "weapon:252",
+      "name": "plasma rifle"
+    },
+    {
+      "id": "weapon:253",
+      "name": "rocket launcher"
+    },
+    {
+      "id": "item:24",
+      "name": "megasphere"
+    },
+    {
+      "id": "item:254",
+      "name": "backpack"
+    },
+    {
+      "id": "item:255",
+      "name": "backpack 2"
+    },
+    {
+      "id": "item:272",
+      "name": "invulnerability"
+    },
+    {
+      "id": "item:276",
+      "name": "megasphere 2"
+    },
+    {
+      "id": "item:834",
+      "name": "megasphere 3"
+    },
+    {
+      "id": "item:901",
+      "name": "backpack 3"
+    },
+    {
+      "id": "item:902",
+      "name": "backpack 4"
+    },
+    {
+      "id": "item:903",
+      "name": "backpack 5"
+    },
+    {
+      "id": "item:904",
+      "name": "backpack 6"
+    },
+    {
+      "id": "item:905",
+      "name": "backpack 7"
+    },
+    {
+      "id": "item:906",
+      "name": "backpack 8"
+    },
+    {
+      "id": "item:909",
+      "name": "soulsphere"
+    },
+    {
+      "id": "item:912",
+      "name": "soulsphere 2"
+    },
+    {
+      "id": "item:1763",
+      "name": "megasphere 4"
+    },
+    {
+      "id": "item:1766",
+      "name": "megasphere 5"
+    },
+    {
+      "id": "item:6311",
+      "name": "megasphere 6"
+    },
+    {
+      "id": "item:6820",
+      "name": "invulnerability 2"
+    },
+    {
+      "id": "item:6824",
+      "name": "megasphere 7"
+    },
+    {
+      "id": "item:6881",
+      "name": "megasphere 8"
+    },
+    {
+      "id": "item:7208",
+      "name": "megasphere 9"
+    },
+    {
+      "id": "item:7503",
+      "name": "invulnerability 3"
+    },
+    {
+      "id": "item:7504",
+      "name": "megasphere 10"
+    },
+    {
+      "id": "item:7551",
+      "name": "soulsphere 3"
+    },
+    {
+      "id": "item:7552",
+      "name": "partial invisibility"
+    },
+    {
+      "id": "item:7568",
+      "name": "soulsphere 4"
+    },
+    {
+      "id": "item:7570",
+      "name": "soulsphere 5"
+    },
+    {
+      "id": "item:7571",
+      "name": "soulsphere 6"
+    },
+    {
+      "id": "item:7574",
+      "name": "soulsphere 7"
+    },
+    {
+      "id": "item:7576",
+      "name": "soulsphere 8"
+    },
+    {
+      "id": "item:7578",
+      "name": "soulsphere 9"
+    },
+    {
+      "id": "item:7579",
+      "name": "soulsphere 10"
+    },
+    {
+      "id": "item:7581",
+      "name": "soulsphere 11"
+    },
+    {
+      "id": "item:7583",
+      "name": "soulsphere 12"
+    },
+    {
+      "id": "item:7585",
+      "name": "soulsphere 13"
+    },
+    {
+      "id": "item:7586",
+      "name": "soulsphere 14"
+    },
+    {
+      "id": "item:7590",
+      "name": "megasphere 11"
+    },
+    {
+      "id": "item:7593",
+      "name": "invulnerability 4"
+    },
+    {
+      "id": "item:7594",
+      "name": "megasphere 12"
+    },
+    {
+      "id": "item:7598",
+      "name": "soulsphere 15"
+    },
+    {
+      "id": "item:7599",
+      "name": "soulsphere 16"
+    },
+    {
+      "id": "item:7600",
+      "name": "soulsphere 17"
+    },
+    {
+      "id": "item:7601",
+      "name": "soulsphere 18"
+    },
+    {
+      "id": "item:7602",
+      "name": "soulsphere 19"
+    },
+    {
+      "id": "item:7603",
+      "name": "soulsphere 20"
+    },
+    {
+      "id": "item:7606",
+      "name": "megasphere 13"
+    },
+    {
+      "id": "item:7608",
+      "name": "megasphere 14"
+    },
+    {
+      "id": "item:7612",
+      "name": "megasphere 15"
+    },
+    {
+      "id": "item:7617",
+      "name": "megasphere 16"
+    },
+    {
+      "id": "item:7623",
+      "name": "megasphere 17"
+    },
+    {
+      "id": "item:7626",
+      "name": "megasphere 18"
+    },
+    {
+      "id": "item:7629",
+      "name": "megasphere 19"
+    },
+    {
+      "id": "item:8125",
+      "name": "megasphere 20"
+    },
+    {
+      "id": "item:8126",
+      "name": "megasphere 21"
+    },
+    {
+      "id": "item:8189",
+      "name": "soulsphere 21"
+    },
+    {
+      "id": "secret:1311",
+      "name": "secret (sector 1311)"
+    },
+    {
+      "id": "s1:144",
+      "name": "S1 floor lower to lowest adjacent (tag 1)"
+    },
+    {
+      "id": "s1:1091",
+      "name": "S1 floor lower to lowest adjacent (tag 46)"
+    },
+    {
+      "id": "s1:1422",
+      "name": "S1 floor lower to lowest adjacent (tag 460)"
+    },
+    {
+      "id": "s1:1915",
+      "name": "S1 door open stay (tag 134)"
+    },
+    {
+      "id": "s1:1926",
+      "name": "S1 floor lower to lowest adjacent (tag 134)"
+    },
+    {
+      "id": "s1:2619",
+      "name": "S1 floor lower to lowest adjacent (tag 167)"
+    },
+    {
+      "id": "s1:2797",
+      "name": "S1 floor lower to lowest adjacent (tag 169)"
+    },
+    {
+      "id": "s1:2925",
+      "name": "S1 floor lower to lowest adjacent (tag 50)"
+    },
+    {
+      "id": "s1:2931",
+      "name": "S1 floor lower to lowest adjacent (tag 171)"
+    },
+    {
+      "id": "s1:2936",
+      "name": "S1 floor lower to lowest adjacent (tag 170)"
+    },
+    {
+      "id": "s1:3031",
+      "name": "S1 floor lower to lowest adjacent (tag 49)"
+    },
+    {
+      "id": "s1:4289",
+      "name": "S1 door open stay (tag 216)"
+    },
+    {
+      "id": "s1:4315",
+      "name": "S1 door open stay (tag 217)"
+    },
+    {
+      "id": "s1:4364",
+      "name": "S1 floor lower to lowest adjacent (tag 166)"
+    },
+    {
+      "id": "s1:4366",
+      "name": "S1 floor lower to lowest adjacent (tag 173)"
+    },
+    {
+      "id": "s1:4455",
+      "name": "S1 floor lower to lowest adjacent (tag 203)"
+    },
+    {
+      "id": "s1:4552",
+      "name": "S1 floor lower to lowest adjacent (tag 205)"
+    },
+    {
+      "id": "s1:5300",
+      "name": "S1 floor lower to lowest adjacent (tag 243)"
+    },
+    {
+      "id": "s1:5395",
+      "name": "S1 floor lower to lowest adjacent (tag 276)"
+    },
+    {
+      "id": "s1:5400",
+      "name": "S1 floor lower to lowest adjacent (tag 277)"
+    },
+    {
+      "id": "s1:5789",
+      "name": "S1 door open stay (tag 280)"
+    },
+    {
+      "id": "s1:5847",
+      "name": "S1 floor lower to lowest adjacent (tag 287)"
+    },
+    {
+      "id": "s1:5853",
+      "name": "S1 door open, wait, close (tag 328)"
+    },
+    {
+      "id": "s1:5858",
+      "name": "S1 door open, wait, close (tag 328) 2"
+    },
+    {
+      "id": "s1:5864",
+      "name": "S1 door open, wait, close (tag 329)"
+    },
+    {
+      "id": "s1:5869",
+      "name": "S1 door open, wait, close (tag 329) 2"
+    },
+    {
+      "id": "s1:6760",
+      "name": "S1 floor lower to highest adjacent (tag 28)"
+    },
+    {
+      "id": "s1:7509",
+      "name": "S1 floor lower to lowest adjacent (tag 361)"
+    },
+    {
+      "id": "s1:8000",
+      "name": "S1 floor lower to lowest adjacent (tag 377)"
+    },
+    {
+      "id": "s1:8363",
+      "name": "S1 floor lower to lowest adjacent (tag 378)"
+    },
+    {
+      "id": "s1:8366",
+      "name": "S1 floor lower to lowest adjacent (tag 380)"
+    },
+    {
+      "id": "s1:8369",
+      "name": "S1 floor lower to lowest adjacent (tag 379)"
+    },
+    {
+      "id": "s1:8372",
+      "name": "S1 floor lower to lowest adjacent (tag 381)"
+    },
+    {
+      "id": "s1:8709",
+      "name": "S1 floor lower to lowest adjacent (tag 439)"
+    },
+    {
+      "id": "s1:8719",
+      "name": "S1 floor lower to lowest adjacent (tag 438)"
+    },
+    {
+      "id": "s1:8905",
+      "name": "S1 floor lower to lowest adjacent (tag 462)"
+    },
+    {
+      "id": "s1:8909",
+      "name": "S1 floor lower to lowest adjacent (tag 462) 2"
+    },
+    {
+      "id": "s1:8911",
+      "name": "S1 floor lower to lowest adjacent (tag 462) 3"
+    },
+    {
+      "id": "s1:9026",
+      "name": "S1 door open stay (fast) (tag 463)"
+    },
+    {
+      "id": "s1:9485",
+      "name": "S1 floor lower to lowest adjacent (tag 476)"
+    },
+    {
+      "id": "s1:9518",
+      "name": "S1 floor raise to next higher, change texture (tag 478)"
+    },
+    {
+      "id": "s1:9629",
+      "name": "S1 floor lower to lowest adjacent (tag 484)"
+    },
+    {
+      "id": "s1:10078",
+      "name": "S1 door open stay (fast) (tag 505)"
+    },
+    {
+      "id": "s1:10158",
+      "name": "S1 floor lower to lowest adjacent (tag 506)"
+    },
+    {
+      "id": "s1:10240",
+      "name": "S1 floor lower to lowest adjacent (tag 509)"
+    },
+    {
+      "id": "s1:10298",
+      "name": "S1 door open stay (fast) (tag 508)"
+    },
+    {
+      "id": "s1:10402",
+      "name": "S1 floor lower to lowest adjacent (tag 537)"
+    },
+    {
+      "id": "s1:10548",
+      "name": "S1 floor lower to lowest adjacent (tag 525)"
+    },
+    {
+      "id": "s1:10552",
+      "name": "S1 floor lower to lowest adjacent (tag 535)"
+    },
+    {
+      "id": "s1:10570",
+      "name": "S1 floor lower to lowest adjacent (tag 536)"
+    },
+    {
+      "id": "s1:10827",
+      "name": "S1 floor lower to lowest adjacent (tag 526)"
+    },
+    {
+      "id": "s1:10872",
+      "name": "S1 floor raise to next higher, change texture (tag 531)"
+    },
+    {
+      "id": "s1:10976",
+      "name": "S1 floor raise to next higher, change texture (tag 532)"
+    },
+    {
+      "id": "s1:11063",
+      "name": "S1 floor lower to lowest adjacent (tag 534)"
+    },
+    {
+      "id": "s1:11105",
+      "name": "S1 floor lower to lowest adjacent (tag 533)"
+    },
+    {
+      "id": "s1:11370",
+      "name": "S1 floor lower to lowest adjacent (tag 477)"
+    },
+    {
+      "id": "exit:0",
+      "name": "exit"
+    }
+  ],
+  "exclude": [],
+  "sectors": {}
+}
