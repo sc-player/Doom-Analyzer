@@ -27,6 +27,11 @@ sectors are identical); the slots differ in thing placement, start and exit. Mos
   cave, the N-S column hall with a round room at each end, the large right complex, and last the far-right hall.
   (Drawn from the 44:53.57 trace; ad hoc picture, not a command.)
 
+- 2026-12-17: fights drafted for all 20 routes of UV Max (64 fights in the catalogue; each route proposed from its furthest attempt,
+  the finished one from the 44:53 run). Milestone, unit, fight and route names are drafts by Claude from `stats fights --describe`
+  (a switch by where it is pressed and what it lowers), for the user to correct. 656 of 1,881 attempts end undecided between fights
+  (routes part there, the deaths are shared).
+
 ## Open questions
 - Region cuts and names are a first draft for review: the hub, the right complex and the far-right hall are cut into rooms by
   position; about 60 small unvisited fillers stay unnamed.

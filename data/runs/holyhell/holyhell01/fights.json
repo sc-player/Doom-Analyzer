@@ -1,6 +1,453 @@
 {
   "map": "holyhell/holyhell01",
-  "fights": [],
+  "milestones": {
+    "got:super shotgun": "super shotgun",
+    "got:chaingun": "chaingun",
+    "got:plasma rifle": "plasma rifle",
+    "got:rocket launcher": "rocket launcher",
+    "got:BFG9000": "BFG",
+    "got:shotgun": "shotgun",
+    "tag:1": "star hall switch",
+    "tag:46": "temple ring switch",
+    "tag:134": "column hall switch",
+    "tag:49": "south inner block switch",
+    "tag:50": "north inner block switch",
+    "tag:166": "grid pens switch",
+    "tag:169": "south ring switch",
+    "tag:170": "north ring switch",
+    "tag:171": "mancubus pens switch",
+    "tag:173": "revenant pens switch",
+    "tag:167": "inner block ring switch",
+    "tag:216": "gallery south door switch",
+    "tag:217": "gallery column hall door switch",
+    "tag:243": "south diamond switch",
+    "tag:203": "round room switch",
+    "tag:205": "north gallery switch",
+    "tag:276": "east hall switch",
+    "tag:277": "temple ring exit switch",
+    "exit": "exit"
+  },
+  "unitNames": {
+    "got:chaingun+tag:1": "chaingun and star hall switch",
+    "got:plasma rifle+got:rocket launcher": "plasma rifle and rocket launcher",
+    "got:BFG9000+got:shotgun": "BFG and shotgun"
+  },
+  "fights": [
+    {
+      "id": "central-star-hall-fight",
+      "name": "run from the start to the super shotgun",
+      "from": "start",
+      "to": "got:super shotgun"
+    },
+    {
+      "id": "central-star-hall-fight-2",
+      "name": "run from the super shotgun to the chaingun",
+      "from": "got:super shotgun",
+      "to": "got:chaingun"
+    },
+    {
+      "id": "central-star-hall-fight-3",
+      "name": "central star hall, from the star hall switch to the plasma rifle",
+      "from": "tag:1",
+      "to": "got:plasma rifle"
+    },
+    {
+      "id": "central-star-hall-fight-4",
+      "name": "central star hall, from the rocket launcher to the BFG",
+      "from": "got:rocket launcher",
+      "to": "got:BFG9000"
+    },
+    {
+      "id": "central-star-hall-fight-5",
+      "name": "central star hall, from the BFG to the shotgun",
+      "from": "got:BFG9000",
+      "to": "got:shotgun"
+    },
+    {
+      "id": "central-star-hall-fight-6",
+      "name": "central star hall, from the shotgun to the temple ring switch",
+      "from": "got:shotgun",
+      "to": "tag:46"
+    },
+    {
+      "id": "east-spectre-cave-fight",
+      "name": "east spectre cave, to the column hall switch",
+      "from": "tag:46",
+      "to": "tag:134"
+    },
+    {
+      "id": "column-hall-fight",
+      "name": "column hall, to the south inner block switch",
+      "from": "tag:134",
+      "to": "tag:49"
+    },
+    {
+      "id": "right-complex-north-inner-block-fight",
+      "name": "right complex north inner block, to the north inner block switch",
+      "from": "tag:49",
+      "to": "tag:50"
+    },
+    {
+      "id": "right-complex-cross-corridor-fight",
+      "name": "right complex north inner block and right complex grid pens, to the grid pens switch",
+      "from": "tag:50",
+      "to": "tag:166"
+    },
+    {
+      "id": "right-complex-grid-pens-fight",
+      "name": "right complex grid pens, to the south ring switch",
+      "from": "tag:166",
+      "to": "tag:169"
+    },
+    {
+      "id": "right-complex-south-ring-fight",
+      "name": "right complex south ring, to the north ring switch",
+      "from": "tag:169",
+      "to": "tag:170"
+    },
+    {
+      "id": "right-complex-cross-corridor-fight-2",
+      "name": "right complex south ring and right complex north ring, to the mancubus pens switch",
+      "from": "tag:170",
+      "to": "tag:171"
+    },
+    {
+      "id": "far-right-north-strip-fight",
+      "name": "far-right north hall, to the revenant pens switch",
+      "from": "tag:171",
+      "to": "tag:173"
+    },
+    {
+      "id": "far-right-wedge-fight",
+      "name": "far-right north hall and far-right south hall, to the inner block ring switch",
+      "from": "tag:173",
+      "to": "tag:167",
+      "endAt": "far-right north pens"
+    },
+    {
+      "id": "right-complex-grid-pens-fight-2",
+      "name": "right complex grid pens, from the revenant pens switch to the inner block ring switch",
+      "from": "tag:173",
+      "to": "tag:167",
+      "startAt": "far-right north pens",
+      "endAt": "south cacodemon and pain elemental chamber"
+    },
+    {
+      "id": "right-complex-south-ring-fight-2",
+      "name": "right complex north ring and right complex south ring, to the inner block ring switch",
+      "from": "tag:173",
+      "to": "tag:167",
+      "startAt": "south cacodemon and pain elemental chamber"
+    },
+    {
+      "id": "right-complex-south-ring-fight-3",
+      "name": "right complex south ring, to the gallery south door switch",
+      "from": "tag:167",
+      "to": "tag:216"
+    },
+    {
+      "id": "far-right-east-gallery-fight",
+      "name": "far-right east gallery, from the gallery south door switch to the gallery column hall door switch",
+      "from": "tag:216",
+      "to": "tag:217"
+    },
+    {
+      "id": "far-right-wedge-fight-2",
+      "name": "far-right wedge, from the gallery column hall door switch to the south hall",
+      "from": "tag:217",
+      "to": "tag:243",
+      "endAt": "far-right south hall"
+    },
+    {
+      "id": "far-right-wedge-fight-3",
+      "name": "far-right wedge and south hall, back to the cross corridor",
+      "from": "tag:217",
+      "to": "tag:243",
+      "startAt": "far-right south hall",
+      "endAt": "right complex cross corridor"
+    },
+    {
+      "id": "right-complex-cross-corridor-fight-3",
+      "name": "right complex south inner block, to the south diamond switch",
+      "from": "tag:217",
+      "to": "tag:243",
+      "startAt": "right complex cross corridor",
+      "endAt": "right complex northwest rooms"
+    },
+    {
+      "id": "right-complex-north-inner-block-fight-2",
+      "name": "right complex north inner block, from the gallery column hall door switch to the south diamond switch",
+      "from": "tag:217",
+      "to": "tag:243",
+      "startAt": "right complex northwest rooms",
+      "endAt": "column hall"
+    },
+    {
+      "id": "south-diamond-room-fight",
+      "name": "south diamond room, from the gallery column hall door switch to the south diamond switch",
+      "from": "tag:217",
+      "to": "tag:243",
+      "startAt": "column hall"
+    },
+    {
+      "id": "south-diamond-room-fight-2",
+      "name": "south diamond room and column hall, to the round room switch",
+      "from": "tag:243",
+      "to": "tag:203"
+    },
+    {
+      "id": "north-corridor-lift-bottom-fight",
+      "name": "north corridor lift bottom, to the north gallery switch",
+      "from": "tag:203",
+      "to": "tag:205"
+    },
+    {
+      "id": "north-round-room-fight",
+      "name": "north round room, to the east hall switch",
+      "from": "tag:205",
+      "to": "tag:276",
+      "endAt": "north corridor lift bottom"
+    },
+    {
+      "id": "column-hall-fight-2",
+      "name": "column hall, to the east hall switch",
+      "from": "tag:205",
+      "to": "tag:276",
+      "startAt": "north corridor lift bottom"
+    },
+    {
+      "id": "east-hall-fight",
+      "name": "east hall and blue key temple ring, to the temple ring exit switch",
+      "from": "tag:276",
+      "to": "tag:277"
+    },
+    {
+      "id": "blue-key-temple-ring-fight",
+      "name": "blue key temple ring, to the exit",
+      "from": "tag:277",
+      "to": "exit",
+      "endAt": "east hall"
+    },
+    {
+      "id": "east-cave-fight",
+      "name": "east cave and east hall, to the exit",
+      "from": "tag:277",
+      "to": "exit",
+      "startAt": "east hall"
+    },
+    {
+      "id": "right-complex-south-ring-fight-3-2",
+      "name": "right complex south ring, to the gallery column hall door switch",
+      "from": "tag:167",
+      "to": "tag:217",
+      "endAt": "north cacodemon chamber"
+    },
+    {
+      "id": "far-right-wedge-fight-4",
+      "name": "far-right wedge, to the gallery column hall door switch",
+      "from": "tag:167",
+      "to": "tag:217",
+      "startAt": "north cacodemon chamber",
+      "endAt": "far-right east gallery"
+    },
+    {
+      "id": "far-right-east-gallery-fight-2",
+      "name": "far-right east gallery, from the inner block ring switch to the gallery column hall door switch",
+      "from": "tag:167",
+      "to": "tag:217",
+      "startAt": "far-right east gallery"
+    },
+    {
+      "id": "far-right-east-gallery-fight-2-2",
+      "name": "far-right east gallery, to the gallery south door switch",
+      "from": "tag:217",
+      "to": "tag:216"
+    },
+    {
+      "id": "far-right-wedge-fight-2-2",
+      "name": "far-right wedge, from the gallery south door switch to the south diamond switch",
+      "from": "tag:216",
+      "to": "tag:243",
+      "endAt": "right complex southwest rooms"
+    },
+    {
+      "id": "right-complex-north-inner-block-fight-2-2",
+      "name": "right complex north inner block, from the gallery south door switch to the south diamond switch",
+      "from": "tag:216",
+      "to": "tag:243",
+      "startAt": "right complex southwest rooms",
+      "endAt": "column hall blood channel"
+    },
+    {
+      "id": "south-diamond-room-fight-3",
+      "name": "south diamond room, from the gallery south door switch to the south diamond switch",
+      "from": "tag:216",
+      "to": "tag:243",
+      "startAt": "column hall blood channel"
+    },
+    {
+      "id": "right-complex-south-ring-fight-3-3",
+      "name": "right complex south ring and right complex north ring, to the inner block ring switch",
+      "from": "tag:171",
+      "to": "tag:167"
+    },
+    {
+      "id": "far-right-north-hall-fight",
+      "name": "far-right south hall, to the revenant pens switch",
+      "from": "tag:167",
+      "to": "tag:173",
+      "endAt": "far-right east gallery"
+    },
+    {
+      "id": "far-right-east-gallery-fight-3",
+      "name": "far-right east gallery, to the revenant pens switch",
+      "from": "tag:167",
+      "to": "tag:173",
+      "startAt": "far-right east gallery"
+    },
+    {
+      "id": "right-complex-north-ring-fight",
+      "name": "right complex north ring, to the inner block ring switch",
+      "from": "tag:170",
+      "to": "tag:167"
+    },
+    {
+      "id": "right-complex-south-ring-fight-4",
+      "name": "right complex south ring, to the mancubus pens switch",
+      "from": "tag:167",
+      "to": "tag:171"
+    },
+    {
+      "id": "right-complex-grid-pens-fight-3",
+      "name": "right complex grid pens, from the grid pens switch to the inner block ring switch",
+      "from": "tag:166",
+      "to": "tag:167"
+    },
+    {
+      "id": "right-complex-south-ring-fight-5",
+      "name": "right complex south ring, to the south ring switch",
+      "from": "tag:167",
+      "to": "tag:169"
+    },
+    {
+      "id": "central-star-hall-fight-5-2",
+      "name": "central star hall, from the BFG to the temple ring switch",
+      "from": "got:BFG9000",
+      "to": "tag:46"
+    },
+    {
+      "id": "east-hall-fight-2",
+      "name": "central star hall and east hall, to the shotgun",
+      "from": "tag:46",
+      "to": "got:shotgun"
+    },
+    {
+      "id": "east-cave-fight-2",
+      "name": "east spectre cave and east cave, to the column hall switch",
+      "from": "got:shotgun",
+      "to": "tag:134",
+      "endAt": "column hall"
+    },
+    {
+      "id": "column-hall-fight-3",
+      "name": "column hall, from the shotgun to the column hall switch",
+      "from": "got:shotgun",
+      "to": "tag:134",
+      "startAt": "column hall"
+    },
+    {
+      "id": "central-star-hall-fight-4-2",
+      "name": "central star hall, from the rocket launcher to the temple ring switch",
+      "from": "got:rocket launcher",
+      "to": "tag:46"
+    },
+    {
+      "id": "blue-key-temple-ring-fight-2",
+      "name": "blue key temple ring and central star hall, to the BFG",
+      "from": "tag:46",
+      "to": "got:BFG9000"
+    },
+    {
+      "id": "central-star-hall-fight-5-3",
+      "name": "central star hall, from the shotgun to the BFG",
+      "from": "got:shotgun",
+      "to": "got:BFG9000"
+    },
+    {
+      "id": "east-cave-fight-3",
+      "name": "east cave and east spectre cave, to the column hall switch",
+      "from": "got:BFG9000",
+      "to": "tag:134",
+      "endAt": "column hall"
+    },
+    {
+      "id": "column-hall-fight-4",
+      "name": "column hall, from the BFG to the column hall switch",
+      "from": "got:BFG9000",
+      "to": "tag:134",
+      "startAt": "column hall"
+    },
+    {
+      "id": "central-star-hall-fight-4-3",
+      "name": "central star hall, from the rocket launcher to the shotgun",
+      "from": "got:rocket launcher",
+      "to": "got:shotgun"
+    },
+    {
+      "id": "central-star-hall-fight-3-2",
+      "name": "central star hall, from the star hall switch to the BFG",
+      "from": "tag:1",
+      "to": "got:BFG9000"
+    },
+    {
+      "id": "central-star-hall-fight-4-4",
+      "name": "central star hall, from the BFG to the plasma rifle",
+      "from": "got:BFG9000",
+      "to": "got:plasma rifle"
+    },
+    {
+      "id": "central-star-hall-fight-7",
+      "name": "run from the start to the BFG",
+      "from": "start",
+      "to": "got:BFG9000"
+    },
+    {
+      "id": "central-star-hall-fight-2-2",
+      "name": "run from the BFG to the super shotgun",
+      "from": "got:BFG9000",
+      "to": "got:super shotgun"
+    },
+    {
+      "id": "central-star-hall-fight-4-5",
+      "name": "central star hall, from the chaingun to the temple ring switch",
+      "from": "got:chaingun",
+      "to": "tag:46"
+    },
+    {
+      "id": "blue-key-temple-ring-fight-3",
+      "name": "blue key temple ring and central star hall, to the rocket launcher",
+      "from": "tag:46",
+      "to": "got:rocket launcher"
+    },
+    {
+      "id": "central-star-hall-fight-8",
+      "name": "run from the start to the star hall switch",
+      "from": "start",
+      "to": "tag:1"
+    },
+    {
+      "id": "central-star-hall-fight-2-3",
+      "name": "run from the star hall switch to the super shotgun",
+      "from": "tag:1",
+      "to": "got:super shotgun"
+    },
+    {
+      "id": "central-star-hall-fight-4-6",
+      "name": "central star hall, from the chaingun to the BFG",
+      "from": "got:chaingun",
+      "to": "got:BFG9000"
+    }
+  ],
   "routes": [
     {
       "id": "9324a3b4",
@@ -35,7 +482,41 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-3",
+        "central-star-hall-fight-4",
+        "central-star-hall-fight-5",
+        "central-star-hall-fight-6",
+        "east-spectre-cave-fight",
+        "column-hall-fight",
+        "right-complex-north-inner-block-fight",
+        "right-complex-cross-corridor-fight",
+        "right-complex-grid-pens-fight",
+        "right-complex-south-ring-fight",
+        "right-complex-cross-corridor-fight-2",
+        "far-right-north-strip-fight",
+        "far-right-wedge-fight",
+        "right-complex-grid-pens-fight-2",
+        "right-complex-south-ring-fight-2",
+        "right-complex-south-ring-fight-3",
+        "far-right-east-gallery-fight",
+        "far-right-wedge-fight-2",
+        "far-right-wedge-fight-3",
+        "right-complex-cross-corridor-fight-3",
+        "right-complex-north-inner-block-fight-2",
+        "south-diamond-room-fight",
+        "south-diamond-room-fight-2",
+        "north-corridor-lift-bottom-fight",
+        "north-round-room-fight",
+        "column-hall-fight-2",
+        "east-hall-fight",
+        "blue-key-temple-ring-fight",
+        "east-cave-fight"
+      ],
+      "reference": "holyhell01m-02176",
+      "name": "full clear"
     },
     {
       "id": "adb84894",
@@ -65,7 +546,35 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-3",
+        "central-star-hall-fight-4",
+        "central-star-hall-fight-5",
+        "central-star-hall-fight-6",
+        "east-spectre-cave-fight",
+        "column-hall-fight",
+        "right-complex-north-inner-block-fight",
+        "right-complex-cross-corridor-fight",
+        "right-complex-grid-pens-fight",
+        "right-complex-south-ring-fight",
+        "right-complex-cross-corridor-fight-2",
+        "far-right-north-strip-fight",
+        "far-right-wedge-fight",
+        "right-complex-grid-pens-fight-2",
+        "right-complex-south-ring-fight-2",
+        "right-complex-south-ring-fight-3-2",
+        "far-right-wedge-fight-4",
+        "far-right-east-gallery-fight-2",
+        "far-right-east-gallery-fight-2-2",
+        "far-right-wedge-fight-2-2",
+        "right-complex-north-inner-block-fight-2-2",
+        "south-diamond-room-fight-3"
+      ],
+      "reference": "holyhell01m-01715",
+      "name": "gallery column hall door switch first",
+      "autoName": true
     },
     {
       "id": "e34b5a35",
@@ -92,7 +601,27 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-3",
+        "central-star-hall-fight-4",
+        "central-star-hall-fight-5",
+        "central-star-hall-fight-6",
+        "east-spectre-cave-fight",
+        "column-hall-fight",
+        "right-complex-north-inner-block-fight",
+        "right-complex-cross-corridor-fight",
+        "right-complex-grid-pens-fight",
+        "right-complex-south-ring-fight",
+        "right-complex-cross-corridor-fight-2",
+        "right-complex-south-ring-fight-3-3",
+        "far-right-north-hall-fight",
+        "far-right-east-gallery-fight-3"
+      ],
+      "reference": "holyhell01m-01175",
+      "name": "inner block ring switch first, then stops at mancubus pens switch",
+      "autoName": true
     },
     {
       "id": "f38d283e",
@@ -123,7 +652,37 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-3",
+        "central-star-hall-fight-4",
+        "central-star-hall-fight-5-2",
+        "east-hall-fight-2",
+        "east-cave-fight-2",
+        "column-hall-fight-3",
+        "column-hall-fight",
+        "right-complex-north-inner-block-fight",
+        "right-complex-cross-corridor-fight",
+        "right-complex-grid-pens-fight",
+        "right-complex-south-ring-fight",
+        "right-complex-cross-corridor-fight-2",
+        "far-right-north-strip-fight",
+        "far-right-wedge-fight",
+        "right-complex-grid-pens-fight-2",
+        "right-complex-south-ring-fight-2",
+        "right-complex-south-ring-fight-3",
+        "far-right-east-gallery-fight",
+        "far-right-wedge-fight-2",
+        "far-right-wedge-fight-3",
+        "right-complex-cross-corridor-fight-3",
+        "right-complex-north-inner-block-fight-2",
+        "south-diamond-room-fight",
+        "south-diamond-room-fight-2"
+      ],
+      "reference": "holyhell01m-01894",
+      "name": "temple ring switch before shotgun, then stops at round room switch",
+      "autoName": true
     },
     {
       "id": "6678b195",
@@ -150,7 +709,27 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-3",
+        "central-star-hall-fight-4-2",
+        "blue-key-temple-ring-fight-2",
+        "central-star-hall-fight-5",
+        "east-cave-fight-2",
+        "column-hall-fight-3",
+        "column-hall-fight",
+        "right-complex-north-inner-block-fight",
+        "right-complex-cross-corridor-fight",
+        "right-complex-grid-pens-fight",
+        "right-complex-south-ring-fight",
+        "right-complex-north-ring-fight",
+        "right-complex-south-ring-fight-4",
+        "far-right-north-strip-fight"
+      ],
+      "reference": "holyhell01m-00551",
+      "name": "BFG before shotgun",
+      "autoName": true
     },
     {
       "id": "3e758b40",
@@ -176,7 +755,25 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-3",
+        "central-star-hall-fight-4",
+        "central-star-hall-fight-5",
+        "central-star-hall-fight-6",
+        "east-spectre-cave-fight",
+        "column-hall-fight",
+        "right-complex-north-inner-block-fight",
+        "right-complex-cross-corridor-fight",
+        "right-complex-grid-pens-fight",
+        "right-complex-south-ring-fight",
+        "right-complex-north-ring-fight",
+        "right-complex-south-ring-fight-4"
+      ],
+      "reference": "holyhell01m-00714",
+      "name": "inner block ring switch first, then stops at north ring switch",
+      "autoName": true
     },
     {
       "id": "5a8c58a2",
@@ -202,7 +799,25 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-3",
+        "central-star-hall-fight-4",
+        "central-star-hall-fight-5",
+        "central-star-hall-fight-6",
+        "east-spectre-cave-fight",
+        "column-hall-fight",
+        "right-complex-north-inner-block-fight",
+        "right-complex-cross-corridor-fight",
+        "right-complex-grid-pens-fight-3",
+        "right-complex-south-ring-fight-5",
+        "right-complex-south-ring-fight",
+        "right-complex-cross-corridor-fight-2"
+      ],
+      "reference": "holyhell01m-00951",
+      "name": "inner block ring switch first",
+      "autoName": true
     },
     {
       "id": "05e59b5f",
@@ -227,7 +842,25 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-3",
+        "central-star-hall-fight-4-2",
+        "east-hall-fight-2",
+        "central-star-hall-fight-5-3",
+        "east-cave-fight-3",
+        "column-hall-fight-4",
+        "column-hall-fight",
+        "right-complex-north-inner-block-fight",
+        "right-complex-cross-corridor-fight",
+        "right-complex-grid-pens-fight",
+        "right-complex-south-ring-fight",
+        "right-complex-cross-corridor-fight-2"
+      ],
+      "reference": "holyhell01m-00242",
+      "name": "shotgun before BFG",
+      "autoName": true
     },
     {
       "id": "76c9e4d0",
@@ -252,7 +885,25 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-3",
+        "central-star-hall-fight-4-3",
+        "central-star-hall-fight-6",
+        "blue-key-temple-ring-fight-2",
+        "east-cave-fight-3",
+        "column-hall-fight-4",
+        "column-hall-fight",
+        "right-complex-north-inner-block-fight",
+        "right-complex-cross-corridor-fight",
+        "right-complex-grid-pens-fight",
+        "right-complex-south-ring-fight",
+        "right-complex-cross-corridor-fight-2"
+      ],
+      "reference": "holyhell01m-00454",
+      "name": "temple ring switch before BFG, then adds column hall switch",
+      "autoName": true
     },
     {
       "id": "78ca91bd",
@@ -274,7 +925,22 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight-7",
+        "central-star-hall-fight-2-2",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-3",
+        "central-star-hall-fight-4-2",
+        "east-hall-fight-2",
+        "east-cave-fight-2",
+        "column-hall-fight-3",
+        "column-hall-fight",
+        "right-complex-north-inner-block-fight",
+        "right-complex-cross-corridor-fight"
+      ],
+      "reference": "holyhell01m-00008",
+      "name": "temple ring switch before shotgun, then adds column hall switch",
+      "autoName": true
     },
     {
       "id": "1dce4dbb",
@@ -295,7 +961,17 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-3",
+        "central-star-hall-fight-4",
+        "central-star-hall-fight-5",
+        "central-star-hall-fight-6"
+      ],
+      "reference": "holyhell01m-00877",
+      "name": "adds BFG and shotgun",
+      "autoName": true
     },
     {
       "id": "aaa3db1f",
@@ -313,7 +989,17 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight-7",
+        "central-star-hall-fight-2-2",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-3",
+        "central-star-hall-fight-4-3",
+        "central-star-hall-fight-6"
+      ],
+      "reference": "holyhell01m-00099",
+      "name": "shotgun before temple ring switch, then stops at plasma rifle and rocket launcher",
+      "autoName": true
     },
     {
       "id": "66231d0d",
@@ -330,7 +1016,16 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight-7",
+        "central-star-hall-fight-2-2",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-4-5",
+        "blue-key-temple-ring-fight-3"
+      ],
+      "reference": "holyhell01m-00020",
+      "name": "temple ring switch first",
+      "autoName": true
     },
     {
       "id": "d31f477b",
@@ -347,7 +1042,17 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-3",
+        "central-star-hall-fight-4-2",
+        "blue-key-temple-ring-fight-2",
+        "central-star-hall-fight-5"
+      ],
+      "reference": "holyhell01m-00462",
+      "name": "skips shotgun",
+      "autoName": true
     },
     {
       "id": "12dfc257",
@@ -365,7 +1070,17 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-3-2",
+        "central-star-hall-fight-4-4",
+        "central-star-hall-fight-4-2",
+        "east-hall-fight-2"
+      ],
+      "reference": "holyhell01m-00108",
+      "name": "temple ring switch before shotgun",
+      "autoName": true
     },
     {
       "id": "108654d7",
@@ -383,7 +1098,16 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-3",
+        "central-star-hall-fight-4",
+        "central-star-hall-fight-6"
+      ],
+      "reference": "holyhell01m-01986",
+      "name": "BFG before temple ring switch, then stops at shotgun",
+      "autoName": true
     },
     {
       "id": "1d4ab970",
@@ -401,7 +1125,17 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-3-2",
+        "central-star-hall-fight-4-4",
+        "central-star-hall-fight-4-3",
+        "central-star-hall-fight-6"
+      ],
+      "reference": "holyhell01m-00292",
+      "name": "shotgun before temple ring switch",
+      "autoName": true
     },
     {
       "id": "1d62e62a",
@@ -419,7 +1153,17 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight-8",
+        "central-star-hall-fight-2-3",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-4-5",
+        "blue-key-temple-ring-fight-2",
+        "central-star-hall-fight-4-4"
+      ],
+      "reference": "holyhell01m-01701",
+      "name": "temple ring switch before BFG, then stops at plasma rifle and rocket launcher",
+      "autoName": true
     },
     {
       "id": "96fc34f8",
@@ -438,7 +1182,18 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight-8",
+        "central-star-hall-fight-2-3",
+        "central-star-hall-fight-2",
+        "central-star-hall-fight-4-6",
+        "central-star-hall-fight-4-4",
+        "central-star-hall-fight-4-2",
+        "east-hall-fight-2"
+      ],
+      "reference": "holyhell01m-01702",
+      "name": "BFG before temple ring switch, then adds shotgun",
+      "autoName": true
     },
     {
       "id": "2a2a6b12",
@@ -452,7 +1207,13 @@
       "owners": [
         ""
       ],
-      "fights": []
+      "fights": [
+        "central-star-hall-fight",
+        "central-star-hall-fight-2"
+      ],
+      "reference": "holyhell01m-00235",
+      "name": "skips chaingun and star hall switch",
+      "autoName": true
     }
   ]
 }
