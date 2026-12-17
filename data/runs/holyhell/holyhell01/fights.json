@@ -126,7 +126,7 @@
     },
     {
       "id": "right-complex-grid-pens-fight-2",
-      "name": "right complex grid pens, from the revenant pens switch to the inner block ring switch",
+      "name": "grid pens revenants and barons",
       "from": "tag:173",
       "to": "tag:167",
       "startAt": "far-right north pens",
@@ -134,7 +134,7 @@
     },
     {
       "id": "right-complex-south-ring-fight-2",
-      "name": "right complex north ring and right complex south ring, to the inner block ring switch",
+      "name": "cacodemons and mancubi in the rings",
       "from": "tag:173",
       "to": "tag:167",
       "startAt": "south cacodemon and pain elemental chamber"
@@ -168,7 +168,7 @@
     },
     {
       "id": "right-complex-cross-corridor-fight-3",
-      "name": "right complex south inner block, to the south diamond switch",
+      "name": "south inner block barons",
       "from": "tag:217",
       "to": "tag:243",
       "startAt": "right complex cross corridor",
@@ -184,7 +184,7 @@
     },
     {
       "id": "south-diamond-room-fight",
-      "name": "south diamond room, from the gallery column hall door switch to the south diamond switch",
+      "name": "south diamond room imps and spectres",
       "from": "tag:217",
       "to": "tag:243",
       "startAt": "column hall"
@@ -210,7 +210,7 @@
     },
     {
       "id": "column-hall-fight-2",
-      "name": "column hall, to the east hall switch",
+      "name": "back to the east hall up the north corridor lift",
       "from": "tag:205",
       "to": "tag:276",
       "startAt": "north corridor lift bottom"
