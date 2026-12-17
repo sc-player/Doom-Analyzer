@@ -77,6 +77,7 @@ Changes to the trace build (`dsda-doom/` submodule, branch `run-trace`) are list
   on maps with five-digit monster counts. Not phased.
 
 ### Fixed
+- BR10: `stats fights --build` ran out of memory on a map with thousands of attempts (Holy Hell MAP01, 2,176 demos: the 4 GB heap was exhausted and `category.mjs update` printed "fight data not built"). It loaded every attempt in full twice (the records, then the routes each run follows) and kept one object per state row. Each attempt is now read once, reduced to the small record the fight data needs and dropped (`eachAttempt`), and the state lookup is kept compactly. MAP01 builds in 500 MB in 60 s (was over 4 GB, 143 s), byte-identical output. `stats attempts` and `--describe` still load every attempt.
 - R9: the access layer measured every 16-unit tile boundary on its own, so a floor made of tiles side by side at one height (Holy Hell MAP01's cross corridor) was impassable and everything past it (17 regions the runs enter) unreachable to `--reach`. A boundary between sectors at the same floor and ceiling is now measured with the other such boundaries of its two areas (the connected run that holds it); a lone tile between walls is still a slit (`accessGraph`, user, 2026-12-16).
 - `outline` fitted a run to every category's routes, so UV Speed attempts that died early got UV Max fight names; it
   now uses the category's routes (2026-12-07). Note: `fights --propose --write` without `--cat` now writes cat '' (UV

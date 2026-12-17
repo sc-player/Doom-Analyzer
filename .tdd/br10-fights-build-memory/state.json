@@ -1,0 +1,14 @@
+{
+  "feature": "br10-fights-build-memory",
+  "title": "stats fights --build memory",
+  "backlogId": "BR10",
+  "status": "done",
+  "settings": { "commitPerAC": true, "approveEachStep": false },
+  "acs": [{ "id": "AC1", "title": "fights --build holds one attempt at a time", "status": "done",
+    "testFiles": ["test/unit/query-fights-memory.test.mjs"],
+    "redEvidence": "24 attempts x 40,000 tics under a 150 MB heap: FATAL ERROR heap out of memory (exit 134)",
+    "greenEvidence": "same test passes; Holy Hell MAP01 (1,881 attempts) builds in 500 MB, output byte-identical (was >4 GB)",
+    "changedFiles": ["scripts/query.mjs", "scripts/lib/fightdata.mjs"] }],
+  "followUps": ["stats attempts and fights --describe still load every attempt (same reduce-as-read fix)"],
+  "log": [{ "at": "2026-12-17", "event": "done inline (cowboy mode, no agents)" }]
+}

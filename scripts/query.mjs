@@ -273,24 +273,27 @@ function load(mapPath, code, { detail = false, owner = '', listOnly = false } = 
       .sort((a, b) => a.timeTics - b.timeTics || a.name.localeCompare(b.name));
     // attempts of the category with a kept trace (attempts/<stem>.csv.gz, or <stem>.detail.csv.gz with --detail), as runs
     // ending at endTic; loaded on first use
-    let attemptRuns = null;
-    const attempts = () => {
-      if (attemptRuns) return attemptRuns;
+    // each attempt is a job, built into a run only when read (sorted by name)
+    const attemptJobs = () => {
       const af = join(dir, ...attemptsFile(who).split('/'));
       const rows = existsSync(af) ? parseCsv(readFileSync(af, 'utf8')) : [];
       const attDir = who ? join(dir, 'attempts', who) : join(dir, 'attempts');
-      attemptRuns = rows.filter(a => a.intended === code).map(a => {
+      return rows.filter(a => a.intended === code).map(a => {
         const tp = join(attDir, `${stem(a.file).toLowerCase()}${detail ? '.detail' : ''}.csv.gz`);
         if (!existsSync(tp)) return null;
         const endTic = Number(a.endTic);
         const bare = stem(a.file).toLowerCase();
-        return makeRun(() => readText(tp), { stem: bare, name: qualify(who, bare), file: a.file, wad: parts[0],
+        const name = qualify(who, bare);
+        return { name, make: () => makeRun(() => readText(tp), { stem: bare, name, file: a.file, wad: parts[0],
           tracePath: tp, kind: 'attempt', end: a.cause || 'reset', complevel: complevelOf(who, a.file), time: a.endTime || formatTics(endTic), timeTics: endTic, endTic, pb: false,
-          attempt: a }, a.milestones);
+          attempt: a }, a.milestones) };
       }).filter(Boolean).sort((x, y) => x.name.localeCompare(y.name));
-      return attemptRuns;
     };
-    return { runs, attempts, pbRun: who === '' ? runs.find(r => r.pb) ?? null : runs[0] ?? null };
+    let attemptRuns = null;
+    const attempts = () => (attemptRuns ??= attemptJobs().map(j => j.make()));
+    // one attempt at a time, none kept: for readers that reduce every run to a small record (fights --build, BR10)
+    const eachAttempt = fn => { for (const j of attemptJobs()) fn(j.make()); };
+    return { runs, attempts, eachAttempt, pbRun: who === '' ? runs.find(r => r.pb) ?? null : runs[0] ?? null };
   };
   // the owners on this map: the index's owners and the player folders under attempts/ (no owner: the user's '')
   const owners = () => {
@@ -815,7 +818,7 @@ function main() {
   if (command === 'map-pickups') return mapPickups(mapPath, o);
   const placedForStats = command === 'stats-pickups' ? loadPlaced(mapPath) : null;
   const L = load(mapPath, o.cat, { detail: o.detail, owner: o.owner, listOnly: command === 'runs' });
-  const { runs, attempts: loadAttempts, things, pbRun, regions, dir, lines, wad } = L;
+  const { runs, attempts: loadAttempts, eachAttempt, things, pbRun, regions, dir, lines, wad } = L;
   // attempts as runs (user, 2026-12-05): a run that ends in a death or reset; none with --finished
   const attempts = () => (o.finished ? [] : loadAttempts());
   const all = () => [...runs, ...attempts()];
@@ -1492,13 +1495,16 @@ function main() {
         // a route with no units array (legacy, hand-made) has nothing to follow: left out, like followedRoutes does
         const scoped = routeScope(all_);
         const doc = { ...scoped, routes: scoped.routes.filter(r => Array.isArray(r.units)) };
-        const input = all().map(r => {
+        const reduce = r => {
           const ms = routeMilestones(r.tl, lines);
           // bare stems: fight-data.json lives in the owner's folder, so its run names stay bare (BL19 AC19)
-          return { name: r.stem, kind: r.kind, end: r.end, endTic: r.endTic, ms, units: unitsOf(r), visits: visitsOf(r),
+          return { name: r.stem, kind: r.kind, end: r.end, endTic: r.endTic, ms, units: unitsOf(r), unitsKept: unitsOf(r, true), visits: visitsOf(r),
             kills: r.events.filter(e => e.type === 'kill').map(e => ({ tic: e.tic, id: e.detail?.id === '-' ? null : Number(e.detail?.id), thing: e.detail?.thing ?? null })),
             stateAt: o.describe ? () => null : stateFromTrace(traceText(r), ms) };
-        });
+        };
+        // an attempt is reduced as it is read and then dropped: thousands of whole timelines held together do not fit in memory (BR10)
+        const input = runs.map(reduce);
+        if (!o.finished) { if (o.describe) input.push(...loadAttempts().map(reduce)); else eachAttempt(r => input.push(reduce(r))); }
         if (o.describe) {
           // naming (user, 2026-12-06): every milestone of the routes with what the map says about it, then every fight's
           // profile over every run through it
@@ -1545,7 +1551,7 @@ function main() {
         }
         // BL23 AC6b: only the routes this owner's runs or attempts follow (the catalogue meets the owner's rows). Followed counts the
         // units an attempt reached, its last one too, so a one-milestone attempt follows the routes that start with it, not all
-        const reach = all().map((r, k) => ({ ...input[k], units: unitsOf(r, true) })).filter(r => r.units.length);
+        const reach = input.map(({ unitsKept, ...r }) => ({ ...r, units: unitsKept })).filter(r => r.units.length);
         // a unit sequence is compared with the route's units joined where the run joined them (and the run's where a route does),
         // so tag:3 then exit under 2 s apart in one run is the route with the two as separate units
         const followed = new Set();

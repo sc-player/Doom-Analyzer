@@ -10,27 +10,36 @@ import { mergeUnits, attemptsByRoute } from './routetree.mjs';
 // The player's state at any tic from a trace (event log or detail trace): the last row at or before the tic gives health,
 // armor, the weapon in hand (slot) and ammo; weapons owned: fist and pistol plus every got:<weapon> milestone before it.
 // text: trace CSV; ms: routeMilestones. -> tic => { health, armor, weapon, ammo: { clip, shell, misl, cell }, weapons } | null
+// Kept compactly (BR10): a row that repeats the state before it is dropped, and the rest are 32-bit columns (a missing value is
+// NONE), so thousands of attempts' states fit in memory together.
 export function stateFromTrace(text, ms = []) {
   const lines = String(text).split(/\r?\n/).filter(Boolean);
   const head = (lines.shift() ?? '').split(',');
   const col = k => head.indexOf(k);
   const c = { tic: col('tic'), health: col('health'), armor: col('armor'), weapon: col('weapon'),
     clip: col('ammo_clip'), shell: col('ammo_shell'), misl: col('ammo_misl'), cell: col('ammo_cell') };
-  const rows = [];
+  const NONE = -2147483648, KEYS = ['health', 'armor', 'weapon', 'clip', 'shell', 'misl', 'cell'];
+  const cols = [c.health, c.armor, c.weapon, c.clip, c.shell, c.misl, c.cell];
+  const tics = [], vals = KEYS.map(() => []);
+  let last = null;
   for (const l of lines) {
     const f = l.split(',');
-    const num = i => (i < 0 || f[i] === '' || f[i] == null ? null : Number(f[i]));
-    if (num(c.health) == null) continue;
-    rows.push({ tic: num(c.tic), health: num(c.health), armor: num(c.armor), weapon: num(c.weapon),
-      ammo: { clip: num(c.clip), shell: num(c.shell), misl: num(c.misl), cell: num(c.cell) } });
+    const num = i => (i < 0 || f[i] === '' || f[i] == null ? NONE : Number(f[i]));
+    if (num(c.health) === NONE) continue;
+    const v = cols.map(num);
+    if (last && v.every((x, k) => x === last[k])) continue;
+    last = v;
+    tics.push(num(c.tic)); v.forEach((x, k) => vals[k].push(x));
   }
+  const T = Int32Array.from(tics), V = vals.map(a => Int32Array.from(a));
+  const at = i => { const g = k => (V[k][i] === NONE ? null : V[k][i]);
+    return { health: g(0), armor: g(1), weapon: g(2), ammo: { clip: g(3), shell: g(4), misl: g(5), cell: g(6) } }; };
   const got = ms.filter(m => m.id.startsWith('got:')).map(m => ({ tic: m.tic, weapon: m.id.slice(4) }));
   return tic => {
-    let lo = 0, hi = rows.length - 1, at = -1;
-    while (lo <= hi) { const mid = (lo + hi) >> 1; if (rows[mid].tic <= tic) { at = mid; lo = mid + 1; } else hi = mid - 1; }
-    if (at < 0) return null;
-    const { tic: _t, ...s } = rows[at];
-    return { ...s, weapons: ['fist', 'pistol', ...got.filter(g => g.tic <= tic).map(g => g.weapon)] };
+    let lo = 0, hi = T.length - 1, found = -1;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (T[mid] <= tic) { found = mid; lo = mid + 1; } else hi = mid - 1; }
+    if (found < 0) return null;
+    return { ...at(found), weapons: ['fist', 'pistol', ...got.filter(g => g.tic <= tic).map(g => g.weapon)] };
   };
 }
 
