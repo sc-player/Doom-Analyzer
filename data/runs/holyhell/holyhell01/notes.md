@@ -32,6 +32,9 @@ sectors are identical); the slots differ in thing placement, start and exit. Mos
   (a switch by where it is pressed and what it lowers), for the user to correct. 656 of 1,881 attempts end undecided between fights
   (routes part there, the deaths are shared).
 
+- 2026-12-17: analysis steps run for UV Max (briefs, attempts, deaths, regions, weapons); findings in `holyhell01m/notes.md`.
+  `stats regions` / `stats weapons` need a 10 GB heap on this map (every attempt is loaded).
+
 ## Open questions
 - Region cuts and names are a first draft for review: the hub, the right complex and the far-right hall are cut into rooms by
   position; about 60 small unvisited fillers stay unnamed.
