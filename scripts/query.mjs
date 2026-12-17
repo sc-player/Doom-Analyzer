@@ -1504,7 +1504,7 @@ function main() {
         };
         // an attempt is reduced as it is read and then dropped: thousands of whole timelines held together do not fit in memory (BR10)
         const input = runs.map(reduce);
-        if (!o.finished) { if (o.describe) input.push(...loadAttempts().map(reduce)); else eachAttempt(r => input.push(reduce(r))); }
+        if (!o.finished) { eachAttempt(r => input.push(reduce(r))); }
         if (o.describe) {
           // naming (user, 2026-12-06): every milestone of the routes with what the map says about it, then every fight's
           // profile over every run through it
@@ -1604,14 +1604,16 @@ function main() {
       // route its completed milestones match), then the catalogue (each attempt once per fight)
       const all_ = readFights(dir) ?? fail(`no fights.json for ${mapPath}: make one with node scripts/query.mjs ${mapPath} routes fights --propose --write`);
       const doc = routeScope(all_);
-      const input = all().map(r => ({ name: r.name, kind: r.kind, end: r.end, endTic: r.endTic, ms: routeMilestones(r.tl, lines), units: unitsOf(r),
+      // each attempt is reduced as it is read and dropped (BR10); the files of the attempts with a kept trace are noted on the way
+      const reduce = r => ({ name: r.name, kind: r.kind, end: r.end, endTic: r.endTic, ms: routeMilestones(r.tl, lines), units: unitsOf(r),
         visits: visitsOf(r), kills: r.events.filter(e => e.type === 'kill').map(e => ({ tic: e.tic, id: e.detail?.id === '-' ? null : Number(e.detail?.id), thing: e.detail?.thing ?? null })),
-        stateAt: () => null }));
+        stateAt: () => null });
+      const input = runs.map(reduce), have = new Set();
+      if (!o.finished) eachAttempt(r => { input.push(reduce(r)); have.add(r.file.toLowerCase()); });
       const fd = fightData({ doc, runs: input });
       // attempts of the category without a kept trace are listed
       const af = join(dir, ...attemptsFile(o.owner).split('/'));
       const rows = existsSync(af) ? parseCsv(readFileSync(af, 'utf8')) : [];
-      const have = new Set(attempts().map(r => r.file.toLowerCase()));
       const missing = o.finished ? [] : rows.filter(x => x.intended === o.cat && !have.has(x.file.toLowerCase())).map(x => qualify(o.owner, x.file));
       const perRoute = fd.routes.map(r => ({ id: r.id, reference: r.reference, finished: r.finished, attempts: r.attempts.length, runs: r.runs.length,
         fights: r.items.filter(i => i.kind === 'fight').map(({ kind, kills, stateIn, ...f }) => f) }));

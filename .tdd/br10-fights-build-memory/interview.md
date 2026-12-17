@@ -15,7 +15,7 @@ Cowboy mode (user): no per-step approvals.
   lookup) and dropped (`eachAttempt` in `load`). The route-following units (`unitsKept`) are computed in the same pass.
 - The state lookup keeps rows compactly: a row that repeats the state before is dropped, the rest are Int32 columns.
 - Output identical to before (checked: Holy Hell MAP01's fight-data.json byte-identical).
-- Out of scope: `stats attempts` and `--describe` still load every attempt (same approach would fix them).
+- `stats attempts` and `stats fights --describe` take the same path (user, 2026-12-17: fix them too); their output is unchanged (STRG MAP04, old code against new).
 
 ## Tests
 - `test/unit/query-fights-memory.test.mjs`: 24 attempts of 40,000 tics built under a 150 MB heap (RED: heap out of memory).
