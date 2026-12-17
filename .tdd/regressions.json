@@ -245,5 +245,23 @@
     "greenEvidence": "test:all 2426/2426; HH MAP01 unreached regions 20 -> 3 (keyed doors, exit line)",
     "commit": null,
     "log": []
+  },
+  {
+    "id": "R10",
+    "slug": "fightdata-run-route-joins",
+    "title": "fight data: a finished run loses its route to another route's joined units",
+    "status": "done",
+    "reported": "2026-12-17T00:00:00.000Z",
+    "symptom": "HH MAP01 fight-data.json: the finished run holyhell01m-02176 has routes [] and its route 9324a3b4 has 0 runs, while routes list --match says it follows it",
+    "rootCause": "fightData merged the run's units with the joined keys of every route in the catalogue (got:BFG9000+got:shotgun from an attempts-only route), so the run no longer equalled its own 23-unit route",
+    "testFile": "test/unit/fightdata.test.mjs",
+    "testName": "regression: a finished run stays on its route when another route joins two units the run keeps apart",
+    "redEvidence": "the run was put on the other route (joined); a run that joined units was on none",
+    "fixFiles": [
+      "scripts/lib/fightdata.mjs"
+    ],
+    "greenEvidence": "fightdata.test 13/13; HH MAP01 run 02176 now on 9324a3b4",
+    "commit": null,
+    "log": []
   }
 ]

@@ -53,16 +53,21 @@ const isFinished = route => route.units.at(-1)?.split('+').includes('exit') ?? f
 // -> { summary, milestones, fights, routes, attempts }
 export function fightData({ doc, runs }) {
   const routes = routesOf(doc).map((r, i) => ({ ...r, units: doc.routes?.[i]?.units ?? [] }));
-  const known = new Set(routes.flatMap(r => r.units).filter(k => k.includes('+')));
   // which routes each run is on
   const attemptRoutes = attemptsByRoute(routes, runs.filter(r => r.kind !== 'run').map(r => ({ name: r.name, units: r.units })));
   const matched = runs.map(r => {
-    const keys = mergeUnits(r.units, known).map(u => u.key);
-    const matches = route => keys.length === route.units.length && keys.every((k, i) => route.units[i] === k);
     let on;   // an attempt with no completed unit is on no route (BL27): attemptsByRoute puts it on none
     if (r.kind === 'run') {
-      const fin = routes.filter(g => isFinished(g) && matches(g));
-      on = fin.length ? fin : routes.filter(g => !isFinished(g) && matches(g));
+      // a run is on the routes whose units it has exactly; only when there are none, units are joined where the run or
+      // the route in question joined them (milestones just over or under 2 s apart), never by another route's joins (R10)
+      const keys = r.units.map(u => u.key);
+      const same = (x, y) => x.length === y.length && x.every((k, i) => k === y[i]);
+      const joins = ks => new Set(ks.filter(k => k.includes('+')));
+      const joinedBy = (ks, js) => mergeUnits(ks.map(key => ({ key })), js).map(u => u.key);
+      const fits = g => same(joinedBy(keys, joins(g.units)), g.units) || same(joinedBy(g.units, joins(keys)), keys);
+      const pick = test => { const fin = routes.filter(g => isFinished(g) && test(g)); return fin.length ? fin : routes.filter(g => !isFinished(g) && test(g)); };
+      const exact = pick(g => same(keys, g.units));
+      on = exact.length ? exact : pick(fits);
     } else on = routes.filter(g => attemptRoutes.byRoute.get(g.id)?.includes(r.name));
     const kills = r.kills.map(k => k.tic);
     const progress = new Map(on.map(g => [g.id, attemptProgress(r.ms, g.fights, { visits: r.visits, kills, end: r.endTic,

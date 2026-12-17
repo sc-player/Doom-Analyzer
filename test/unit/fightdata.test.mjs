@@ -152,6 +152,28 @@ describe('fightData', () => {
     const d = fightData({ doc: d2, runs: [r] });
     assert.deepEqual(d.attempts[0].routes, ['r']);
   });
+
+  // R10 (user, 2026-12-17; Holy Hell MAP01): another route's joined unit must not merge a run's separate units into a stranger
+  test('regression: a finished run stays on its route when another route joins two units the run keeps apart', async () => {
+    const { fightData } = await load();
+    const d3 = { fights: [{ id: 'g0', from: 'start', to: 'a' }, { id: 'g1', from: 'a', to: 'b' }, { id: 'g2', from: 'b', to: 'exit' }, { id: 'h1', from: 'a', to: 'exit' }],
+      routes: [{ id: 'sep', units: ['a', 'b', 'exit'], fights: ['g0', 'g1', 'g2'] },    // a and b apart: the finished route
+        { id: 'joined', units: ['a+b', 'exit'], fights: ['g0', 'h1'] }] };         // a and b under 2 s apart in some attempt
+    const fin = run('fin', 'run', 'exit', 300, [['a', 100], ['b', 200], ['exit', 300]]);
+    const d = fightData({ doc: d3, runs: [fin] });
+    assert.deepEqual(d.runs[0].routes, ['sep'], 'the run is on the route with its own units');
+    assert.deepEqual(d.routes.find(r => r.id === 'sep').runs, ['fin']);
+  });
+
+  test('a finished run that joined two units is on the route that has them apart (the run\'s joins apply to the route)', async () => {
+    const { fightData } = await load();
+    const d3 = { fights: [{ id: 'g0', from: 'start', to: 'a' }, { id: 'g1', from: 'b', to: 'exit' }],
+      routes: [{ id: 'sep', units: ['a', 'b', 'exit'], fights: ['g0', 'g1'] }] };
+    const fin = run('fin', 'run', 'exit', 300, [['a', 100], ['b', 130], ['exit', 300]]);
+    fin.units = [{ key: 'a+b', tic: 100, end: 130 }, { key: 'exit', tic: 300, end: 300 }];
+    const d = fightData({ doc: d3, runs: [fin] });
+    assert.deepEqual(d.runs[0].routes, ['sep']);
+  });
 });
 
 describe('stateFromTrace', () => {
